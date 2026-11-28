@@ -1,0 +1,88 @@
+name: Vite shutdown
+
+# Manual check that stopping the server stops only this project's Vite, on the Unix runners
+# (Windows uses its own process query, covered by local testing)
+on:
+  workflow_dispatch:
+
+jobs:
+  vite-shutdown:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Build Immutable
+        run: npm ci && npm run build
+
+      - name: Install toolchain
+        run: node .build/start.js
+
+      - name: Add mise shims to PATH
+        run: |
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.local/share/mise/shims" >> "$GITHUB_PATH"
+
+      # Empty answer to the git domain prompt skips the remote
+      - name: Init
+        working-directory: ${{ runner.temp }}
+        run: echo "" | node "$GITHUB_WORKSPACE/.build/init_proj.js" vitetest -sqlite -quick
+
+      - name: Compile
+        working-directory: ${{ runner.temp }}/vitetest_umbrella
+        run: mix compile
+
+      # A Vite from another project: same command shape, different umbrella path
+      - name: Start another project's Vite
+        run: |
+          other="$RUNNER_TEMP/other_umbrella/apps/node_modules/vite/bin/vite.js"
+          (exec -a "node $other" sleep 900) &
+          echo "OTHER_PID=$!" >> "$GITHUB_ENV"
+
+      - name: Boot server and wait for its Vite
+        working-directory: ${{ runner.temp }}/vitetest_umbrella
+        run: |
+          PORT=4500 nohup mix phx.server > "$RUNNER_TEMP/server.log" 2>&1 &
+          echo "SERVER_PID=$!" >> "$GITHUB_ENV"
+          for i in $(seq 1 90); do
+            curl -s -o /dev/null http://localhost:4500/ && break
+            sleep 2
+          done
+          curl -s -o /dev/null -w "web / -> %{http_code}\n" http://localhost:4500/
+          for i in $(seq 1 30); do
+            pids=$(ps -eo pid=,args= | grep -F "$RUNNER_TEMP/vitetest_umbrella/apps/" | grep "[v]ite" | awk '{print $1}')
+            [ -n "$pids" ] && break
+            sleep 2
+          done
+          echo "project vite pids: $pids"
+          [ -n "$pids" ] || { echo "::error::project Vite never started"; tail -50 "$RUNNER_TEMP/server.log"; exit 1; }
+          echo "VITE_PIDS=$(echo $pids)" >> "$GITHUB_ENV"
+
+      - name: Stop server and check Vite cleanup
+        run: |
+          beam=$(pgrep -f "beam.*phx.server" | head -1)
+          echo "beam pid: $beam"
+          kill -9 $beam $SERVER_PID 2>/dev/null || true
+          sleep 15
+          left=""
+          for p in $VITE_PIDS; do kill -0 $p 2>/dev/null && left="$left $p"; done
+          own=$(ps -eo pid=,args= | grep -F "$RUNNER_TEMP/vitetest_umbrella/apps/" | grep "[v]ite" | awk '{print $1}')
+          echo "project vite still running: [${left}${own:+ $own}]"
+          kill -0 $OTHER_PID 2>/dev/null && echo "other project's vite: alive" || echo "other project's vite: killed"
+          [ -z "$left$own" ] || { echo "::error::project Vite survived the server"; exit 1; }
+          kill -0 $OTHER_PID 2>/dev/null || { echo "::error::another project's Vite was killed"; exit 1; }
+          echo "PASS: only this project's Vite was stopped"
+
+      - name: Server log tail
+        if: always()
+        run: tail -n 60 "$RUNNER_TEMP/server.log" || true
