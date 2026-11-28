@@ -353,6 +353,10 @@ dep or route.
 
 - **Exports:** `gen_list_apis`
 
+## generators/gen_phoenix/gen_phx_context/test/attrs.ts
+
+- **Exports:** `module_attrs`, `filter_field`, `update_assertions`
+
 ## generators/gen_phoenix/gen_phx_context/test/create.ts
 
 - **Exports:** `gen_create_api_tests`

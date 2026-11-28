@@ -49,10 +49,10 @@ defmodule ${AppNameCamel}.OSAdapter do
     {output, status} =
       case family() do
         :win32 -> powershell("#{vite_query()} | ForEach-Object { $_.ProcessId }")
-        _ -> System.cmd("pgrep", ["-af", "vite"])
+        _ -> System.cmd("ps", ["-eo", "pid=,args="])
       end
 
-    if status == 0, do: parse_pids(output), else: []
+    if status == 0, do: output |> own_vite_lines() |> parse_pids(), else: []
   end
 
   def kill_pid(pid) do
@@ -89,15 +89,21 @@ defmodule ${AppNameCamel}.OSAdapter do
     end
   end
 
-  # Windows stops only this project's Vite processes
+  # Stops only this project's Vite processes
   def stop_vite do
     case family() do
       :win32 -> powershell(stop_vite_script())
-      _ -> Enum.each(["npm.*run dev", "vite", "node.*vite"], &pkill/1)
+      _ -> Enum.each(vite_pids(), &kill_pid/1)
     end
   end
 
-  defp pkill(pattern), do: System.cmd("pkill", ["-9", "-f", pattern], stderr_to_stdout: true)
+  # Unix: lines whose command runs Vite from this project's apps
+  defp own_vite_lines(output) do
+    output
+    |> String.split("\\n")
+    |> Enum.filter(&(String.contains?(&1, "#{@root}/apps/") and String.contains?(&1, "vite")))
+    |> Enum.join("\\n")
+  end
 
   # Runs outside the VM so cleanup still happens after CTRL+C
   def watch_beam(beam_pid) do
@@ -119,15 +125,13 @@ defmodule ${AppNameCamel}.OSAdapter do
     )
   end
 
-  # Bracketed patterns stop Linux pkill from matching this script itself
+  # The bracketed pattern stops grep from matching itself; only this project's Vite is killed
   defp watch_beam_unix(beam_pid) do
     cmd = """
     while kill -0 #{beam_pid} 2>/dev/null; do
       sleep 2
     done
-    pkill -9 -f "[n]pm.*run dev" 2>/dev/null
-    pkill -9 -f "[v]ite" 2>/dev/null
-    pkill -9 -f "[n]ode.*vite" 2>/dev/null
+    ps -eo pid=,args= | grep -F "#{@root}/apps/" | grep "[v]ite" | awk '{print $1}' | xargs kill -9 2>/dev/null
     echo "[ViteOrphanMonitor] Cleanup complete"
     """
 
