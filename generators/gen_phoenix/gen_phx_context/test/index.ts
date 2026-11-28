@@ -12,6 +12,7 @@ import { gen_list_api_tests } from "./list";
 import { gen_update_api_tests } from "./update";
 import { api_test as custom_api_test } from "./custom";
 import { log } from "@/utils/logger";
+import { module_attrs, filter_field, update_assertions } from "./attrs";
 import { mark, CommentType } from "@/repair";
 
 const gen_api_tests = (
@@ -64,7 +65,7 @@ const gen_api_tests = (
 
 const gen_phx_context_test = async (
   generator: ImmutableGenerator,
-  _typeDict: any
+  typeDict: any
 ) => {
   const {
     AppData: { AppNameCamel, LibDir },
@@ -85,7 +86,12 @@ const gen_phx_context_test = async (
     .replace(/^_/, "")
     .toLowerCase();
 
+  const fields = (typeDict?.Schema || typeDict?.ImmutableGlobal || typeDict?.DatabaseTable)?.ex || {};
+  const filter = filter_field(fields);
   const dict: StringOnlyMap = {
+    filterQuery: filter ? `%{"${filter.field}" => "${filter.value}"}` : "%{}",
+    filterResult: filter ? `"${filter.field}" => "= ${filter.value}",` : "",
+    updateAssertions: update_assertions(fields, `new_${genName}`),
     camelName,
     genLowerSnake: genName || "",
     genUpperCamel: genCamelName || "",
@@ -99,9 +105,7 @@ const gen_phx_context_test = async (
   alias ${AppNameCamel}.${genCamelName}
   alias ${AppNameCamel}.${camelName}
 
-  @valid_attrs %{example1: 1, example2: "1", example3: 1.0}
-  @update_attrs %{example1: 2, example2: "2", example3: 2.0}
-  @invalid_attrs %{example1: "1", example2: "1"}
+${module_attrs(fields)}
   @fake_id "601d74e4-a8d3-4b6e-8365-eddb4c893327"
   @fake_attrs Map.put(@valid_attrs, :id, @fake_id)
 

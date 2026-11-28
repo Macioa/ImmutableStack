@@ -21,7 +21,7 @@ import type {
 } from "./UserResponse";
 
 const AUTH_URL = withSlash(
-  (import.meta as any).env["VITE_AUTH_URL"] || "http://localhost:${ApiPort || 4001}",
+  (import.meta as any).env["VITE_UI_AUTH_URL"] || "http://localhost:${ApiPort || 4001}",
 );
 
 // Auth requests go through the shared request core (tracked in requestsStore) and

@@ -1,3 +1,4 @@
+import { exitOnError } from "@/utils/exit";
 /*
 ** Immutable Gen Template **
     Generate a string literal template from existing code
@@ -43,8 +44,7 @@ const main = async () => {
   log({ level: 1, color: "GREEN" }, `\n\ Complete.`);
 };
 
-main().catch(console.error);
-
+main().catch(exitOnError);
 type NameKey = keyof Names;
 type AppKey = keyof AppNames;
 

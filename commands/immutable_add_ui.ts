@@ -1,3 +1,4 @@
+import { exitOnError } from "@/utils/exit";
 import { write_assets } from "@/assets";
 import { gen_gitignore_react } from "@/generators/init_configs/gen_gitignore_react";
 import { build_tool_agnostic_init_tasks_for_add_ui } from "@/composite/add_ui/build_tool_agnostic_init_tasks_for_add_ui";
@@ -92,4 +93,4 @@ async function main() {
   );
 }
 
-main().catch(console.error);
+main().catch(exitOnError);

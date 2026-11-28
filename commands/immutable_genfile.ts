@@ -1,3 +1,4 @@
+import { exitOnError } from "@/utils/exit";
 /*
 ** Immutable GenFile **
     Generate a genfile for the immutable generator
@@ -348,4 +349,4 @@ const parse_interface = (str: string): [string, string, string] => {
   return [name, attr, str];
 };
 
-main().catch(console.error);
+main().catch(exitOnError);

@@ -28,32 +28,34 @@ const list_dynamic_test = ({
   genLowerSnake,
   camelName,
   genUpperCamel,
+  filterQuery,
+  filterResult = "",
 }: StringOnlyMap) => {
   validate(
-    { genLowerSnakePlural, genLowerSnake, camelName, genUpperCamel },
+    { genLowerSnakePlural, genLowerSnake, camelName, genUpperCamel, filterQuery },
     "list_dynamic_test"
   );
   return `
   test "list_${genLowerSnakePlural}_by/2 returns all ${genLowerSnakePlural} by field" do
     {:ok, _${genLowerSnakePlural}} = ${camelName}.create_${genLowerSnake}(@valid_attrs)
-    operation = ${camelName}.list_${genLowerSnakePlural}_by(%{"example1" => "1"}, %{})
+    operation = ${camelName}.list_${genLowerSnakePlural}_by(${filterQuery}, %{})
 
     assert {:ok, [%${genUpperCamel}{}],
             %{
-              "example1" => "= 1",
+              ${filterResult}
               page: %{page_size: 100, page_number: 1, total_entries: 1, total_pages: 1}
             }} = operation
   end
 
   test "list_${genLowerSnakePlural}_by/2 returns all ${genLowerSnakePlural} by field with pagination" do
     {:ok, _${genLowerSnakePlural}, []} = ${camelName}.create_${genLowerSnake}([@valid_attrs, @valid_attrs, @valid_attrs])
-    operation = ${camelName}.list_${genLowerSnakePlural}_by(%{"example1" => "1"}, %{page_size: 2})
+    operation = ${camelName}.list_${genLowerSnakePlural}_by(${filterQuery}, %{page_size: 2})
     {:ok, ${genLowerSnakePlural}, page} = operation
     assert [%${genUpperCamel}{}, %${genUpperCamel}{}] = ${genLowerSnakePlural}
 
     assert %{
-             :page => %{page_size: 2, page_number: 1, total_entries: 3, total_pages: 2},
-             "example1" => "= 1"
+             ${filterResult}
+             :page => %{page_size: 2, page_number: 1, total_entries: 3, total_pages: 2}
            } = page
   end
 `;

@@ -1,3 +1,4 @@
+import { exitOnError } from "@/utils/exit";
 /*
 ** Immutable Delete Repos **
     Delete all repositories for a given app name
@@ -43,4 +44,4 @@ async function main() {
   }
 }
 
-main().catch(console.error);
+main().catch(exitOnError);

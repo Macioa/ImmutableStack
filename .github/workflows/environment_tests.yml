@@ -35,12 +35,13 @@ jobs:
         run: node .build/start.js
 
       # mise and its shims for the steps that follow
-      # On Windows winget puts mise on the user PATH in the registry, which later steps don't read
+      # On Windows winget puts mise on the user PATH in the registry, which later steps don't read.
+      # WindowsApps is left out: its bash.exe is the WSL launcher, which would replace Git Bash.
       - name: Add mise shims to PATH
         if: always()
         run: |
           if [ -n "$LOCALAPPDATA" ]; then
-            powershell -NoProfile -Command "[Environment]::GetEnvironmentVariable('Path','User') -split ';' | Where-Object { \$_ }" | tr -d '\r' >> "$GITHUB_PATH"
+            powershell -NoProfile -Command "[Environment]::GetEnvironmentVariable('Path','User') -split ';' | Where-Object { \$_ -and \$_ -notlike '*WindowsApps*' }" | tr -d '\r' >> "$GITHUB_PATH"
             echo "$LOCALAPPDATA/mise/shims" >> "$GITHUB_PATH"
             cat "$GITHUB_PATH"
           else

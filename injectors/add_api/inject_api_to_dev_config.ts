@@ -51,6 +51,9 @@ config :${apiAppName}, ${ApiNameCamel}.Endpoint,
   secret_key_base: "${secretKey}",
   watchers: []
 
+# The UI reaches this API as VITE_UI_${ApiNameSnake.toUpperCase()}_URL, following its port
+config :${AppNameSnake}, :ui, ${ApiNameSnake.toUpperCase()}_URL: "http://localhost:#{System.get_env("${portEnv}", "${port}")}"
+
 `;
   };
 

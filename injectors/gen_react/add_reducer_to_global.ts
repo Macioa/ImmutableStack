@@ -10,23 +10,20 @@ const addReducerToGlobal = async (generator: ImmutableGenerator) => {
   } = generator;
   const file = path.join(ui_path, "src/store/index.tsx");
 
-  const injections: Injection[] = [
-    [
-      InjectType.AFTER,
-      /reducer\:\scombineReducers\(\{/,
-      `\n${singleUpperCamel}Store: ${singleUpperCamel}Reducer,`,
-    ],
-    [
-      InjectType.AFTER,
-      /import\s.*/,
-      `\nimport type { ${appstate} } from '@state/${singleUpperCamel}';\nimport { ${singleUpperCamel}Reducer } from '@state/${singleUpperCamel}';`,
-    ],
-    [
-      InjectType.AFTER,
-      /type\s+[A-Za-z0-9_]+State\s+\=\s+\{/,
-      `\n  ${singleUpperCamel}Store: ${appstate};`,
-    ],
+  const additions: [RegExp, string][] = [
+    [/import\s.*/, `\nimport type { ${appstate} } from '@state/${singleUpperCamel}';\nimport { ${singleUpperCamel}Reducer } from '@state/${singleUpperCamel}';`],
+    [/reducer\:\scombineReducers\(\{/, `\n${singleUpperCamel}Store: ${singleUpperCamel}Reducer,`],
+    [/type\s+[A-Za-z0-9_]+State\s+\=\s+\{/, `\n  ${singleUpperCamel}Store: ${appstate};`],
   ];
+
+  // Regenerating an entity must not wire its reducer into the store twice, so the file is
+  // checked once and either gets all three additions or none
+  const wire = (content: string) =>
+    new RegExp(`\\b${singleUpperCamel}Store:`).test(content)
+      ? content
+      : additions.reduce((acc, [pattern, addition]) => acc.replace(pattern, (match) => `${match}${addition}`), content);
+
+  const injections: Injection[] = [[InjectType.REPLACE, /[\s\S]*/, wire]];
 
   return inject_file({ file, injections }, "addReducerToGlobal");
 };

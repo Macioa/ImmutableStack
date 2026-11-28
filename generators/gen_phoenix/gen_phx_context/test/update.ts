@@ -28,6 +28,7 @@ const update_single_test = ({
   genLowerSnakePlural,
   genLowerSnake,
   camelName,
+  updateAssertions = "",
 }: StringOnlyMap) => {
   validate({ genLowerSnakePlural, genLowerSnake, camelName }, "update_single_test");
   return `
@@ -37,21 +38,8 @@ const update_single_test = ({
     assert {:ok, result_${genLowerSnake}} = operation
     assert new_${genLowerSnake} = ${camelName}.get_${genLowerSnake}!(result_${genLowerSnake})
 
-    assert %{
-             id: res_id,
-             example1: example1,
-             example2: example2,
-             example3: example3,
-             updated_at: _,
-             inserted_at: _
-           } = new_${genLowerSnake}
-
-    assert [example1, example2, example3, res_id] == [
-             @update_attrs.example1,
-             @update_attrs.example2,
-             @update_attrs.example3,
-             id
-           ]
+    assert new_${genLowerSnake}.id == id
+${updateAssertions}
   end
 `;
 };

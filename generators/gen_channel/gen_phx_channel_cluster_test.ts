@@ -28,7 +28,7 @@ const gen_phx_channel_cluster_test = (
   describe "cluster message propagation" do
     test "messages are broadcast across cluster nodes", %{socket: socket} do
       push(socket, "cluster_message", %{"node" => node(), "message" => "cluster test"})
-      assert_broadcast "cluster_message", %{"message" => "cluster test"}
+      assert_broadcast "cluster_message", %{message: "cluster test"}
     end
 
     test "handles concurrent joins from multiple nodes", %{socket: socket} do
@@ -39,26 +39,26 @@ const gen_phx_channel_cluster_test = (
         |> subscribe_and_join(${singleUpperCamel}Channel, "${singleSnake}:lobby")
 
       push(socket, "node_message", %{"from" => "node1"})
-      assert_broadcast "node_message", %{"from" => "node1"}
+      assert_broadcast "node_message", %{from: "node1"}
 
       push(socket2, "node_message", %{"from" => "node2"})
-      assert_broadcast "node_message", %{"from" => "node2"}
+      assert_broadcast "node_message", %{from: "node2"}
     end
   end
 
   describe "cluster state synchronization" do
     test "maintains channel state across cluster", %{socket: socket} do
       push(socket, "update_state", %{"key" => "value"})
-      assert_broadcast "update_state", %{"key" => "value"}
+      assert_broadcast "update_state", %{key: "value"}
       
       # Verify state is consistent across cluster
       ref = push(socket, "get_state", %{})
-      assert_reply ref, %{"key" => "value"}
+      assert_reply ref, :ok, %{key: "value"}
     end
 
     test "handles node disconnections gracefully", %{socket: socket} do
       push(socket, "cluster_disconnect", %{"reason" => "node_down"})
-      assert_broadcast "cluster_disconnect", %{"reason" => "node_down"}
+      assert_broadcast "cluster_disconnect", %{reason: "node_down"}
     end
   end
 
@@ -67,7 +67,7 @@ const gen_phx_channel_cluster_test = (
       # Test message throughput across cluster
       for i <- 1..100 do
         push(socket, "performance_test", %{"count" => i})
-        assert_broadcast "performance_test", %{"count" => i}
+        assert_broadcast "performance_test", %{count: ^i}
       end
     end
   end
@@ -76,19 +76,19 @@ const gen_phx_channel_cluster_test = (
     test "handles node disconnection during active session", %{socket: socket} do
       # Simulate node going down during active channel
       push(socket, "simulate_node_down", %{"node" => node()})
-      assert_broadcast "node_disconnected", %{"reason" => "network_failure"}
+      assert_broadcast "node_disconnected", %{reason: "network_failure"}
     end
 
     test "handles network partition scenarios", %{socket: socket} do
       # Test network partition handling
       push(socket, "network_partition", %{"partitioned_nodes" => [node()]})
-      assert_broadcast "partition_detected", %{"nodes" => [_node]}
+      assert_broadcast "partition_detected", %{nodes: [_node]}
     end
 
     test "handles cluster-wide disconnection recovery", %{socket: socket} do
       # Test recovery after cluster disconnection
       push(socket, "cluster_recovery", %{"recovered_nodes" => [node()]})
-      assert_broadcast "cluster_recovered", %{"nodes" => [_node]}
+      assert_broadcast "cluster_recovered", %{nodes: [_node]}
     end
   end
 
@@ -96,24 +96,23 @@ const gen_phx_channel_cluster_test = (
     test "handles cross-node error propagation", %{socket: socket} do
       # Test error propagation across cluster nodes
       push(socket, "propagate_error", %{"error" => "test_error", "node" => node()})
-      assert_broadcast "error_propagated", %{"error" => "test_error"}
+      assert_broadcast "error_propagated", %{error: "test_error"}
     end
 
     test "handles state synchronization errors", %{socket: socket} do
       # Test state sync failure handling
       push(socket, "sync_error", %{"conflict" => "state_mismatch"})
-      assert_broadcast "sync_failed", %{"reason" => "state_mismatch"}
+      assert_broadcast "sync_failed", %{reason: "state_mismatch"}
     end
 
-    test "handles cluster join failures", %{socket: socket} do
+    test "handles cluster join failures", %{socket: _socket} do
       # Test cluster join error scenarios
-      {:ok, _, socket2} =
+      result =
         ${AppNameCamel}Web.UserSocket
         |> socket("user_id_3", %{some: :assign})
         |> subscribe_and_join(${singleUpperCamel}Channel, "${singleSnake}:cluster_error")
 
-      push(socket2, "cluster_join_failure", %{"reason" => "capacity_exceeded"})
-      assert_push "phx_error", %{reason: "cluster_join_failed"}
+      assert {:error, %{reason: "cluster_join_failed"}} = result
     end
   end
 end`;

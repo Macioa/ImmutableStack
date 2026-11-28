@@ -17,11 +17,14 @@ const gen_dev_config_env = async ({
   const dir = envConfigDir(UmbrellaDir, "dev");
   const content = `import Config
 
+# The UI calls the server on PORT, so a project on another port talks to its own server
+web_port = System.get_env("PORT", "4000")
+
 # Set UI variables
 config :${AppNameSnake}, :ui,
   app_name: "${AppNameCamel}",
-  API_URL: "http://localhost:4000/api/",
-  SOCKET_URL: "ws://localhost:4000/socket"
+  API_URL: "http://localhost:#{web_port}/api/",
+  SOCKET_URL: "ws://localhost:#{web_port}/socket"
 
 # Configure your database
 config :${AppNameSnake}, ${AppNameCamel}.Repo,

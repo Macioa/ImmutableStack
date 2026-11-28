@@ -395,6 +395,7 @@ test("the email changes right away when the server does not require verification
   const server = fakeAuthServer({
     "GET /users/security": () => security(),
     "POST /users/email": ({ email }) => ({ status: "changed", email }),
+    "GET /users/settings": () => ({ data: { email: "new@example.com" } }),
   });
   await open(/Email$/);
 
@@ -410,6 +411,7 @@ test("with require_2fa a new email is saved after its code is entered", async ()
     "GET /users/security": () => security({ required_by_server: true }),
     "POST /users/email": ({ email }) => ({ status: "verify", email }),
     "PUT /users/email": ({ email }) => ({ status: "changed", email }),
+    "GET /users/settings": () => ({ data: { email: "new@example.com" } }),
   });
   await open(/Email$/);
 

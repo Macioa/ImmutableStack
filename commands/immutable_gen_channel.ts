@@ -1,3 +1,4 @@
+import { exitOnError } from "@/utils/exit";
 import { gen_channel_demo_component } from "@/generators/gen_channel/gen_demo_component";
 import { gen_phx_channel } from "@/generators/gen_channel/gen_phx_channel";
 import { gen_phx_channel_case } from "@/generators/gen_channel/gen_phx_channel_case";
@@ -46,4 +47,4 @@ const main = async () => {
   log({ level: 1, color: "GREEN" }, `\n\n ${name.singleUpperCamel} Channel Complete\n\n`);
 };
 
-main().catch(console.error);
+main().catch(exitOnError);
