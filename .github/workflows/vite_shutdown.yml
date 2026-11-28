@@ -4,6 +4,9 @@ name: Vite shutdown
 # (Windows uses its own process query, covered by local testing)
 on:
   workflow_dispatch:
+  # TEMPORARY: runs on the beta PR until this workflow is on the default branch
+  pull_request:
+    branches: [beta]
 
 jobs:
   vite-shutdown:
