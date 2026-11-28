@@ -3,7 +3,7 @@
     Initialize a new project with Immutable Stack
       - requires a project name as an argument
 */
-import { fetch_assets } from "@/assets";
+import { write_assets } from "@/assets";
 import { install_all_deps } from "@/composite/init_deps";
 import { init_agents } from "@/composite/init_agents";
 import { init_docker } from "@/composite/init_docker";
@@ -84,7 +84,7 @@ async function main() {
   const _init = await timed("configure phoenix + assets", () =>
     Promise.all([
       init_phoenix_umbrella_app(AppData, 'ui', 'web', { scaffold: false }),
-      fetch_assets(AppData, 'ui', { cacheDir: cache ? DEFAULT_CACHE_DIR : undefined }),
+      write_assets(AppData, "ui"),
     ])
   );
   const _react = await timed("configure react", () =>
