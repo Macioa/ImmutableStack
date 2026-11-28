@@ -10,6 +10,8 @@ const inject_viteconfig = async (AppNameSnake: string, UiDir: string) => {
       /export\s+default\s+defineConfig\(\{[\s\n]+plugins\:\s+\[react\(\)\]\,/,
       `\n
   resolve: {
+    // One React copy, even when shared components reach it through a symlink
+    dedupe: ['react', 'react-dom'],
     alias: {
       '@utils': path.resolve(import.meta.dirname, '../${AppNameSnake}/lib/typescript/utils'),
       '@state': path.resolve(import.meta.dirname, '../${AppNameSnake}/lib/typescript/state'),

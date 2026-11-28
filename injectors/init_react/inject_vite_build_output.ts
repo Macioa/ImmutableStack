@@ -1,19 +1,43 @@
 import path from "path";
+import { existsSync, readdirSync, readFileSync } from "fs";
 import { inject_file, Injection, InjectType } from "../index";
 import { AppData } from "../../readers/get_app_data";
+
+const VITE_DEFAULT_PORT = 5173;
+
+// A UI with no port set (made before ports were assigned) runs on Vite's default
+const vitePort = (configFile: string) =>
+  Number(readFileSync(configFile, "utf8").match(/server:\s*\{\s*port:\s*(\d+)/)?.[1] || VITE_DEFAULT_PORT);
+
+// Dev ports already given to this project's other UIs
+const usedVitePorts = (AppDir: string, UiDir: string) =>
+  readdirSync(AppDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => path.join(AppDir, entry.name, "vite.config.ts"))
+    .filter((file) => existsSync(file) && path.dirname(file) !== UiDir)
+    .map(vitePort);
+
+// The first UI keeps Vite's default; each added UI takes the next port, so two UIs never share one
+const nextVitePort = (AppDir: string, UiDir: string) => {
+  const used = usedVitePorts(AppDir, UiDir);
+  return used.length ? Math.max(...used) + 1 : VITE_DEFAULT_PORT;
+};
 
 const inject_vite_build_output = async ({ AppNameSnake, AppDir }: AppData, uiName: string = 'ui') => {
   const UiDir = path.join(AppDir, `${AppNameSnake}_${uiName}`);
   const file = path.join(UiDir, "vite.config.ts");
+  const port = nextVitePort(AppDir, UiDir);
   const injections: Injection[] = [
     [
       InjectType.AFTER,
       /export\s+default\s+defineConfig\(\{/,
       `\n
   base: "/${uiName}/",
+  // Vite still moves to a free port if another project holds this one
+  server: { port: ${port} },
   build: {
     outDir: '../${AppNameSnake}_web/priv/static/${uiName}', // Output the build to priv/static/${uiName}/assets
-    assetsDir: 'assets', 
+    assetsDir: 'assets',
   },
 `,
     ],

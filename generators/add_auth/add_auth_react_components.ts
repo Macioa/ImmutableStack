@@ -11,7 +11,7 @@ const add_auth_user_menu = async ({
 }: ApiAppData) => {
   const dir = join(LibDir || "", "lib/typescript/components");
   const filename = "UserMenu.tsx";
-  const authApiUrl = `(import.meta as any).env["VITE_AUTH_URL"] || "http://localhost:${ApiPort || 4001}"`;
+  const authApiUrl = `(import.meta as any).env["VITE_UI_AUTH_URL"] || "http://localhost:${ApiPort || 4001}"`;
   const content = `import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import type { Dispatch } from "redux";
@@ -101,7 +101,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
   const [oauthSignup, setOAuthSignup] = useState<OAuthSignup | null>(null);
   useEffect(() => {
     const authOrigin = new URL(
-      (import.meta as any).env?.["VITE_AUTH_URL"] || "http://localhost:4001",
+      (import.meta as any).env?.["VITE_UI_AUTH_URL"] || "http://localhost:4001",
     ).origin;
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== authOrigin) return;
@@ -224,7 +224,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
       }
 
       const authUrl =
-        (import.meta as any).env?.["VITE_AUTH_URL"] || "http://localhost:${ApiPort || 4001}";
+        (import.meta as any).env?.["VITE_UI_AUTH_URL"] || "http://localhost:${ApiPort || 4001}";
       const authOrigin = new URL(authUrl).origin;
       const uiOrigin = window.location.origin;
 

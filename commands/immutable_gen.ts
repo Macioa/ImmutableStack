@@ -1,3 +1,4 @@
+import { exitOnError } from "@/utils/exit";
 /*
 ** Immutable Generator **
     Generate elixir and react code from a genfile
@@ -128,8 +129,7 @@ const main = async () => {
   log({ level: 4, color: "BLUE" }, `    mix ecto.migrate\n`);
 };
 
-main().catch(console.error);
-
+main().catch(exitOnError);
 export type {
   Dict,
   GenTypes,

@@ -1,3 +1,4 @@
+import { exitOnError } from "@/utils/exit";
 /*
 ** Immutable Init **
     Initialize a new project with Immutable Stack
@@ -137,7 +138,4 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+main().catch(exitOnError);

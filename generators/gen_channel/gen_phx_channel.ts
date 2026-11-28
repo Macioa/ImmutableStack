@@ -106,18 +106,18 @@ const gen_phx_channel = (
     {:noreply, socket}
   end
 
-  def handle_in("cluster_join_failure", %{"reason" => reason}, socket) do
+  def handle_in("cluster_join_failure", _params, socket) do
     push(socket, "phx_error", %{reason: "cluster_join_failed"})
     {:noreply, socket}
   end
 
   def handle_in("update_state", %{"key" => key}, socket) do
     broadcast!(socket, "update_state", %{key: key})
-    {:noreply, socket}
+    {:noreply, assign(socket, :key, key)}
   end
 
   def handle_in("get_state", _params, socket) do
-    {:reply, %{"key" => "value"}, socket}
+    {:reply, {:ok, %{key: socket.assigns[:key]}}, socket}
   end
 
   def handle_in("cluster_disconnect", %{"reason" => reason}, socket) do
@@ -125,7 +125,7 @@ const gen_phx_channel = (
     {:noreply, socket}
   end
 
-  def terminate(reason, socket) do
+  def terminate(_reason, _socket) do
     :ok
   end
 end`;

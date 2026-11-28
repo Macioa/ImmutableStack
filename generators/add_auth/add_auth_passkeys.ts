@@ -827,7 +827,7 @@ const add_auth_browser_test = async ({ WebDir, AppNameCamel, ApiNameCamel }: Api
   end
 
   defp close_codes(conn),
-    do: conn |> click_button("OK") |> refute_has("[data-testid=recovery-codes]")
+    do: conn |> click_button("I've saved them") |> refute_has("[data-testid=recovery-codes]")
 
   # evaluate/3 hands the page's value to a callback in this process.
   defp value(conn, js) do
@@ -886,7 +886,7 @@ const add_auth_browser_test = async ({ WebDir, AppNameCamel, ApiNameCamel }: Api
     |> forget_credentials()
     |> menu("Sign In")
     |> click("a", "Recover account")
-    |> type("input[placeholder='Recovery code']", code)
+    |> type("input.recovery-code-input, .recovery-code-input input", code)
     |> click_button("Use code")
     |> signed_in_as("lost@example.com")
   end
@@ -997,8 +997,13 @@ ExUnit.start(exclude: [:cluster | if(browser_tests?, do: [], else: [:e2e])])
 Ecto.Adapters.SQL.Sandbox.mode(${AppNameCamel}.Repo, :manual)
 
 if browser_tests? do
+  # A free port, so another project's Playwright server cannot collide with this one
+  {:ok, socket} = :gen_tcp.listen(0, ip: {127, 0, 0, 1})
+  {:ok, port} = :inet.port(socket)
+  :gen_tcp.close(socket)
+
   cli = Path.expand("../../node_modules/playwright/cli.js", __DIR__)
-  args = [cli, "run-server", "--port", "3333", "--host", "127.0.0.1"]
+  args = [cli, "run-server", "--port", "#{port}", "--host", "127.0.0.1"]
   server = Port.open({:spawn_executable, System.find_executable("node")}, [:binary, args: args])
   {:os_pid, os_pid} = Port.info(server, :os_pid)
 
@@ -1011,10 +1016,12 @@ if browser_tests? do
   end)
 
   # Wait for the Playwright server to listen before connecting to it.
-  Stream.repeatedly(fn -> Process.sleep(200) && :gen_tcp.connect(~c"127.0.0.1", 3333, []) end)
+  Stream.repeatedly(fn -> Process.sleep(200) && :gen_tcp.connect(~c"127.0.0.1", port, []) end)
   |> Stream.take(50)
   |> Enum.find(&match?({:ok, _}, &1))
 
+  playwright = Application.get_env(:phoenix_test, :playwright, [])
+  Application.put_env(:phoenix_test, :playwright, Keyword.put(playwright, :ws_endpoint, "ws://127.0.0.1:#{port}/"))
   Application.put_env(:phoenix_test, :base_url, ${AppNameCamel}Web.Endpoint.url())
   {:ok, _} = PhoenixTest.Playwright.Supervisor.start_link()
 end
@@ -1035,7 +1042,7 @@ import { setUserdata, setToken } from "../state/User";
 import { storeToken, readToken } from "./index";
 
 const AUTH_URL =
-  (import.meta as any).env["VITE_AUTH_URL"] || "http://localhost:4001";
+  (import.meta as any).env["VITE_UI_AUTH_URL"] || "http://localhost:4001";
 
 // Ceremonies keep their challenge in the auth app's session cookie, so send it.
 const post = (path: string, body: object) =>

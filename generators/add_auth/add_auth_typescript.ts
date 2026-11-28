@@ -20,7 +20,7 @@ import type {
 } from "./UserResponse";
 
 const AUTH_API_URL =
-  (import.meta as any).env["VITE_AUTH_URL"] || "http://localhost:${ApiPort || 4001}";
+  (import.meta as any).env["VITE_UI_AUTH_URL"] || "http://localhost:${ApiPort || 4001}";
 
 const authRequest = async (
   route: string,

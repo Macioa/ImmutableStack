@@ -2,17 +2,12 @@ import { generateFile } from "../index";
 import { join } from "../../utils/path";
 import { ApiAppData } from "./add_api_endpoint";
 
-const add_api_docker_prod = async ({ UmbrellaDir, AppNameSnake, ApiNameSnake }: ApiAppData) => {
-  let dir = UmbrellaDir || "";
-  dir = join(dir, "docker/prod");
+// Same port and env var resolve_api_port chose for dev, which runtime.exs reads in prod
+const add_api_docker_prod = async ({ UmbrellaDir, AppNameSnake, ApiNameSnake, ApiPort: port, ApiPortEnv: portEnv }: ApiAppData) => {
+  const dir = join(UmbrellaDir || "", "docker/prod");
   const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
   const filename = `${apiAppName}.dockerfile`;
-  
-  // Determine port logic same as inject_api_to_dev_config
-  const apiNumber = ApiNameSnake.match(/\d+$/)?.[0] || "1";
-  const port = apiNumber === "1" ? 4000 : 4000 + parseInt(apiNumber) - 1;
-  const portEnv = apiNumber === "1" ? "PORT" : `PORT${apiNumber}`;
-  
+
   const content = `# Stage 1: Build Elixir/Phoenix
 FROM elixir:1.20-alpine AS builder
 

@@ -5,20 +5,20 @@ import { db } from "@/utils/database";
 import crypto from "crypto";
 
 // Opt-in servers and Playwright for the passkey browser tests, plus the auth endpoint's secret
-const browserTestConfig = ({ AppNameSnake, AppNameCamel, ApiNameSnake, ApiNameCamel }: ApiAppData) => `
-# BROWSER_TESTS=1 runs both servers for the Playwright passkey tests. The built UI
-# calls the auth app on localhost:4001, so the auth server takes that port then.
+const browserTestConfig = ({ AppNameSnake, AppNameCamel, ApiNameSnake, ApiNameCamel, ApiPort, ApiPortEnv }: ApiAppData) => `
+# BROWSER_TESTS=1 runs both servers for the Playwright passkey tests. The dev build of the
+# UI calls the auth app on ${ApiPortEnv || "AUTH_PORT"}, so the auth server takes that port then.
 browser_tests? = System.get_env("BROWSER_TESTS") == "1"
 
 config :${AppNameSnake}_${ApiNameSnake}, ${ApiNameCamel}.Endpoint,
-  http: [ip: {127, 0, 0, 1}, port: if(browser_tests?, do: 4001, else: 4003)],
+  http: [ip: {127, 0, 0, 1}, port: if(browser_tests?, do: String.to_integer(System.get_env("${ApiPortEnv || "AUTH_PORT"}", "${ApiPort || 4001}")), else: 4003)],
   secret_key_base: "${crypto.randomBytes(48).toString("base64")}",
   server: browser_tests?
 
 config :${AppNameSnake}_web, ${AppNameCamel}Web.Endpoint, server: browser_tests?, check_origin: false
 
 # runtime.exs puts the web endpoint on PORT (4000) in every environment.
-config :${AppNameSnake}, CORSPlug, origin: ["http://localhost:4000", "http://localhost:4002"]
+config :${AppNameSnake}, CORSPlug, origin: ["http://localhost:#{System.get_env("PORT", "4000")}", "http://localhost:4002"]
 
 # test_helper starts \`playwright run-server\` with node: on Windows the Erlang port
 # cannot execute the playwright CLI script directly.

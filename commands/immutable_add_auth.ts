@@ -1,3 +1,4 @@
+import { exitOnError } from "@/utils/exit";
 import { add_auth } from "@/composite/add_auth";
 import { getAppData, AppData } from "@/readers/get_app_data";
 import { setUmbrellaDirCache, writeLog } from "@/utils/history_cache";
@@ -66,8 +67,4 @@ const main = async () => {
   log({ level: 1, color: "GREEN" }, `\n\nAuth API Generation Complete.\n\nGenerated ${apiAppName}\n`);
 };
 
-main().catch(error => {
-  console.error(error);
-  process.exit(1);
-});
-
+main().catch(exitOnError);

@@ -16,7 +16,34 @@ defmodule Mix.Tasks.Compile.CustomCompiler do
   use Mix.Task.Compiler
 
   @impl Mix.Task.Compiler
-  def run(_args) do
+  def run(args) do
+    prune_build_priv()
+    build_uis(args)
+  end
+
+  # Where Mix copies priv into _build instead of linking it (Windows), it never removes files
+  # deleted from the source, so a deleted migration or an old UI bundle would linger there.
+  defp prune_build_priv do
+    %{${AppNameSnake}: app_path} = Mix.Project.deps_paths()
+    apps_dir = Path.expand(Path.join(app_path, ".."))
+
+    apps_dir
+    |> File.ls!()
+    |> Enum.map(&{Path.join([apps_dir, &1, "priv"]), Path.join([Mix.Project.build_path(), "lib", &1, "priv"])})
+    |> Enum.filter(fn {src, build} -> File.dir?(src) and copied_dir?(build) end)
+    |> Enum.flat_map(fn {src, build} ->
+      build
+      |> Path.join("**")
+      |> Path.wildcard(match_dot: true)
+      |> Enum.filter(&File.regular?/1)
+      |> Enum.reject(&File.exists?(Path.join(src, Path.relative_to(&1, build))))
+    end)
+    |> Enum.each(&File.rm/1)
+  end
+
+  defp copied_dir?(path), do: match?({:ok, %File.Stat{type: :directory}}, File.lstat(path))
+
+  defp build_uis(_args) do
     %{${AppNameSnake}: app_path} = Mix.Project.deps_paths()
 
     project_uis = [
@@ -44,10 +71,10 @@ defmodule Mix.Tasks.Compile.CustomCompiler do
       IO.puts("Warning: TypeScript directory or apps node_modules not found, skipping symlink creation")
     end
 
-    # Build all UI projects with retry on dependency errors
-    Enum.each(project_uis, fn {build_cmd, _ui_path} ->
-      build_with_retry(apps_dir, build_cmd)
-    end)
+    # Build all UI projects with retry on dependency errors; a failed build fails the compile
+    project_uis
+    |> Enum.map(fn {build_cmd, _ui_path} -> build_with_retry(apps_dir, build_cmd) end)
+    |> Enum.find({:ok, []}, &match?({:error, _}, &1))
   end
 
 ${elixirRunCmd}

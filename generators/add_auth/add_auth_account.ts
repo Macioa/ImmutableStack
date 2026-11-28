@@ -2368,7 +2368,7 @@ import { OAuthButtons } from "../OAuthButtons";
 import { PanelHeader, attempt, type PanelProps } from "./panel";
 
 const AUTH_ORIGIN = new URL(
-  (import.meta as any).env?.["VITE_AUTH_URL"] || "http://localhost:4001",
+  (import.meta as any).env?.["VITE_UI_AUTH_URL"] || "http://localhost:4001",
 ).origin;
 
 // OAuth accounts linked to this user: several are allowed, even from one provider.

@@ -90,6 +90,7 @@ dep or route.
 
 - **Exports:** `add_api_docker_prod`
 - **Writes:** `${apiAppName}.dockerfile`
+- **Edits:** `docker/prod`
 
 ## generators/add_api/add_api_endpoint.ts
 
@@ -443,7 +444,7 @@ dep or route.
 
 ## generators/gen_phoenix/phx_gen_schema.ts
 
-- **Exports:** `gen_schema`
+- **Exports:** `gen_schema`, `schema_exists`
 
 ## generators/gen_react/demo_components/gen_create_demo_component.ts
 
@@ -654,7 +655,7 @@ dep or route.
 
 - **Exports:** `gen_custom_compiler`
 - **Writes:** `custom_compiler.ex`
-- **Elixir modules:** `Mix.Project`, `Mix.Task.Compiler`, `Mix.Tasks.Compile.CustomCompiler`, `Tasks.ExportConfig`
+- **Elixir modules:** `File.Stat`, `Mix.Project`, `Mix.Task.Compiler`, `Mix.Tasks.Compile.CustomCompiler`, `Tasks.ExportConfig`
 
 ## generators/init_phoenix/gen_custom_formatter.ts
 
@@ -791,7 +792,7 @@ dep or route.
 
 ## injectors/add_api/index.ts
 
-- **Exports:** `inject_api_release_to_mix`, `inject_api_to_config`, `inject_api_to_dev_config`, `inject_api_to_umbrella_mix`
+- **Exports:** `inject_api_release_to_mix`, `inject_api_to_config`, `inject_api_to_dev_config`, `inject_api_to_runtime_config`, `inject_api_to_umbrella_mix`
 
 ## injectors/add_api/inject_api_release_to_mix.ts
 
@@ -808,7 +809,13 @@ dep or route.
 ## injectors/add_api/inject_api_to_dev_config.ts
 
 - **Exports:** `inject_api_to_dev_config`, `resolve_api_port`
-- **Config:** `:${apiAppName}`
+- **Config:** `:${AppNameSnake}, :ui`, `:${apiAppName}`
+
+## injectors/add_api/inject_api_to_runtime_config.ts
+
+- **Exports:** `inject_api_to_runtime_config`
+- **Edits:** `config/runtime.exs`
+- **Config:** `:${AppNameSnake}_${ApiNameSnake}`
 
 ## injectors/add_api/inject_api_to_umbrella_mix.ts
 

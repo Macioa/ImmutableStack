@@ -1,3 +1,4 @@
+import { exitOnError } from "@/utils/exit";
 import { spawn } from 'child_process';
 import { existsSync } from "fs";
 import { resolve } from "@/utils/path";
@@ -152,4 +153,4 @@ const targetsFromArgs = async (args: ARGS) => {
   );
 };
 
-main();
+main().catch(exitOnError);

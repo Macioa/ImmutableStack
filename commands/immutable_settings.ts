@@ -1,3 +1,4 @@
+import { exitOnError } from "@/utils/exit";
 import { log, setLogLevel } from "@/utils/logger";
 import {
     clearSettings,
@@ -45,4 +46,4 @@ const main = async () => {
   log({ level: 1, color: "GREEN" }, "Settings updated", await readSettings());
 };
 
-main();
+main().catch(exitOnError);

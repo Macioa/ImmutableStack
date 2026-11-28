@@ -1,3 +1,4 @@
+import { exitOnError } from "@/utils/exit";
 import { add_api } from "@/composite/add_api";
 import { getAppData, AppData } from "@/readers/get_app_data";
 import { setUmbrellaDirCache, writeLog } from "@/utils/history_cache";
@@ -61,5 +62,4 @@ const main = async () => {
   log({ level: 1, color: "GREEN" }, `\n\nWeb API Generation Complete.\n\nGenerated ${apiAppName}\n`);
 };
 
-main().catch(console.error);
-
+main().catch(exitOnError);

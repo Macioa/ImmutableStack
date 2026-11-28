@@ -22,6 +22,7 @@ import {
   inject_api_to_umbrella_mix,
   inject_api_to_config,
   inject_api_to_dev_config,
+  inject_api_to_runtime_config,
   inject_api_release_to_mix,
 } from "../../injectors/add_api";
 import { gen_gitignore_api } from "../../generators/init_configs/gen_gitignore_phoenix";
@@ -61,6 +62,7 @@ const add_api = async (apiAppData: ApiAppData) => {
     inject_api_to_umbrella_mix(apiAppData),
     inject_api_to_config(apiAppData),
     inject_api_to_dev_config(apiAppData),
+    inject_api_to_runtime_config(apiAppData),
     inject_api_release_to_mix(apiAppData),
   ]));
 
