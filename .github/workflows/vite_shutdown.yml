@@ -66,8 +66,8 @@ jobs:
           done
           curl -s -o /dev/null -w "web / -> %{http_code}\n" http://localhost:4500/
           for i in $(seq 1 30); do
-            pids=$(ps -eo pid=,args= | grep -F "$RUNNER_TEMP/vitetest_umbrella/apps/" | grep -F "vite/bin/vite.js" | awk '{print $1}')
-            [ -n "$pids" ] && break
+            pids=$(ps -eo pid=,args= | grep -F "$RUNNER_TEMP/vitetest_umbrella/apps/" | grep -F "vite/bin/vite.js" | awk '{print $1}' || true)
+            if [ -n "$pids" ]; then break; fi
             sleep 2
           done
           echo "project vite pids: $pids"
@@ -76,13 +76,14 @@ jobs:
 
       - name: Stop server and check Vite cleanup
         run: |
-          beam=$(pgrep -f "beam.*phx.server" | head -1)
+          beam=$(pgrep -f "beam.*phx.server" | head -1 || true)
           echo "beam pid: $beam"
           kill -9 $beam $SERVER_PID 2>/dev/null || true
           sleep 15
+          # Finding nothing is the passing case, so these lookups must not trip bash -e / pipefail
           left=""
-          for p in $VITE_PIDS; do kill -0 $p 2>/dev/null && left="$left $p"; done
-          own=$(ps -eo pid=,args= | grep -F "$RUNNER_TEMP/vitetest_umbrella/apps/" | grep -F "vite/bin/vite.js" | awk '{print $1}')
+          for p in $VITE_PIDS; do if kill -0 $p 2>/dev/null; then left="$left $p"; fi; done
+          own=$(ps -eo pid=,args= | grep -F "$RUNNER_TEMP/vitetest_umbrella/apps/" | grep -F "vite/bin/vite.js" | awk '{print $1}' || true)
           echo "project vite still running: [${left}${own:+ $own}]"
           kill -0 $OTHER_PID 2>/dev/null && echo "other project's vite: alive" || echo "other project's vite: killed"
           [ -z "$left$own" ] || { echo "::error::project Vite survived the server"; exit 1; }
