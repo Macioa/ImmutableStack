@@ -1,3 +1,4 @@
+import { exitOnError } from "@/utils/exit";
 import * as path from "path";
 import * as os from "os";
 import { log, setLogLevel } from "@/utils/logger";
@@ -135,7 +136,4 @@ const main = async () => {
   return isWindows ? setupWindows() : setupUnix();
 };
 
-main().catch((error) => {
-  console.error("Error:", error);
-  process.exit(1);
-});
+main().catch(exitOnError);

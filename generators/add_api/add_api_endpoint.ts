@@ -57,11 +57,14 @@ const add_api_endpoint = async ({ AppDir, AppNameSnake, ApiNameSnake, ApiNameCam
     json_decoder: Phoenix.json_library()
   )
 
-  plug(CORSPlug, origin: Application.compile_env(:${AppNameSnake}, CORSPlug)[:origin])
+  plug(CORSPlug, origin: &__MODULE__.cors_origins/0)
   plug(Plug.MethodOverride)
   plug(Plug.Head)
   plug(Plug.Session, @session_options)
   plug(${ApiNameCamel}.Router)
+
+  # Read at runtime: the origins follow PORT, which can differ from when this was compiled
+  def cors_origins, do: Application.get_env(:${AppNameSnake}, CORSPlug)[:origin]
 end`;
 
   return generateFile({ filename, dir, content }, "add_api_endpoint");

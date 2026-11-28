@@ -1,3 +1,4 @@
+import { exitOnError } from "@/utils/exit";
 import { getAppData } from "@/readers/get_app_data";
 
 const gen_links = async () => {
@@ -35,4 +36,4 @@ const gen_links = async () => {
   console.log(links);
 };
 
-gen_links().catch(console.error);
+gen_links().catch(exitOnError);

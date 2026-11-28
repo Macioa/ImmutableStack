@@ -90,6 +90,7 @@ dep or route.
 
 - **Exports:** `add_api_docker_prod`
 - **Writes:** `${apiAppName}.dockerfile`
+- **Edits:** `docker/prod`
 
 ## generators/add_api/add_api_endpoint.ts
 
@@ -261,8 +262,9 @@ dep or route.
 
 ## generators/add_auth/add_auth_typescript.ts
 
-- **Exports:** `add_auth_user_requests`, `add_auth_user_response`, `add_auth_user_state`, `add_auth_user_state_test`, `initialUserStoreStateState`, `UserReducer`, `selectUserdata`, `selectToken`, `requestCurrentUser`, `updateUser`, `loginUser`, `registerUser`, `logoutUser`, `initiateOAuth`, `requestOAuthProviders`, `setUserdata`, `setToken`
+- **Exports:** `AUTH_URL`, `authAPI`, `requestCurrentUser`, `updateUser`, `loginUser`, `registerUser`, `logoutUser`, `initiateOAuth`, `requestOAuthProviders`, `add_auth_user_requests`, `add_auth_user_response`, `add_auth_user_state`, `add_auth_user_state_test`, `initialUserStoreStateState`, `UserReducer`, `selectUserdata`, `selectToken`, `setUserdata`, `setToken`
 - **Writes:** `User.test.tsx`, `User.tsx`, `UserResponse.tsx`
+- **Elixir modules:** `Request.API`
 
 ## generators/add_auth/add_auth_user_auth.ts
 
@@ -353,6 +355,10 @@ dep or route.
 
 - **Exports:** `gen_list_apis`
 
+## generators/gen_phoenix/gen_phx_context/test/attrs.ts
+
+- **Exports:** `module_attrs`, `filter_field`, `update_assertions`
+
 ## generators/gen_phoenix/gen_phx_context/test/create.ts
 
 - **Exports:** `gen_create_api_tests`
@@ -439,7 +445,7 @@ dep or route.
 
 ## generators/gen_phoenix/phx_gen_schema.ts
 
-- **Exports:** `gen_schema`
+- **Exports:** `gen_schema`, `schema_exists`
 
 ## generators/gen_react/demo_components/gen_create_demo_component.ts
 
@@ -456,7 +462,7 @@ dep or route.
 
 - **Exports:** `gen_full_demo_component`
 - **Writes:** `index.tsx`
-- **Elixir modules:** `React.FormEvent`
+- **Elixir modules:** `React.FormEvent`, `Request.API`
 
 ## generators/gen_react/demo_components/gen_list_demo_component.ts
 
@@ -650,7 +656,7 @@ dep or route.
 
 - **Exports:** `gen_custom_compiler`
 - **Writes:** `custom_compiler.ex`
-- **Elixir modules:** `Mix.Project`, `Mix.Task.Compiler`, `Mix.Tasks.Compile.CustomCompiler`, `Tasks.ExportConfig`
+- **Elixir modules:** `File.Stat`, `Mix.Project`, `Mix.Task.Compiler`, `Mix.Tasks.Compile.CustomCompiler`, `Tasks.ExportConfig`
 
 ## generators/init_phoenix/gen_custom_formatter.ts
 
@@ -754,6 +760,11 @@ dep or route.
 - **Exports:** `gen_index_html`
 - **Writes:** `index.html`
 
+## generators/init_react/gen_index_css.ts
+
+- **Exports:** `gen_index_css`
+- **Writes:** `index.css`
+
 ## generators/init_react/gen_lorem_utils.ts
 
 - **Exports:** `gen_lorem_utils`
@@ -766,7 +777,7 @@ dep or route.
 
 ## generators/init_react/gen_request_lib.ts
 
-- **Exports:** `initialRequestsState`, `requestReducer`, `isLoading`, `Request`, `gen_request_lib`, `readToken`, `storeToken`
+- **Exports:** `gen_request_lib`, `initialRequestsState`, `requestReducer`, `isLoading`, `Request`, `readToken`, `storeToken`, `withSlash`, `API_URL`
 - **Writes:** `index.tsx`
 
 ## generators/init_react/gen_socket_context.ts
@@ -785,9 +796,13 @@ dep or route.
 - **Exports:** `gen_vitest_config`, `gen_vitest_setup`, `gen_smoke_test`
 - **Writes:** `smoke.test.tsx`, `vitest.config.ts`, `vitest.setup.ts`
 
+## generators/init_react/remove_vite_template_assets.ts
+
+- **Exports:** `remove_vite_template_assets`
+
 ## injectors/add_api/index.ts
 
-- **Exports:** `inject_api_release_to_mix`, `inject_api_to_config`, `inject_api_to_dev_config`, `inject_api_to_umbrella_mix`
+- **Exports:** `inject_api_release_to_mix`, `inject_api_to_config`, `inject_api_to_dev_config`, `inject_api_to_runtime_config`, `inject_api_to_umbrella_mix`
 
 ## injectors/add_api/inject_api_release_to_mix.ts
 
@@ -804,7 +819,13 @@ dep or route.
 ## injectors/add_api/inject_api_to_dev_config.ts
 
 - **Exports:** `inject_api_to_dev_config`, `resolve_api_port`
-- **Config:** `:${apiAppName}`
+- **Config:** `:${AppNameSnake}, :ui`, `:${apiAppName}`
+
+## injectors/add_api/inject_api_to_runtime_config.ts
+
+- **Exports:** `inject_api_to_runtime_config`
+- **Edits:** `config/runtime.exs`
+- **Config:** `:${AppNameSnake}_${ApiNameSnake}`
 
 ## injectors/add_api/inject_api_to_umbrella_mix.ts
 
@@ -1072,6 +1093,10 @@ dep or route.
 ## injectors/init_react/inject_build_aliases.ts
 
 - **Exports:** `inject_viteconfig`, `inject_tsconfig`, `inject_build_aliases`
+
+## injectors/init_react/inject_display_font.ts
+
+- **Exports:** `inject_display_font`
 
 ## injectors/init_react/inject_package_scripts.ts
 

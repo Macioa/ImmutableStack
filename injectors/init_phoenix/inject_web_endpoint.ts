@@ -12,7 +12,15 @@ const inject_web_endpoint = async ({
     [
       InjectType.BEFORE,
       /plug\sPlug\.MethodOverride/,
-      `plug CORSPlug, origin: Application.compile_env(:${AppNameSnake}, CORSPlug)[:origin]\n`,
+      `plug CORSPlug, origin: &__MODULE__.cors_origins/0\n`,
+    ],
+    [
+      InjectType.AFTER,
+      /plug\s\w+Web\.Router/,
+      `
+
+  # Read at runtime: the origins follow PORT, which can differ from when this was compiled
+  def cors_origins, do: Application.get_env(:${AppNameSnake}, CORSPlug)[:origin]`,
     ],
   ];
 

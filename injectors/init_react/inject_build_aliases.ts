@@ -10,6 +10,10 @@ const inject_viteconfig = async (AppNameSnake: string, UiDir: string) => {
       /export\s+default\s+defineConfig\(\{[\s\n]+plugins\:\s+\[react\(\)\]\,/,
       `\n
   resolve: {
+    // One copy of every package for the app and the shared lib/typescript code. Windows can reach
+    // one file by two paths that differ only in drive-letter case, and any package left out
+    // loads its own React through the other path.
+    dedupe: Object.keys({ ...workspace.dependencies, ...workspace.devDependencies }),
     alias: {
       '@utils': path.resolve(import.meta.dirname, '../${AppNameSnake}/lib/typescript/utils'),
       '@state': path.resolve(import.meta.dirname, '../${AppNameSnake}/lib/typescript/state'),
@@ -20,7 +24,7 @@ const inject_viteconfig = async (AppNameSnake: string, UiDir: string) => {
   },
 `,
     ],
-    [InjectType.BEFORE, /import\s+react/, `import path from 'path';\n`],
+    [InjectType.BEFORE, /import\s+react/, `import path from 'path';\nimport workspace from '../package.json' with { type: 'json' };\n`],
   ];
 
   return inject_file({ file, injections }, "inject_viteconfig");
