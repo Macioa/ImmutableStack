@@ -97,11 +97,14 @@ defmodule ${AppNameCamel}.OSAdapter do
     end
   end
 
+  # Vite's entry script; matching it, not just "vite", skips vitest and projects named like "invite"
+  @vite_script "vite/bin/vite.js"
+
   # Unix: lines whose command runs Vite from this project's apps
   defp own_vite_lines(output) do
     output
     |> String.split("\\n")
-    |> Enum.filter(&(String.contains?(&1, "#{@root}/apps/") and String.contains?(&1, "vite")))
+    |> Enum.filter(&(String.contains?(&1, "#{@root}/apps/") and String.contains?(&1, @vite_script)))
     |> Enum.join("\\n")
   end
 
@@ -125,13 +128,14 @@ defmodule ${AppNameCamel}.OSAdapter do
     )
   end
 
-  # The bracketed pattern stops grep from matching itself; only this project's Vite is killed
+  # Only this project's Vite is killed. Neither grep matches itself: the first lacks the
+  # script name, the second lacks the project path.
   defp watch_beam_unix(beam_pid) do
     cmd = """
     while kill -0 #{beam_pid} 2>/dev/null; do
       sleep 2
     done
-    ps -eo pid=,args= | grep -F "#{@root}/apps/" | grep "[v]ite" | awk '{print $1}' | xargs kill -9 2>/dev/null
+    ps -eo pid=,args= | grep -F "#{@root}/apps/" | grep -F "#{@vite_script}" | awk '{print $1}' | xargs kill -9 2>/dev/null
     echo "[ViteOrphanMonitor] Cleanup complete"
     """
 
@@ -195,7 +199,7 @@ defmodule ${AppNameCamel}.OSAdapter do
     """
     Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object {
       $c = ([string]$_.CommandLine).Replace('\\\\', '/').ToLower()
-      $c.Contains('#{apps}/') -and $c.Contains('vite')
+      $c.Contains('#{apps}/') -and $c.Contains('#{@vite_script}')
     }
     """
     |> String.trim()
