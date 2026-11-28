@@ -71,10 +71,13 @@ defmodule Mix.Tasks.Compile.CustomCompiler do
       IO.puts("Warning: TypeScript directory or apps node_modules not found, skipping symlink creation")
     end
 
-    # Build all UI projects with retry on dependency errors; a failed build fails the compile
-    project_uis
-    |> Enum.map(fn {build_cmd, _ui_path} -> build_with_retry(apps_dir, build_cmd) end)
-    |> Enum.find({:ok, []}, &match?({:error, _}, &1))
+    # Build all UI projects with retry on dependency errors. A failed build is reported but does
+    # not fail the compile: generators compile before a new UI dependency is installed.
+    Enum.each(project_uis, fn {build_cmd, _ui_path} ->
+      build_with_retry(apps_dir, build_cmd)
+    end)
+
+    {:ok, []}
   end
 
 ${elixirRunCmd}
