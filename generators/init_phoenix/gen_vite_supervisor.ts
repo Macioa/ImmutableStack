@@ -3,7 +3,6 @@ import { generateFile } from "../index";
 import { AppData } from "../../readers/get_app_data";
 
 const gen_vite_supervisor = async ({
-  AppNameSnake,
   AppNameCamel,
   LibDir,
 }: AppData, uiName: string = 'ui') => {

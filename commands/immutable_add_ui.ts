@@ -1,5 +1,5 @@
 import { exitOnError } from "@/utils/exit";
-import { fetch_assets } from "@/assets";
+import { write_assets } from "@/assets";
 import { gen_gitignore_react } from "@/generators/init_configs/gen_gitignore_react";
 import { build_tool_agnostic_init_tasks_for_add_ui } from "@/composite/add_ui/build_tool_agnostic_init_tasks_for_add_ui";
 import { init_react_app_for_add_ui } from "@/composite/add_ui/init_react_app_for_add_ui";
@@ -12,7 +12,7 @@ import { applyPinnedVersions } from "@/utils/versions";
 import { parseFlags, positionalArgs } from "@/utils/flags";
 import { run_command, start_quick_mode } from "@/utils/quick";
 import { timed } from "@/utils/profile";
-import { DEFAULT_CACHE_DIR, uses_dep_cache } from "@/utils/dep_cache";
+import { uses_dep_cache } from "@/utils/dep_cache";
 
 setLogLevel(5);
 applyPinnedVersions(__dirname);
@@ -59,7 +59,7 @@ async function main() {
       init_react_app_for_add_ui(AppData, uiName, { offline: cached })
     );
     const _assets = await timed("assets", () =>
-      fetch_assets(AppData, uiName, { cacheDir: cached ? DEFAULT_CACHE_DIR : undefined })
+      write_assets(AppData, uiName)
     );
     const _build_tools = await timed("ui build tools", () => build_tool_agnostic_init_tasks_for_add_ui(AppData, uiName));
     const _gitignore = await gen_gitignore_react(AppData, uiName);
