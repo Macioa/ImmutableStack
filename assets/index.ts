@@ -3,12 +3,14 @@ import path from "path";
 import { join } from "@/utils/path";
 import { AppData } from "@/readers/get_app_data";
 import logo from "./logo3.webp";
+import evolution from "./evolution.riv.br";
 import favicon from "./favicon.png";
 import touchIcon from "./apple-touch-icon.png";
 
 // Inlined by esbuild's binary loader. Each asset lands in the given UI folder.
 const files = [
   { name: "logo3.webp", dir: "src/assets", content: logo },
+  { name: "evolution.riv.br", dir: "src/assets", content: evolution },
   { name: "favicon.png", dir: "public", content: favicon },
   { name: "apple-touch-icon.png", dir: "public", content: touchIcon },
 ];

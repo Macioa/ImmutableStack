@@ -42,9 +42,10 @@ const gen_update_apps_package_json = async (appdata: AppData, uiName: string) =>
     const updatedPackageJson = {
       ...existingPackageJson,
       scripts: updatedScripts,
-      // Every UI's main.tsx imports the display font fallback
+      // Every UI's main.tsx imports the display font fallback, and its hero runs on Rive
       dependencies: {
         "@fontsource/cinzel": "^5.3.0",
+        "@rive-app/canvas-advanced-lite": "2.26.4",
         ...existingPackageJson.dependencies,
       },
     };
@@ -77,6 +78,7 @@ const gen_update_apps_package_json = async (appdata: AppData, uiName: string) =>
       dependencies: {
         "@fontsource/cinzel": "^5.3.0",
         "@reduxjs/toolkit": "^2.15.0",
+        "@rive-app/canvas-advanced-lite": "2.26.4",
         "@types/react-redux": "^7.1.35",
         "deepmerge": "^4.3.1",
         "react-redux": "^9.3.1",

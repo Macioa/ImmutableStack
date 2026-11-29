@@ -9,6 +9,7 @@ import { inject_vite_supervisor_to_application_ex } from "../../injectors/init_p
 import { inject_build_aliases } from "../../injectors/init_react/inject_build_aliases";
 import { inject_vite_build_output } from "../../injectors/init_react/inject_vite_build_output";
 import { AppData } from "../../readers/get_app_data";
+import { init_evolution } from "./init_evolution";
 import { execute as exec } from "../../runners";
 import { log } from "../../utils/logger";
 
@@ -57,6 +58,7 @@ const init_react_app_with_vite = async (
     await gen_index_css(appdata, uiName),
     await remove_vite_template_assets(appdata, uiName),
     await inject_display_font(appdata, uiName),
+    await init_evolution(appdata, uiName),
   ];
 
   return tasks.flat();

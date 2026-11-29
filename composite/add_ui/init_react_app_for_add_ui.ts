@@ -7,6 +7,7 @@ import { inject_display_font } from "../../injectors/init_react/inject_display_f
 import { inject_build_aliases } from "../../injectors/init_react/inject_build_aliases";
 import { inject_vite_build_output } from "../../injectors/init_react/inject_vite_build_output";
 import { AppData } from "../../readers/get_app_data";
+import { init_evolution } from "../init_react/init_evolution";
 import { scaffold_react_app_with_vite } from "../init_react/init_react_app_with_vite";
 import { log } from "../../utils/logger";
 
@@ -31,6 +32,7 @@ const init_react_app_for_add_ui = async (
     await gen_index_css(appdata, uiName),
     await remove_vite_template_assets(appdata, uiName),
     await inject_display_font(appdata, uiName),
+    await init_evolution(appdata, uiName),
   ];
 
   return tasks.flat();

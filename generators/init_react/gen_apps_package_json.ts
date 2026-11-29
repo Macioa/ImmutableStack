@@ -27,6 +27,7 @@ const gen_apps_package_json = async (appdata: AppData) => {
     dependencies: {
       "@fontsource/cinzel": "^5.3.0",
       "@reduxjs/toolkit": "^2.15.0",
+      "@rive-app/canvas-advanced-lite": "2.26.4",
       "@types/react-redux": "^7.1.35",
       "deepmerge": "^4.3.1",
       "react-redux": "^9.3.1",

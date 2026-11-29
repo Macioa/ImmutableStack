@@ -10,7 +10,7 @@ const rootStaticPlug = (AppNameSnake: string) =>
 const uiStaticPlug = (AppNameSnake: string, uiName: string): Injection => [
   InjectType.BEFORE,
   rootStaticPlug(AppNameSnake),
-  `# Serve ${uiName} assets from subdirectory\n  plug(Plug.Static,\n    at: "/${uiName}",\n    from: {:${AppNameSnake}_web, "priv/static/${uiName}"},\n    gzip: false\n  )\n\n  `,
+  `# Serve ${uiName} assets from subdirectory\n  plug(Plug.Static,\n    at: "/${uiName}",\n    from: {:${AppNameSnake}_web, "priv/static/${uiName}"},\n    brotli: true,\n    gzip: true\n  )\n\n  `,
 ];
 
 const inject_static_output_to_endpoint = async ({
