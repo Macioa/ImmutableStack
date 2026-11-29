@@ -20,6 +20,10 @@ This rule takes priority over every other project rule.
 - Prioritize minimal code one or two line if statements.
 - Avoid while loops.
 
+## Pull Requests and GitHub Actions
+- ALWAYS open pull requests into the `beta` branch so they do not trigger builds, unless specifically asked to use another branch.
+- Do NOT touch the GitHub Actions (`.github/workflows`) without explicit consent.
+
 ## Project Overview
 ImmutableStack is a comprehensive toolkit for creating applications with the "Immutable Stack" - Elixir/Phoenix backend with React/Redux frontend. It provides code generation, AI-powered file repair, and development tooling for full-stack applications.
 ## Project Structure
