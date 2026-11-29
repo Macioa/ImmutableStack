@@ -8,11 +8,11 @@ const gen_vite_brotli = async ({ AppNameSnake, AppDir }: AppData, uiName: string
   const filename = "vite_brotli.ts";
   const dir = join(path.join(AppDir, `${AppNameSnake}_${uiName}`), "");
   const content = `import { readFileSync } from "node:fs";
-import { brotliDecompressSync, gzipSync } from "node:zlib";
+import { brotliDecompressSync } from "node:zlib";
 import type { Plugin } from "vite";
 
 // \`import url from "./file.ext.br?brotli"\` gives the URL of file.ext, sent brotli-compressed.
-// Dev serves the stored bytes with Content-Encoding. A build writes file.ext with .br and .gz beside
+// Dev serves the stored bytes with Content-Encoding. A build writes file.ext with .br beside
 // it, which Plug.Static picks by Accept-Encoding.
 const QUERY = ".br?brotli";
 const DEV_PREFIX = "@brotli/";
@@ -70,11 +70,6 @@ export const brotliAssets = (): Plugin => {
           type: "asset",
           fileName: \`\${out.fileName}.br\`,
           source,
-        });
-        this.emitFile({
-          type: "asset",
-          fileName: \`\${out.fileName}.gz\`,
-          source: gzipSync(brotliDecompressSync(source)),
         });
       });
     },

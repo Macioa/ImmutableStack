@@ -51,8 +51,8 @@ const gen_app_css = async ({ AppNameSnake, AppDir }: AppData, uiName: string = '
 
 .tagline {
   font-family: var(--imm-font-display);
-  font-size: clamp(0.7rem, 2vw, 0.95rem);
-  letter-spacing: 0.25em;
+  font-size: clamp(0.8rem, 2.4vw, 1rem);
+  letter-spacing: 0.35em;
   text-transform: uppercase;
   text-wrap: balance;
   color: var(--imm-muted);
@@ -61,7 +61,6 @@ const gen_app_css = async ({ AppNameSnake, AppDir }: AppData, uiName: string = '
 .logo-overlay-container {
   position: relative;
   display: block;
-  flex: none;
   width: clamp(40px, min(11vw, 12vh), 96px);
   aspect-ratio: 1;
 }
