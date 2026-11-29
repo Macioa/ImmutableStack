@@ -63,6 +63,10 @@ dep or route.
 
 - **Exports:** `build_tool_agnostic_init_tasks`
 
+## composite/init_react/init_evolution.ts
+
+- **Exports:** `init_evolution`
+
 ## composite/init_react/init_react_app_with_createreactapp.ts
 
 - **Exports:** `init_react_app_with_createreactapp`
@@ -733,6 +737,42 @@ dep or route.
 
 - **Exports:** `gen_phx_utils`
 
+## generators/init_react/evolution/gen_evolution_brotli_types.ts
+
+- **Exports:** `gen_evolution_brotli_types`
+- **Writes:** `brotli.d.ts`
+
+## generators/init_react/evolution/gen_evolution_css.ts
+
+- **Exports:** `gen_evolution_css`
+- **Writes:** `evolution.css`
+
+## generators/init_react/evolution/gen_evolution_player.ts
+
+- **Exports:** `gen_evolution_player`
+- **Writes:** `player.ts`
+
+## generators/init_react/evolution/gen_evolution_reactions.ts
+
+- **Exports:** `gen_evolution_reactions`
+- **Writes:** `reactions.ts`
+
+## generators/init_react/evolution/gen_evolution_timeline.ts
+
+- **Exports:** `gen_evolution_timeline`
+- **Writes:** `evolution_timeline.json`
+
+## generators/init_react/evolution/gen_evolution_tsx.ts
+
+- **Exports:** `gen_evolution_tsx`
+- **Writes:** `Evolution.tsx`
+
+## generators/init_react/evolution/gen_vite_brotli.ts
+
+- **Exports:** `gen_vite_brotli`
+- **Writes:** `vite_brotli.ts`
+- **Elixir modules:** `Plug.Static`
+
 ## generators/init_react/gen_app_css.ts
 
 - **Exports:** `gen_app_css`
@@ -1097,6 +1137,10 @@ dep or route.
 ## injectors/init_react/inject_display_font.ts
 
 - **Exports:** `inject_display_font`
+
+## injectors/init_react/inject_evolution_vite.ts
+
+- **Exports:** `inject_evolution_vite`
 
 ## injectors/init_react/inject_package_scripts.ts
 

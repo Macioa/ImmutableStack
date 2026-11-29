@@ -9,6 +9,7 @@ const gen_app_tsx = async ({ AppNameSnake, AppDir }: AppData, uiName: string = '
   const dir = join(UiDir, "/src/");
   const content = `import reactLogo from "./assets/react.svg";
 import immutablelogo from "./assets/logo3.webp";
+import { Evolution } from "./evolution/Evolution";
 // Shared --imm-* tokens and primitives; the page styles depend on them
 import "@components/styles.css";
 import "./App.css";
@@ -26,19 +27,19 @@ function App() {
         >
           <h1 className="immutable">Immutable Stack</h1>
           <span className="logo-overlay-container">
-            <img src={reactLogo} className="logo react" alt="" width={195} height={195} />
+            <img src={reactLogo} className="logo react" alt="" width={62} height={62} />
             <img
               src={immutablelogo}
               className="logo phoenix"
               alt="Immutable Stack logo"
-              width={300}
-              height={300}
-              fetchPriority="high"
+              width={96}
+              height={96}
             />
           </span>
         </a>
         <p className="tagline">Elixir · Phoenix · React · Redux</p>
       </header>
+      <Evolution />
       <main className="sections"></main>
     </>
   );

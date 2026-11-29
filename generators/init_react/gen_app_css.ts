@@ -13,14 +13,14 @@ const gen_app_css = async ({ AppNameSnake, AppDir }: AppData, uiName: string = '
   flex-direction: column;
   align-items: center;
   gap: 0.5rem;
-  padding-block: clamp(1.5rem, 6vh, 3.5rem) clamp(1rem, 4vh, 2.5rem);
+  padding-block: clamp(0.5rem, 2vh, 1.5rem) clamp(0.5rem, 2vh, 1.25rem);
 }
 
 .banner {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: clamp(1rem, 4vh, 2rem);
+  gap: clamp(0.25rem, 1vh, 0.75rem);
   color: inherit;
   border-radius: var(--imm-radius-lg);
 }
@@ -33,7 +33,7 @@ const gen_app_css = async ({ AppNameSnake, AppDir }: AppData, uiName: string = '
 .immutable {
   font-family: var(--imm-font-display);
   font-weight: 700;
-  font-size: clamp(2.75rem, 9.5vw, 6.875rem);
+  font-size: clamp(1.35rem, min(6.4vw, 8vh), 4rem);
   line-height: 1.05;
   letter-spacing: 0.01em;
   background: linear-gradient(
@@ -61,8 +61,7 @@ const gen_app_css = async ({ AppNameSnake, AppDir }: AppData, uiName: string = '
 .logo-overlay-container {
   position: relative;
   display: block;
-  /* Bounded by height too, so landscape phones still see content below the hero */
-  width: clamp(140px, min(45vw, 38vh), 300px);
+  width: clamp(40px, min(11vw, 12vh), 96px);
   aspect-ratio: 1;
 }
 
@@ -178,15 +177,15 @@ const gen_app_css = async ({ AppNameSnake, AppDir }: AppData, uiName: string = '
 /* Landscape phones: a compact hero keeps the panels above the fold */
 @media (max-height: 500px) and (orientation: landscape) {
   .hero {
-    padding-block: 0.75rem 1rem;
+    padding-block: 0 0.25rem;
   }
 
   .banner {
-    gap: 0.75rem;
+    gap: 0.25rem;
   }
 
   .immutable {
-    font-size: clamp(2rem, 11vh, 3rem);
+    font-size: clamp(1.5rem, 8vh, 2rem);
   }
 }
 

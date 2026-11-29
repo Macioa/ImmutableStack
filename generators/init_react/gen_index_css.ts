@@ -63,6 +63,10 @@ body::before {
 }
 
 #root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100svh;
   max-width: 1280px;
   margin: 0 auto;
   padding: clamp(1rem, 4vw, 2rem);
