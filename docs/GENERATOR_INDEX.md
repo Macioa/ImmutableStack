@@ -589,9 +589,14 @@ dep or route.
 - **Exports:** `gen_readme_react`
 - **Writes:** `README.md`
 
+## generators/init_configs/gen_tool_versions.ts
+
+- **Exports:** `gen_tool_versions`
+- **Writes:** `.tool-versions`
+
 ## generators/init_configs/index.ts
 
-- **Exports:** `gen_all_configs`, `gen_agents_md`, `gen_cursorrules`, `gen_cursorrules_phoenix`, `gen_cursorrules_react`, `gen_gitignore`, `gen_gitignore_phoenix`, `gen_gitignore_react`, `gen_readme`, `gen_readme_phoenix`, `gen_readme_react`, `gen_dev_config_env`, `gen_docker_config_env`
+- **Exports:** `gen_all_configs`, `gen_agents_md`, `gen_cursorrules`, `gen_cursorrules_phoenix`, `gen_cursorrules_react`, `gen_gitignore`, `gen_gitignore_phoenix`, `gen_gitignore_react`, `gen_readme`, `gen_readme_phoenix`, `gen_readme_react`, `gen_tool_versions`, `gen_dev_config_env`, `gen_docker_config_env`
 
 ## generators/init_docker/gen_docker_ui_prod.ts
 
