@@ -85,6 +85,9 @@ const configProvider = ({ AppNameCamel, AppNameSnake }: Names) => `defmodule ${A
       {:ok, secrets} -> secrets
       {:error, reason} -> skip(reason)
     end
+  rescue
+    # Never let a key pull stop the server from starting
+    error -> skip(Exception.message(error))
   end
 
   # Dev: browser session, project found or created on first run; an expired session logs in once more
@@ -266,17 +269,19 @@ const browserLogin = ({ AppNameCamel, AppNameSnake }: Names) => `defmodule ${App
   defp next({:ok, _token} = done, _socket, _base, _deadline), do: done
   defp next(:continue, socket, base, deadline), do: accept(socket, base, deadline)
 
+  # Browsers also open speculative connections that close without a request: skip those
   defp handle(conn, base) do
-    {method, headers} = read_request(conn)
-
-    case method do
-      :POST ->
+    case read_request(conn) do
+      {:POST, headers} ->
         body = read_body(conn, headers)
         reply(conn, base, 200)
         body |> Jason.decode() |> session_token()
 
-      _ ->
+      {_method, _headers} ->
         reply(conn, base, 204)
+        :continue
+
+      :closed ->
         :continue
     end
   end
@@ -285,8 +290,10 @@ const browserLogin = ({ AppNameCamel, AppNameSnake }: Names) => `defmodule ${App
   defp session_token(_), do: :continue
 
   defp read_request(conn) do
-    {:ok, {:http_request, method, _path, _version}} = :gen_tcp.recv(conn, 0, 10_000)
-    {method, read_headers(conn, %{})}
+    case :gen_tcp.recv(conn, 0, 10_000) do
+      {:ok, {:http_request, method, _path, _version}} -> {method, read_headers(conn, %{})}
+      _ -> :closed
+    end
   end
 
   defp read_headers(conn, acc) do
@@ -302,7 +309,11 @@ const browserLogin = ({ AppNameCamel, AppNameSnake }: Names) => `defmodule ${App
   defp read_body(conn, headers) do
     length = headers |> Map.get("Content-Length", "0") |> String.to_integer()
     :ok = :inet.setopts(conn, packet: :raw)
-    if length > 0, do: conn |> :gen_tcp.recv(length, 10_000) |> elem(1), else: ""
+
+    case length > 0 and :gen_tcp.recv(conn, length, 10_000) do
+      {:ok, body} -> body
+      _ -> ""
+    end
   end
 
   defp reply(conn, base, status) do
