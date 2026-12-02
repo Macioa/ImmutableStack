@@ -857,12 +857,7 @@ dep or route.
 
 ## injectors/add_api/index.ts
 
-- **Exports:** `inject_api_release_to_mix`, `inject_api_to_config`, `inject_api_to_dev_config`, `inject_api_to_runtime_config`, `inject_api_to_umbrella_mix`
-
-## injectors/add_api/inject_api_release_to_mix.ts
-
-- **Exports:** `inject_api_release_to_mix`
-- **Edits:** `mix.exs`
+- **Exports:** `inject_api_to_config`, `inject_api_to_dev_config`, `inject_api_to_runtime_config`, `inject_api_to_umbrella_mix`
 
 ## injectors/add_api/inject_api_to_config.ts
 

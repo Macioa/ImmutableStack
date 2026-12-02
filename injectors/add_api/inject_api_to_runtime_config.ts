@@ -15,6 +15,14 @@ const apiRuntimeConfig = ({ AppNameSnake, ApiNameSnake, ApiNameCamel, ApiPort, A
     secret_key_base: secret_key_base
 `;
 
+// PHX_SERVER serves every endpoint a release holds (init writes the web's line)
+const WEB_SERVER_LINE = /(\n  config :\w+_web, \w+Web\.Endpoint, server: true\n)/;
+
+const withApiServer = ({ AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) => (content: string) => {
+  const line = `  config :${AppNameSnake}_${ApiNameSnake}, ${ApiNameCamel}.Endpoint, server: true\n`;
+  return content.includes(line) ? content : content.replace(WEB_SERVER_LINE, `$1${line}`);
+};
+
 const inject_api_to_runtime_config = async (apiAppData: ApiAppData) => {
   const { UmbrellaDir, ApiNameCamel } = apiAppData;
   const file = path.join(UmbrellaDir, "config/runtime.exs");
@@ -27,6 +35,7 @@ const inject_api_to_runtime_config = async (apiAppData: ApiAppData) => {
           ? content
           : content.replace(WEB_PROD_ENDPOINT_END, (match) => `${match}${apiRuntimeConfig(apiAppData)}`),
     ],
+    [InjectType.REPLACE, /[\s\S]*/, withApiServer(apiAppData)],
   ];
 
   return inject_file({ file, injections }, "inject_api_to_runtime_config");

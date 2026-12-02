@@ -23,9 +23,9 @@ import {
   inject_api_to_config,
   inject_api_to_dev_config,
   inject_api_to_runtime_config,
-  inject_api_release_to_mix,
 } from "../../injectors/add_api";
 import { gen_gitignore_api } from "../../generators/init_configs/gen_gitignore_phoenix";
+import { inject_component_to_config } from "../../injectors/init_release";
 import { log } from "../../utils/logger";
 import { timed } from "../../utils/profile";
 import { execute as exec } from "../../runners";
@@ -63,12 +63,13 @@ const add_api = async (apiAppData: ApiAppData) => {
     inject_api_to_config(apiAppData),
     inject_api_to_dev_config(apiAppData),
     inject_api_to_runtime_config(apiAppData),
-    inject_api_release_to_mix(apiAppData),
   ]));
+  // After inject_api_to_config, which writes config.exs too
+  const component = await inject_component_to_config(apiAppData, { name: ApiNameSnake, app: `${AppNameSnake}_${ApiNameSnake}` });
 
   log({ level: 2, color: "GREEN" }, `\nWeb API ${AppNameSnake}_${ApiNameSnake} generated successfully!`);
 
-  return [...generators, ...injectors].flat();
+  return [...generators, ...injectors, component].flat();
 };
 
 export { add_api };
