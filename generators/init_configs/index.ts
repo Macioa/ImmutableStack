@@ -8,6 +8,7 @@ import { gen_gitignore_react } from "./gen_gitignore_react";
 import { gen_readme } from "./gen_readme";
 import { gen_readme_phoenix } from "./gen_readme_phoenix";
 import { gen_readme_react } from "./gen_readme_react";
+import { gen_tool_versions } from "./gen_tool_versions";
 import { gen_dev_config_env } from "./gen_devcfgenv";
 import { gen_docker_config_env } from "./gen_dockercfgenv";
 
@@ -23,6 +24,7 @@ const gen_all_configs = async (appdata: any, uiName: string = 'ui') =>
     gen_readme(appdata),
     gen_readme_phoenix(appdata),
     gen_readme_react(appdata, uiName),
+    gen_tool_versions(appdata),
   ]);
 
 export {
@@ -37,6 +39,7 @@ export {
   gen_readme,
   gen_readme_phoenix,
   gen_readme_react,
+  gen_tool_versions,
   gen_dev_config_env,
   gen_docker_config_env,
 };
