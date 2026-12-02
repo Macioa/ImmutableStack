@@ -17,6 +17,9 @@ erl_crash.dump
 # Graphify knowledge graph
 graphify-out/
 
+# imm_queue config snapshots, one per node (change checks)
+/.imm_queue/
+
 # Node.js/React (for UI apps)
 node_modules
 dist/

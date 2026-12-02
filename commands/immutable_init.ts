@@ -13,7 +13,7 @@ import { init_phoenix_umbrella_app, scaffold_phoenix_umbrella } from "@/composit
 import { build_tool_agnostic_init_tasks } from "@/composite/init_react/build_tool_agnostic_init_tasks";
 import { init_react_app_with_vite, scaffold_react_app_with_vite } from "@/composite/init_react/init_react_app_with_vite";
 import { gen_all_configs } from "@/generators/init_configs";
-import { inject_sample_release_mix } from "@/injectors/init_docker/inject_sample_release_mix";
+import { init_release } from "@/composite/init_release";
 import { appDataFromAppnNameSnake, setAppData } from "@/readers/get_app_data";
 import { execute as exec } from "@/runners";
 import { setUmbrellaDirCache, writeLog } from "@/utils/history_cache";
@@ -94,7 +94,7 @@ async function main() {
   const _build_tools = await timed("ui build tools", () => build_tool_agnostic_init_tasks(AppData, 'ui'));
   const _configs = await timed("configs + release", async () => [
     await gen_all_configs(AppData),
-    await inject_sample_release_mix(AppData),
+    await init_release(AppData),
   ]);
 
   const _format = await timed("format (one pass)", async () => {

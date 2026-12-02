@@ -79,6 +79,10 @@ dep or route.
 
 - **Exports:** `init_react_app_with_vite`, `scaffold_react_app_with_vite`
 
+## composite/init_release/index.ts
+
+- **Exports:** `init_release`
+
 ## generators/add_api/add_api_application.ts
 
 - **Exports:** `add_api_application`
@@ -1026,11 +1030,6 @@ dep or route.
 - **Exports:** `inject_docker_scripts_package`
 - **Edits:** `package.json`
 
-## injectors/init_docker/inject_sample_release_mix.ts
-
-- **Exports:** `inject_sample_release_mix`
-- **Edits:** `mix.exs`
-
 ## injectors/init_phoenix/inject_app_declarations.ts
 
 - **Exports:** `inject_app_declarations`
@@ -1182,3 +1181,29 @@ dep or route.
 ## injectors/init_react/inject_vite_deps.ts
 
 - **Exports:** `inject_vite_deps`
+
+## injectors/init_release/index.ts
+
+- **Exports:** `inject_component_to_config`, `inject_components_config`, `inject_queue_to_core`, `inject_release_manager_to_mix`, `inject_release_runtime_config`
+
+## injectors/init_release/inject_components_config.ts
+
+- **Exports:** `inject_component_to_config`, `inject_components_config`
+- **Edits:** `config/config.exs`
+- **Config:** `:imm_queue`
+
+## injectors/init_release/inject_queue_to_core.ts
+
+- **Exports:** `inject_queue_to_core`
+
+## injectors/init_release/inject_release_manager_to_mix.ts
+
+- **Exports:** `inject_release_manager_to_mix`
+- **Edits:** `mix.exs`
+
+## injectors/init_release/inject_release_runtime_config.ts
+
+- **Exports:** `inject_release_runtime_config`
+- **Edits:** `config/runtime.exs`
+- **Elixir modules:** `Web.Endpoint`
+- **Config:** `:${app}_web`
