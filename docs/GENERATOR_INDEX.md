@@ -571,8 +571,8 @@ dep or route.
 ## generators/init_configs/gen_keys.ts
 
 - **Exports:** `allowEnvKeys`, `gen_all_env_keys`, `gen_category_keys`, `gen_key_file`, `keysFile`, `KeyCategory`, `KeyGroup`
-- **Writes:** `.gitkeep`, `${category}.exs`
-- **Config:** `:${AppNameSnake}`, `:${appName}, :keys`
+- **Writes:** `.gitkeep`, `infisical.exs`, `${category}.exs`
+- **Config:** `:${AppNameSnake}`, `:${AppNameSnake}, :infisical`, `:${appName}, :keys`
 
 ## generators/init_configs/gen_readme.ts
 
@@ -679,6 +679,12 @@ dep or route.
 - **Exports:** `gen_id_validation_plug`
 - **Writes:** `validate_uuid.ex`
 - **Elixir modules:** `Ecto.UUID`, `Plug.Conn`, `Plugs.ValidateBinaryId`, `Web.FallbackController`
+
+## generators/init_phoenix/gen_infisical.ts
+
+- **Exports:** `gen_infisical`
+- **Elixir modules:** `Config.Provider`, `Config.Reader`, `Infisical.Api`, `Infisical.BrowserLogin`, `Infisical.ConfigProvider`
+- **Deps:** `error`
 
 ## generators/init_phoenix/gen_os_adapter.ts
 
@@ -1076,12 +1082,14 @@ dep or route.
 
 - **Exports:** `inject_phoenix_deps`
 - **Edits:** `mix.exs`
-- **Deps:** `cors_plug`, `dns_cluster`, `ecto_sql`, `jason`, `phoenix`, `phoenix_live_dashboard`, `phoenix_pubsub`, `postgrex`, `scrivener`, `scrivener_ecto`
+- **Deps:** `cors_plug`, `dns_cluster`, `ecto_sql`, `jason`, `phoenix`, `phoenix_live_dashboard`, `phoenix_pubsub`, `postgrex`, `req`, `scrivener`, `scrivener_ecto`
 
 ## injectors/init_phoenix/inject_runtime_keys.ts
 
 - **Exports:** `inject_runtime_keys`
 - **Edits:** `config`
+- **Elixir modules:** `Infisical.ConfigProvider`
+- **Config:** `:${app}, :keys`
 
 ## injectors/init_phoenix/inject_scrinever_to_repo.ts
 

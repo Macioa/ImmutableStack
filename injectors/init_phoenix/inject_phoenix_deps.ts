@@ -36,6 +36,7 @@ const inject_app_deps = async ({ LibDir, Database }: AppData) => {
       {:scrivener_ecto, "~> 3.1"},
       {:phoenix, "~> 1.8.17"},
       {:jason, "~> 1.2"},
+      {:req, "~> 0.5"},
       {:phoenix_pubsub, "~> 2.4"},
       {:ecto_sql, "~> 3.14"},
       {:postgrex, ">= 0.0.0"},${deps}

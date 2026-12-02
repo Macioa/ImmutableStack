@@ -4,13 +4,15 @@ import { AppData } from "@/readers/get_app_data";
 
 const MARKER = "# External service keys";
 
-const resolver = (app: string) => `
+const resolver = (app: string, camel: string) => `
 ${MARKER} (config/<env>/external_service_keys/*.exs). A value written in a keys file
 # always wins. A blank one falls back to its environment variable, <GROUP>_<KEY>
 # (e.g. EMAIL_API_KEY), only while :allow_env_keys is on (default: on outside prod).
 # key.(category, group, name) returns the value, or nil when there is none.
 allow_env_keys = Application.get_env(:${app}, :allow_env_keys, false)
-file_keys = Application.get_env(:${app}, :keys, [])
+# Blank keys are filled from Infisical first (see config/<env>/external_service_keys/infisical.exs)
+file_keys = ${camel}.Infisical.ConfigProvider.pull_keys(:${app}, config_env())
+config :${app}, :keys, file_keys
 
 key = fn category, group, name ->
   value = file_keys |> Keyword.get(category, []) |> Keyword.get(group, []) |> Keyword.get(name, "")
@@ -28,14 +30,14 @@ end
 _ = {key, keys}
 `;
 
-const keysFirst = (app: string) => (content: string) =>
+const keysFirst = (app: string, camel: string) => (content: string) =>
   content.includes(MARKER)
     ? content
-    : content.replace(/import Config\n/, `import Config\n${resolver(app)}`);
+    : content.replace(/import Config\n/, `import Config\n${resolver(app, camel)}`);
 
-const inject_runtime_keys = ({ UmbrellaDir, AppNameSnake }: AppData) => {
+const inject_runtime_keys = ({ UmbrellaDir, AppNameSnake, AppNameCamel }: AppData) => {
   const injections: Injection[] = [
-    [InjectType.REPLACE, /[\s\S]*/, (content: string) => keysFirst(AppNameSnake)(content)],
+    [InjectType.REPLACE, /[\s\S]*/, (content: string) => keysFirst(AppNameSnake, AppNameCamel)(content)],
   ];
   return inject_file({ file: join(UmbrellaDir, "config", "runtime.exs"), injections }, "inject_runtime_keys");
 };
