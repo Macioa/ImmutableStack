@@ -9,6 +9,7 @@ const sqliteConnection = (name: string) => `database: Path.expand("../../${name}
 const postgres = {
   adapter: "Ecto.Adapters.Postgres",
   deps: "",
+  ectoSql: "~> 3.14",
   citext: `execute "CREATE EXTENSION IF NOT EXISTS citext", ""`,
   uuid: "gen_random_uuid()",
   connection: (name: string, hostname: string = `"localhost"`) =>
@@ -22,7 +23,10 @@ const postgres = {
 // Docker and prod compile with Postgres; dev and test run on SQLite
 const sqlite = {
   adapter: "if(Mix.env() in [:dev, :test], do: Ecto.Adapters.SQLite3, else: Ecto.Adapters.Postgres)",
-  deps: `\n      {:ecto_sqlite3, "~> 0.26"},`,
+  // ecto_sqlite3 0.26 crashes on ecto 3.15 joins (BooleanExpr on:); drop the pin once it supports 3.15
+  // https://github.com/Macioa/ImmutableStack/issues/41
+  deps: `\n      {:ecto_sqlite3, "~> 0.26"},\n      # ecto_sqlite3 0.26 crashes on ecto 3.15 joins; drop this pin once it supports 3.15\n      {:ecto, "~> 3.14.3", override: true},`,
+  ectoSql: "~> 3.14.0",
   citext: "",
   uuid: SQLITE_UUID,
   connection: (name: string) => sqliteConnection(name),

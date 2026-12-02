@@ -22,7 +22,6 @@ This rule takes priority over every other project rule.
 
 ## Pull Requests and GitHub Actions
 - ALWAYS open pull requests into the `beta` branch, unless specifically asked to use another branch.
-- Do NOT trigger builds unless specifically asked: end the latest commit message with `[skip ci]` before pushing to a PR.
 - Do NOT touch the GitHub Actions (`.github/workflows`) without explicit consent.
 
 ## Project Overview

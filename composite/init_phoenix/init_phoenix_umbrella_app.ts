@@ -2,6 +2,7 @@ import { gen_dev_config_env } from "../../generators/init_configs/gen_devcfgenv"
 import { gen_docker_config_env } from "../../generators/init_configs/gen_dockercfgenv";
 import { gen_cluster_monitor } from "../../generators/init_phoenix/gen_cluster_monitor";
 import { gen_cluster_test_script } from "../../generators/init_phoenix/gen_cluster_test_script";
+import { gen_infisical } from "../../generators/init_phoenix/gen_infisical";
 import { gen_fallback_controller } from "../../generators/init_phoenix/gen_fallback_controller";
 import { gen_os_adapter } from "../../generators/init_phoenix/gen_os_adapter";
 import { gen_id_validation_plug } from "../../generators/init_phoenix/gen_id_validation_plug";
@@ -68,6 +69,7 @@ const init_phoenix_umbrella_app = async (
     gen_fallback_controller(appdata, webName),
     gen_status_controller(appdata, webName),
     gen_cluster_monitor(appdata),
+    gen_infisical(appdata),
     gen_cluster_test_script(appdata),
     mark_router(appdata, webName),
     gen_docker_config_env(appdata),

@@ -58,7 +58,43 @@ const gen_key_file = (appData: AppData, env: ConfigEnv, { category, title, group
 const gen_env_keys_dir = ({ UmbrellaDir }: AppData, env: ConfigEnv) =>
   generateFile({ dir: envKeysDir(UmbrellaDir, env), filename: ".gitkeep", content: "" }, "gen_keys");
 
-const gen_all_env_keys = (appData: AppData) => Promise.all(CONFIG_ENVS.map((env) => gen_env_keys_dir(appData, env)));
+// Infisical slug per env: only prod reads the prod environment
+const infisicalSlug = (env: ConfigEnv) => (env === "prod" ? "prod" : "dev");
+
+const infisicalAuth = (env: ConfigEnv) =>
+  env === "dev"
+    ? `# Auth: the Infisical login page opens on start when there is no saved session.`
+    : `# Auth: INFISICAL_CLIENT_ID, INFISICAL_CLIENT_SECRET and INFISICAL_PROJECT_ID, injected by
+# the host (Docker Compose, Kubernetes, Fly.io, ECS...). Unset means keys are not pulled.`;
+
+const infisicalFile = (AppNameSnake: string, env: ConfigEnv) => `import Config
+
+# Infisical connection for the ${env} environment. This is the only file in this folder that is
+# not a list of keys: every other file's keys are pulled from Infisical on start, as
+# <GROUP>_<KEY> (e.g. email: [api_key: ""] -> EMAIL_API_KEY). Pulled values stay in memory.
+${infisicalAuth(env)}
+infisical_base_url = System.get_env("INFISICAL_API_URL", "https://app.infisical.com")
+
+config :${AppNameSnake}, :infisical,
+  base_url: infisical_base_url,
+  # Filled in on the first dev server start: the project named after this app, found or created
+  # in Infisical (or set INFISICAL_PROJECT_ID)
+  project_id: System.get_env("INFISICAL_PROJECT_ID", ""),
+  # Infisical environment slug (or set INFISICAL_ENVIRONMENT)
+  environment: "${infisicalSlug(env)}"
+`;
+
+// Never overwrite: the project id may already be pasted in
+const gen_infisical_keys = ({ UmbrellaDir, AppNameSnake }: AppData, env: ConfigEnv) =>
+  existsSync(envKeyFile(UmbrellaDir, env, "infisical"))
+    ? [envKeyFile(UmbrellaDir, env, "infisical")]
+    : generateFile(
+        { dir: envKeysDir(UmbrellaDir, env), filename: "infisical.exs", content: infisicalFile(AppNameSnake, env) },
+        "gen_keys"
+      );
+
+const gen_all_env_keys = (appData: AppData) =>
+  Promise.all(CONFIG_ENVS.flatMap((env) => [gen_env_keys_dir(appData, env), gen_infisical_keys(appData, env)]));
 
 // Writes one category's key file in every env
 const gen_category_keys = (appData: AppData, category: KeyCategory) =>
