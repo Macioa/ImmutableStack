@@ -688,7 +688,7 @@ dep or route.
 ## generators/init_phoenix/gen_infisical.ts
 
 - **Exports:** `gen_infisical`
-- **Elixir modules:** `Config.Provider`, `Config.Reader`, `Infisical.Api`, `Infisical.BrowserLogin`, `Infisical.ConfigProvider`, `Infisical.Project`
+- **Elixir modules:** `Config.Provider`, `Config.Reader`, `Infisical.Api`, `Infisical.BrowserLogin`, `Infisical.ConfigProvider`, `Infisical.Project`, `Mix.Task`, `Mix.Tasks.Infisical.AddLocalKeys`
 - **Deps:** `error`
 
 ## generators/init_phoenix/gen_os_adapter.ts

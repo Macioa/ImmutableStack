@@ -2,7 +2,8 @@ import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { AppData } from "../../readers/get_app_data";
 
-// Native Infisical key pull (no CLI): config/runtime.exs fills blank external service keys on start
+// Native Infisical key pull (no CLI): config/runtime.exs fills blank external service keys on start,
+// and mix infisical.add_local_keys pushes local keys up
 type Names = Pick<AppData, "AppNameCamel" | "AppNameSnake">;
 
 const configProvider = ({ AppNameCamel, AppNameSnake }: Names) => `defmodule ${AppNameCamel}.Infisical.ConfigProvider do
@@ -64,8 +65,8 @@ const configProvider = ({ AppNameCamel, AppNameSnake }: Names) => `defmodule ${A
   defp pull?(:dev), do: Application.get_env(:phoenix, :serve_endpoints, false)
   defp pull?(_env), do: true
 
-  # Runtime env vars win over the values baked in at build time
-  defp settings(infisical, app, env) do
+  @doc "Connection settings; runtime env vars win over the values baked in at build time."
+  def settings(infisical, app, env) do
     %{
       app: app,
       base_url:
@@ -205,6 +206,46 @@ const api = ({ AppNameCamel, AppNameSnake }: Names) => `defmodule ${AppNameCamel
     end
   end
 
+  @doc "Adds a shared secret to the project environment root."
+  def create_secret(settings, token, name, value),
+    do: write_secret(:post, settings, token, name, value)
+
+  @doc "Replaces the value of an existing shared secret."
+  def update_secret(settings, token, name, value),
+    do: write_secret(:patch, settings, token, name, value)
+
+  defp write_secret(
+         method,
+         %{base_url: base, project_id: project, environment: env},
+         token,
+         name,
+         value
+       ) do
+    "#{base}/api/v3/secrets/raw/#{URI.encode(name)}"
+    |> then(
+      &Req.request(
+        method: method,
+        url: &1,
+        auth: {:bearer, token},
+        json: %{
+          workspaceId: project,
+          environment: env,
+          secretPath: "/",
+          type: "shared",
+          secretValue: value
+        },
+        retry: false
+      )
+    )
+    |> case do
+      {:ok, %{status: 200}} -> :ok
+      {:ok, %{status: status}} when status in [401, 403] -> {:error, :unauthorized}
+      # Never echo the request: the body holds the secret value
+      {:ok, %{status: status}} -> {:error, "#{name}: HTTP #{status}"}
+      {:error, error} -> {:error, "#{name}: #{Exception.message(error)}"}
+    end
+  end
+
   defp describe({:ok, %{status: status, body: body}}), do: "HTTP #{status} #{inspect(body)}"
   defp describe({:error, error}), do: Exception.message(error)
 end
@@ -228,8 +269,11 @@ const browserLogin = ({ AppNameCamel, AppNameSnake }: Names) => `defmodule ${App
     end
   end
 
-  @doc "Opens the Infisical login page and waits for the session. Returns {:ok, token}."
-  def login(%{base_url: base}) do
+  @doc """
+  Opens the Infisical login page and waits for the session. Returns {:ok, token}.
+  Waits 5 minutes, or until the login arrives with \`wait: :forever\`.
+  """
+  def login(%{base_url: base}, opts \\\\ []) do
     {:ok, socket} =
       :gen_tcp.listen(0, [
         :binary,
@@ -245,7 +289,7 @@ const browserLogin = ({ AppNameCamel, AppNameSnake }: Names) => `defmodule ${App
     open_browser(url)
 
     socket
-    |> accept(base, System.monotonic_time(:millisecond) + @timeout)
+    |> accept(base, deadline(opts[:wait]))
     |> tap(fn _ -> :gen_tcp.close(socket) end)
     |> case do
       {:ok, token} -> {:ok, save_token(token)}
@@ -253,9 +297,15 @@ const browserLogin = ({ AppNameCamel, AppNameSnake }: Names) => `defmodule ${App
     end
   end
 
+  defp deadline(:forever), do: :infinity
+  defp deadline(_wait), do: System.monotonic_time(:millisecond) + @timeout
+
+  defp time_left(:infinity), do: :infinity
+  defp time_left(deadline), do: deadline - System.monotonic_time(:millisecond)
+
   # One request per connection: answer CORS preflights until the POST with the session arrives
   defp accept(socket, base, deadline) do
-    with left when left > 0 <- deadline - System.monotonic_time(:millisecond),
+    with left when left == :infinity or left > 0 <- time_left(deadline),
          {:ok, conn} <- :gen_tcp.accept(socket, left) do
       conn
       |> handle(base)
@@ -404,20 +454,139 @@ const project = ({ AppNameCamel, AppNameSnake }: Names) => `defmodule ${AppNameC
 end
 `;
 
-const FILES: [string, (names: Names) => string][] = [
-  ["config_provider.ex", configProvider],
-  ["api.ex", api],
-  ["browser_login.ex", browserLogin],
-  ["project.ex", project],
+const addLocalKeysTask = ({ AppNameCamel, AppNameSnake }: Names) => `defmodule Mix.Tasks.Infisical.AddLocalKeys do
+  @shortdoc "Adds the keys written in config/<env>/external_service_keys to Infisical"
+  @moduledoc """
+  Copies every non-blank key from config/<env>/external_service_keys/*.exs into the Infisical
+  project, as <GROUP>_<KEY> (e.g. email: [api_key: "..."] -> EMAIL_API_KEY).
+
+      mix infisical.add_local_keys              # dev keys -> the dev environment
+      MIX_ENV=prod mix infisical.add_local_keys # prod keys -> the prod environment
+
+  - Not logged in: opens the Infisical login page and waits until the login arrives
+  - In Infisical with the same value: left alone
+  - Not in Infisical: added
+  - In Infisical with a different value: asks y/n, one key at a time
+  - Blank or missing locally: never touched in Infisical
+
+  Values are never printed.
+  """
+  use Mix.Task
+
+  alias ${AppNameCamel}.Infisical.{Api, BrowserLogin, ConfigProvider, Project}
+
+  @app :${AppNameSnake}
+
+  @impl true
+  def run(_args) do
+    Mix.Task.run("compile")
+    {:ok, _} = Application.ensure_all_started(:req)
+
+    settings =
+      @app |> Application.get_env(:infisical, []) |> ConfigProvider.settings(@app, Mix.env())
+
+    local = local_keys(Application.get_env(@app, :keys, []))
+
+    case local do
+      [] -> Mix.shell().info("[infisical] No local keys to add.")
+      _ -> settings |> session() |> add(local)
+    end
+  end
+
+  # Non-blank keys from the keys files, as [{"GROUP_KEY", value}]
+  defp local_keys(keys) do
+    for {_category, groups} <- keys,
+        {group, values} <- groups,
+        {name, value} <- values,
+        is_binary(value) and value != "",
+        do: {String.upcase("#{group}_#{name}"), value}
+  end
+
+  # A saved login, or the browser login (waiting until it arrives); a stale login logs in again
+  defp session(settings) do
+    {:ok, token} = BrowserLogin.token(settings)
+
+    case remote(settings, token) do
+      {:error, :unauthorized} -> settings |> fresh_session() |> ok!()
+      result -> ok!(result)
+    end
+  end
+
+  defp fresh_session(settings) do
+    with {:ok, token} <- BrowserLogin.login(settings, wait: :forever),
+         do: remote(settings, token)
+  end
+
+  defp remote(settings, token) do
+    with {:ok, project_id} <- Project.ensure(settings, token),
+         settings = %{settings | project_id: project_id},
+         {:ok, secrets} <- Api.secrets(settings, token),
+         do: {:ok, {settings, token, secrets}}
+  end
+
+  defp ok!({:ok, session}), do: session
+  defp ok!({:error, reason}), do: Mix.raise("[infisical] #{inspect(reason)}")
+
+  defp add({settings, token, secrets}, local) do
+    local
+    |> Enum.map(fn {name, value} ->
+      apply_key(settings, token, name, value, Map.fetch(secrets, name))
+    end)
+    |> Enum.frequencies()
+    |> report(settings)
+  end
+
+  defp apply_key(_settings, _token, _name, value, {:ok, value}), do: :unchanged
+
+  defp apply_key(settings, token, name, value, :error),
+    do: settings |> Api.create_secret(token, name, value) |> result(:added)
+
+  defp apply_key(settings, token, name, value, {:ok, _different}) do
+    case replace?(name) do
+      true -> settings |> Api.update_secret(token, name, value) |> result(:replaced)
+      false -> :kept
+    end
+  end
+
+  # Only y/yes replaces: Enter keeps Infisical's value, since replacing is the destructive answer
+  defp replace?(name) do
+    "[infisical] #{name} differs in Infisical. Replace it with the local value? [y/N] "
+    |> Mix.shell().prompt()
+    |> String.trim()
+    |> String.downcase()
+    |> Kernel.in(["y", "yes"])
+  end
+
+  defp result(:ok, outcome), do: outcome
+  defp result({:error, reason}, _outcome), do: Mix.raise("[infisical] #{inspect(reason)}")
+
+  defp report(counts, %{environment: env}) do
+    [
+      added: "added",
+      replaced: "replaced",
+      unchanged: "already up to date",
+      kept: "kept as in Infisical"
+    ]
+    |> Enum.map(fn {key, label} -> "#{Map.get(counts, key, 0)} #{label}" end)
+    |> Enum.join(", ")
+    |> then(&Mix.shell().info("[infisical] #{env}: #{&1}"))
+  end
+end
+`;
+
+// [filename, dir under lib/, content]
+const FILES = ({ AppNameSnake }: Names): [string, string[], (names: Names) => string][] => [
+  ["config_provider.ex", [AppNameSnake, "infisical"], configProvider],
+  ["api.ex", [AppNameSnake, "infisical"], api],
+  ["browser_login.ex", [AppNameSnake, "infisical"], browserLogin],
+  ["project.ex", [AppNameSnake, "infisical"], project],
+  ["infisical.add_local_keys.ex", ["mix", "tasks"], addLocalKeysTask],
 ];
 
 const gen_infisical = (appData: AppData) =>
   Promise.all(
-    FILES.map(([filename, content]) =>
-      generateFile(
-        { dir: join(appData.LibDir, "lib", appData.AppNameSnake, "infisical"), filename, content: content(appData) },
-        "gen_infisical"
-      )
+    FILES(appData).map(([filename, dir, content]) =>
+      generateFile({ dir: join(appData.LibDir, "lib", ...dir), filename, content: content(appData) }, "gen_infisical")
     )
   );
 
