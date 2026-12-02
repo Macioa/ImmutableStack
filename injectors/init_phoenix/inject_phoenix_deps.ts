@@ -26,7 +26,7 @@ const inject_umbrella_deps = async ({ UmbrellaDir }: AppData) => {
 };
 
 const inject_app_deps = async ({ LibDir, Database }: AppData) => {
-  const { deps } = db(Database);
+  const { deps, ectoSql } = db(Database);
   const file = path.join(LibDir, "mix.exs");
   const injections: Injection[] = [
     [
@@ -38,7 +38,7 @@ const inject_app_deps = async ({ LibDir, Database }: AppData) => {
       {:jason, "~> 1.2"},
       {:req, "~> 0.5"},
       {:phoenix_pubsub, "~> 2.4"},
-      {:ecto_sql, "~> 3.14"},
+      {:ecto_sql, "${ectoSql}"},
       {:postgrex, ">= 0.0.0"},${deps}
 `,
     ],
