@@ -24,7 +24,7 @@ const configProvider = ({ AppNameCamel, AppNameSnake }: Names) => `defmodule ${A
   """
   @behaviour Config.Provider
 
-  alias ${AppNameCamel}.Infisical.{Api, BrowserLogin}
+  alias ${AppNameCamel}.Infisical.{Api, BrowserLogin, Project}
 
   @impl true
   def init(opts), do: opts
@@ -34,29 +34,40 @@ const configProvider = ({ AppNameCamel, AppNameSnake }: Names) => `defmodule ${A
     app = Keyword.fetch!(opts, :app)
     keys = config |> Keyword.get(app, []) |> Keyword.get(:keys, [])
     infisical = config |> Keyword.get(app, []) |> Keyword.get(:infisical, [])
-    Config.Reader.merge(config, [{app, [keys: fill(keys, infisical, opts[:env])]}])
+    Config.Reader.merge(config, [{app, [keys: fill(keys, infisical, app, opts[:env])]}])
   end
 
   @doc "Returns the app's :keys with blanks filled from Infisical."
   def pull_keys(app, env) do
-    fill(Application.get_env(app, :keys, []), Application.get_env(app, :infisical, []), env)
+    fill(Application.get_env(app, :keys, []), Application.get_env(app, :infisical, []), app, env)
   end
 
-  defp fill([], _infisical, _env), do: []
+  defp fill([], _infisical, _app, _env), do: []
 
-  defp fill(keys, infisical, env) do
-    case blank_names(keys) do
-      [] ->
+  defp fill(keys, infisical, app, env) do
+    case {blank_names(keys), pull?(env)} do
+      {[], _} ->
         keys
 
-      wanted ->
-        keys |> merge(fetch(settings(infisical, env), env)) |> tap(&warn_missing(&1, wanted))
+      {_, false} ->
+        keys
+
+      {wanted, true} ->
+        keys
+        |> merge(fetch(settings(infisical, app, env), env))
+        |> tap(&warn_missing(&1, wanted))
     end
   end
 
+  # Dev pulls only for the server (mix phx.server sets :serve_endpoints), so mix tasks
+  # such as ecto.migrate never open the login page
+  defp pull?(:dev), do: Application.get_env(:phoenix, :serve_endpoints, false)
+  defp pull?(_env), do: true
+
   # Runtime env vars win over the values baked in at build time
-  defp settings(infisical, env) do
+  defp settings(infisical, app, env) do
     %{
+      app: app,
       base_url:
         System.get_env("INFISICAL_API_URL") || infisical[:base_url] || "https://app.infisical.com",
       project_id: System.get_env("INFISICAL_PROJECT_ID") || infisical[:project_id],
@@ -67,36 +78,38 @@ const configProvider = ({ AppNameCamel, AppNameSnake }: Names) => `defmodule ${A
     }
   end
 
-  defp fetch(%{project_id: blank} = _s, _env) when blank in [nil, ""],
-    do: skip("INFISICAL_PROJECT_ID is not set")
-
   defp fetch(settings, env) do
     {:ok, _} = Application.ensure_all_started(:req)
 
-    with {:ok, token} <- token(settings, env),
-         {:ok, secrets} <- secrets(settings, token, env) do
-      secrets
-    else
+    case pull(settings, env) do
+      {:ok, secrets} -> secrets
       {:error, reason} -> skip(reason)
     end
   end
 
-  # A dev session that expired gets one fresh browser login
-  defp secrets(settings, token, :dev) do
-    with {:error, :unauthorized} <- Api.secrets(settings, token),
+  # Dev: browser session, project found or created on first run; an expired session logs in once more
+  defp pull(settings, :dev) do
+    with {:ok, token} <- BrowserLogin.token(settings),
+         {:error, :unauthorized} <- dev_secrets(settings, token),
          {:ok, fresh} <- BrowserLogin.login(settings),
-         do: Api.secrets(settings, fresh)
+         do: dev_secrets(settings, fresh)
   end
 
-  defp secrets(settings, token, _env), do: Api.secrets(settings, token)
+  defp pull(%{project_id: blank}, _env) when blank in [nil, ""],
+    do: {:error, "INFISICAL_PROJECT_ID is not set"}
 
-  defp token(settings, :dev), do: BrowserLogin.token(settings)
-
-  defp token(%{client_id: id, client_secret: secret}, _env)
+  defp pull(%{client_id: id, client_secret: secret}, _env)
        when id in [nil, ""] or secret in [nil, ""],
        do: {:error, "INFISICAL_CLIENT_ID / INFISICAL_CLIENT_SECRET are not set"}
 
-  defp token(settings, _env), do: Api.universal_auth(settings)
+  defp pull(settings, _env) do
+    with {:ok, token} <- Api.universal_auth(settings), do: Api.secrets(settings, token)
+  end
+
+  defp dev_secrets(settings, token) do
+    with {:ok, project_id} <- Project.ensure(settings, token),
+         do: Api.secrets(%{settings | project_id: project_id}, token)
+  end
 
   defp merge(keys, secrets) do
     for {category, groups} <- keys do
@@ -165,6 +178,27 @@ const api = ({ AppNameCamel, AppNameSnake }: Names) => `defmodule ${AppNameCamel
 
       other ->
         {:error, "secrets fetch failed: #{describe(other)}"}
+    end
+  end
+
+  @doc "Projects the user can see, as [%{\\"id\\" => _, \\"name\\" => _, \\"slug\\" => _}]."
+  def projects(%{base_url: base}, token) do
+    "#{base}/api/v1/projects"
+    |> Req.get(auth: {:bearer, token}, params: [type: "secret-manager"], retry: false)
+    |> case do
+      {:ok, %{status: 200, body: %{"projects" => list}}} -> {:ok, list}
+      {:ok, %{status: status}} when status in [401, 403] -> {:error, :unauthorized}
+      other -> {:error, "project list failed: #{describe(other)}"}
+    end
+  end
+
+  @doc "Creates a secret manager project with the default environments. Returns {:ok, id}."
+  def create_project(%{base_url: base}, token, name) do
+    "#{base}/api/v1/projects"
+    |> Req.post(auth: {:bearer, token}, json: %{projectName: name}, retry: false)
+    |> case do
+      {:ok, %{status: 200, body: %{"project" => %{"id" => id}}}} -> {:ok, id}
+      other -> {:error, "project create failed: #{describe(other)}"}
     end
   end
 
@@ -314,10 +348,56 @@ const browserLogin = ({ AppNameCamel, AppNameSnake }: Names) => `defmodule ${App
 end
 `;
 
+const project = ({ AppNameCamel, AppNameSnake }: Names) => `defmodule ${AppNameCamel}.Infisical.Project do
+  @moduledoc """
+  Dev only: finds the Infisical project named after the app, or creates it, and writes its id
+  into every config/<env>/external_service_keys/infisical.exs so other envs use it too.
+  """
+  alias ${AppNameCamel}.Infisical.Api
+
+  @doc "The project id: the configured one, or the app's project found or created. Returns {:ok, id}."
+  def ensure(%{project_id: id}, _token) when id not in [nil, ""], do: {:ok, id}
+
+  def ensure(%{app: app} = settings, token) do
+    name = to_string(app)
+
+    with {:ok, projects} <- Api.projects(settings, token),
+         {:ok, id} <- find_or_create(projects, settings, token, name) do
+      save(id)
+      IO.puts("[infisical] Using Infisical project \\"#{name}\\" (#{id})")
+      {:ok, id}
+    end
+  end
+
+  defp find_or_create(projects, settings, token, name) do
+    case Enum.find(projects, &(&1["name"] == name or &1["slug"] == name)) do
+      %{"id" => id} -> {:ok, id}
+      nil -> Api.create_project(settings, token, name)
+    end
+  end
+
+  # Runs under mix from the umbrella root
+  defp save(id) do
+    "config/*/external_service_keys/infisical.exs"
+    |> Path.wildcard()
+    |> Enum.each(fn file ->
+      file
+      |> File.read!()
+      |> String.replace(
+        ~r/project_id: System\\.get_env\\("INFISICAL_PROJECT_ID", "[^"]*"\\)/,
+        ~s[project_id: System.get_env("INFISICAL_PROJECT_ID", "#{id}")]
+      )
+      |> then(&File.write!(file, &1))
+    end)
+  end
+end
+`;
+
 const FILES: [string, (names: Names) => string][] = [
   ["config_provider.ex", configProvider],
   ["api.ex", api],
   ["browser_login.ex", browserLogin],
+  ["project.ex", project],
 ];
 
 const gen_infisical = (appData: AppData) =>

@@ -77,7 +77,8 @@ infisical_base_url = System.get_env("INFISICAL_API_URL", "https://app.infisical.
 
 config :${AppNameSnake}, :infisical,
   base_url: infisical_base_url,
-  # Project ID from Infisical's project settings (or set INFISICAL_PROJECT_ID)
+  # Filled in on the first dev server start: the project named after this app, found or created
+  # in Infisical (or set INFISICAL_PROJECT_ID)
   project_id: System.get_env("INFISICAL_PROJECT_ID", ""),
   # Infisical environment slug (or set INFISICAL_ENVIRONMENT)
   environment: "${infisicalSlug(env)}"
