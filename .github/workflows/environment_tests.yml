@@ -1,9 +1,12 @@
 name: Environment tests
 
 # Installs the toolchain with the Immutable installer, then runs init and add_auth (sqlite, -quick)
+#
+# Only intended to run on Beta+ versions of ImmutableStack. It will not work on the Alpha version.
+# Manual trigger only: Actions tab > Environment tests > Run workflow, then pick a Beta+ branch,
+# or: gh workflow run environment_tests.yml --ref <branch>
 on:
-  pull_request:
-    branches: [beta]
+  workflow_dispatch:
 
 jobs:
   init-and-auth:
