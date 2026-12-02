@@ -941,7 +941,7 @@ dep or route.
 
 - **Exports:** `add_auth_runtime_config`
 - **Edits:** `config/runtime.exs`
-- **Config:** `:${AppNameSnake}`
+- **Config:** `:${AppNameSnake}`, `:${app}`
 
 ## injectors/add_auth/add_auth_test_config.ts
 
