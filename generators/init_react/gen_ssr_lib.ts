@@ -1,0 +1,164 @@
+import { join } from "../../utils/path";
+import { generateFile } from "../index";
+import { AppData } from "../../readers/get_app_data";
+
+// Shared SSR support for every Vite UI: `pnpm run build:ssr` in a UI folder builds it into
+// dist-ssr/ for a Node SSR server. The flat build Phoenix serves is unchanged.
+const client_ts = `import { createRoot as mountRoot, hydrateRoot } from "react-dom/client";
+import type { ReactNode } from "react";
+
+export * from "react-dom/client";
+
+type Root = ReturnType<typeof mountRoot>;
+
+// Hydrates on the first render(), then becomes the real root
+const hydratingRoot = (
+  container: Element,
+  options?: Parameters<typeof mountRoot>[1],
+): Root => {
+  const root = {
+    render: (app: ReactNode) =>
+      void Object.assign(root, hydrateRoot(container, app, options)),
+    unmount: () => undefined,
+  };
+  return root as unknown as Root;
+};
+
+// Stands in for react-dom/client in a UI's main.tsx in SSR builds only (see vite.ts).
+// An empty root (the server's fallback page) mounts fresh.
+export const createRoot: typeof mountRoot = (container, options) =>
+  container instanceof Element && container.hasChildNodes()
+    ? hydratingRoot(container, options)
+    : mountRoot(container, options);
+`;
+
+const render_tsx = `import { StrictMode, type ComponentType } from "react";
+import { renderToString } from "react-dom/server";
+
+// Mirrors a UI's main.tsx. Effects never run in renderToString, so module-level stores stay untouched.
+export const render = (App: ComponentType): string =>
+  renderToString(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+`;
+
+const vite_ts = `import path from "path";
+import { mergeConfig, type Plugin, type UserConfig } from "vite";
+
+export const SSR_OUTLET = "<!--ssr-outlet-->";
+const SERVER_ENTRY = "virtual:ssr-entry";
+const here = import.meta.dirname;
+const posix = (file: string) => file.replace(/\\\\/g, "/");
+
+type SsrOptions = { uiRoot: string; outDir: string; ssr: boolean };
+
+// Builds a UI unchanged except: main.tsx hydrates, index.html gets an outlet,
+// and the server build renders the UI's App
+const ssrPlugin = ({ uiRoot }: SsrOptions): Plugin => {
+  const main = posix(path.join(uiRoot, "src/main.tsx"));
+  return {
+    name: "immutable-ssr",
+    enforce: "pre",
+    resolveId: (id, importer) =>
+      (id === "react-dom/client" &&
+        importer &&
+        posix(importer) === main &&
+        path.join(here, "client.ts")) ||
+      (id === SERVER_ENTRY && \`\\0\${SERVER_ENTRY}\`) ||
+      null,
+    load: (id) =>
+      id === \`\\0\${SERVER_ENTRY}\`
+        ? [
+            \`import App from "\${posix(path.join(uiRoot, "src/App.tsx"))}";\`,
+            \`import { render as renderApp } from "\${posix(path.join(here, "render.tsx"))}";\`,
+            \`export const render = () => renderApp(App);\`,
+          ].join("\\n")
+        : null,
+    transformIndexHtml: {
+      order: "pre",
+      handler: (html) =>
+        html.replace(
+          '<div id="root"></div>',
+          \`<div id="root">\${SSR_OUTLET}</div>\`,
+        ),
+    },
+  };
+};
+
+// A UI's vite config, retargeted to an SSR client or server build in outDir
+export const ssrConfig = (ui: UserConfig, options: SsrOptions): UserConfig =>
+  mergeConfig(ui, {
+    root: options.uiRoot,
+    configFile: false,
+    plugins: [ssrPlugin(options)],
+    build: {
+      outDir: options.outDir,
+      emptyOutDir: true,
+      copyPublicDir: !options.ssr,
+      ssr: options.ssr,
+      ...(options.ssr && {
+        rolldownOptions: { input: { "entry-server": SERVER_ENTRY } },
+      }),
+    },
+    // One self-contained server bundle: CSS and asset imports from packages resolve at build time
+    ssr: { noExternal: true },
+  });
+`;
+
+const build_ts = `import path from "node:path";
+import { writeFile } from "node:fs/promises";
+import { build, loadConfigFromFile, type UserConfig } from "vite";
+import { ssrConfig, SSR_OUTLET } from "./vite.ts";
+
+// Run from a UI folder: builds it for SSR into dist-ssr/ (the flat build is untouched).
+//   dist-ssr/client     hydrating assets + index.html with the outlet
+//   dist-ssr/server     entry-server.js exporting render()
+//   dist-ssr/ssr.json   what a server needs to serve it
+const uiRoot = process.cwd();
+const outDir = path.join(uiRoot, "dist-ssr");
+
+// Loaded fresh per build: UI plugins keep per-build state
+const uiConfig = async (): Promise<UserConfig> =>
+  (await loadConfigFromFile(
+    { command: "build", mode: "production" },
+    path.join(uiRoot, "vite.config.ts"),
+  ))!.config;
+
+const buildSsr = async (ssr: boolean) =>
+  build(
+    ssrConfig(await uiConfig(), {
+      uiRoot,
+      outDir: path.join(outDir, ssr ? "server" : "client"),
+      ssr,
+    }),
+  );
+
+await buildSsr(false);
+await buildSsr(true);
+
+const { base = "/" } = await uiConfig();
+await writeFile(
+  path.join(outDir, "ssr.json"),
+  JSON.stringify({ base, outlet: SSR_OUTLET }, null, 2),
+);
+`;
+
+const SSR_FILES = {
+  "client.ts": client_ts,
+  "render.tsx": render_tsx,
+  "vite.ts": vite_ts,
+  "build.ts": build_ts,
+};
+
+const gen_ssr_lib = async ({ LibDir }: AppData) => {
+  const dir = join(LibDir, "lib/typescript/ssr");
+  return Promise.all(
+    Object.entries(SSR_FILES).map(([filename, content]) =>
+      generateFile({ dir, filename, content }, "gen_ssr_lib")
+    )
+  );
+};
+
+export { gen_ssr_lib };

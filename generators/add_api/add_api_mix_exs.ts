@@ -40,7 +40,7 @@ const add_api_mix_exs = async ({ AppDir, AppNameSnake, ApiNameSnake, ApiNameCame
     [
       {:cors_plug, "~> 3.0"},
       {:phoenix, "~> 1.8.17"},
-      {:phoenix_ecto, "~> 4.7"},
+      {:phoenix_ecto, "~> 4.5"},
       {:phoenix_live_dashboard, "~> 0.9.1"},
       {:telemetry_metrics, "~> 1.0"},
       {:telemetry_poller, "~> 1.0"},

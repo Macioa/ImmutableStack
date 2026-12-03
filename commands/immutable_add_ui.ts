@@ -1,4 +1,5 @@
 import { exitOnError } from "@/utils/exit";
+import { inject_component_to_config } from "@/injectors/release";
 import { write_assets } from "@/assets";
 import { gen_gitignore_react } from "@/generators/init_configs/gen_gitignore_react";
 import { build_tool_agnostic_init_tasks_for_add_ui } from "@/composite/add_ui/build_tool_agnostic_init_tasks_for_add_ui";
@@ -24,15 +25,17 @@ const args = positionalArgs(argv);
 async function main() {
   if (args.length < 1) {
     console.error(
-      "Usage: immutable -add_ui <ui_name> [-quick]\n\nExample: immutable -add_ui admin"
+      "Usage: immutable -add_ui <ui_name> [-quick]\n\nExample: immutable -add_ui admin (creates <app>_admin_ui)"
     );
     process.exit(1);
   }
 
-  let uiName = args[0]
+  // Every UI's name ends in _ui: add_ui admin creates <app>_admin_ui (component admin_ui)
+  const cleanName = args[0]
     .toLowerCase()
     .replace(/[\s-]/g, "_")
     .replace(/[^a-z0-9_]/g, "");
+  let uiName = cleanName.endsWith("_ui") ? cleanName : `${cleanName}_ui`;
 
   const AppData = await getAppData();
 
@@ -63,6 +66,8 @@ async function main() {
     );
     const _build_tools = await timed("ui build tools", () => build_tool_agnostic_init_tasks_for_add_ui(AppData, uiName));
     const _gitignore = await gen_gitignore_react(AppData, uiName);
+    // The UI is a component like the rest: mix release <uiName>, or with web
+    const _component = await inject_component_to_config(AppData, { name: uiName, app: `${AppNameSnake}_${uiName}` });
 
     log(
       { level: 2, color: "BLUE" },

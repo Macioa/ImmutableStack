@@ -79,6 +79,10 @@ dep or route.
 
 - **Exports:** `init_react_app_with_vite`, `scaffold_react_app_with_vite`
 
+## composite/release/index.ts
+
+- **Exports:** `init_release`
+
 ## generators/add_api/add_api_application.ts
 
 - **Exports:** `add_api_application`
@@ -602,6 +606,7 @@ dep or route.
 
 - **Exports:** `gen_docker_ui_prod`
 - **Writes:** `${AppNameSnake}_${uiName}.dockerfile`
+- **Edits:** `docker/prod`
 
 ## generators/init_docker/gen_dockerbase.ts
 
@@ -837,6 +842,10 @@ dep or route.
 - **Writes:** `PhoenixSocketContext.tsx`
 - **Elixir modules:** `PhoenixSocketContext.Provider`, `React.ReactNode`
 
+## generators/init_react/gen_ssr_lib.ts
+
+- **Exports:** `gen_ssr_lib`
+
 ## generators/init_react/gen_store.ts
 
 - **Exports:** `${AppNameCamel`, `gen_store`
@@ -853,12 +862,7 @@ dep or route.
 
 ## injectors/add_api/index.ts
 
-- **Exports:** `inject_api_release_to_mix`, `inject_api_to_config`, `inject_api_to_dev_config`, `inject_api_to_runtime_config`, `inject_api_to_umbrella_mix`
-
-## injectors/add_api/inject_api_release_to_mix.ts
-
-- **Exports:** `inject_api_release_to_mix`
-- **Edits:** `mix.exs`
+- **Exports:** `inject_api_to_config`, `inject_api_to_dev_config`, `inject_api_to_runtime_config`, `inject_api_to_umbrella_mix`
 
 ## injectors/add_api/inject_api_to_config.ts
 
@@ -1026,11 +1030,6 @@ dep or route.
 - **Exports:** `inject_docker_scripts_package`
 - **Edits:** `package.json`
 
-## injectors/init_docker/inject_sample_release_mix.ts
-
-- **Exports:** `inject_sample_release_mix`
-- **Edits:** `mix.exs`
-
 ## injectors/init_phoenix/inject_app_declarations.ts
 
 - **Exports:** `inject_app_declarations`
@@ -1182,3 +1181,22 @@ dep or route.
 ## injectors/init_react/inject_vite_deps.ts
 
 - **Exports:** `inject_vite_deps`
+
+## injectors/release/index.ts
+
+- **Exports:** `inject_component_to_config`, `inject_components_config`, `inject_packages_to_dep_manager`, `inject_release_manager_to_mix`
+
+## injectors/release/inject_components_config.ts
+
+- **Exports:** `inject_component_to_config`, `inject_components_config`, `PACKAGES`
+- **Edits:** `config/config.exs`
+
+## injectors/release/inject_packages_to_dep_manager.ts
+
+- **Exports:** `inject_packages_to_dep_manager`
+- **Edits:** `apps`, `config/config.exs`
+
+## injectors/release/inject_release_manager_to_mix.ts
+
+- **Exports:** `inject_release_manager_to_mix`
+- **Edits:** `mix.exs`

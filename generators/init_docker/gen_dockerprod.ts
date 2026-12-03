@@ -32,7 +32,7 @@ RUN mix local.hex --force && \
 RUN mix phx.digest --priv=apps/${AppNameSnake}_web/priv
 
 # Compile entire umbrella and build release
-RUN mix compile && mix release ${AppNameSnake}_web
+RUN mix compile && mix release web
 
 # Stage 2: Minimal Runtime
 FROM alpine:3.18 AS app
@@ -44,10 +44,10 @@ RUN apk add --no-cache libstdc++ openssl ncurses-libs
 WORKDIR /app
 
 # Copy the release from the builder stage
-COPY --from=builder /app/_build/prod/rel/${AppNameSnake}_web ./
+COPY --from=builder /app/_build/prod-web/rel/web ./
 
 # Run the release
-CMD ["bin/${AppNameSnake}_web", "start"]`;
+CMD ["bin/web", "start"]`;
 
   return generateFile({ filename, dir, content }, "gen_docker_prod");
 };

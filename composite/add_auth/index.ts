@@ -1,4 +1,5 @@
 import { add_api } from "../add_api";
+import { inject_packages_to_dep_manager } from "@/injectors/release";
 import { ApiAppData } from "../../generators/add_api";
 import {
   add_auth_accounts_context,
@@ -133,7 +134,7 @@ const add_auth = async (apiAppData: ApiAppData) => {
   const { AppNameSnake, ApiNameSnake } = apiAppData;
 
   log({ level: 2, color: "BLUE" }, `\nGenerating base API for ${AppNameSnake}_${ApiNameSnake}...`);
-  const base = await timed("base api", () => add_api(apiAppData));
+  const base = await timed("base api", () => add_api(apiAppData, { movePackages: false }));
 
   log({ level: 2, color: "BLUE" }, "\nAdding authentication modules...");
 
@@ -288,7 +289,10 @@ const add_auth = async (apiAppData: ApiAppData) => {
 
   const uiWiring = await timed("auth ui wiring", () => add_auth_to_all_uis(apiAppData));
 
-  return [...base, ...authGenerators.flat(), ...authInjectors.flat(), ...email.flat(2), ...require2fa.flat(), ...authPlug, ...webApiAuth, ...uiWiring];
+  // Packages add_auth added to any app go to imm_dep_manager
+  const packages = await timed("auth packages", () => inject_packages_to_dep_manager(apiAppData));
+
+  return [...base, ...authGenerators.flat(), ...authInjectors.flat(), ...email.flat(2), ...require2fa.flat(), ...authPlug, ...webApiAuth, ...uiWiring, ...packages];
 };
 
 export { add_auth };
