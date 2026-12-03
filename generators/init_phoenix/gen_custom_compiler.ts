@@ -44,6 +44,11 @@ defmodule Mix.Tasks.Compile.CustomCompiler do
   defp copied_dir?(path), do: match?({:ok, %File.Stat{type: :directory}}, File.lstat(path))
 
   defp build_uis(_args) do
+    # A component's release build: imm_release_manager builds the UIs it holds
+    if System.get_env("IMM_RELEASE_SHAKE") == "true", do: {:ok, []}, else: build_all_uis()
+  end
+
+  defp build_all_uis do
     %{${AppNameSnake}: app_path} = Mix.Project.deps_paths()
 
     project_uis = [

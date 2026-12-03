@@ -7,7 +7,7 @@ const PACKAGES = "config :imm_dep_manager";
 
 const declarations = (app: string) => `
 # Components: run together with \`mix phx.server\`, or released alone with \`mix release <name>\`
-${COMPONENTS}, components: [web: :${app}_web]
+${COMPONENTS}, components: [web: :${app}_web, ui: :${app}_ui]
 
 # Every app's packages. imm_dep_manager declares all of them for development and the full
 # server; a component's release build declares only the ones its code reaches.

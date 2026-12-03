@@ -606,6 +606,7 @@ dep or route.
 
 - **Exports:** `gen_docker_ui_prod`
 - **Writes:** `${AppNameSnake}_${uiName}.dockerfile`
+- **Edits:** `docker/prod`
 
 ## generators/init_docker/gen_dockerbase.ts
 

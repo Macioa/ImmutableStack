@@ -2,63 +2,41 @@ import { AppData } from "../../readers/get_app_data";
 import { generateFile } from "../index";
 import { join } from "../../utils/path";
 
-const gen_docker_ui_prod = async ({ UmbrellaDir, AppNameSnake }: AppData, uiName: string = 'ui') => {
-  let dir = UmbrellaDir || "";
-  dir = join(dir, "docker/prod");
+// The UI on its own: `mix release <ui>` builds it as a Node SSR server (imm_release_manager)
+const gen_docker_ui_prod = async ({ UmbrellaDir, AppNameSnake }: AppData, uiName: string = "ui") => {
+  const dir = join(UmbrellaDir || "", "docker/prod");
   const filename = `${AppNameSnake}_${uiName}.dockerfile`;
-  const content = `# Stage 1: Build React/TypeScript UI
-FROM node:20-alpine AS builder
+  const content = `# Stage 1: Build the ${uiName} component on its own: a Node server-side rendering release
+FROM elixir:1.20-alpine AS builder
 
-# Set working directory
+RUN apk add --no-cache build-base git nodejs npm && npm install -g pnpm
+RUN mix local.hex --force && mix local.rebar --force
+
+ENV MIX_ENV=prod
 WORKDIR /app
 
-# Copy package files for dependency installation
-COPY apps/package.json apps/pnpm-lock.yaml apps/pnpm-workspace.yaml ./
-COPY apps/${AppNameSnake}_${uiName}/package.json ./${AppNameSnake}_${uiName}/
+COPY mix.exs mix.lock ./
+COPY config config
+COPY apps apps
 
-# Install dependencies
-RUN npm install -g pnpm && pnpm install --frozen-lockfile
+RUN mix deps.get && cd apps && pnpm install --frozen-lockfile
 
-# Copy the entire apps directory for building
-COPY apps/${AppNameSnake} ./${AppNameSnake}
-COPY apps/${AppNameSnake}_${uiName} ./${AppNameSnake}_${uiName}
+# Without web in the release, ${uiName} is served by its own Node server
+RUN mix release ${uiName}
 
-# Build UI with custom outDir to dist (override vite config's outDir)
-RUN cd ${AppNameSnake}_${uiName} && npx vite build --outDir dist
+# Stage 2: Node only
+FROM node:22-alpine AS app
 
-# Stage 2: Nginx to serve static files
-FROM nginx:alpine
+WORKDIR /app
+COPY --from=builder /app/_build/prod-${uiName}/rel/${uiName} ./
 
-# Copy built static files from builder
-COPY --from=builder /app/${AppNameSnake}_${uiName}/dist /usr/share/nginx/html
+ENV PORT=4100
+EXPOSE 4100
 
-# Configure nginx to serve the app with /ui/ base path
-RUN echo 'server { \\
-    listen 80; \\
-    server_name localhost; \\
-    root /usr/share/nginx/html; \\
-    index index.html; \\
-    location /${uiName}/ { \\
-        alias /usr/share/nginx/html/; \\
-        try_files $uri $uri/ /index.html; \\
-    } \\
-    location / { \\
-        return 301 /${uiName}/; \\
-    } \\
-}' > /etc/nginx/conf.d/default.conf
-
-EXPOSE 80
-
-CMD ["nginx", "-g", "daemon off;"]
+CMD ["sh", "bin/${uiName}"]
 `;
 
   return generateFile({ filename, dir, content }, "gen_docker_ui_prod");
 };
 
 export { gen_docker_ui_prod };
-
-
-
-
-
-
