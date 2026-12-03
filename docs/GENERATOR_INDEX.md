@@ -837,6 +837,10 @@ dep or route.
 - **Writes:** `PhoenixSocketContext.tsx`
 - **Elixir modules:** `PhoenixSocketContext.Provider`, `React.ReactNode`
 
+## generators/init_react/gen_ssr_lib.ts
+
+- **Exports:** `gen_ssr_lib`
+
 ## generators/init_react/gen_store.ts
 
 - **Exports:** `${AppNameCamel`, `gen_store`
