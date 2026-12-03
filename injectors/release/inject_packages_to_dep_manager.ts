@@ -84,7 +84,9 @@ const moveOut = (moved: Group[], app: string) => (content: string) => {
 const merge = (existing: Group[], moved: Group[]): Group[] =>
   moved.reduce((all, { app, list }) => {
     const current = all.find((g) => g.app === app);
-    const added = list.filter((e) => !(current?.list || []).some((o) => name(o) === name(e)));
+    const added = list.filter(
+      (e, i) => !(current?.list || []).some((o) => name(o) === name(e)) && list.findIndex((o) => name(o) === name(e)) === i
+    );
     return current
       ? all.map((g) => (g.app === app ? { app, list: [...g.list, ...added] } : g))
       : [...all, { app, list: added }];
