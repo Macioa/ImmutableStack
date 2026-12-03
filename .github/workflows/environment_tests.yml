@@ -1,6 +1,6 @@
 name: Environment tests
 
-# Installs the toolchain with the Immutable installer, then runs init and add_auth (sqlite, -quick)
+# Installs the toolchain with the Immutable installer, then runs init, add_auth, add_queue and add_worker (sqlite, -quick)
 #
 # Only intended to run on Beta+ versions of ImmutableStack. It will not work on the Alpha version.
 # Manual trigger only: Actions tab > Environment tests > Run workflow, then pick a Beta+ branch,
@@ -72,6 +72,17 @@ jobs:
       - name: Add auth
         working-directory: ${{ runner.temp }}/envtest_umbrella
         run: echo "" | node "$GITHUB_WORKSPACE/.build/add_auth.js" -quick
+
+      # A queue with an existing worker, a worker with its own queue, a pub-sub with two workers
+      - name: Add queues and workers
+        working-directory: ${{ runner.temp }}/envtest_umbrella
+        run: |
+          node "$GITHUB_WORKSPACE/.build/add_queue.js" emails -quick
+          node "$GITHUB_WORKSPACE/.build/add_worker.js" send_email -queue emails -quick
+          node "$GITHUB_WORKSPACE/.build/add_worker.js" resize -quick
+          node "$GITHUB_WORKSPACE/.build/add_queue.js" user_created -pubsub -quick
+          node "$GITHUB_WORKSPACE/.build/add_worker.js" welcome -queue user_created -quick
+          node "$GITHUB_WORKSPACE/.build/add_worker.js" audit -queue user_created -quick
 
       - name: Compile and test
         working-directory: ${{ runner.temp }}/envtest_umbrella
