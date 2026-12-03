@@ -1,0 +1,48 @@
+import { exitOnError } from "@/utils/exit";
+import { add_worker } from "@/composite/add_worker";
+import { getAppData, AppData } from "@/readers/get_app_data";
+import { setUmbrellaDirCache, writeLog } from "@/utils/history_cache";
+import { log, setLogLevel } from "@/utils/logger";
+import { applyPinnedVersions } from "@/utils/versions";
+import { parseFlags, positionalArgs } from "@/utils/flags";
+import { run_command, start_quick_mode } from "@/utils/quick";
+import { execute as exec } from "@/runners";
+
+setLogLevel(3);
+applyPinnedVersions(__dirname);
+
+const USAGE = "Usage: immutable -add_worker <worker_name> [-queue <queue_name>] [-quick]";
+
+const toName = (arg = "") => arg.toLowerCase().replace(/[^a-z0-9_]/g, "");
+
+// -queue <name>: the existing queue to work. Without it the worker gets its own queue
+const queueArg = (argv: string[]) => {
+  const index = argv.indexOf("-queue");
+  return index < 0 ? undefined : toName(argv[index + 1]) || undefined;
+};
+
+const main = async () => {
+  const argv = process.argv.slice(2);
+  const { quick } = parseFlags(argv);
+  const queue = queueArg(argv);
+  const [name] = positionalArgs(argv).filter((arg, index, args) => arg !== "-queue" && args[index - 1] !== "-queue").map(toName);
+  if (!name) return console.error(`${USAGE}\nExample: immutable -add_worker send_email -queue emails\nExample: immutable -add_worker resize_image`), process.exit(1);
+
+  const appData = (await getAppData()) as AppData;
+  if (!appData) return console.error("Could not find umbrella project. Please run this command from the umbrella root directory."), process.exit(1);
+
+  const { AppNameSnake, UmbrellaDir } = appData;
+  start_quick_mode(AppNameSnake, "add_worker", { quick });
+  setUmbrellaDirCache(UmbrellaDir);
+  log({ level: 1, color: "GREEN" }, `\n\n Generating worker: ${name}${queue ? ` for queue ${queue}` : " with its own queue"}\n\n`);
+
+  await run_command(async () => {
+    await add_worker(appData, { name, queue });
+    await exec({ command: "mix deps.get", dir: UmbrellaDir, env: { ...process.env, SKIP_UI_INSTALL: "1" } }, "add_worker");
+    writeLog(UmbrellaDir, `add_worker_${name}`);
+  });
+
+  log({ level: 1, color: "GREEN" }, `\n\nWorker ${name} generated.\n`);
+};
+
+main().catch(exitOnError);

@@ -7,9 +7,6 @@ const MARKER = "config :imm_release_manager";
 const declarations = (app: string) => `
 # Components: run together with \`mix phx.server\`, or released alone with \`mix release <name>\`
 ${MARKER}, components: [web: :${app}_web]
-
-# Queues, pub-subs and logstreams: https://github.com/Macioa/imm_queue
-config :imm_queue, queues_and_streams: []
 `;
 
 const withDeclarations = (app: string) => (content: string) =>
@@ -20,7 +17,7 @@ const inject_components_config = ({ UmbrellaDir, AppNameSnake }: AppData) => {
   return inject_file({ file: join(UmbrellaDir || "", "config/config.exs"), injections }, "inject_components_config");
 };
 
-// add_api / add_auth: `components: [web: :app_web]` becomes `components: [web: :app_web, api: :app_api]`
+// add_api / add_auth / add_queue / add_worker: `components: [web: :app_web]` becomes `components: [web: :app_web, api: :app_api]`
 const withComponent = (name: string, app: string) => (content: string) =>
   content.includes(`${name}: :${app}`)
     ? content

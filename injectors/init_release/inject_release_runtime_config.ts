@@ -27,9 +27,20 @@ const withRepoGuard = (camel: string) => (content: string) =>
         )
         .replace(/(socket_options: maybe_ipv6\n)/, "$1  end\n");
 
+const SECRET = "  # The secret key base is used";
+
+// A component release without the web endpoint (an API, a worker) needs no SECRET_KEY_BASE
+const withEndpointGuard = (camel: string) => (content: string) =>
+  content.includes(`Code.ensure_loaded?(${camel}Web.Endpoint)`)
+    ? content
+    : content
+        .replace(SECRET, `  # Only releases that hold the web endpoint need its secret\n  if Code.ensure_loaded?(${camel}Web.Endpoint) do\n${SECRET}`)
+        .replace(/(\n\s*secret_key_base: secret_key_base\n)/, "$1  end\n");
+
 const inject_release_runtime_config = ({ UmbrellaDir, AppNameSnake, AppNameCamel }: AppData) => {
   const injections: Injection[] = [
-    [T.REPLACE, /[\s\S]*/, (content: string) => withRepoGuard(AppNameCamel)(withPhxServer(AppNameSnake, AppNameCamel)(content))],
+    [T.REPLACE, /[\s\S]*/, (content: string) =>
+      withEndpointGuard(AppNameCamel)(withRepoGuard(AppNameCamel)(withPhxServer(AppNameSnake, AppNameCamel)(content)))],
   ];
   return inject_file({ file: join(UmbrellaDir || "", "config/runtime.exs"), injections }, "inject_release_runtime_config");
 };
