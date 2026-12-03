@@ -35,7 +35,7 @@ RUN mix local.hex --force && \\
 RUN mix compile
 
 # Build release for ${apiAppName} only
-RUN mix release ${apiAppName}
+RUN mix release ${ApiNameSnake}
 
 # Stage 2: Minimal Runtime  
 FROM alpine:latest AS app
@@ -47,7 +47,7 @@ RUN apk add --no-cache libstdc++ openssl ncurses-libs ca-certificates
 WORKDIR /app
 
 # Copy the release from the builder stage
-COPY --from=builder /app/_build/prod/rel/${apiAppName} ./
+COPY --from=builder /app/_build/prod-${ApiNameSnake}/rel/${ApiNameSnake} ./
 
 # Expose port
 EXPOSE ${port}
@@ -58,7 +58,7 @@ ENV DATABASE_URL="ecto://postgres:postgres@localhost/${AppNameSnake}_db"
 ENV SECRET_KEY_BASE="test-secret-key-base-change-in-production-use-mix-phx-gen-secret"
 
 # Run the release
-CMD ["bin/${apiAppName}", "start"]
+CMD ["bin/${ApiNameSnake}", "start"]
 `;
 
   return generateFile({ filename, dir, content }, "add_api_docker_prod");
