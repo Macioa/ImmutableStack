@@ -1,4 +1,5 @@
 import fs from "fs";
+import path from "path";
 import { join } from "@/utils/path";
 import { inject_file, Injection, InjectType as T } from "..";
 import { AppData } from "@/readers/get_app_data";
@@ -9,6 +10,8 @@ const DEPS_BLOCK = /(defp deps do\s*\n\s*\[)([\s\S]*?)(\n\s*\]\s*\n\s*end)/;
 
 // A dependency and the comment lines above it
 type Entry = { comments: string[]; dep: string };
+// An app's packages, in config :imm_dep_manager, packages: [app: [...]]
+type Group = { app: string; list: Entry[] };
 
 const entries = (block: string): Entry[] =>
   block
@@ -31,18 +34,33 @@ const staysInApp = ({ dep }: Entry) => /in_umbrella|only:|:imm_dep_manager/.test
 const render = (list: Entry[], indent: string) =>
   list.map(({ comments, dep }, i) => [...comments, `${dep}${i < list.length - 1 ? "," : ""}`].map((l) => `${indent}${l}`).join("\n")).join("\n");
 
-// The packages list's items: from `packages: [` to its matching `]`
-const packagesRange = (content: string) => {
-  const start = content.indexOf("[", content.indexOf("packages:", content.indexOf(PACKAGES)));
-  const end = [...content.slice(start)].reduce<{ depth: number; at: number }>(
+const renderGroups = (groups: Group[]) =>
+  groups.map(({ app, list }, i) => `    ${app}: [\n${render(list, "      ")}\n    ]${i < groups.length - 1 ? "," : ""}`).join("\n");
+
+// The index of the bracket that closes the one at `open`
+const closing = (text: string, open: number) =>
+  [...text.slice(open)].reduce<{ depth: number; at: number }>(
     (acc, char, i) => {
       if (acc.at >= 0) return acc;
       const depth = acc.depth + (char === "[" ? 1 : char === "]" ? -1 : 0);
-      return { depth, at: depth === 0 ? start + i : -1 };
+      return { depth, at: depth === 0 ? open + i : -1 };
     },
     { depth: 0, at: -1 }
   ).at;
-  return { start, end };
+
+// The packages list: from `packages: [` to its matching `]`
+const packagesRange = (content: string) => {
+  const start = content.indexOf("[", content.indexOf("packages:", content.indexOf(PACKAGES)));
+  return { start, end: closing(content, start) };
+};
+
+// `app: [ ... ]` groups, in order
+const groups = (text: string): Group[] => {
+  const match = text.match(/(\w+):\s*\[/);
+  if (!match || match.index === undefined) return [];
+  const open = match.index + match[0].length - 1;
+  const close = closing(text, open);
+  return [{ app: match[1], list: entries(text.slice(open + 1, close)) }, ...groups(text.slice(close + 1))];
 };
 
 const umbrellaApps = (UmbrellaDir: string) =>
@@ -51,34 +69,46 @@ const umbrellaApps = (UmbrellaDir: string) =>
     .map((app) => join(UmbrellaDir, "apps", app, "mix.exs"))
     .filter((file) => fs.existsSync(file));
 
-// Each app keeps only what stays in the app, plus imm_dep_manager
-const moveOut = (moved: Entry[]) => (content: string) => {
+// Each app keeps only what stays in the app, plus imm_dep_manager; its packages go to its group
+const moveOut = (moved: Group[], app: string) => (content: string) => {
   const match = content.match(DEPS_BLOCK);
   if (!match) return content;
   const list = entries(match[2]);
-  moved.push(...list.filter((e) => !staysInApp(e)));
+  moved.push({ app, list: list.filter((e) => !staysInApp(e)) });
   // imm_dep_manager last, so the lines other injectors anchor on keep their trailing comma
   const kept = [...list.filter((e) => staysInApp(e) && name(e) !== "imm_dep_manager"), { comments: [], dep: DEP_MANAGER }];
   return content.replace(DEPS_BLOCK, `$1\n${render(kept, "      ")}$3`);
 };
 
-// The first declaration of a package wins
-const moveIn = (moved: Entry[]) => (content: string) => {
+// Moved packages join their app's group; a package already in the group stays as it is
+const merge = (existing: Group[], moved: Group[]): Group[] =>
+  moved.reduce((all, { app, list }) => {
+    const current = all.find((g) => g.app === app);
+    const added = list.filter((e) => !(current?.list || []).some((o) => name(o) === name(e)));
+    return current
+      ? all.map((g) => (g.app === app ? { app, list: [...g.list, ...added] } : g))
+      : [...all, { app, list: added }];
+  }, existing).filter(({ list }) => list.length);
+
+const moveIn = (moved: Group[]) => (content: string) => {
   if (!content.includes(PACKAGES)) return content;
   const { start, end } = packagesRange(content);
-  const existing = entries(content.slice(start + 1, end));
-  const all = [...existing, ...moved].filter((e, i, list) => list.findIndex((o) => name(o) === name(e)) === i);
-  return `${content.slice(0, start + 1)}\n${render(all, "    ")}\n  ${content.slice(end)}`;
+  const all = merge(groups(content.slice(start + 1, end)), moved);
+  return `${content.slice(0, start + 1)}\n${renderGroups(all)}\n  ${content.slice(end)}`;
 };
 
-// Every umbrella app's packages go to config :imm_dep_manager, packages: [...], so a component's
-// release build can declare only the packages its code reaches. Run after anything adds packages.
+// Every umbrella app's packages go to its group in config :imm_dep_manager, packages: [app: [...]],
+// so a component's release build can declare only the packages its code reaches, and knows which
+// app declared each one. Run after anything adds packages.
 const inject_packages_to_dep_manager = async ({ UmbrellaDir }: AppData) => {
-  const moved: Entry[] = [];
+  const moved: Group[] = [];
   const apps = await umbrellaApps(UmbrellaDir || "").reduce<Promise<unknown[]>>(
     async (done, file) => [
       ...(await done),
-      await inject_file({ file, injections: [[T.REPLACE, /[\s\S]*/, moveOut(moved)]] as Injection[], formatFirst: true }, "move_packages_out"),
+      await inject_file(
+        { file, injections: [[T.REPLACE, /[\s\S]*/, moveOut(moved, path.basename(path.dirname(file)))]] as Injection[], formatFirst: true },
+        "move_packages_out"
+      ),
     ],
     Promise.resolve([])
   );
