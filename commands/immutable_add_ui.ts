@@ -25,15 +25,17 @@ const args = positionalArgs(argv);
 async function main() {
   if (args.length < 1) {
     console.error(
-      "Usage: immutable -add_ui <ui_name> [-quick]\n\nExample: immutable -add_ui admin"
+      "Usage: immutable -add_ui <ui_name> [-quick]\n\nExample: immutable -add_ui admin (creates <app>_admin_ui)"
     );
     process.exit(1);
   }
 
-  let uiName = args[0]
+  // Every UI's name ends in _ui: add_ui admin creates <app>_admin_ui (component admin_ui)
+  const cleanName = args[0]
     .toLowerCase()
     .replace(/[\s-]/g, "_")
     .replace(/[^a-z0-9_]/g, "");
+  let uiName = cleanName.endsWith("_ui") ? cleanName : `${cleanName}_ui`;
 
   const AppData = await getAppData();
 
