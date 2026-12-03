@@ -2,7 +2,8 @@ import { join } from "@/utils/path";
 import { inject_file, Injection, InjectType as T } from "..";
 import { AppData } from "@/readers/get_app_data";
 
-const IGNORE = "/.imm_queue/";
+// Unanchored: `mix test` in one app writes its own .imm_queue/
+const IGNORE = ".imm_queue/";
 
 // `apps: [:app, :app_web]` in the root mix.exs gets the new umbrella app
 const withApp = (app: string) => (content: string) =>

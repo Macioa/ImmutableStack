@@ -2,8 +2,10 @@ import { join } from "@/utils/path";
 import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 
-const gen_id_validation_plug = async ({ AppNameCamel, LibDir }: AppData) => {
-  const plug_path = join(LibDir, `/lib/mix/plugs/`);
+const gen_id_validation_plug = async ({ AppNameCamel, AppNameSnake, LibDir }: AppData) => {
+  // App code, not lib/mix: a component release copies all of lib/mix (mix tasks), and this
+  // needs Plug, which a component without Phoenix (a worker) never has
+  const plug_path = join(LibDir, `/lib/${AppNameSnake}/plugs/`);
 
   const content = `
 defmodule ${AppNameCamel}.Plugs.ValidateBinaryId do
