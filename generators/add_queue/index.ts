@@ -1,3 +1,4 @@
+import { existsSync } from "fs";
 import { join } from "@/utils/path";
 import { toUpperCamel } from "@/utils/string";
 import { generateFile } from "..";
@@ -7,9 +8,19 @@ import { gen_lib_app } from "./gen_lib_app";
 type QueueType = "queue" | "pub_sub" | "logstream";
 type QueueOpts = { name: string; type: QueueType };
 
-// emails -> qwork_emails_queue, component emails_queue
-const queueApp = ({ AppNameSnake }: AppData, name: string) => `${AppNameSnake}_${name}_queue`;
-const queueModule = (appData: AppData, name: string) => toUpperCamel(queueApp(appData, name));
+const SUFFIXES: Record<QueueType, string> = { queue: "queue", pub_sub: "pubsub", logstream: "logstream" };
+
+// "emails_queue" and "emails" both name the emails queue: the suffix is added, never doubled
+const baseName = (name: string) => name.replace(/_(queue|pubsub|logstream|worker)$/, "");
+
+// emails (queue) -> qwork_emails_queue, component emails_queue; user_created (pub_sub) -> ..._user_created_pubsub
+const queueComponent = ({ name, type }: QueueOpts) => `${baseName(name)}_${SUFFIXES[type]}`;
+const queueApp = (appData: AppData, opts: QueueOpts) => `${appData.AppNameSnake}_${queueComponent(opts)}`;
+const queueModule = (appData: AppData, opts: QueueOpts) => toUpperCamel(queueApp(appData, opts));
+
+// The type of an existing queue, from its app's folder
+const findQueueType = (appData: AppData, name: string) =>
+  (Object.keys(SUFFIXES) as QueueType[]).find((type) => existsSync(join(appData.AppDir || "", queueApp(appData, { name, type }))));
 
 const queueEx = (module: string, { name, type }: QueueOpts) => `defmodule ${module} do
   @moduledoc """
@@ -27,16 +38,14 @@ end
 `;
 
 const gen_queue = (appData: AppData, opts: QueueOpts) => {
-  const app = queueApp(appData, opts.name);
+  const app = queueApp(appData, opts);
+  const content = queueEx(queueModule(appData, opts), { ...opts, name: baseName(opts.name) });
   return Promise.all([
     gen_lib_app(appData, { app, deps: [appData.AppNameSnake], caller: "gen_queue" }),
-    generateFile(
-      { filename: `${app}.ex`, dir: join(appData.AppDir || "", app, "lib"), content: queueEx(queueModule(appData, opts.name), opts) },
-      "gen_queue"
-    ),
+    generateFile({ filename: `${app}.ex`, dir: join(appData.AppDir || "", app, "lib"), content }, "gen_queue"),
   ]);
 };
 
-export { gen_queue, queueApp, queueModule };
+export { gen_queue, baseName, queueApp, queueComponent, queueModule, findQueueType };
 export { gen_lib_app } from "./gen_lib_app";
 export type { QueueOpts, QueueType };

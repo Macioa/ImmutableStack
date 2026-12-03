@@ -309,7 +309,7 @@ dep or route.
 
 ## generators/add_queue/index.ts
 
-- **Exports:** `gen_lib_app`, `gen_queue`, `queueApp`, `queueModule`
+- **Exports:** `gen_lib_app`, `gen_queue`, `baseName`, `queueApp`, `queueComponent`, `queueModule`, `findQueueType`
 - **Writes:** `${app}.ex`
 
 ## generators/add_ui/gen_update_apps_package_json.ts
@@ -318,7 +318,7 @@ dep or route.
 
 ## generators/add_worker/index.ts
 
-- **Exports:** `gen_worker`, `workerApp`, `workerModule`
+- **Exports:** `gen_worker`, `workerApp`, `workerComponent`, `workerModule`
 - **Writes:** `${app}.ex`, `${app}_test.exs`
 - **Elixir modules:** `ExUnit.Case`, `ImmQueue.Message`, `ImmQueue.Worker`
 - **Config:** `:imm_queue`
