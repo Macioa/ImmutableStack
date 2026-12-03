@@ -14,6 +14,10 @@ dep or route.
 
 - **Exports:** `add_auth`
 
+## composite/add_queue/index.ts
+
+- **Exports:** `add_queue`
+
 ## composite/add_ui/build_tool_agnostic_init_tasks_for_add_ui.ts
 
 - **Exports:** `build_tool_agnostic_init_tasks_for_add_ui`
@@ -21,6 +25,10 @@ dep or route.
 ## composite/add_ui/init_react_app_for_add_ui.ts
 
 - **Exports:** `init_react_app_for_add_ui`
+
+## composite/add_worker/index.ts
+
+- **Exports:** `add_worker`
 
 ## composite/gen_phoenix/index.ts
 
@@ -293,9 +301,27 @@ dep or route.
 - **Exports:** `OAUTH_PROVIDERS`, `OAuthPrivacy`, `OAuthProvider`, `OAuthStep`, `PrivacyRating`
 - **Elixir modules:** `User.Read`
 
+## generators/add_queue/gen_lib_app.ts
+
+- **Exports:** `gen_lib_app`
+- **Writes:** `.formatter.exs`, `mix.exs`, `test_helper.exs`
+- **Elixir modules:** `Mix.Project`
+
+## generators/add_queue/index.ts
+
+- **Exports:** `gen_lib_app`, `gen_queue`, `queueApp`, `queueModule`
+- **Writes:** `${app}.ex`
+
 ## generators/add_ui/gen_update_apps_package_json.ts
 
 - **Exports:** `gen_update_apps_package_json`
+
+## generators/add_worker/index.ts
+
+- **Exports:** `gen_worker`, `workerApp`, `workerModule`
+- **Writes:** `${app}.ex`, `${app}_test.exs`
+- **Elixir modules:** `ExUnit.Case`, `ImmQueue.Message`, `ImmQueue.Worker`
+- **Config:** `:imm_queue`
 
 ## generators/gen_channel/gen_demo_component.ts
 
@@ -962,6 +988,24 @@ dep or route.
 
 - **Exports:** `add_auth_application_supervisor`, `add_auth_config_root`, `add_auth_custom_compiler`, `add_auth_dev_config`, `add_auth_docker_compose`, `add_auth_docker_config`, `add_auth_email`, `add_auth_keys`, `add_auth_mix_dependency`, `add_auth_require_2fa`, `add_auth_runtime_config`, `add_auth_test_config`, `add_auth_ui_dependencies`, `add_auth_to_ui`, `add_auth_to_all_uis`, `has_auth_ui`, `add_auth_web_api_auth`
 
+## injectors/add_queue/index.ts
+
+- **Exports:** `inject_lib_app_to_umbrella`, `inject_queue_gitignore`, `inject_queue_entry`, `inject_queue_to_core`
+
+## injectors/add_queue/inject_lib_app_to_umbrella.ts
+
+- **Exports:** `inject_lib_app_to_umbrella`, `inject_queue_gitignore`
+- **Edits:** `.gitignore`, `mix.exs`
+
+## injectors/add_queue/inject_queue_entry.ts
+
+- **Exports:** `inject_queue_entry`
+- **Edits:** `config/config.exs`
+
+## injectors/add_queue/inject_queue_to_core.ts
+
+- **Exports:** `inject_queue_to_core`
+
 ## injectors/add_ui/inject_ui_package_minimal_for_add_ui.ts
 
 - **Exports:** `inject_ui_package_minimal_for_add_ui`
@@ -994,6 +1038,11 @@ dep or route.
 ## injectors/add_ui/inject_ui_to_vite_supervisor.ts
 
 - **Exports:** `inject_ui_to_vite_supervisor`
+
+## injectors/add_worker/index.ts
+
+- **Exports:** `inject_worker_to_queue`
+- **Edits:** `config/config.exs`
 
 ## injectors/gen_channel/inject_channel_to_socket.ts
 
@@ -1179,17 +1228,12 @@ dep or route.
 
 ## injectors/init_release/index.ts
 
-- **Exports:** `inject_component_to_config`, `inject_components_config`, `inject_queue_to_core`, `inject_release_manager_to_mix`, `inject_release_runtime_config`
+- **Exports:** `inject_component_to_config`, `inject_components_config`, `inject_release_manager_to_mix`, `inject_release_runtime_config`
 
 ## injectors/init_release/inject_components_config.ts
 
 - **Exports:** `inject_component_to_config`, `inject_components_config`
 - **Edits:** `config/config.exs`
-- **Config:** `:imm_queue`
-
-## injectors/init_release/inject_queue_to_core.ts
-
-- **Exports:** `inject_queue_to_core`
 
 ## injectors/init_release/inject_release_manager_to_mix.ts
 

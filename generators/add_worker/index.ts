@@ -30,12 +30,27 @@ const workerEx = (module: string, queue: string, queueId: string) => `defmodule 
 end
 `;
 
+const workerTest = (module: string, queue: string) => `defmodule ${module}Test do
+  use ExUnit.Case, async: true
+
+  test "runs a message" do
+    assert :ok = ${module}.perform(%ImmQueue.Message{payload: %{"key" => "value"}})
+  end
+
+  test "names its queue" do
+    assert ${module}.queue() == ${queue}
+  end
+end
+`;
+
 const gen_worker = (appData: AppData, { name, queue }: WorkerOpts) => {
   const app = workerApp(appData, name);
-  const content = workerEx(workerModule(appData, name), queueModule(appData, queue), queue);
+  const module = workerModule(appData, name);
+  const dir = join(appData.AppDir || "", app);
   return Promise.all([
     gen_lib_app(appData, { app, deps: [appData.AppNameSnake, queueApp(appData, queue)], caller: "gen_worker" }),
-    generateFile({ filename: `${app}.ex`, dir: join(appData.AppDir || "", app, "lib"), content }, "gen_worker"),
+    generateFile({ filename: `${app}.ex`, dir: join(dir, "lib"), content: workerEx(module, queueModule(appData, queue), queue) }, "gen_worker"),
+    generateFile({ filename: `${app}_test.exs`, dir: join(dir, "test"), content: workerTest(module, queueModule(appData, queue)) }, "gen_worker"),
   ]);
 };
 
