@@ -29,11 +29,8 @@ config :phoenix_test,
 `;
 
 const add_auth_test_config = async (apiAppData: ApiAppData) => {
-  const { UmbrellaDir, AppNameSnake, AppNameCamel, Database } = apiAppData;
-  const { connection: dbConnection, authRepoTuning } = db(Database);
-  const connection =
-    authRepoTuning +
-    dbConnection(`${AppNameSnake}_auth_test#{System.get_env("MIX_TEST_PARTITION")}`, `System.get_env("DB_HOST", "localhost")`);
+  // The auth database's test config comes from add_db auth
+  const { UmbrellaDir } = apiAppData;
   const file = envConfigFile(UmbrellaDir, "test");
   const marker = "config :pbkdf2_elixir, :rounds, 1";
 
@@ -47,26 +44,6 @@ const add_auth_test_config = async (apiAppData: ApiAppData) => {
         return content.replace(
           /import Config\n/,
           `import Config\n\n# Only in tests, remove the complexity from the password hashing algorithm\nconfig :pbkdf2_elixir, :rounds, 1\n\n`
-        );
-      },
-    ],
-    [
-      InjectType.REPLACE,
-      new RegExp(`config :${AppNameSnake}, ${AppNameCamel}\\.Repo,`),
-      (content: string) => {
-        if (content.includes(`${AppNameCamel}.AuthRepo`)) return content;
-
-        return content.replace(
-          new RegExp(
-            `(config :${AppNameSnake}, ${AppNameCamel}\\.Repo,[\\s\\S]*?pool_size: System\\.schedulers_online\\(\\) \\* 2\\n)`,
-            "m"
-          ),
-          `$1
-config :${AppNameSnake}, ${AppNameCamel}.AuthRepo,
-  ${connection}
-  pool: Ecto.Adapters.SQL.Sandbox,
-  pool_size: System.schedulers_online() * 2
-`
         );
       },
     ],

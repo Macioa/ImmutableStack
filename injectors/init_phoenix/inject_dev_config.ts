@@ -11,11 +11,6 @@ const inject_dev_config = async ({ AppNameSnake, UmbrellaDir }: AppData) => {
       /config\s*:\w+\s*,\s*\w+\.\s*Endpoint\s*,/,
       `${devCorsConfig(AppNameSnake)}\n`,
     ],
-    [
-      InjectType.REPLACE,
-      /(?<=config\s+:\w+,\s+\w+\.Repo,(\n\s+\w+:\s+[^\n]+){0,10}\n\s+database:\s+\")[^\n]+(?=\",)/,
-      `postgres`,
-    ],
   ];
 
   return inject_file({ file, injections }, "inject_dev_config");

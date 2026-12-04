@@ -14,6 +14,10 @@ dep or route.
 
 - **Exports:** `add_auth`
 
+## composite/add_db/index.ts
+
+- **Exports:** `add_db`
+
 ## composite/add_queue/index.ts
 
 - **Exports:** `add_queue`
@@ -193,12 +197,6 @@ dep or route.
 - **Writes:** `changeset_json.ex`, `user_confirmation_controller.ex`, `user_json.ex`, `user_registration_controller.ex`, `user_registration_json_controller.ex`, `user_reset_password_controller.ex`, `user_session_controller.ex`, `user_session_json_controller.ex`, `user_settings_controller.ex`, `user_settings_json_controller.ex`, `account_email_json_controller.ex`, `oauth_account_json_controller.ex`, `ui_url.ex`, `user_confirmation_json_controller.ex`
 - **Elixir modules:** `Accounts.EmailChange`, `Accounts.OAuthAccounts`, `Accounts.Recovery`, `Accounts.TwoFactor`, `Accounts.User`, `Ecto.Association.NotLoaded`, `Ecto.Changeset`, `Plug.Conn`
 
-## generators/add_auth/add_auth_docker_init_db.ts
-
-- **Exports:** `add_auth_docker_init_db`
-- **Writes:** `01_create_auth_db.sql`
-- **Edits:** `docker/initdb`
-
 ## generators/add_auth/add_auth_mailpit.ts
 
 - **Exports:** `add_auth_mailpit`, `add_auth_mailpit_dockerfile`, `MAILPIT_UI_PORT`
@@ -263,12 +261,6 @@ dep or route.
 - **Writes:** `LoginModal.tsx`, `RegisterModal.tsx`, `UserMenu.tsx`, `index.tsx`
 - **Elixir modules:** `Form.Item`, `Input.Password`, `React.CSSProperties`, `React.FC`
 
-## generators/add_auth/add_auth_repo.ts
-
-- **Exports:** `add_auth_repo`
-- **Writes:** `auth_repo.ex`
-- **Elixir modules:** `Ecto.Repo`
-
 ## generators/add_auth/add_auth_router.ts
 
 - **Exports:** `add_auth_router`
@@ -294,12 +286,26 @@ dep or route.
 
 ## generators/add_auth/index.ts
 
-- **Exports:** `add_auth_accounts_context`, `add_auth_user_schema`, `add_auth_user_token`, `add_auth_user_notifier`, `add_auth_email_template`, `add_auth_email_change`, `add_auth_recovery`, `add_auth_oauth_accounts`, `add_auth_oauth_state`, `add_auth_oauth_token`, `add_auth_account_schema`, `add_auth_access_group`, `add_auth_access_tag`, `add_auth_account_access`, `add_auth_user_access`, `add_auth_group_tag`, `add_auth_migration`, `add_auth_oauth_tokens_migration`, `add_auth_oauth_states_migration`, `add_auth_accounts_migration`, `add_auth_access_control_migration`, `add_auth_ithibati_migration`, `add_auth_invitations_migration`, `add_auth_two_factor_migration`, `add_auth_passkey_handler`, `add_auth_invitation_schema`, `add_auth_passkey_json_controller`, `add_auth_recovery_code_json_controller`, `add_auth_invitation_json_controller`, `add_auth_setup_json_controller`, `add_auth_setup_code_task`, `add_auth_credo`, `add_auth_ithibati_helpers`, `add_auth_sessions_test`, `add_auth_ceremony_test`, `add_auth_passkey_management_test`, `add_auth_recovery_codes_test`, `add_auth_invitations_test`, `add_auth_operator_guard_test`, `add_auth_browser_test`, `add_auth_web_test_helper`, `add_auth_passkey_requests`, `add_auth_ithibati_types`, `add_auth_recovery_codes`, `add_auth_user_confirmation_controller`, `add_auth_user_registration_controller`, `add_auth_user_reset_password_controller`, `add_auth_user_session_controller`, `add_auth_user_settings_controller`, `add_auth_user_json`, `add_auth_user_registration_json_controller`, `add_auth_user_confirmation_json_controller`, `add_auth_ui_url`, `add_auth_account_email_json_controller`, `add_auth_oauth_account_json_controller`, `add_auth_user_session_json_controller`, `add_auth_user_settings_json_controller`, `add_auth_changeset_json`, `add_auth_user_menu`, `add_auth_login_modal`, `add_auth_register_modal`, `add_auth_index`, `add_auth_user_requests`, `add_auth_user_response`, `add_auth_user_state`, `add_auth_user_state_test`, `add_auth_api_auth_plug`, `add_auth_docker_init_db`, `add_auth_modal`, `add_auth_styles`, `add_auth_oauth_adapter`, `add_auth_oauth_provider_behaviour`, `add_auth_oauth_buttons`, `add_auth_oauth_controller`, `add_auth_oauth_providers`, `add_auth_plug`, `add_auth_repo`, `add_auth_router`, `add_auth_user_auth`
+- **Exports:** `add_auth_accounts_context`, `add_auth_user_schema`, `add_auth_user_token`, `add_auth_user_notifier`, `add_auth_email_template`, `add_auth_email_change`, `add_auth_recovery`, `add_auth_oauth_accounts`, `add_auth_oauth_state`, `add_auth_oauth_token`, `add_auth_account_schema`, `add_auth_access_group`, `add_auth_access_tag`, `add_auth_account_access`, `add_auth_user_access`, `add_auth_group_tag`, `add_auth_migration`, `add_auth_oauth_tokens_migration`, `add_auth_oauth_states_migration`, `add_auth_accounts_migration`, `add_auth_access_control_migration`, `add_auth_ithibati_migration`, `add_auth_invitations_migration`, `add_auth_two_factor_migration`, `add_auth_passkey_handler`, `add_auth_invitation_schema`, `add_auth_passkey_json_controller`, `add_auth_recovery_code_json_controller`, `add_auth_invitation_json_controller`, `add_auth_setup_json_controller`, `add_auth_setup_code_task`, `add_auth_credo`, `add_auth_ithibati_helpers`, `add_auth_sessions_test`, `add_auth_ceremony_test`, `add_auth_passkey_management_test`, `add_auth_recovery_codes_test`, `add_auth_invitations_test`, `add_auth_operator_guard_test`, `add_auth_browser_test`, `add_auth_web_test_helper`, `add_auth_passkey_requests`, `add_auth_ithibati_types`, `add_auth_recovery_codes`, `add_auth_user_confirmation_controller`, `add_auth_user_registration_controller`, `add_auth_user_reset_password_controller`, `add_auth_user_session_controller`, `add_auth_user_settings_controller`, `add_auth_user_json`, `add_auth_user_registration_json_controller`, `add_auth_user_confirmation_json_controller`, `add_auth_ui_url`, `add_auth_account_email_json_controller`, `add_auth_oauth_account_json_controller`, `add_auth_user_session_json_controller`, `add_auth_user_settings_json_controller`, `add_auth_changeset_json`, `add_auth_user_menu`, `add_auth_login_modal`, `add_auth_register_modal`, `add_auth_index`, `add_auth_user_requests`, `add_auth_user_response`, `add_auth_user_state`, `add_auth_user_state_test`, `add_auth_api_auth_plug`, `add_auth_modal`, `add_auth_styles`, `add_auth_oauth_adapter`, `add_auth_oauth_provider_behaviour`, `add_auth_oauth_buttons`, `add_auth_oauth_controller`, `add_auth_oauth_providers`, `add_auth_plug`, `add_auth_router`, `add_auth_user_auth`
 
 ## generators/add_auth/oauth_providers.ts
 
 - **Exports:** `OAUTH_PROVIDERS`, `OAuthPrivacy`, `OAuthProvider`, `OAuthStep`, `PrivacyRating`
 - **Elixir modules:** `User.Read`
+
+## generators/add_db/adapters.ts
+
+- **Exports:** `add_db_time_series_adapter`, `add_db_vector_adapter`
+- **Writes:** `postgres.ex`, `time_series.ex`, `vector.ex`
+- **Elixir modules:** `Ecto.Adapters.SQL`, `TimeSeries.Postgres`, `Vector.Postgres`
+- **Config:** `:${app}`
+
+## generators/add_db/index.ts
+
+- **Exports:** `add_db_mix_exs`, `add_db_application`, `add_db_repo`, `add_db_project_files`, `add_db_aspect_migrations`, `add_db_data_case`, `add_db_time_series_adapter`, `add_db_vector_adapter`
+- **Writes:** `.formatter.exs`, `.gitignore`, `application.ex`, `data_case.ex`, `mix.exs`, `seeds.exs`, `${version}_enable_${aspect}.exs`
+- **Elixir modules:** `Ecto.Adapters.SQL.Sandbox`, `Ecto.Changeset`, `Ecto.Migration`, `Ecto.Query`, `Ecto.Repo`, `ExUnit.CaseTemplate`, `Mix.Project`
+- **Deps:** `ecto_sql`, `jason`, `postgrex`, `scrivener`, `scrivener_ecto`
 
 ## generators/add_queue/gen_lib_app.ts
 
@@ -547,7 +553,7 @@ dep or route.
 
 ## generators/index.ts
 
-- **Exports:** `generateFile`
+- **Exports:** `generateFile`, `generateFileOnce`
 
 ## generators/init_configs/gen_agents_md.ts
 
@@ -575,14 +581,14 @@ dep or route.
 - **Exports:** `gen_dev_config_env`
 - **Writes:** `config.exs`
 - **Elixir modules:** `Web.Endpoint`
-- **Config:** `:${AppNameSnake}`, `:${AppNameSnake}, :ui`, `:${AppNameSnake}_web`, `:logger, :console`, `:phoenix, :plug_init_mode`, `:phoenix, :stacktrace_depth`
+- **Config:** `:${AppNameSnake}, :ui`, `:${AppNameSnake}_web`, `:logger, :console`, `:phoenix, :plug_init_mode`, `:phoenix, :stacktrace_depth`
 
 ## generators/init_configs/gen_dockercfgenv.ts
 
 - **Exports:** `gen_docker_config_env`
 - **Writes:** `config.exs`
 - **Elixir modules:** `Web.Endpoint`
-- **Config:** `:${AppNameSnake}`, `:${AppNameSnake}, :ui`, `:${AppNameSnake}_web`, `:logger, :console`, `:phoenix, :plug_init_mode`, `:phoenix, :stacktrace_depth`
+- **Config:** `:${AppNameSnake}, :ui`, `:${AppNameSnake}_web`, `:logger, :console`, `:phoenix, :plug_init_mode`, `:phoenix, :stacktrace_depth`
 
 ## generators/init_configs/gen_gitignore.ts
 
@@ -913,10 +919,6 @@ dep or route.
 - **Exports:** `inject_api_to_umbrella_mix`
 - **Edits:** `mix.exs`
 
-## injectors/add_auth/add_auth_application_supervisor.ts
-
-- **Exports:** `add_auth_application_supervisor`
-
 ## injectors/add_auth/add_auth_config_root.ts
 
 - **Exports:** `add_auth_config_root`
@@ -928,20 +930,10 @@ dep or route.
 
 - **Exports:** `add_auth_custom_compiler`
 
-## injectors/add_auth/add_auth_dev_config.ts
-
-- **Exports:** `add_auth_dev_config`
-- **Config:** `:${AppNameSnake}`
-
-## injectors/add_auth/add_auth_docker_compose.ts
-
-- **Exports:** `add_auth_docker_compose`
-- **Edits:** `docker/compose.yaml`
-
 ## injectors/add_auth/add_auth_docker_config.ts
 
 - **Exports:** `add_auth_docker_config`
-- **Config:** `:${AppNameSnake}`, `:${AppNameSnake}_auth`
+- **Config:** `:${AppNameSnake}_auth`
 
 ## injectors/add_auth/add_auth_email.ts
 
@@ -968,17 +960,11 @@ dep or route.
 - **Exports:** `add_auth_require_2fa`
 - **Config:** `:${AppNameSnake}`
 
-## injectors/add_auth/add_auth_runtime_config.ts
-
-- **Exports:** `add_auth_runtime_config`
-- **Edits:** `config/runtime.exs`
-- **Config:** `:${AppNameSnake}`
-
 ## injectors/add_auth/add_auth_test_config.ts
 
 - **Exports:** `add_auth_test_config`
-- **Elixir modules:** `Ecto.Adapters.SQL.Sandbox`, `Web.Endpoint`
-- **Config:** `:${AppNameSnake}`, `:${AppNameSnake}, CORSPlug`, `:${AppNameSnake}_${ApiNameSnake}`, `:${AppNameSnake}_web`, `:pbkdf`, `:phoenix_test`
+- **Elixir modules:** `Web.Endpoint`
+- **Config:** `:${AppNameSnake}, CORSPlug`, `:${AppNameSnake}_${ApiNameSnake}`, `:${AppNameSnake}_web`, `:pbkdf`, `:phoenix_test`
 
 ## injectors/add_auth/add_auth_ui_wiring.ts
 
@@ -991,7 +977,16 @@ dep or route.
 
 ## injectors/add_auth/index.ts
 
-- **Exports:** `add_auth_application_supervisor`, `add_auth_config_root`, `add_auth_custom_compiler`, `add_auth_dev_config`, `add_auth_docker_compose`, `add_auth_docker_config`, `add_auth_email`, `add_auth_keys`, `add_auth_mix_dependency`, `add_auth_require_2fa`, `add_auth_runtime_config`, `add_auth_test_config`, `add_auth_ui_dependencies`, `add_auth_to_ui`, `add_auth_to_all_uis`, `has_auth_ui`, `add_auth_web_api_auth`
+- **Exports:** `add_auth_config_root`, `add_auth_custom_compiler`, `add_auth_docker_config`, `add_auth_email`, `add_auth_keys`, `add_auth_mix_dependency`, `add_auth_require_2fa`, `add_auth_test_config`, `add_auth_ui_dependencies`, `add_auth_to_ui`, `add_auth_to_all_uis`, `has_auth_ui`, `add_auth_web_api_auth`
+
+## injectors/add_db/index.ts
+
+- **Exports:** `inject_db_to_umbrella_mix`, `inject_db_dep`, `inject_db_config_root`, `inject_db_component`, `inject_db_env_configs`, `inject_db_runtime_config`, `inject_db_docker_compose`, `inject_main_db_extras`
+- **Writes:** `${dbData.OtpApp}.sql`
+- **Edits:** `config/config.exs`, `mix.exs`
+- **Elixir modules:** `Ecto.Adapters.SQL.Sandbox`, `Phoenix.Ecto.CheckRepoStatus`
+- **Config:** `:${AppNameSnake}`, `:${OtpApp}`, `:${web}`
+- **Deps:** `phoenix_ecto`
 
 ## injectors/add_queue/index.ts
 

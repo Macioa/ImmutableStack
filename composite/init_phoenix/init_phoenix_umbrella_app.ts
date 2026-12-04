@@ -19,7 +19,6 @@ import { inject_env_config_folders } from "../../injectors/init_phoenix/inject_e
 import { inject_runtime_keys } from "../../injectors/init_phoenix/inject_runtime_keys";
 import { inject_lib_source_paths } from "../../injectors/init_phoenix/inject_lib_source_paths";
 import { inject_phoenix_deps } from "../../injectors/init_phoenix/inject_phoenix_deps";
-import { inject_scrinever } from "../../injectors/init_phoenix/inject_scrinever_to_repo";
 import { inject_socket_to_endpoint } from "../../injectors/init_phoenix/inject_socket_to_endpoint";
 import { inject_status_route } from "../../injectors/init_phoenix/inject_status_route";
 import { inject_test_helper_exclusions } from "../../injectors/init_phoenix/inject_test_helper_exclusions";
@@ -34,11 +33,12 @@ import { join } from "../../utils/path";
 import { configure_phoenix_to_format_react } from "./configure_phoenix_to_format_react";
 import { configure_phoenix_to_serve_react } from "./configure_phoenix_to_serve_react";
 
+// No database here: init adds the main one with add_db, like any other database
 const scaffold_phoenix_umbrella = async ({ AppNameSnake, UmbrellaDir }: AppData) => {
   log({ level: 2, color: "BLUE" }, "\nGenerating Phoenix project...");
   return exec(
     {
-      command: autoYes(`mix phx.new ${AppNameSnake} --no-live --no-html --no-assets --no-mailer --binary-id --umbrella --no-install`),
+      command: autoYes(`mix phx.new ${AppNameSnake} --no-live --no-html --no-assets --no-mailer --binary-id --umbrella --no-ecto --no-install`),
       dir: join(UmbrellaDir, ".."),
     },
     "init_phoenix_umbrella_app"
@@ -62,7 +62,6 @@ const init_phoenix_umbrella_app = async (
     inject_web_endpoint(appdata, webName),
     inject_dev_config(appdata),
     inject_test_config(appdata),
-    inject_scrinever(appdata),
     gen_phx_utils(appdata),
     gen_os_adapter(appdata),
     gen_id_validation_plug(appdata),

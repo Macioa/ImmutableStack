@@ -37,7 +37,7 @@ const add_auth_migration = async ({
   Database,
 }: ApiAppData) => {
   const { citext, uuid } = db(Database);
-  const dir = join(AppDir || "", `${AppNameSnake}/priv/auth_repo/migrations`);
+  const dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`);
   const legacyDir = join(AppDir || "", `${AppNameSnake}/priv/repo/migrations`);
   const baseName = "create_users_auth_tables.exs";
 
@@ -99,7 +99,7 @@ const add_auth_oauth_tokens_migration = async ({
   Database,
 }: ApiAppData) => {
   const { uuid } = db(Database);
-  const dir = join(AppDir || "", `${AppNameSnake}/priv/auth_repo/migrations`);
+  const dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`);
   const baseName = "create_oauth_tokens.exs";
   let filename = `${migrationVersion(baseName)}_${baseName}`;
 
@@ -143,7 +143,7 @@ const add_auth_oauth_states_migration = async ({
   AppNameSnake,
   AppNameCamel,
 }: ApiAppData) => {
-  const dir = join(AppDir || "", `${AppNameSnake}/priv/auth_repo/migrations`);
+  const dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`);
   const baseName = "create_oauth_states.exs";
   let filename = `${migrationVersion(baseName)}_${baseName}`;
 
@@ -181,7 +181,7 @@ const add_auth_accounts_migration = async ({
   Database,
 }: ApiAppData) => {
   const { uuid } = db(Database);
-  const dir = join(AppDir || "", `${AppNameSnake}/priv/auth_repo/migrations`);
+  const dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`);
   const baseName = "create_accounts_table.exs";
   let filename = `${migrationVersion(baseName)}_${baseName}`;
 
@@ -218,7 +218,7 @@ const add_auth_access_control_migration = async ({
   AppNameSnake,
   AppNameCamel,
 }: ApiAppData) => {
-  const dir = join(AppDir || "", `${AppNameSnake}/priv/auth_repo/migrations`);
+  const dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`);
   const baseName = "create_access_control_tables.exs";
   let filename = `${migrationVersion(baseName)}_${baseName}`;
 
@@ -294,7 +294,7 @@ const migrationFilename = (dir: string, baseName: string) =>
 
 // Ithibati's passkey, recovery-code, session, bootstrap, challenge and setup-code tables
 const add_auth_ithibati_migration = async ({ AppDir, AppNameSnake, AppNameCamel }: ApiAppData) => {
-  const dir = join(AppDir || "", `${AppNameSnake}/priv/auth_repo/migrations`);
+  const dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`);
   const content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.AddIthibati do
   use Ecto.Migration
 
@@ -308,7 +308,7 @@ end
 
 // Invitations plus the access tag that lets a user issue them
 const add_auth_invitations_migration = async ({ AppDir, AppNameSnake, AppNameCamel }: ApiAppData) => {
-  const dir = join(AppDir || "", `${AppNameSnake}/priv/auth_repo/migrations`);
+  const dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`);
   const content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.CreateInvitations do
   use Ecto.Migration
 
@@ -335,7 +335,7 @@ end
 
 // Two-factor columns: the requirement switch, the authenticator secret and when each method was enabled
 const add_auth_two_factor_migration = async ({ AppDir, AppNameSnake, AppNameCamel }: ApiAppData) => {
-  const dir = join(AppDir || "", `${AppNameSnake}/priv/auth_repo/migrations`);
+  const dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`);
   const content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.AddTwoFactorToUsers do
   use Ecto.Migration
 

@@ -1,11 +1,12 @@
 import fs from "fs";
+import { immLibDep } from "@/utils/imm_libs";
 import path from "path";
 import { join } from "@/utils/path";
 import { inject_file, Injection, InjectType as T } from "..";
 import { AppData } from "@/readers/get_app_data";
 import { PACKAGES } from "./inject_components_config";
 
-const DEP_MANAGER = `{:imm_dep_manager, github: "Macioa/imm_dep_manager"}`;
+const DEP_MANAGER = immLibDep("imm_dep_manager");
 const DEPS_BLOCK = /(defp deps do\s*\n\s*\[)([\s\S]*?)(\n\s*\]\s*\n\s*end)/;
 
 // A dependency and the comment lines above it

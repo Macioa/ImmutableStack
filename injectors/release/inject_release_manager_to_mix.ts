@@ -1,8 +1,9 @@
 import { join } from "@/utils/path";
+import { immLibDep } from "@/utils/imm_libs";
 import { inject_file, Injection, InjectType as T } from "..";
 import { AppData } from "@/readers/get_app_data";
 
-const DEP = `{:imm_release_manager, github: "Macioa/imm_release_manager"}`;
+const DEP = immLibDep("imm_release_manager");
 
 // imm_release_manager builds the releases: `mix release` (every component) or `mix release <component>`
 const withDep = (content: string) =>

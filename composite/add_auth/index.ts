@@ -25,8 +25,6 @@ import {
   add_auth_user_settings_json_controller,
   add_auth_changeset_json,
   add_auth_user_auth,
-  add_auth_repo,
-  add_auth_docker_init_db,
   add_auth_router,
   add_auth_migration,
   add_auth_oauth_tokens_migration,
@@ -113,12 +111,8 @@ import {
 import {
   add_auth_mix_dependency,
   add_auth_test_config,
-  add_auth_application_supervisor,
   add_auth_config_root,
-  add_auth_dev_config,
   add_auth_docker_config,
-  add_auth_runtime_config,
-  add_auth_docker_compose,
   add_auth_custom_compiler,
   add_auth_web_api_auth,
   add_auth_keys,
@@ -129,12 +123,18 @@ import {
 } from "../../injectors/add_auth";
 import { log } from "../../utils/logger";
 import { timed } from "../../utils/profile";
+import { join } from "../../utils/path";
+import { add_db } from "../add_db";
 
 const add_auth = async (apiAppData: ApiAppData) => {
   const { AppNameSnake, ApiNameSnake } = apiAppData;
 
   log({ level: 2, color: "BLUE" }, `\nGenerating base API for ${AppNameSnake}_${ApiNameSnake}...`);
   const base = await timed("base api", () => add_api(apiAppData, { movePackages: false }));
+
+  // User data in its own database: <app>_auth_db holding AuthRepo, which only the auth app uses
+  const authApp = join(apiAppData.AppDir, `${AppNameSnake}_${ApiNameSnake}`);
+  const authDb = await timed("auth database (add_db)", () => add_db(apiAppData, "auth", { usedBy: [authApp], movePackages: false }));
 
   log({ level: 2, color: "BLUE" }, "\nAdding authentication modules...");
 
@@ -180,8 +180,6 @@ const add_auth = async (apiAppData: ApiAppData) => {
     add_auth_oauth_states_migration(apiAppData),
     add_auth_accounts_migration(apiAppData),
     add_auth_access_control_migration(apiAppData),
-    add_auth_repo(apiAppData),
-    add_auth_docker_init_db(apiAppData),
     add_auth_user_menu(apiAppData),
     add_auth_login_modal(apiAppData),
     add_auth_register_modal(apiAppData),
@@ -257,12 +255,8 @@ const add_auth = async (apiAppData: ApiAppData) => {
     uiDependencies,
     mixDependency,
     add_auth_test_config(apiAppData),
-    add_auth_application_supervisor(apiAppData),
     add_auth_config_root(apiAppData),
-    add_auth_dev_config(apiAppData),
     add_auth_docker_config(apiAppData),
-    add_auth_runtime_config(apiAppData),
-    add_auth_docker_compose(apiAppData),
     add_auth_custom_compiler(apiAppData),
     add_auth_keys(apiAppData),
   ]));
@@ -292,7 +286,7 @@ const add_auth = async (apiAppData: ApiAppData) => {
   // Packages add_auth added to any app go to imm_dep_manager
   const packages = await timed("auth packages", () => inject_packages_to_dep_manager(apiAppData));
 
-  return [...base, ...authGenerators.flat(), ...authInjectors.flat(), ...email.flat(2), ...require2fa.flat(), ...authPlug, ...webApiAuth, ...uiWiring, ...packages];
+  return [...base, ...authDb, ...authGenerators.flat(), ...authInjectors.flat(), ...email.flat(2), ...require2fa.flat(), ...authPlug, ...webApiAuth, ...uiWiring, ...packages];
 };
 
 export { add_auth };

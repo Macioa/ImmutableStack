@@ -1,0 +1,60 @@
+import { existsSync } from "fs";
+import { join } from "@/utils/path";
+import type { AppData } from "@/readers/get_app_data";
+
+type DbAspect = "time_series" | "vector";
+
+type DbNames = {
+  Name: string; // auth, or the app name for the main database
+  Main: boolean;
+  OtpApp: string; // my_app_auth_db
+  OtpAppCamel: string; // MyAppAuthDb
+  Component: string; // auth_db, as declared in config :imm_release_manager, components:
+  Repo: string; // MyApp.AuthRepo; MyApp.Repo for the main database
+  RepoFile: string; // auth_repo.ex
+  UrlEnv: string; // AUTH_DATABASE_URL; DATABASE_URL for the main database
+  DbDir: string; // <umbrella>/apps/my_app_auth_db
+  PrivDir: string; // priv/auth_repo: Ecto's default for the repo, so it needs no priv: config
+  Aspects: DbAspect[];
+};
+
+type DbAppData = AppData & DbNames;
+
+const DB_ASPECTS: DbAspect[] = ["time_series", "vector"];
+
+const camel = (snake: string) => snake.replace(/(^|_)([a-z0-9])/g, (_, __, c) => c.toUpperCase());
+
+// add_db auth -> my_app_auth_db holding MyApp.AuthRepo; add_db my_app (or main) -> my_app_db holding MyApp.Repo
+const dbNames = ({ AppNameSnake, AppNameCamel, AppDir }: AppData, name: string, aspects: DbAspect[] = []): DbNames => {
+  const Name = name.replace(/_db$/, "");
+  const Main = Name === AppNameSnake || Name === "main";
+  const OtpApp = Main ? `${AppNameSnake}_db` : `${AppNameSnake}_${Name}_db`;
+  const prefix = Main ? "" : `${Name}_`;
+  return {
+    Name: Main ? AppNameSnake : Name,
+    Main,
+    OtpApp,
+    OtpAppCamel: camel(OtpApp),
+    Component: Main ? "db" : `${Name}_db`,
+    Repo: `${AppNameCamel}.${Main ? "" : camel(Name)}Repo`,
+    RepoFile: `${prefix}repo.ex`,
+    UrlEnv: `${prefix.toUpperCase()}DATABASE_URL`,
+    DbDir: join(AppDir, OtpApp),
+    PrivDir: `priv/${prefix}repo`,
+    Aspects: aspects,
+  };
+};
+
+const dbAppData = (appData: AppData, name: string, aspects: DbAspect[] = []): DbAppData => ({
+  ...appData,
+  ...dbNames(appData, name, aspects),
+});
+
+// Entities go to the main database's migrations once it is its own app (add_db); older projects keep the core app's
+const mainMigrationDirFlag = (appData: AppData) => {
+  const { DbDir } = dbNames(appData, appData.AppNameSnake);
+  return existsSync(DbDir) ? ` --migration-dir ../${appData.AppNameSnake}_db/priv/repo/migrations` : "";
+};
+
+export { dbNames, dbAppData, mainMigrationDirFlag, DB_ASPECTS };
+export type { DbNames, DbAppData, DbAspect };

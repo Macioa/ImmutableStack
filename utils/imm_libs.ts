@@ -1,0 +1,14 @@
+// The Immutable Elixir libraries generated projects use, each pinned to a released tag.
+// Release a library: tag it vX.Y.Z (its mix.exs version), push the tag, then bump it here.
+const IMM_LIBS = {
+  imm_dep_manager: "v0.0.1",
+  imm_queue: "v0.0.1",
+  imm_release_manager: "v0.0.2",
+} as const;
+
+type ImmLib = keyof typeof IMM_LIBS;
+
+const immLibDep = (lib: ImmLib) => `{:${lib}, github: "Macioa/${lib}", tag: "${IMM_LIBS[lib]}"}`;
+
+export { IMM_LIBS, immLibDep };
+export type { ImmLib };
