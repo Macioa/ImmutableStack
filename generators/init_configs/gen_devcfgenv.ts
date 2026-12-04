@@ -13,7 +13,6 @@ const gen_dev_config_env = async ({
   Database,
 }: AppData) => {
   const filename = "config.exs";
-  const connection = db(Database).connection(`${AppNameSnake}_db`);
   const dir = envConfigDir(UmbrellaDir, "dev");
   const content = `import Config
 
@@ -26,12 +25,7 @@ config :${AppNameSnake}, :ui,
   API_URL: "http://localhost:#{web_port}/api/",
   SOCKET_URL: "ws://localhost:#{web_port}/socket"
 
-# Configure your database
-config :${AppNameSnake}, ${AppNameCamel}.Repo,
-  ${connection}
-  stacktrace: true,
-  show_sensitive_data_on_connection_error: true,
-  pool_size: 10
+# Databases: immutable -add_db appends each one's config at the end of this file
 
 # For development, we disable any cache and enable
 # debugging and code reloading.

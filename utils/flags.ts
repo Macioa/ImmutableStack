@@ -1,8 +1,9 @@
 import { Database } from "./database";
+import type { DbAspect } from "./db_names";
 
-type Flags = { db: Database; cache: boolean; quick: boolean; agents: string[] };
+type Flags = { db: Database; cache: boolean; quick: boolean; agents: string[]; aspects: DbAspect[] };
 
-const DEFAULT_FLAGS: Flags = { db: "postgres", cache: false, quick: false, agents: ["claude"] };
+const DEFAULT_FLAGS: Flags = { db: "postgres", cache: false, quick: false, agents: ["claude"], aspects: [] };
 
 const FLAGS: Record<string, Partial<Flags>> = {
   "-sqlite": { db: "sqlite" },
@@ -10,12 +11,15 @@ const FLAGS: Record<string, Partial<Flags>> = {
   "-quick": { quick: true },
 };
 
+// add_db aspects add up: -time_series -vector
+const ASPECT_FLAGS: Record<string, DbAspect> = { "-time_series": "time_series", "-timeseries": "time_series", "-vector": "vector" };
+
 // Flags that take the next arg as their value
 const VALUE_FLAGS: Record<string, (value: string) => Partial<Flags>> = {
   "-agents": (value) => ({ agents: value.split(",").map((agent) => agent.trim().toLowerCase()).filter(Boolean) }),
 };
 
-const isFlag = (arg: string) => arg in FLAGS || arg in VALUE_FLAGS;
+const isFlag = (arg: string) => arg in FLAGS || arg in VALUE_FLAGS || arg in ASPECT_FLAGS;
 
 const isFlagValue = (args: string[], index: number) => index > 0 && args[index - 1] in VALUE_FLAGS;
 
@@ -23,6 +27,8 @@ const parseFlag = (args: string[]) => (flags: Flags, arg: string, index: number)
   const parseValue = VALUE_FLAGS[arg];
   const value = args[index + 1];
   if (parseValue) return value && !isFlag(value) ? { ...flags, ...parseValue(value) } : flags;
+  const aspect = ASPECT_FLAGS[arg];
+  if (aspect) return flags.aspects.includes(aspect) ? flags : { ...flags, aspects: [...flags.aspects, aspect] };
   return { ...flags, ...FLAGS[arg] };
 };
 

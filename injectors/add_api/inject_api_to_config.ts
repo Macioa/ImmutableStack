@@ -14,7 +14,6 @@ const inject_api_to_config = async ({ UmbrellaDir, AppNameSnake, ApiNameSnake, A
       /config\s+:logger/,
       `
 config :${apiAppName},
-  ecto_repos: [${AppNameCamel}.Repo],
   generators: [context_app: :${AppNameSnake}, binary_id: true]
 
 config :${apiAppName}, ${ApiNameCamel}.Endpoint,

@@ -1,5 +1,6 @@
 import { execute } from "@/runners";
 import { log } from "@/utils/logger";
+import { mainMigrationDirFlag } from "@/utils/db_names";
 import { ImmutableGenerator } from "@/commands/immutable_gen";
 import { inject_router } from "@/injectors/gen_phoenix/inject_router";
 
@@ -23,6 +24,7 @@ const gen_json = async (generator: ImmutableGenerator, source: any) => {
     Object.keys(source)
       .map((k) => ` ${k}:${source[k]}`)
       .join("") +
+    mainMigrationDirFlag(generator.AppData) +
     " --no-prompts";
 
   log({ level: 2, color: "BLUE" }, `Generating Phoenix API for ${gen.context}`);

@@ -34,5 +34,9 @@ const generateFile = async (
   }
 };
 
-export { generateFile };
+// Writes the file only when it is not there yet, so a rerun keeps what the user changed
+const generateFileOnce = async (file: FileGeneration, caller: string | null = null) =>
+  existsSync(join(file.dir, file.filename)) ? [] : generateFile(file, caller);
+
+export { generateFile, generateFileOnce };
 export type { FileGeneration };

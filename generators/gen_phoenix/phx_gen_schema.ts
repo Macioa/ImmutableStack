@@ -1,4 +1,5 @@
 import { basename } from "path";
+import { mainMigrationDirFlag } from "@/utils/db_names";
 import { existsSync } from "fs";
 import { GenTypes, ImmutableGenerator } from "@/commands/immutable_gen";
 import { execute } from "@/runners";
@@ -38,6 +39,7 @@ const gen_schema = async (
     Object.keys(source)
       .map((k) => ` ${k}:${source[k]}`)
       .join("") +
+    mainMigrationDirFlag(generator.AppData) +
     " --no-prompts";
 
   log(

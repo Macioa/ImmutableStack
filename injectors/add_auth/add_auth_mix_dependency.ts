@@ -5,14 +5,18 @@ import { execute } from "@/runners";
 import { format } from "@/utils/format";
 
 // Browser tests drive passkeys through Chromium's virtual authenticator
+// ithibati too, without only: (imm_dep_manager declares it for every env): the passkey browser test imports Ithibati.Testing.Passkeys
 const BROWSER_TEST_DEPS = `{:phoenix_test_playwright, "~> 0.19.0", only: :test, runtime: false},
+      {:ithibati, "~> 0.11"},
       {:websockex, "~> 0.4", only: :test}`;
 
 // Adds the web app's browser-test deps so the one deps.get below fetches them too
 const add_web_test_deps = (webMix: string) => {
   const content = readFileSync(webMix, "utf8");
   if (content.includes(":phoenix_test_playwright")) return [];
-  writeFileSync(webMix, content.replace(/(\{:bandit, "[^"]*"\})\n/, `$1,\n      ${BROWSER_TEST_DEPS}\n`), "utf8");
+  // At the top of the deps list: once imm_dep_manager holds the packages, bandit is no longer in mix.exs,
+  // while only: :test deps stay there
+  writeFileSync(webMix, content.replace(/(defp deps do\s*\n\s*\[)/, `$1\n      ${BROWSER_TEST_DEPS},`), "utf8");
   return [webMix];
 };
 

@@ -10,29 +10,6 @@ const add_auth_config_root = async ({ UmbrellaDir, AppNameSnake, AppNameCamel, A
   const injections: Injection[] = [
     [
       InjectType.REPLACE,
-      new RegExp(`config :${AppNameSnake},`),
-      (content: string) => {
-        if (content.includes(`${AppNameCamel}.AuthRepo`)) return content;
-
-        return content
-          .replace(
-            new RegExp(
-              `config :${AppNameSnake},\\s*ecto_repos: \\[${AppNameCamel}\\.Repo\\]`,
-              "m"
-            ),
-            `config :${AppNameSnake},\n  ecto_repos: [${AppNameCamel}.Repo, ${AppNameCamel}.AuthRepo]`
-          )
-          .replace(
-            new RegExp(
-              `config :${apiAppName},\\s*ecto_repos: \\[${AppNameCamel}\\.Repo\\],`,
-              "m"
-            ),
-            `config :${apiAppName},\n  ecto_repos: [${AppNameCamel}.AuthRepo],`
-          );
-      },
-    ],
-    [
-      InjectType.REPLACE,
       /config :logger, :default_formatter,/,
       (content: string) =>
         content.includes("config :ithibati,")

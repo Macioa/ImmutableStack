@@ -3,13 +3,11 @@ import { inject_file, Injection, InjectType } from "..";
 import { AppData } from "../../readers/get_app_data";
 import { db } from "../../utils/database";
 
-// Lets containerized tests reach the compose database service
+// A database's test host comes from DATABASE_HOST (or <NAME>_DATABASE_HOST) through config/runtime.exs,
+// so the test config keeps plain localhost defaults
 const inject_test_config = async ({ UmbrellaDir, Database }: AppData) => {
   const file = envConfigFile(UmbrellaDir, "test");
-  const injections: Injection[] = [
-    [InjectType.REPLACE, /hostname: "localhost"/, `hostname: System.get_env("DB_HOST", "localhost")`],
-    [InjectType.REPLACE, /database:/, db(Database).localize],
-  ];
+  const injections: Injection[] = [[InjectType.REPLACE, /[\s\S]*/, (content: string) => db(Database).localize(content)]];
   return inject_file({ file, injections }, "inject_test_config");
 };
 

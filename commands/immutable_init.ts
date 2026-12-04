@@ -14,6 +14,7 @@ import { build_tool_agnostic_init_tasks } from "@/composite/init_react/build_too
 import { init_react_app_with_vite, scaffold_react_app_with_vite } from "@/composite/init_react/init_react_app_with_vite";
 import { gen_all_configs } from "@/generators/init_configs";
 import { init_release } from "@/composite/release";
+import { add_db } from "@/composite/add_db";
 import { appDataFromAppnNameSnake, setAppData } from "@/readers/get_app_data";
 import { execute as exec } from "@/runners";
 import { setUmbrellaDirCache, writeLog } from "@/utils/history_cache";
@@ -96,6 +97,9 @@ async function main() {
     await gen_all_configs(AppData),
     await init_release(AppData),
   ]);
+  // phx.new ran without Ecto: the main database (AppName.Repo) is its own app and component,
+  // added like any other once the components list exists
+  const _db = await timed("main database (add_db)", () => add_db(AppData, AppNameSnake));
 
   const _format = await timed("format (one pass)", async () => {
     setDeferredFormat(false);

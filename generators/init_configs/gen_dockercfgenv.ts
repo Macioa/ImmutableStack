@@ -19,15 +19,7 @@ config :${AppNameSnake}, :ui,
   API_URL: "http://localhost:4000/api/",
   SOCKET_URL: "ws://localhost:4000/socket"
 
-# Configure your database
-config :${AppNameSnake}, ${AppNameCamel}.Repo,
-  username: "postgres",
-  password: "postgres",
-  hostname: "${AppNameSnake}_db",
-  database: "${AppNameSnake}_db",
-  stacktrace: true,
-  show_sensitive_data_on_connection_error: true,
-  pool_size: 10
+# Databases: immutable -add_db appends each one's config at the end of this file
 
 # For development, we disable any cache and enable
 # debugging and code reloading.

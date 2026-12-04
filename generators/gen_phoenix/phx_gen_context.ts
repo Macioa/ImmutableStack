@@ -1,5 +1,6 @@
 import { execute } from "@/runners";
 import { log } from "@/utils/logger";
+import { mainMigrationDirFlag } from "@/utils/db_names";
 
 const gen_context = async (generator: any, source: any) => {
   const gen = generator.generate;
@@ -8,6 +9,7 @@ const gen_context = async (generator: any, source: any) => {
     Object.keys(source)
       .map((k) => ` ${k}:${source[k]}`)
       .join("") +
+    mainMigrationDirFlag(generator.AppData) +
     " --no-prompts";
 
   log(
