@@ -98,24 +98,28 @@ const EXTENSIONS: Record<DbAspect, { extension: string; module: string; version:
 };
 
 // The aspect's Postgres extension, first among the migrations; once per database
-const add_db_aspect_migration = ({ DbDir, Repo, PrivDir }: DbAppData, aspect: DbAspect) => {
+const add_db_aspect_migration = ({ DbDir, Repo, PrivDir, EnvPrefix }: DbAppData, aspect: DbAspect) => {
   const { extension, module, version } = EXTENSIONS[aspect];
   const dir = join(DbDir, PrivDir, "migrations");
   const exists = existsSync(dir) && readdirSync(dir).some((f) => f.endsWith(`_enable_${aspect}.exs`));
   if (exists) return Promise.resolve([]);
-  // TimescaleDB is optional: the adapter falls back to plain Postgres (date_bin) without it
-  const up =
+  // TimescaleDB is optional: the adapter falls back to plain Postgres (date_bin) without it.
+  // pgvector is required: a server without it stops the migration with what to install.
+  const missing =
     aspect === "time_series"
-      ? `    execute """
+      ? ""
+      : `
+      ELSE
+        RAISE EXCEPTION 'The ${extension} extension is not installed on this database server. Install pgvector on the server, or point this database at a server that has it with ${EnvPrefix}_DATABASE_HOST or ${EnvPrefix}_DATABASE_URL.';`;
+  const up = `    execute """
     DO $$
     BEGIN
       IF EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = '${extension}') THEN
-        CREATE EXTENSION IF NOT EXISTS ${extension};
+        CREATE EXTENSION IF NOT EXISTS ${extension};${missing}
       END IF;
     END
     $$;
-    """`
-      : `    execute "CREATE EXTENSION IF NOT EXISTS ${extension}"`;
+    """`;
   const content = `defmodule ${Repo}.Migrations.${module} do
   use Ecto.Migration
 
