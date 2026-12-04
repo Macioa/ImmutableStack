@@ -5,9 +5,9 @@ import { execute } from "@/runners";
 import { format } from "@/utils/format";
 
 // Browser tests drive passkeys through Chromium's virtual authenticator
-// ithibati too: the passkey browser test imports Ithibati.Testing.Passkeys, and ithibati is the auth app's dep
+// ithibati too, without only: (imm_dep_manager declares it for every env): the passkey browser test imports Ithibati.Testing.Passkeys
 const BROWSER_TEST_DEPS = `{:phoenix_test_playwright, "~> 0.19.0", only: :test, runtime: false},
-      {:ithibati, "~> 0.11", only: :test},
+      {:ithibati, "~> 0.11"},
       {:websockex, "~> 0.4", only: :test}`;
 
 // Adds the web app's browser-test deps so the one deps.get below fetches them too

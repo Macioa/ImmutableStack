@@ -5,6 +5,7 @@ import { envConfigFile } from "@/utils/config_paths";
 import { db } from "@/utils/database";
 import { DbAppData } from "@/utils/db_names";
 import { generateFileOnce } from "@/generators";
+import { ECTO_ERRORS_POT, ECTO_ERRORS_PO, ECTO_AGENTS_RULES, repoMetrics } from "./phx_ecto_extras";
 import { inject_component_to_config } from "@/injectors/release/inject_components_config";
 
 // Every injection here is a function that returns the content unchanged when its part is
@@ -204,9 +205,42 @@ const withWebEctoRepos = (web: string, Repo: string) => (content: string) =>
 const withPhoenixEcto = (content: string) =>
   content.includes(":phoenix_ecto") ? content : content.replace(/(defp deps do\s*\n\s*\[)/, `$1\n      {:phoenix_ecto, "~> 4.5"},`);
 
+// The core and web apps' test alias migrates the main database first, as phx.new's does
+const TEST_ALIAS = `test: ["ecto.create --quiet", "ecto.migrate --quiet", "test"]`;
+const withTestAlias = (content: string) =>
+  content.includes("ecto.migrate --quiet") ? content : content.replace(/(\n(\s*)setup: \["deps\.get"[^\]]*\])/, `$1,\n$2${TEST_ALIAS}`);
+
+// Ecto's changeset messages, appended to the web app's gettext errors
+// phx.new leaves a blank line before them in errors.po, none in errors.pot
+const withEctoErrors = (messages: string, gap = "") => (content: string) =>
+  content.includes("## From Ecto.") ? content : `${content.replace(/\s*$/, "\n")}${gap}${messages}`;
+
+const withRepoMetrics = (app: string) => (content: string) =>
+  content.includes(`"${app}.repo.query.`) ? content : content.replace(/\n( *# VM Metrics\n)/, (_, vm) => `\n${repoMetrics(app)}${vm}`);
+
+const withEctoRules = (content: string) =>
+  content.includes("<!-- phoenix:ecto-start -->")
+    ? content
+    : content.replace(/(<!-- phoenix:phoenix-end -->)(\r?\n)/, (_, end, nl) => `${end}${nl}${nl}${ECTO_AGENTS_RULES.split("\n").join(nl)}${nl}`);
+
+const withCoreEctoRepos = (app: string, Repo: string) => (content: string) =>
+  new RegExp(`config :${app},\\s*ecto_repos:`).test(content)
+    ? content
+    : content.replace(new RegExp(`\\n(config :${app}_web,\\n)`), `\n# Configure Mix tasks and generators\nconfig :${app},\n  ecto_repos: [${Repo}]\n\n$1`);
+
 const inject_main_db_extras = ({ LibDir, WebDir, UmbrellaDir, AppNameSnake, AppNameCamel, Repo }: DbAppData) => {
   const web = `${AppNameSnake}_web`;
+  const gettext = join(WebDir, "priv/gettext");
+  // phx.new's AGENTS.md, until init_agents merges it into .agents/AGENTS.md
+  const agents = [join(UmbrellaDir, "AGENTS.md"), join(UmbrellaDir, ".agents/AGENTS.md")].find((f) => existsSync(f)) || "";
   return Promise.all([
+    injectIf(join(LibDir, "mix.exs"), withTestAlias, "inject_db_test_alias"),
+    injectIf(join(WebDir, "mix.exs"), withTestAlias, "inject_db_test_alias"),
+    injectIf(join(gettext, "errors.pot"), withEctoErrors(ECTO_ERRORS_POT), "inject_db_gettext"),
+    injectIf(join(gettext, "en/LC_MESSAGES/errors.po"), withEctoErrors(ECTO_ERRORS_PO, "\n"), "inject_db_gettext"),
+    injectIf(join(WebDir, `lib/${web}/telemetry.ex`), withRepoMetrics(AppNameSnake), "inject_db_telemetry"),
+    injectIf(agents, withEctoRules, "inject_db_agents_rules"),
+    injectIf(join(UmbrellaDir, "config/config.exs"), withCoreEctoRepos(AppNameSnake, Repo), "inject_db_core_ecto_repos"),
     injectIf(join(LibDir, "test/test_helper.exs"), withSandbox(Repo), "inject_db_sandbox"),
     injectIf(join(WebDir, "test/test_helper.exs"), withSandbox(Repo), "inject_db_sandbox"),
     injectIf(join(WebDir, "test/support/conn_case.ex"), withConnCaseSandbox(AppNameCamel), "inject_db_conn_case"),

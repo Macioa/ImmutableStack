@@ -5,6 +5,7 @@ import { join } from "@/utils/path";
 import { inject_file, Injection, InjectType as T } from "..";
 import { AppData } from "@/readers/get_app_data";
 import { PACKAGES } from "./inject_components_config";
+import { format, isPendingFormat } from "@/utils/format";
 
 const DEP_MANAGER = immLibDep("imm_dep_manager");
 const DEPS_BLOCK = /(defp deps do\s*\n\s*\[)([\s\S]*?)(\n\s*\]\s*\n\s*end)/;
@@ -105,11 +106,15 @@ const moveIn = (moved: Group[]) => (content: string) => {
 // app declared each one. Run after anything adds packages.
 const inject_packages_to_dep_manager = async ({ UmbrellaDir }: AppData) => {
   const moved: Group[] = [];
-  const apps = await umbrellaApps(UmbrellaDir || "").reduce<Promise<unknown[]>>(
+  const files = umbrellaApps(UmbrellaDir || "");
+  // Format every mix.exs before any moves: formatting compiles the umbrella, which fails
+  // while one app's packages are out of its mix.exs and not yet in config
+  await files.filter(isPendingFormat).reduce((done, file) => done.then(() => format(file, { force: true })), Promise.resolve(true));
+  const apps = await files.reduce<Promise<unknown[]>>(
     async (done, file) => [
       ...(await done),
       await inject_file(
-        { file, injections: [[T.REPLACE, /[\s\S]*/, moveOut(moved, path.basename(path.dirname(file)))]] as Injection[], formatFirst: true },
+        { file, injections: [[T.REPLACE, /[\s\S]*/, moveOut(moved, path.basename(path.dirname(file)))]] as Injection[] },
         "move_packages_out"
       ),
     ],
