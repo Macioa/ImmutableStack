@@ -17,12 +17,12 @@ import {
   inject_db_component,
   inject_db_env_configs,
   inject_db_runtime_config,
-  inject_db_docker_compose,
   inject_main_db_extras,
 } from "@/injectors/add_db";
 import { inject_packages_to_dep_manager } from "@/injectors/release";
 import { log } from "@/utils/logger";
 import { timed } from "@/utils/profile";
+import { sync_docker } from "@/composite/init_docker";
 
 type AddDbOptions = {
   aspects?: DbAspect[];
@@ -70,16 +70,17 @@ const add_db = async (appData: AppData, name: string, { aspects = [], usedBy = [
       inject_db_to_umbrella_mix(dbData),
       inject_db_env_configs(dbData),
       inject_db_runtime_config(dbData),
-      inject_db_docker_compose(dbData),
       ...[...(Main ? [LibDir] : []), ...usedBy].map((dir) => inject_db_dep(dbData, dir)),
     ])
   );
   const extras = Main ? await inject_main_db_extras(dbData) : [];
   // The new app's packages (and phoenix_ecto for the web app) join config :imm_dep_manager
   const packages = movePackages ? await inject_packages_to_dep_manager(appData) : [];
+  // Its Postgres dockerfile, and every compose file with it
+  const docker = await sync_docker(appData);
 
   log({ level: 2, color: "GREEN" }, `\nDatabase ${OtpApp} added.`);
-  return [...generators, ...config, ...injectors, ...extras, ...packages].flat(3);
+  return [...generators, ...config, ...injectors, ...extras, ...packages, ...docker].flat(3);
 };
 
 export { add_db };
