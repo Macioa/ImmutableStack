@@ -924,7 +924,7 @@ dep or route.
 - **Exports:** `add_auth_config_root`
 - **Edits:** `config/config.exs`
 - **Elixir modules:** `Accounts.Invitation`, `Accounts.User`
-- **Config:** `:${AppNameSnake}`, `:${apiAppName}`, `:ithibati`
+- **Config:** `:${AppNameSnake}`, `:ithibati`
 
 ## injectors/add_auth/add_auth_custom_compiler.ts
 
@@ -983,9 +983,9 @@ dep or route.
 
 - **Exports:** `inject_db_to_umbrella_mix`, `inject_db_dep`, `inject_db_config_root`, `inject_db_component`, `inject_db_env_configs`, `inject_db_runtime_config`, `inject_db_docker_compose`, `inject_main_db_extras`
 - **Writes:** `${dbData.OtpApp}.sql`
-- **Edits:** `.agents/AGENTS.md`, `AGENTS.md`, `config/config.exs`, `mix.exs`
-- **Elixir modules:** `Ecto.Adapters.SQL.Sandbox`, `Phoenix.Ecto.CheckRepoStatus`
-- **Config:** `:${AppNameSnake}`, `:${OtpApp}`, `:${app}`, `:${app}_web`, `:${web}`
+- **Edits:** `.agents/AGENTS.md`, `AGENTS.md`, `mix.exs`
+- **Elixir modules:** `Ecto.Adapters.SQL.Sandbox`, `ImmReleaseManager.Db`, `Phoenix.Ecto.CheckRepoStatus`
+- **Config:** `:${AppNameSnake}`, `:${OtpApp}`
 - **Deps:** `phoenix_ecto`
 
 ## injectors/add_db/phx_ecto_extras.ts

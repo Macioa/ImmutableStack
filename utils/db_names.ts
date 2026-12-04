@@ -12,7 +12,8 @@ type DbNames = {
   Component: string; // auth_db, as declared in config :imm_release_manager, components:
   Repo: string; // MyApp.AuthRepo; MyApp.Repo for the main database
   RepoFile: string; // auth_repo.ex
-  UrlEnv: string; // AUTH_DATABASE_URL; DATABASE_URL for the main database
+  EnvPrefix: string; // AUTH: its settings are AUTH_DATABASE_<OPTION>, overriding the shared DATABASE_<OPTION>; MY_APP for the main database
+  UrlEnv: string; // AUTH_DATABASE_URL; MY_APP_DATABASE_URL for the main database
   DbDir: string; // <umbrella>/apps/my_app_auth_db
   PrivDir: string; // priv/auth_repo: Ecto's default for the repo, so it needs no priv: config
   Aspects: DbAspect[];
@@ -38,7 +39,8 @@ const dbNames = ({ AppNameSnake, AppNameCamel, AppDir }: AppData, name: string, 
     Component: Main ? "db" : `${Name}_db`,
     Repo: `${AppNameCamel}.${Main ? "" : camel(Name)}Repo`,
     RepoFile: `${prefix}repo.ex`,
-    UrlEnv: `${prefix.toUpperCase()}DATABASE_URL`,
+    EnvPrefix: (Main ? AppNameSnake : Name).toUpperCase(),
+    UrlEnv: `${(Main ? AppNameSnake : Name).toUpperCase()}_DATABASE_URL`,
     DbDir: join(AppDir, OtpApp),
     PrivDir: `priv/${prefix}repo`,
     Aspects: aspects,
