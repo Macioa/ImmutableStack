@@ -1,4 +1,9 @@
-import { inject_components_config, inject_packages_to_dep_manager, inject_release_manager_to_mix } from "@/injectors/release";
+import {
+  inject_components_config,
+  inject_packages_to_dep_manager,
+  inject_release_manager_to_mix,
+  inject_release_runtime_config,
+} from "@/injectors/release";
 import { AppData } from "@/readers/get_app_data";
 
 // Components and their releases (imm_release_manager); packages through imm_dep_manager,
@@ -7,6 +12,8 @@ const init_release = async (appData: AppData) => [
   await inject_release_manager_to_mix(appData),
   await inject_components_config(appData),
   await inject_packages_to_dep_manager(appData),
+  // Releases without the Repo or the web endpoint (a worker) boot without their settings
+  await inject_release_runtime_config(appData),
 ];
 
 export { init_release };
