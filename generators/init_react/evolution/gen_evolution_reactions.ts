@@ -20,7 +20,18 @@ const gen_evolution_reactions = async (
 ) => {
   const filename = "reactions.ts",
     dir = join(path.join(AppDir, `${AppNameSnake}_${uiName}`), "src/evolution"),
-    content = `import type {
+    content = `/**
+ * Pointer reactions for the evolution animation: reads the artboard's inputs and applies the
+ * pointer position to them each frame.
+ *
+ * @module evolution/reactions
+ * @example
+ * \`\`\`ts
+ * import { makeReactions, applyReactions } from "./reactions";
+ * const reactions = makeReactions(rive, artboard);
+ * \`\`\`
+ */
+import type {
   Artboard,
   LinearAnimationInstance,
   RiveCanvas,

@@ -17,7 +17,15 @@ const gen_os_adapter = async ({ AppNameCamel, LibDir }: AppData) => {
     content = `
 if Mix.env() == :dev do
 defmodule ${AppNameCamel}.OSAdapter do
-  @moduledoc "Simple OS commands with Windows and Unix versions."
+  @moduledoc """
+  Simple OS commands with Windows and Unix versions.
+
+  ## Examples
+
+      ${AppNameCamel}.OSAdapter.os_name()
+      # => :windows, :darwin or :linux
+      ${AppNameCamel}.OSAdapter.vite_pids()
+  """
 
   # Umbrella root, since the VM's working directory can change during compile
   @root Path.expand("../../../../..", __DIR__)

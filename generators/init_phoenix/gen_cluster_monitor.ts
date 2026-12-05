@@ -18,6 +18,12 @@ const gen_cluster_monitor = async ({ LibDir, AppNameCamel, AppNameSnake }: AppDa
     content = `defmodule ${AppNameCamel}.ClusterMonitor do
   @moduledoc """
   Monitors cluster node events and emits telemetry.
+
+  ## Examples
+
+      # Started by ${AppNameCamel}.Application; logs and emits telemetry as nodes join or leave
+      children = [${AppNameCamel}.ClusterMonitor]
+      :telemetry.attach("nodes", [:cluster, :node, :up], fn _event, _measure, meta, _ -> IO.inspect(meta) end, nil)
   """
   use GenServer
 

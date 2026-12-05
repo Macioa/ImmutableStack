@@ -17,7 +17,18 @@ import { AppData } from "@/readers/get_app_data";
 const gen_vite_brotli = async ({ AppNameSnake, AppDir }: AppData, uiName: string = "ui") => {
   const filename = "vite_brotli.ts",
     dir = join(path.join(AppDir, `${AppNameSnake}_${uiName}`), ""),
-    content = `import { readFileSync } from "node:fs";
+    content = `/**
+ * Vite plugin for ?brotli imports: serves the file in dev and emits a brotli-compressed asset in
+ * builds, so large assets ship small.
+ *
+ * @module vite_brotli
+ * @example
+ * \`\`\`ts
+ * import { brotliAssets } from "./vite_brotli.ts";
+ * export default defineConfig({ plugins: [brotliAssets()] });
+ * \`\`\`
+ */
+import { readFileSync } from "node:fs";
 import { brotliDecompressSync } from "node:zlib";
 import type { Plugin } from "vite";
 

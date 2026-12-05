@@ -19,7 +19,17 @@ const gen_store = async (
 ) => {
   const UiDir = path.join(AppDir, `${AppNameSnake}_${uiName}`),
     storePath = join(UiDir, "/src/store"),
-    content = `
+    content = `/**
+ * The UI's Redux store: the requests slice plus the generated entity slices.
+ *
+ * @module store
+ * @example
+ * \`\`\`tsx
+ * import { Provider } from "react-redux";
+ * import { ${AppNameCamel}Store } from "./store";
+ * <Provider store={${AppNameCamel}Store}><App /></Provider>;
+ * \`\`\`
+ */
 import { configureStore, combineReducers } from "@reduxjs/toolkit";
 import { requestReducer } from "@requests/index"; 
 import type { RequestsStoreState } from "@requests/index";

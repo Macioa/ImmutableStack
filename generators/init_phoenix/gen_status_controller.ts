@@ -20,6 +20,14 @@ const gen_status_controller = async (
     WebDir = join(AppDir, `${AppNameSnake}_${webName}`),
     dir = join(WebDir || "", "lib", `${AppNameSnake}_web/controllers`),
     content = `defmodule ${AppNameCamel}Web.StatusController do
+  @moduledoc """
+  Reports the cluster: this node, the connected nodes and their count, as JSON.
+
+  ## Examples
+
+      get("/nodes", ${AppNameCamel}Web.StatusController, :index)
+      # GET /nodes => {"current_node": "a@localhost", "connected_nodes": [], ...}
+  """
   use ${AppNameCamel}Web, :controller
 
   def index(conn, _params) do

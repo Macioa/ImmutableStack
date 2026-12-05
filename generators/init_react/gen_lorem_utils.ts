@@ -14,7 +14,16 @@ import { AppData } from "../../readers/get_app_data";
 
 const gen_lorem_utils = async ({ LibDir }: AppData) => {
   const utilsPath = join(LibDir, "/lib/typescript/utils/"),
-    content = `
+    content = `/**
+ * A shared lorem-ipsum generator for placeholder text in demo components and tests.
+ *
+ * @module utils/lorem
+ * @example
+ * \`\`\`ts
+ * import Lorem from "@utils/lorem";
+ * const title = Lorem.generateWords(3);
+ * \`\`\`
+ */
 import { LoremIpsum } from "lorem-ipsum";
 
 const Lorem = new LoremIpsum();

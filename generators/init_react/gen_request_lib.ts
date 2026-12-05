@@ -16,7 +16,17 @@ import { AppData } from "../../readers/get_app_data";
 // call, it resolves the full typed response body, and failures reject with the server error.
 const gen_request_lib = async ({ LibDir }: AppData) => {
   const dir = join(LibDir, "lib/typescript/requests"),
-    content = `
+    content = `/**
+ * The request library every generated request uses: the API URL, the auth token, fetch options
+ * and errors, and a Redux slice that tracks each request while it loads.
+ *
+ * @module requests
+ * @example
+ * \`\`\`ts
+ * import { Request, isLoading } from "@requests/index";
+ * const loading = isLoading(state, "getPosts");
+ * \`\`\`
+ */
 import type { Dispatch } from "redux";
 import { createSlice } from "@reduxjs/toolkit";
 import type { PayloadAction } from "@reduxjs/toolkit";

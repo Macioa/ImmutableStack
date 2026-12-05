@@ -16,6 +16,16 @@ const gen_map_util = async ({ AppNameCamel, LibDir }: AppData) => {
   const utilsPath = join(LibDir || "", "/lib/utils"),
     content = `
 defmodule ${AppNameCamel}.Utils.MapUtil do
+  @moduledoc """
+  Map helpers for params that may use atom or string keys.
+
+  ## Examples
+
+      ${AppNameCamel}.Utils.MapUtil.get(%{"id" => 1}, :id)
+      # => 1
+      ${AppNameCamel}.Utils.MapUtil.id_list_from([%{id: "a"}, "b"])
+      # => ["a", "b"]
+  """
   def get(map, key, default \\\\ nil),
     do: Map.get(map, key, false) || Map.get(map, Atom.to_string(key), default)
 

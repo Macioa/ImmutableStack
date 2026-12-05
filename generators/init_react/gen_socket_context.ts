@@ -15,7 +15,18 @@ import { AppData } from "../../readers/get_app_data";
 const gen_socket_context = async ({ LibDir, AppNameSnake: _AppNameSnake }: AppData) => {
   const dir = join(LibDir, `lib/typescript/utils`),
     filename = "PhoenixSocketContext.tsx",
-    content = `import { createContext, useContext, useEffect, useState } from "react";
+    content = `/**
+ * React context that opens one Phoenix socket for the UI and hands it to components.
+ *
+ * @module utils/PhoenixSocketContext
+ * @example
+ * \`\`\`tsx
+ * import { PhoenixSocketProvider, usePhoenixSocket } from "@utils/PhoenixSocketContext";
+ * <PhoenixSocketProvider><App /></PhoenixSocketProvider>;
+ * const { socket } = usePhoenixSocket();
+ * \`\`\`
+ */
+import { createContext, useContext, useEffect, useState } from "react";
 import { Socket } from "phoenix";
 import { readToken } from "../requests";
 

@@ -20,6 +20,15 @@ const gen_custom_compiler = async (
   const compilerPath = join(LibDir, `/lib/mix/tasks`),
     content = `
 defmodule Mix.Tasks.Compile.CustomCompiler do
+  @moduledoc """
+  Mix compiler that runs after the Elixir compilers: prunes stale files from the _build priv copy,
+  exports the :ui config to each UI's .env, and builds the UIs a release holds.
+
+  ## Examples
+
+      # umbrella mix.exs
+      compilers: Mix.compilers() ++ [:custom_compiler]
+  """
   use Mix.Task.Compiler
 
   @impl Mix.Task.Compiler

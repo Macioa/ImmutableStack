@@ -914,18 +914,20 @@ dep or route.
 - **Exports:** `gen_page_controller`, `uiAction`, `serveUi`, `SERVE_UI_MARKER`
 - **Writes:** `page_controller.ex`
 - **Elixir modules:** `Web.PageController`
+- **Routes:** `/`
 
 ## generators/init_phoenix/gen_status_controller.ts
 
 - **Exports:** `gen_status_controller`
 - **Writes:** `status_controller.ex`
 - **Elixir modules:** `Web.StatusController`
+- **Routes:** `/nodes`
 
 ## generators/init_phoenix/gen_user_socket.ts
 
 - **Exports:** `gen_user_socket`
 - **Writes:** `user_socket.ex`
-- **Elixir modules:** `Phoenix.Socket`, `Web.UserSocket`
+- **Elixir modules:** `Phoenix.Socket`, `Web.ChatChannel`, `Web.UserSocket`
 
 ## generators/init_phoenix/gen_vite_supervisor.ts
 
@@ -1373,6 +1375,13 @@ dep or route.
 - **Edits:** `mix.exs`
 - **Deps:** `cors_plug`, `dns_cluster`, `ecto_sql`, `jason`, `phoenix`, `phoenix_live_dashboard`, `phoenix_pubsub`, `postgrex`, `req`, `scrivener`, `scrivener_ecto`
 
+## injectors/init_phoenix/inject_phx_moduledocs.ts
+
+- **Exports:** `inject_phx_moduledocs`
+- **Elixir modules:** `Notes.Note`, `Phoenix.PubSub`
+- **Config:** `:connections`
+- **Routes:** `/notes`
+
 ## injectors/init_phoenix/inject_runtime_keys.ts
 
 - **Exports:** `inject_runtime_keys`
@@ -1438,6 +1447,10 @@ dep or route.
 ## injectors/init_react/inject_evolution_vite.ts
 
 - **Exports:** `inject_evolution_vite`
+
+## injectors/init_react/inject_main_tsx_doc.ts
+
+- **Exports:** `inject_main_tsx_doc`
 
 ## injectors/init_react/inject_package_scripts.ts
 

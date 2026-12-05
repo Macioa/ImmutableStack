@@ -14,7 +14,18 @@ import { AppData } from "../../readers/get_app_data";
 
 // Shared SSR support for every Vite UI: `pnpm run build:ssr` in a UI folder builds it into
 // dist-ssr/ for a Node SSR server. The flat build Phoenix serves is unchanged.
-const client_ts = `import { createRoot as mountRoot, hydrateRoot } from "react-dom/client";
+const client_ts = `/**
+ * react-dom/client for a UI's main.tsx: createRoot hydrates the server-rendered HTML when the
+ * page holds it, and mounts fresh otherwise.
+ *
+ * @module ssr/client
+ * @example
+ * \`\`\`tsx
+ * import { createRoot } from "@ssr/client";
+ * createRoot(document.getElementById("root")!).render(<App />);
+ * \`\`\`
+ */
+import { createRoot as mountRoot, hydrateRoot } from "react-dom/client";
 import type { ReactNode } from "react";
 
 export * from "react-dom/client";
@@ -42,7 +53,17 @@ export const createRoot: typeof mountRoot = (container, options) =>
     : mountRoot(container, options);
 `;
 
-const render_tsx = `import { StrictMode, type ComponentType } from "react";
+const render_tsx = `/**
+ * Renders a UI's App to an HTML string for server-side rendering, the way its main.tsx mounts it.
+ *
+ * @module ssr/render
+ * @example
+ * \`\`\`tsx
+ * import { render } from "@ssr/render";
+ * const html = render(App);
+ * \`\`\`
+ */
+import { StrictMode, type ComponentType } from "react";
 import { renderToString } from "react-dom/server";
 
 // Mirrors a UI's main.tsx. Effects never run in renderToString, so module-level stores stay untouched.
@@ -54,7 +75,18 @@ export const render = (App: ComponentType): string =>
   );
 `;
 
-const vite_ts = `import path from "path";
+const vite_ts = `/**
+ * Vite config for a UI's server-side rendering build: the SSR outlet marker and a plugin that
+ * serves a virtual server entry rendering the UI's App.
+ *
+ * @module ssr/vite
+ * @example
+ * \`\`\`ts
+ * import { ssrConfig, SSR_OUTLET } from "@ssr/vite";
+ * const config = ssrConfig(uiConfig, { uiRoot: __dirname });
+ * \`\`\`
+ */
+import path from "path";
 import { mergeConfig, type Plugin, type UserConfig } from "vite";
 
 export const SSR_OUTLET = "<!--ssr-outlet-->";
@@ -117,7 +149,17 @@ export const ssrConfig = (ui: UserConfig, options: SsrOptions): UserConfig =>
   });
 `;
 
-const build_ts = `import path from "node:path";
+const build_ts = `/**
+ * Builds a UI's server-side rendering bundle with Vite and writes the rendered page into its
+ * index.html at the SSR outlet.
+ *
+ * @module ssr/build
+ * @example
+ * \`\`\`sh
+ * node lib/typescript/ssr/build.ts apps/my_app_ui
+ * \`\`\`
+ */
+import path from "node:path";
 import { writeFile } from "node:fs/promises";
 import { build, loadConfigFromFile, type UserConfig } from "vite";
 import { ssrConfig, SSR_OUTLET } from "./vite.ts";

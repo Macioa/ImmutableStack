@@ -17,7 +17,18 @@ import { AppData } from "@/readers/get_app_data";
 const gen_evolution_player = async ({ AppNameSnake, AppDir }: AppData, uiName: string = "ui") => {
   const filename = "player.ts",
     dir = join(path.join(AppDir, `${AppNameSnake}_${uiName}`), "src/evolution"),
-    content = `import RiveRuntime from "@rive-app/canvas-advanced-lite";
+    content = `/**
+ * Plays the evolution animation on a canvas with the Rive runtime: moves through its stages as the
+ * page scrolls and parks on each.
+ *
+ * @module evolution/player
+ * @example
+ * \`\`\`ts
+ * import { startEvolution } from "./player";
+ * const stop = startEvolution(document.getElementById("evolution"));
+ * \`\`\`
+ */
+import RiveRuntime from "@rive-app/canvas-advanced-lite";
 import wasmUrl from "@rive-app/canvas-advanced-lite/rive.wasm?url";
 import rivUrl from "../assets/evolution.riv.br?brotli";
 import timeline from "../assets/evolution_timeline.json";

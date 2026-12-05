@@ -35,6 +35,14 @@ const serveUi = (
 
 const pageController = ({ AppNameSnake, AppNameCamel }: AppData, uiName: string) => `
 defmodule ${AppNameCamel}Web.PageController do
+  @moduledoc """
+  Serves a UI's built index.html from priv/static, or redirects to the UI's own server when it
+  runs apart from this release.
+
+  ## Examples
+
+      get("/", ${AppNameCamel}Web.PageController, :index)
+  """
   use ${AppNameCamel}Web, :controller
 
 ${uiAction("index", uiName)}

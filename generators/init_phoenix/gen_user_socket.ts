@@ -20,6 +20,15 @@ const gen_user_socket = async (
     WebDir = join(AppDir, `${AppNameSnake}_${webName}`),
     dir = join(WebDir || "", "lib/channels"),
     content = `defmodule ${AppNameCamel}Web.UserSocket do
+  @moduledoc """
+  The web app's Phoenix socket at /socket: accepts every connection; channels are added with
+  channel/3.
+
+  ## Examples
+
+      channel("chat:*", ${AppNameCamel}Web.ChatChannel)
+      # client: new Socket("/socket").connect()
+  """
   use Phoenix.Socket
 
   def connect(_params, socket, _connect_info) do

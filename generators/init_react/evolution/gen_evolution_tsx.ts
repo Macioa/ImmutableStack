@@ -17,7 +17,17 @@ import { AppData } from "@/readers/get_app_data";
 const gen_evolution_tsx = async ({ AppNameSnake, AppDir }: AppData, uiName: string = "ui") => {
   const filename = "Evolution.tsx",
     dir = join(path.join(AppDir, `${AppNameSnake}_${uiName}`), "src/evolution"),
-    content = `import "./evolution.css";
+    content = `/**
+ * The landing page's animated evolution canvas: mounts the Rive player into its host element.
+ *
+ * @module evolution/Evolution
+ * @example
+ * \`\`\`tsx
+ * import { Evolution } from "./evolution/Evolution";
+ * <Evolution />;
+ * \`\`\`
+ */
+import "./evolution.css";
 
 // The animation runtime loads after first paint. Used as a callback ref: returns a stop function.
 const loadEvolution = (host: HTMLElement | null) => {

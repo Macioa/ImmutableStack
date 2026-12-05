@@ -37,6 +37,11 @@ const configProvider = ({
   config/runtime.exs calls \`pull/2\` in every env, so \`mix phx.server\` and \`mix release\`
   run the same code. It also works as a release \`Config.Provider\`, but runtime.exs runs before
   release providers, so the call stays in runtime.exs where the keys are read.
+
+  ## Examples
+
+      # config/runtime.exs or a release's config_providers
+      config_providers: [{${AppNameCamel}.Infisical.ConfigProvider, []}]
   """
   @behaviour Config.Provider
 
@@ -182,7 +187,13 @@ const api = ({
   AppNameCamel,
   AppNameSnake: _AppNameSnake,
 }: Names) => `defmodule ${AppNameCamel}.Infisical.Api do
-  @moduledoc "Infisical REST calls: universal auth login and raw secrets."
+  @moduledoc """
+  Infisical REST calls: universal auth login and raw secrets.
+
+  ## Examples
+
+      {:ok, token} = ${AppNameCamel}.Infisical.Api.universal_auth(%{base_url: url, client_id: id, client_secret: secret})
+  """
 
   @doc "Machine identity login. Returns {:ok, access_token}."
   def universal_auth(%{base_url: base, client_id: id, client_secret: secret}) do
@@ -290,6 +301,10 @@ const browserLogin = ({
 
   The session token (not any secret) is saved in the user's home dir so later starts reuse it
   until it expires. Delete the file to log out.
+
+  ## Examples
+
+      token = ${AppNameCamel}.Infisical.BrowserLogin.token(settings)
   """
   @timeout :timer.minutes(5)
 
@@ -448,6 +463,10 @@ const project = ({
   @moduledoc """
   Dev only: finds the Infisical project named after the app, or creates it, and writes its id
   into every config/<env>/connections/infisical.exs so other envs use it too.
+
+  ## Examples
+
+      {:ok, project_id} = ${AppNameCamel}.Infisical.Project.ensure(settings, token)
   """
   alias ${AppNameCamel}.Infisical.Api
 
@@ -509,6 +528,10 @@ const addLocalKeysTask = ({
   - Blank or missing locally: never touched in Infisical
 
   Values are never printed.
+
+  ## Examples
+
+      mix infisical.add_local_keys
   """
   use Mix.Task
 

@@ -19,6 +19,14 @@ const gen_id_validation_plug = async ({ AppNameCamel, AppNameSnake, LibDir }: Ap
     ),
     content = `
 defmodule ${AppNameCamel}.Plugs.ValidateBinaryId do
+  @moduledoc """
+  Plug that answers 400 through the fallback controller when the request's "id" param is not a
+  UUID. Requires a :fallback controller.
+
+  ## Examples
+
+      plug(${AppNameCamel}.Plugs.ValidateBinaryId, fallback: ${AppNameCamel}Web.FallbackController)
+  """
   import Plug.Conn
   alias Ecto.UUID
 

@@ -17,6 +17,15 @@ const gen_vite_supervisor = async ({ AppNameCamel, LibDir }: AppData, uiName: st
     content = `
 if Mix.env() == :dev do
 defmodule ${AppNameCamel}.ViteDevSupervisor do
+  @moduledoc """
+  Dev only: starts each UI's Vite dev server, restarts servers that exit, and stops the Vite
+  processes it left behind when the web app stops.
+
+  ## Examples
+
+      # Started by the web app's application in dev
+      children = [{${AppNameCamel}.ViteDevSupervisor, []}]
+  """
   use GenServer
 
   @ui_names ["${uiName}"]

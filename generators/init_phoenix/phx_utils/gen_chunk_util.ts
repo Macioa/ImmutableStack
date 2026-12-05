@@ -16,6 +16,14 @@ const gen_chunk_util = async ({ AppNameCamel, LibDir }: AppData) => {
   const utilsPath = join(LibDir || "", "/lib/utils"),
     content = `
 defmodule ${AppNameCamel}.Utils.Chunk do
+  @moduledoc """
+  Runs work over a list in chunks (1000 by default) and merges chunked results, so batch
+  inserts and updates stay under the database's parameter limits.
+
+  ## Examples
+
+      ${AppNameCamel}.Utils.Chunk.apply(changesets, &Repo.insert_all(Post, &1))
+  """
   @size 1000
 
   @doc """

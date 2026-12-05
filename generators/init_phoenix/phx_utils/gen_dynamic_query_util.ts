@@ -20,6 +20,11 @@ defmodule ${AppNameCamel}.Utils.DynamicQuery do
   @moduledoc """
   A utility module for building dynamic queries based on controller level restful query params.
   Pass the params and schema to by_schema to convert the restful query to a database query.
+
+  ## Examples
+
+      query = ${AppNameCamel}.Utils.DynamicQuery.by_schema(%{"title" => "hello"}, Post)
+      Repo.all(query)
   """
 
   @doc """
@@ -129,6 +134,10 @@ defmodule ${AppNameCamel}.Plugs.ListAsJSON do
   A plug for controllers that allows lists to be sent as top-level JSON arrays
   without needing to wrap them in an object. It detects the "_json" param and
   elevates it to the top level.
+
+  ## Examples
+
+      plug(${AppNameCamel}.Plugs.ListAsJSON)
   """
 
   def init(options), do: options

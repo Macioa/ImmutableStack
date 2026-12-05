@@ -25,6 +25,10 @@ defmodule ${AppNameCamel}Web.FallbackController do
   Translates controller action results into valid \`Plug.Conn\` responses.
 
   See \`Phoenix.Controller.action_fallback/1\` for more details.
+
+  ## Examples
+
+      action_fallback(${AppNameCamel}Web.FallbackController)
   """
   use ${AppNameCamel}Web, :controller
 

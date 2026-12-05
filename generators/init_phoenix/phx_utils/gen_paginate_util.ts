@@ -16,6 +16,14 @@ const gen_paginate_util = async ({ AppNameCamel, LibDir }: AppData) => {
   const utilsPath = join(LibDir || "", "/lib/utils"),
     content = `
 defmodule ${AppNameCamel}.Utils.Paginate do
+  @moduledoc """
+  Pagination through Scrivener: runs a query a page at a time and returns the entries with the
+  page details.
+
+  ## Examples
+
+      {:ok, posts, page} = ${AppNameCamel}.Utils.Paginate.apply(Post, Repo, %{page: 2, page_size: 20})
+  """
   @doc """
   Utility functions for pagination with Scriniver Lib.
   """

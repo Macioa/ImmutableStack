@@ -61,7 +61,15 @@ end
 
 const add_db_application = ({ DbDir, OtpApp, OtpAppCamel, Repo }: DbAppData) => {
   const content = `defmodule ${OtpAppCamel}.Application do
-  @moduledoc false
+  @moduledoc """
+  Starts the database app's repo. Apps that use this database depend on its app, so it starts
+  first.
+
+  ## Examples
+
+      # Started by OTP from the database app's mix.exs
+      Supervisor.which_children(${OtpAppCamel}.Supervisor)
+  """
   use Application
 
   # Starts ${Repo}. Apps that use this database depend on :${OtpApp}, so it starts first,
@@ -88,6 +96,15 @@ const add_db_repo = ({
 }: DbAppData) => {
   const { adapter } = db(Database),
     content = `defmodule ${Repo} do
+  @moduledoc """
+  The Ecto repo for this database: SQLite in dev and test when the project uses SQLite,
+  Postgres otherwise.
+
+  ## Examples
+
+      ${Repo}.all(Post)
+      ${Repo}.insert(%Post{title: "hello"})
+  """
   use Ecto.Repo,
     otp_app: :${OtpApp},
     adapter: ${adapter}

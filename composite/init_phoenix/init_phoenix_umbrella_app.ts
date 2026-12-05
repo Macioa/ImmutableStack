@@ -28,6 +28,7 @@ import { inject_dynamic_port_config } from "../../injectors/init_phoenix/inject_
 import { inject_env_config_folders } from "../../injectors/init_phoenix/inject_env_config_folders";
 import { inject_runtime_keys } from "../../injectors/init_phoenix/inject_runtime_keys";
 import { inject_lib_source_paths } from "../../injectors/init_phoenix/inject_lib_source_paths";
+import { inject_phx_moduledocs } from "../../injectors/init_phoenix/inject_phx_moduledocs";
 import { inject_phoenix_deps } from "../../injectors/init_phoenix/inject_phoenix_deps";
 import { inject_socket_to_endpoint } from "../../injectors/init_phoenix/inject_socket_to_endpoint";
 import { inject_status_route } from "../../injectors/init_phoenix/inject_status_route";
@@ -95,7 +96,8 @@ const init_phoenix_umbrella_app = async (
     status_route = await inject_status_route(appdata, webName),
     test_helper_exclusions = await inject_test_helper_exclusions(appdata),
     dynamic_port = await inject_dynamic_port_config(appdata),
-    lib_source_paths = await inject_lib_source_paths(appdata);
+    lib_source_paths = await inject_lib_source_paths(appdata),
+    moduledocs = await inject_phx_moduledocs(appdata);
 
   return [
     init,
@@ -113,6 +115,7 @@ const init_phoenix_umbrella_app = async (
     test_helper_exclusions,
     dynamic_port,
     lib_source_paths,
+    moduledocs,
   ].flat();
 };
 
