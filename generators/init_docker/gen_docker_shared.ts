@@ -33,7 +33,7 @@ RUN mix deps.get && mix deps.compile --skip-umbrella-children
 
 FROM elixir_deps AS elixir_build
 COPY apps apps
-RUN mix compile
+RUN mix compile && mix phx.digest
 
 FROM elixir_build AS elixir_server
 ENV PHX_SERVER=true PORT=${CONTAINER_PORT}

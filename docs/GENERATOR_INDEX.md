@@ -946,7 +946,7 @@ dep or route.
 
 - **Exports:** `inject_api_to_runtime_config`
 - **Edits:** `config/runtime.exs`
-- **Config:** `:${AppNameSnake}_${ApiNameSnake}`
+- **Config:** `:${app}`
 
 ## injectors/add_api/inject_api_to_umbrella_mix.ts
 

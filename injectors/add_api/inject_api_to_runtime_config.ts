@@ -2,18 +2,23 @@ import path from "path";
 import { inject_file, Injection, InjectType } from "../index";
 import { ApiAppData } from "../../generators/add_api";
 
-// The web endpoint's prod block ends with its secret; each API gets its own port after it
-const WEB_PROD_ENDPOINT_END = /(\n  config :\w+_web, \w+Web\.Endpoint,\n[\s\S]*?secret_key_base: secret_key_base\n)/;
+// The web endpoint's server switch; each API's runtime config follows it
+const WEB_SERVER_SWITCH = /(\nif System\.get_env\("PHX_SERVER"\) do\n  config :\w+_web, \w+Web\.Endpoint, server: true\nend\n)/;
 
-// Prod port for an API, from the same env var and default as dev, so APIs never share a port
-const apiRuntimeConfig = ({ AppNameSnake, ApiNameSnake, ApiNameCamel, ApiPort, ApiPortEnv }: ApiAppData) => `
-  config :${AppNameSnake}_${ApiNameSnake}, ${ApiNameCamel}.Endpoint,
-    http: [
-      ip: {0, 0, 0, 0, 0, 0, 0, 0},
-      port: String.to_integer(System.get_env("${ApiPortEnv}", "${ApiPort}"))
-    ],
-    secret_key_base: secret_key_base
+// Outside the web endpoint's prod block, so a release of the API alone configures itself:
+// its port from the same env var and default as dev, served with PHX_SERVER, its own secret in prod
+const apiRuntimeConfig = ({ AppNameSnake, ApiNameSnake, ApiNameCamel, ApiPort, ApiPortEnv }: ApiAppData) => {
+  const app = `${AppNameSnake}_${ApiNameSnake}`;
+  const endpoint = `${ApiNameCamel}.Endpoint`;
+  return `
+# ${ApiNameSnake} endpoint (immutable -add_api): its own port, whether it runs alone or with web
+config :${app}, ${endpoint},
+  http: [ip: {0, 0, 0, 0, 0, 0, 0, 0}, port: String.to_integer(System.get_env("${ApiPortEnv}", "${ApiPort}"))]
+
+if System.get_env("PHX_SERVER"), do: config(:${app}, ${endpoint}, server: true)
+if config_env() == :prod, do: config(:${app}, ${endpoint}, secret_key_base: System.fetch_env!("SECRET_KEY_BASE"))
 `;
+};
 
 const inject_api_to_runtime_config = async (apiAppData: ApiAppData) => {
   const { UmbrellaDir, ApiNameCamel } = apiAppData;
@@ -21,11 +26,11 @@ const inject_api_to_runtime_config = async (apiAppData: ApiAppData) => {
   const injections: Injection[] = [
     [
       InjectType.REPLACE,
-      WEB_PROD_ENDPOINT_END,
+      /[\s\S]*/,
       (content: string) =>
         content.includes(`${ApiNameCamel}.Endpoint,`)
           ? content
-          : content.replace(WEB_PROD_ENDPOINT_END, (match) => `${match}${apiRuntimeConfig(apiAppData)}`),
+          : content.replace(WEB_SERVER_SWITCH, (match) => `${match}${apiRuntimeConfig(apiAppData)}`),
     ],
   ];
 
