@@ -22,16 +22,16 @@ const main = async () => {
     return;
   }
   if (args[0] === "-get") {
-    const r = args.slice(1).map(async (a) => await getSetting(a));
-    const result = await Promise.all(r);
+    const r = args.slice(1).map(async (a) => await getSetting(a)),
+      result = await Promise.all(r);
     log({ level: 1, color: "GREEN" }, "Found settings.", { result });
     return;
   }
-  const newSettings: [string, string][] = chunk2(args.map((a) => a.replace(/[:,]$/, "")));
-  const stngs = newSettings.reduce((acc: Record<string, string>, [key, value]) => {
-    acc[key] = value;
-    return acc;
-  }, {});
+  const newSettings: [string, string][] = chunk2(args.map((a) => a.replace(/[:,]$/, ""))),
+    stngs = newSettings.reduce((acc: Record<string, string>, [key, value]) => {
+      acc[key] = value;
+      return acc;
+    }, {});
   await updateSetting(stngs);
   log({ level: 1, color: "GREEN" }, "Settings updated", await readSettings());
 };

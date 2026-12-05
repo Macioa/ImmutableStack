@@ -7,9 +7,9 @@ const gen_phx_channel_test = (
   { singleSnake, singleUpperCamel }: Names,
   { WebDir, AppNameCamel }: AppData,
 ) => {
-  const filename = `${singleSnake}_channel_test.exs`;
-  const dir = join(WebDir, "test/channels");
-  const content = `defmodule ${AppNameCamel}Web.${singleUpperCamel}ChannelTest do
+  const filename = `${singleSnake}_channel_test.exs`,
+    dir = join(WebDir, "test/channels"),
+    content = `defmodule ${AppNameCamel}Web.${singleUpperCamel}ChannelTest do
   use ${AppNameCamel}Web.ChannelCase
 
   alias ${AppNameCamel}Web.${singleUpperCamel}Channel

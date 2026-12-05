@@ -68,10 +68,10 @@ const padRow = (widths: number[]) => (cells: string[]) =>
 
 // Aligned comment table of what each provider shares and its main privacy concern
 const privacyTable = (providers: OAuthProvider[]) => {
-  const rows = [TABLE_HEADER, ...providers.map(privacyRow)];
-  const widths = TABLE_HEADER.map((_, i) => Math.max(...rows.map((row) => row[i].length)));
-  const rule = `# |${widths.map((w) => "-".repeat(w + 2)).join("|")}|`;
-  const [header, ...body] = rows.map(padRow(widths));
+  const rows = [TABLE_HEADER, ...providers.map(privacyRow)],
+    widths = TABLE_HEADER.map((_, i) => Math.max(...rows.map((row) => row[i].length))),
+    rule = `# |${widths.map((w) => "-".repeat(w + 2)).join("|")}|`,
+    [header, ...body] = rows.map(padRow(widths));
   return [header, rule, ...body].join("\n");
 };
 

@@ -21,21 +21,19 @@ const add_worker = async (
   appData: AppData,
   { name: given, queue: queueOpt }: { name: string; queue?: string },
 ) => {
-  const name = baseName(given);
-  const { queue, created } = await ensureQueue(appData, { name, queue: queueOpt });
-  const app = workerApp(appData, name);
-  log({ level: 2, color: "BLUE" }, `\nGenerating worker: ${app} for queue ${queue}...`);
-
-  const generated = await gen_worker(appData, { name, queue });
-  const umbrella = await inject_lib_app_to_umbrella(appData, { app });
-  // Both write config.exs: one after the other
-  const component = await inject_component_to_config(appData, { name: workerComponent(name), app });
-  const entry = await inject_worker_to_queue(appData, {
-    queue,
-    module: workerModule(appData, name),
-  });
-
-  const docker = await sync_docker(appData);
+  const name = baseName(given),
+    { queue, created } = await ensureQueue(appData, { name, queue: queueOpt }),
+    app = workerApp(appData, name),
+    _logged = log({ level: 2, color: "BLUE" }, `\nGenerating worker: ${app} for queue ${queue}...`),
+    generated = await gen_worker(appData, { name, queue }),
+    umbrella = await inject_lib_app_to_umbrella(appData, { app }),
+    // Both write config.exs: one after the other
+    component = await inject_component_to_config(appData, { name: workerComponent(name), app }),
+    entry = await inject_worker_to_queue(appData, {
+      queue,
+      module: workerModule(appData, name),
+    }),
+    docker = await sync_docker(appData);
 
   return [created, generated, umbrella, component, entry, docker].flat(2);
 };

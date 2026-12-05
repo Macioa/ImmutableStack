@@ -6,10 +6,10 @@ const gen_user_socket = async (
   { AppDir, AppNameCamel, AppNameSnake }: AppData,
   webName: string = "web",
 ) => {
-  const filename = "user_socket.ex";
-  const WebDir = join(AppDir, `${AppNameSnake}_${webName}`);
-  const dir = join(WebDir || "", "lib/channels");
-  const content = `defmodule ${AppNameCamel}Web.UserSocket do
+  const filename = "user_socket.ex",
+    WebDir = join(AppDir, `${AppNameSnake}_${webName}`),
+    dir = join(WebDir || "", "lib/channels"),
+    content = `defmodule ${AppNameCamel}Web.UserSocket do
   use Phoenix.Socket
 
   def connect(_params, socket, _connect_info) do

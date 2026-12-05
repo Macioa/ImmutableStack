@@ -45,59 +45,60 @@ const ensure_auth = async (appData: AppData) => {
   return timed("add_auth", () => add_auth(apiData(appData, AUTH_API)));
 };
 
+const add_billing = async (appData: AppData, billing: ApiAppData, BillingDir: string) => {
+  const _logged = log({ level: 2, color: "BLUE" }, "\nAdding the billing API and database..."),
+    api = await timed("billing api (add_api)", () => add_api(billing, { movePackages: false })),
+    db = await timed("billing database (add_db)", () =>
+      add_db(appData, "billing", { usedBy: [BillingDir], movePackages: false }),
+    );
+  return [...api, ...db];
+};
+
 // The billing API (<app>_billing) and its database (<app>_billing_db, BillingRepo), once
 const ensure_billing = async (appData: AppData) => {
-  const billing = apiData(appData, BILLING_API);
-  const { BillingDir } = paymentsAppData(billing);
+  const billing = apiData(appData, BILLING_API),
+    { BillingDir } = paymentsAppData(billing);
   if (existsSync(BillingDir)) return [];
-  log({ level: 2, color: "BLUE" }, "\nAdding the billing API and database...");
-  const api = await timed("billing api (add_api)", () => add_api(billing, { movePackages: false }));
-  const db = await timed("billing database (add_db)", () =>
-    add_db(appData, "billing", { usedBy: [BillingDir], movePackages: false }),
-  );
-  return [...api, ...db];
+  return add_billing(appData, billing, BillingDir);
 };
 
 // immutable -add_payments: a billing API and database with plans, subscriptions, purchases and payments
 // per auth account, taken through mishka_pay (Stripe, PayPal). Running it again adds only what is missing.
 const add_payments = async (appData: AppData) => {
-  const auth = await ensure_auth(appData);
-  const billing = await ensure_billing(appData);
-  const data = paymentsAppData(apiData(appData, BILLING_API));
-
-  log({ level: 2, color: "BLUE" }, "\nAdding payments to the billing app...");
-
-  // Deps first: the generators format Elixir that uses mishka_pay and the auth app
-  const deps = await timed("payments mix deps", () => add_payments_mix_dependency(data));
-
-  const generators = await timed("payments generators", () =>
-    Promise.all([
-      gen_payments_schemas(data),
-      gen_payments_gateway(data),
-      gen_payments_context(data),
-      gen_payments_controller(data),
-      gen_payments_migration(data),
-      gen_payments_seeds(data),
-      gen_payments_tests(data),
-      gen_payments_typescript(data),
+  const auth = await ensure_auth(appData),
+    billing = await ensure_billing(appData),
+    data = paymentsAppData(apiData(appData, BILLING_API)),
+    _adding = log({ level: 2, color: "BLUE" }, "\nAdding payments to the billing app..."),
+    // Deps first: the generators format Elixir that uses mishka_pay and the auth app
+    deps = await timed("payments mix deps", () => add_payments_mix_dependency(data)),
+    generators = await timed("payments generators", () =>
+      Promise.all([
+        gen_payments_schemas(data),
+        gen_payments_gateway(data),
+        gen_payments_context(data),
+        gen_payments_controller(data),
+        gen_payments_migration(data),
+        gen_payments_seeds(data),
+        gen_payments_tests(data),
+        gen_payments_typescript(data),
+      ]),
+    ),
+    _wiring = log(
+      { level: 2, color: "BLUE" },
+      "\nWiring payments into config, the endpoint and the router...",
+    ),
+    // One at a time: config.exs and runtime.exs are shared by several injectors
+    config = await timed("payments config", async () => [
+      await add_payments_config(data),
+      await add_payments_test_config(data),
+      await add_payments_keys(data),
+      await add_payments_application(data),
+      await add_payments_endpoint(data),
+      await add_payments_router(data),
+      add_payments_seeds(data),
+      add_payments_gitignore(data),
     ]),
-  );
-
-  log({ level: 2, color: "BLUE" }, "\nWiring payments into config, the endpoint and the router...");
-
-  // One at a time: config.exs and runtime.exs are shared by several injectors
-  const config = await timed("payments config", async () => [
-    await add_payments_config(data),
-    await add_payments_test_config(data),
-    await add_payments_keys(data),
-    await add_payments_application(data),
-    await add_payments_endpoint(data),
-    await add_payments_router(data),
-    add_payments_seeds(data),
-    add_payments_gitignore(data),
-  ]);
-
-  const packages = await timed("payments packages", () => inject_packages_to_dep_manager(data));
+    packages = await timed("payments packages", () => inject_packages_to_dep_manager(data));
   // imm_dep_manager lists its packages as applications when it compiles: rebuild it so mishka_pay
   // (and the mishka_installer registry it needs) start before the billing app
   await timed("dep manager recompile", () =>

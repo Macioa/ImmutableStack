@@ -6,17 +6,17 @@ const inject_redux_provider = async (
   { AppNameCamel, AppNameSnake, AppDir }: AppData,
   uiName: string = "ui",
 ) => {
-  const UiDir = path.join(AppDir, `${AppNameSnake}_${uiName}`);
-  const file = path.join(UiDir, "src/App.tsx");
-  const injections: Injection[] = [
-    [
-      InjectType.BEFORE,
-      /import\s+['"]\.\/App\.css['"]/,
-      `\nimport { Provider } from 'react-redux';\n import { ${AppNameCamel}Store } from './store';\n`,
-    ],
-    [InjectType.AFTER, /return \(/, `\n<Provider store={${AppNameCamel}Store}>\n`],
-    [InjectType.BEFORE, /\)\s*;\s*\}\s*export default App/m, `\n</Provider>\n`],
-  ];
+  const UiDir = path.join(AppDir, `${AppNameSnake}_${uiName}`),
+    file = path.join(UiDir, "src/App.tsx"),
+    injections: Injection[] = [
+      [
+        InjectType.BEFORE,
+        /import\s+['"]\.\/App\.css['"]/,
+        `\nimport { Provider } from 'react-redux';\n import { ${AppNameCamel}Store } from './store';\n`,
+      ],
+      [InjectType.AFTER, /return \(/, `\n<Provider store={${AppNameCamel}Store}>\n`],
+      [InjectType.BEFORE, /\)\s*;\s*\}\s*export default App/m, `\n</Provider>\n`],
+    ];
 
   return inject_file({ file, injections }, "inject_redux_provider");
 };

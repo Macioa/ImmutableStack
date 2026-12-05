@@ -70,16 +70,21 @@ const packagesRange = (content: string) => {
   return { start, end: closing(content, start) };
 };
 
-// `app: [ ... ]` groups, in order
-const groups = (text: string): Group[] => {
-  const match = text.match(/(\w+):\s*\[/);
-  if (!match || match.index === undefined) return [];
-  const open = match.index + match[0].length - 1;
-  const close = closing(text, open);
+// The group a matched `app: [` opens, then the groups after it
+const groupsFrom = (text: string, match: RegExpMatchArray, index: number): Group[] => {
+  const open = index + match[0].length - 1,
+    close = closing(text, open);
   return [
     { app: match[1], list: entries(text.slice(open + 1, close)) },
     ...groups(text.slice(close + 1)),
   ];
+};
+
+// `app: [ ... ]` groups, in order
+const groups = (text: string): Group[] => {
+  const match = text.match(/(\w+):\s*\[/);
+  if (!match || match.index === undefined) return [];
+  return groupsFrom(text, match, match.index);
 };
 
 const umbrellaApps = (UmbrellaDir: string) =>
@@ -88,18 +93,27 @@ const umbrellaApps = (UmbrellaDir: string) =>
     .map((app) => join(UmbrellaDir, "apps", app, "mix.exs"))
     .filter((file) => fs.existsSync(file));
 
+// Its packages go to `moved`; the deps block keeps the rest, plus imm_dep_manager
+const keepInApp = (
+  content: string,
+  match: RegExpMatchArray,
+  { moved, app }: { moved: Group[]; app: string },
+) => {
+  const list = entries(match[2]),
+    _moved = moved.push({ app, list: list.filter((e) => !staysInApp(e)) }),
+    // imm_dep_manager last, so the lines other injectors anchor on keep their trailing comma
+    kept = [
+      ...list.filter((e) => staysInApp(e) && name(e) !== "imm_dep_manager"),
+      { comments: [], dep: DEP_MANAGER },
+    ];
+  return content.replace(DEPS_BLOCK, `$1\n${render(kept, "      ")}$3`);
+};
+
 // Each app keeps only what stays in the app, plus imm_dep_manager; its packages go to its group
 const moveOut = (moved: Group[], app: string) => (content: string) => {
   const match = content.match(DEPS_BLOCK);
   if (!match) return content;
-  const list = entries(match[2]);
-  moved.push({ app, list: list.filter((e) => !staysInApp(e)) });
-  // imm_dep_manager last, so the lines other injectors anchor on keep their trailing comma
-  const kept = [
-    ...list.filter((e) => staysInApp(e) && name(e) !== "imm_dep_manager"),
-    { comments: [], dep: DEP_MANAGER },
-  ];
-  return content.replace(DEPS_BLOCK, `$1\n${render(kept, "      ")}$3`);
+  return keepInApp(content, match, { moved, app });
 };
 
 // The entries of `list` not already in `current`, each name once
@@ -114,8 +128,8 @@ const newEntries = (current: Group | undefined, list: Group["list"]) => {
 const merge = (existing: Group[], moved: Group[]): Group[] =>
   moved
     .reduce((all, { app, list }) => {
-      const current = all.find((g) => g.app === app);
-      const added = newEntries(current, list);
+      const current = all.find((g) => g.app === app),
+        added = newEntries(current, list);
       return current
         ? all.map((g) => (g.app === app ? { app, list: [...g.list, ...added] } : g))
         : [...all, { app, list: added }];
@@ -124,8 +138,8 @@ const merge = (existing: Group[], moved: Group[]): Group[] =>
 
 const moveIn = (moved: Group[]) => (content: string) => {
   if (!content.includes(PACKAGES)) return content;
-  const { start, end } = packagesRange(content);
-  const all = merge(groups(content.slice(start + 1, end)), moved);
+  const { start, end } = packagesRange(content),
+    all = merge(groups(content.slice(start + 1, end)), moved);
   return `${content.slice(0, start + 1)}\n${renderGroups(all)}\n  ${content.slice(end)}`;
 };
 
@@ -133,35 +147,38 @@ const moveIn = (moved: Group[]) => (content: string) => {
 // so a component's release build can declare only the packages its code reaches, and knows which
 // app declared each one. Run after anything adds packages.
 const inject_packages_to_dep_manager = async ({ UmbrellaDir }: AppData) => {
-  const moved: Group[] = [];
-  const files = umbrellaApps(UmbrellaDir || "");
-  // Format every mix.exs before any moves: formatting compiles the umbrella, which fails
-  // while one app's packages are out of its mix.exs and not yet in config
-  await files
-    .filter(isPendingFormat)
-    .reduce((done, file) => done.then(() => format(file, { force: true })), Promise.resolve(true));
-  const apps = await files.reduce<Promise<unknown[]>>(
-    async (done, file) => [
-      ...(await done),
-      await inject_file(
-        {
-          file,
-          injections: [
-            [T.REPLACE, /[\s\S]*/, moveOut(moved, path.basename(path.dirname(file)))],
-          ] as Injection[],
-        },
-        "move_packages_out",
+  const moved: Group[] = [],
+    files = umbrellaApps(UmbrellaDir || ""),
+    // Format every mix.exs before any moves: formatting compiles the umbrella, which fails
+    // while one app's packages are out of its mix.exs and not yet in config
+    _formatted = await files
+      .filter(isPendingFormat)
+      .reduce(
+        (done, file) => done.then(() => format(file, { force: true })),
+        Promise.resolve(true),
       ),
-    ],
-    Promise.resolve([]),
-  );
-  const config = await inject_file(
-    {
-      file: join(UmbrellaDir || "", "config/config.exs"),
-      injections: [[T.REPLACE, /[\s\S]*/, moveIn(moved)]] as Injection[],
-    },
-    "move_packages_in",
-  );
+    apps = await files.reduce<Promise<unknown[]>>(
+      async (done, file) => [
+        ...(await done),
+        await inject_file(
+          {
+            file,
+            injections: [
+              [T.REPLACE, /[\s\S]*/, moveOut(moved, path.basename(path.dirname(file)))],
+            ] as Injection[],
+          },
+          "move_packages_out",
+        ),
+      ],
+      Promise.resolve([]),
+    ),
+    config = await inject_file(
+      {
+        file: join(UmbrellaDir || "", "config/config.exs"),
+        injections: [[T.REPLACE, /[\s\S]*/, moveIn(moved)]] as Injection[],
+      },
+      "move_packages_in",
+    );
   return [...apps, config];
 };
 

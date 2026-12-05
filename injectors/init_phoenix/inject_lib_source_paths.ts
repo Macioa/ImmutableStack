@@ -14,8 +14,8 @@ const LIB_PATHS = `  defp elixirc_paths(:test), do: lib_paths() ++ ["test/suppor
 
 // Scanning the linked node_modules made every dev reload take about a minute on Windows bind mounts
 const inject_lib_source_paths = async ({ LibDir }: AppData) => {
-  const file = path.join(LibDir, "mix.exs");
-  const injections: Injection[] = [[T.REPLACE, DEFAULT_PATHS, LIB_PATHS]];
+  const file = path.join(LibDir, "mix.exs"),
+    injections: Injection[] = [[T.REPLACE, DEFAULT_PATHS, LIB_PATHS]];
   return inject_file({ file, injections }, "inject_lib_source_paths");
 };
 

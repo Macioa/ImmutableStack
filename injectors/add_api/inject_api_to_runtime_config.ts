@@ -15,8 +15,8 @@ const apiRuntimeConfig = ({
   ApiPort,
   ApiPortEnv,
 }: ApiAppData) => {
-  const app = `${AppNameSnake}_${ApiNameSnake}`;
-  const endpoint = `${ApiNameCamel}.Endpoint`;
+  const app = `${AppNameSnake}_${ApiNameSnake}`,
+    endpoint = `${ApiNameCamel}.Endpoint`;
   return `
 # ${ApiNameSnake} endpoint (immutable -add_api): its own port, whether it runs alone or with web
 config :${app}, ${endpoint},
@@ -28,21 +28,21 @@ if config_env() == :prod, do: config(:${app}, ${endpoint}, secret_key_base: Syst
 };
 
 const inject_api_to_runtime_config = async (apiAppData: ApiAppData) => {
-  const { UmbrellaDir, ApiNameCamel } = apiAppData;
-  const file = path.join(UmbrellaDir, "config/runtime.exs");
-  const injections: Injection[] = [
-    [
-      InjectType.REPLACE,
-      /[\s\S]*/,
-      (content: string) =>
-        content.includes(`${ApiNameCamel}.Endpoint,`)
-          ? content
-          : content.replace(
-              WEB_SERVER_SWITCH,
-              (match) => `${match}${apiRuntimeConfig(apiAppData)}`,
-            ),
-    ],
-  ];
+  const { UmbrellaDir, ApiNameCamel } = apiAppData,
+    file = path.join(UmbrellaDir, "config/runtime.exs"),
+    injections: Injection[] = [
+      [
+        InjectType.REPLACE,
+        /[\s\S]*/,
+        (content: string) =>
+          content.includes(`${ApiNameCamel}.Endpoint,`)
+            ? content
+            : content.replace(
+                WEB_SERVER_SWITCH,
+                (match) => `${match}${apiRuntimeConfig(apiAppData)}`,
+              ),
+      ],
+    ];
 
   return inject_file({ file, injections }, "inject_api_to_runtime_config");
 };

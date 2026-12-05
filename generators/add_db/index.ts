@@ -6,11 +6,9 @@ import { DbAppData, DbAspect } from "@/utils/db_names";
 
 // The database's own umbrella app: holds its repo, migrations and packages
 const add_db_mix_exs = ({ DbDir, OtpApp, OtpAppCamel, Database, Main, PrivDir }: DbAppData) => {
-  const { deps, ectoSql } = db(Database);
-  const scrivener = Main
-    ? `\n      {:scrivener, "~> 2.7"},\n      {:scrivener_ecto, "~> 3.1"},`
-    : "";
-  const content = `defmodule ${OtpAppCamel}.MixProject do
+  const { deps, ectoSql } = db(Database),
+    scrivener = Main ? `\n      {:scrivener, "~> 2.7"},\n      {:scrivener_ecto, "~> 3.1"},` : "",
+    content = `defmodule ${OtpAppCamel}.MixProject do
   use Mix.Project
 
   def project do
@@ -78,8 +76,8 @@ const add_db_repo = ({
   Database,
   Main,
 }: DbAppData) => {
-  const { adapter } = db(Database);
-  const content = `defmodule ${Repo} do
+  const { adapter } = db(Database),
+    content = `defmodule ${Repo} do
   use Ecto.Repo,
     otp_app: :${OtpApp},
     adapter: ${adapter}
@@ -132,25 +130,18 @@ const EXTENSIONS: Record<DbAspect, { extension: string; module: string; version:
   vector: { extension: "vector", module: "EnableVector", version: "20000101000002" },
 };
 
-// The aspect's Postgres extension, first among the migrations; once per database
-const add_db_aspect_migration = (
-  { DbDir, Repo, PrivDir, EnvPrefix }: DbAppData,
-  aspect: DbAspect,
-) => {
-  const { extension, module, version } = EXTENSIONS[aspect];
-  const dir = join(DbDir, PrivDir, "migrations");
-  const exists =
-    existsSync(dir) && readdirSync(dir).some((f) => f.endsWith(`_enable_${aspect}.exs`));
-  if (exists) return Promise.resolve([]);
+// Writes the migration that enables the aspect's Postgres extension
+const write_aspect_migration = ({ Repo, EnvPrefix }: DbAppData, aspect: DbAspect, dir: string) => {
   // TimescaleDB is optional: the adapter falls back to plain Postgres (date_bin) without it.
   // pgvector is required: a server without it stops the migration with what to install.
-  const missing =
-    aspect === "time_series"
-      ? ""
-      : `
+  const { extension, module, version } = EXTENSIONS[aspect],
+    missing =
+      aspect === "time_series"
+        ? ""
+        : `
       ELSE
-        RAISE EXCEPTION 'The ${extension} extension is not installed on this database server. Install pgvector on the server, or point this database at a server that has it with ${EnvPrefix}_DATABASE_HOST or ${EnvPrefix}_DATABASE_URL.';`;
-  const up = `    execute """
+        RAISE EXCEPTION 'The ${extension} extension is not installed on this database server. Install pgvector on the server, or point this database at a server that has it with ${EnvPrefix}_DATABASE_HOST or ${EnvPrefix}_DATABASE_URL.';`,
+    up = `    execute """
     DO $$
     BEGIN
       IF EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = '${extension}') THEN
@@ -158,8 +149,8 @@ const add_db_aspect_migration = (
       END IF;
     END
     $$;
-    """`;
-  const content = `defmodule ${Repo}.Migrations.${module} do
+    """`,
+    content = `defmodule ${Repo}.Migrations.${module} do
   use Ecto.Migration
 
   def up do
@@ -173,6 +164,15 @@ end
     { dir, filename: `${version}_enable_${aspect}.exs`, content },
     "add_db_aspect_migration",
   );
+};
+
+// The aspect's Postgres extension, first among the migrations; once per database
+const add_db_aspect_migration = (dbData: DbAppData, aspect: DbAspect) => {
+  const { DbDir, PrivDir } = dbData,
+    dir = join(DbDir, PrivDir, "migrations"),
+    exists = existsSync(dir) && readdirSync(dir).some((f) => f.endsWith(`_enable_${aspect}.exs`));
+  if (exists) return Promise.resolve([]);
+  return write_aspect_migration(dbData, aspect, dir);
 };
 
 const add_db_aspect_migrations = (dbData: DbAppData) =>

@@ -20,12 +20,7 @@ const USAGE = [
   "Example: immutable -add_mobile driver      # <app>_driver_mobile (component driver_mobile)",
 ];
 
-const main = async () => {
-  const argv = process.argv.slice(2);
-  const { quick } = parseFlags(argv);
-  const [nameArg] = positionalArgs(argv);
-  if (nameArg === "-h" || nameArg === "--help") return USAGE.forEach((line) => console.log(line));
-
+const find_app_and_add_mobile = async (nameArg: string, { quick }: { quick?: boolean } = {}) => {
   const appData = (await getAppData()) as AppData;
   if (!appData) {
     console.error(
@@ -33,14 +28,20 @@ const main = async () => {
     );
     process.exit(1);
   }
+  return add_mobile_to_app(appData, nameArg, { quick });
+};
 
-  const { AppNameSnake, UmbrellaDir } = appData;
-  const { app, name, dir } = mobileNames(appData, nameArg);
-  exit_if_name_in_use([dir], { label: "Mobile app", name });
-  start_quick_mode(AppNameSnake, "add_mobile", { quick });
-  setUmbrellaDirCache(UmbrellaDir);
-
-  log({ level: 1, color: "GREEN" }, `\n\n Adding mobile app ${app}\n\n`);
+const add_mobile_to_app = async (
+  appData: AppData,
+  nameArg: string,
+  { quick }: { quick?: boolean } = {},
+) => {
+  const { AppNameSnake, UmbrellaDir } = appData,
+    { app, name, dir } = mobileNames(appData, nameArg),
+    _inUse = exit_if_name_in_use([dir], { label: "Mobile app", name }),
+    _quick = start_quick_mode(AppNameSnake, "add_mobile", { quick }),
+    _cache = setUmbrellaDirCache(UmbrellaDir),
+    _logged = log({ level: 1, color: "GREEN" }, `\n\n Adding mobile app ${app}\n\n`);
 
   await run_command(async () => {
     await add_mobile(appData, nameArg, { offline: uses_dep_cache(appData) });
@@ -58,6 +59,14 @@ const main = async () => {
       `  immutable -release prod ${name} ios     # the iOS steps (macOS and Xcode)\n`,
     ].join("\n"),
   );
+};
+
+const main = async () => {
+  const argv = process.argv.slice(2),
+    { quick } = parseFlags(argv),
+    [nameArg] = positionalArgs(argv);
+  if (nameArg === "-h" || nameArg === "--help") return USAGE.forEach((line) => console.log(line));
+  return find_app_and_add_mobile(nameArg, { quick });
 };
 
 main().catch(exitOnError);

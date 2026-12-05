@@ -65,18 +65,16 @@ it("${header}", () => {
 })`;
 
 const get_reducers = (generator: ImmutableGenerator) => {
-  const { name, generate } = generator;
-  const reducers = generate?.stateSlice?.reducers,
-    appstate = generate?.appstate || "";
+  const { name, generate } = generator,
+    reducers = generate?.stateSlice?.reducers,
+    appstate = generate?.appstate || "",
+    generatedReducers = [setOne, setMany].map((reducer) => reducer({ ...name, appstate })),
+    processedReducers = reducers?.map(
+      (reducer) =>
+        generatedReducers.find((r) => reducer === r.header)?.definition || customReducer(reducer),
+    ) as string[];
   log({ level: 8 }, { reducers });
-
-  const generatedReducers = [setOne, setMany].map((reducer) => reducer({ ...name, appstate }));
   log({ level: 8 }, { generatedReducers });
-
-  const processedReducers = reducers?.map(
-    (reducer) =>
-      generatedReducers.find((r) => reducer === r.header)?.definition || customReducer(reducer),
-  ) as string[];
   log({ level: 8 }, { processedReducers });
   return processedReducers;
 };
@@ -85,20 +83,19 @@ const get_reducer_exports = (reducers: string[]) =>
   reducers?.map((r) => typeof r === "string" && r.match(/^\w+/)?.[0]);
 
 const get_reducer_tests = (generator: ImmutableGenerator) => {
-  const { name, generate } = generator;
-  const reducers = generate?.stateSlice?.reducers,
-    appstate = generate?.appstate || "";
+  const { name, generate } = generator,
+    reducers = generate?.stateSlice?.reducers,
+    appstate = generate?.appstate || "",
+    generatedReducerTests = [setOneTest, setManyTest].map((reducer) =>
+      reducer({ ...name, appstate }),
+    ),
+    processedReducerTests = reducers?.map(
+      (reducer) =>
+        generatedReducerTests.find(({ header }) => reducer === header)?.definition ||
+        customReducerTest(reducer),
+    ) as string[];
   log({ level: 8 }, { reducers });
-  const generatedReducerTests = [setOneTest, setManyTest].map((reducer) =>
-    reducer({ ...name, appstate }),
-  );
   log({ level: 8 }, { generatedReducerTests });
-  const processedReducerTests = reducers?.map(
-    (reducer) =>
-      generatedReducerTests.find(({ header }) => reducer === header)?.definition ||
-      customReducerTest(reducer),
-  ) as string[];
-
   log({ level: 8 }, { processedReducerTests });
   return processedReducerTests;
 };

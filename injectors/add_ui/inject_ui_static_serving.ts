@@ -5,15 +5,14 @@ import { AppData } from "../../readers/get_app_data";
 import { log } from "../../utils/logger";
 
 const inject_ui_static_serving = async (appdata: AppData, uiName: string) => {
-  const { AppNameSnake, AppDir } = appdata;
-  const file = path.join(AppDir, `${AppNameSnake}_web/lib/${AppNameSnake}_web/endpoint.ex`);
+  const { AppNameSnake, AppDir } = appdata,
+    file = path.join(AppDir, `${AppNameSnake}_web/lib/${AppNameSnake}_web/endpoint.ex`),
+    injections: Injection[] = [uiStaticPlug(AppNameSnake, uiName)];
 
   log(
     { level: 2, color: "BLUE" },
     `\nAdding ${AppNameSnake}_${uiName} static serving to endpoint...`,
   );
-
-  const injections: Injection[] = [uiStaticPlug(AppNameSnake, uiName)];
 
   return inject_file(
     // Matches plug(Plug.Static, ...), parens the formatter adds

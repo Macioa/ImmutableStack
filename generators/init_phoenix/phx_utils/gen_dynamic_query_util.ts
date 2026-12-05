@@ -3,9 +3,8 @@ import { generateFile } from "../../index";
 import { AppData } from "../../../readers/get_app_data";
 
 const gen_dynamic_query_util = async ({ AppNameCamel, LibDir }: AppData) => {
-  const utilsPath = join(LibDir || "", "/lib/utils");
-
-  const content = `
+  const utilsPath = join(LibDir || "", "/lib/utils"),
+    content = `
 defmodule ${AppNameCamel}.Utils.DynamicQuery do
   import Ecto.Query
   @moduledoc """

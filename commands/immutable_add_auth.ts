@@ -33,67 +33,31 @@ const toUiName = (arg: string) => {
     : `${clean}_ui`;
 };
 
-const main = async () => {
-  const argv = process.argv.slice(2);
-  const { quick } = parseFlags(argv);
-  const args = positionalArgs(argv);
+type AuthOptions = { port?: number; quick?: boolean };
 
-  // A number is the auth API port; every other argument names a UI (admin or admin_ui)
-  const portArg = args.find((arg) => /^\d+$/.test(arg));
-  const uiNames = args.filter((arg) => arg !== portArg).map(toUiName);
-  const port = portArg ? parseInt(portArg, 10) : undefined;
-
-  if (args.filter((arg) => /^\d+$/.test(arg)).length > 1) {
-    USAGE.forEach((line) => console.error(line));
-    process.exit(1);
-  }
-
-  if (port && (port < 1024 || port > 65535)) {
-    console.error(`Invalid port: ${portArg}. Port must be between 1024 and 65535.`);
-    process.exit(1);
-  }
-
-  const appData = (await getAppData()) as AppData | null;
-
-  if (!appData) {
-    console.error(
-      "Could not find umbrella project. Please run this command from the umbrella root directory.",
-    );
-    process.exit(1);
-  }
-
-  const { AppNameSnake, UmbrellaDir, AppDir } = appData;
-  // Web UIs and mobile apps both take the sign in
-  const UiDirs = [...appData.UiDirs, ...find_mobile_dirs(appData)];
-  const uiDirs = uiNames.length
-    ? uiNames.map((ui) => join(AppDir, `${AppNameSnake}_${ui}`))
-    : UiDirs;
-  const missing = uiDirs.filter((dir) => !UiDirs.includes(dir));
-  if (missing.length) {
-    console.error(
-      `Unknown UI: ${missing.join(", ")}\nUIs in this project: ${UiDirs.map((dir) => basename(dir)).join(", ") || "none"}`,
-    );
-    process.exit(1);
-  }
-  start_quick_mode(AppNameSnake, "add_auth", { quick });
-  const apiName = "auth";
-  const apiAppName = `${AppNameSnake}_${apiName}`;
-
-  log(
-    { level: 1, color: "GREEN" },
-    `\n\n Generating Auth API: ${apiAppName}${port ? ` on port ${port}` : ""}\n\n`,
-  );
-
-  const apiNameCamel =
-    apiName.replace(/_([a-z])/g, (g) => g[1].toUpperCase()).replace(/^./, (g) => g.toUpperCase()) +
-    "Web";
-
-  const apiAppData = resolve_api_port({
-    ...appData,
-    ApiNameSnake: apiName,
-    ApiNameCamel: apiNameCamel,
-    ApiPort: port,
-  });
+// Generates the auth API and wires sign in into the chosen UIs
+const generate_auth = async (
+  appData: AppData,
+  { uiDirs, port, quick }: AuthOptions & { uiDirs: string[] },
+) => {
+  const { AppNameSnake, UmbrellaDir } = appData,
+    _quickMode = start_quick_mode(AppNameSnake, "add_auth", { quick }),
+    apiName = "auth",
+    apiAppName = `${AppNameSnake}_${apiName}`,
+    _start = log(
+      { level: 1, color: "GREEN" },
+      `\n\n Generating Auth API: ${apiAppName}${port ? ` on port ${port}` : ""}\n\n`,
+    ),
+    apiNameCamel =
+      apiName
+        .replace(/_([a-z])/g, (g) => g[1].toUpperCase())
+        .replace(/^./, (g) => g.toUpperCase()) + "Web",
+    apiAppData = resolve_api_port({
+      ...appData,
+      ApiNameSnake: apiName,
+      ApiNameCamel: apiNameCamel,
+      ApiPort: port,
+    });
 
   setUmbrellaDirCache(UmbrellaDir);
 
@@ -106,6 +70,61 @@ const main = async () => {
     { level: 1, color: "GREEN" },
     `\n\nAuth API Generation Complete.\n\nGenerated ${apiAppName}\n`,
   );
+};
+
+// Resolves the named UIs to their dirs, exiting on an unknown one
+const resolve_ui_dirs = (
+  appData: AppData,
+  { uiNames, ...options }: AuthOptions & { uiNames: string[] },
+) => {
+  const { AppNameSnake, AppDir } = appData,
+    // Web UIs and mobile apps both take the sign in
+    UiDirs = [...appData.UiDirs, ...find_mobile_dirs(appData)],
+    uiDirs = uiNames.length ? uiNames.map((ui) => join(AppDir, `${AppNameSnake}_${ui}`)) : UiDirs,
+    missing = uiDirs.filter((dir) => !UiDirs.includes(dir));
+  if (missing.length) {
+    console.error(
+      `Unknown UI: ${missing.join(", ")}\nUIs in this project: ${UiDirs.map((dir) => basename(dir)).join(", ") || "none"}`,
+    );
+    process.exit(1);
+  }
+  return generate_auth(appData, { uiDirs, ...options });
+};
+
+// Loads the umbrella project, exiting when run outside one
+const load_auth_project = async (options: AuthOptions & { uiNames: string[] }) => {
+  const appData = (await getAppData()) as AppData | null;
+
+  if (!appData) {
+    console.error(
+      "Could not find umbrella project. Please run this command from the umbrella root directory.",
+    );
+    process.exit(1);
+  }
+
+  return resolve_ui_dirs(appData, options);
+};
+
+const main = async () => {
+  const argv = process.argv.slice(2),
+    { quick } = parseFlags(argv),
+    args = positionalArgs(argv),
+    // A number is the auth API port; every other argument names a UI (admin or admin_ui)
+    portArg = args.find((arg) => /^\d+$/.test(arg)),
+    uiNames = args.filter((arg) => arg !== portArg).map(toUiName),
+    port = portArg ? parseInt(portArg, 10) : undefined;
+
+  if (args.filter((arg) => /^\d+$/.test(arg)).length > 1) {
+    USAGE.forEach((line) => console.error(line));
+    process.exit(1);
+  }
+
+  if (port && (port < 1024 || port > 65535)) {
+    console.error(`Invalid port: ${portArg}. Port must be between 1024 and 65535.`);
+    process.exit(1);
+  }
+
+  return load_auth_project({ uiNames, port, quick });
 };
 
 main().catch(exitOnError);

@@ -8,9 +8,9 @@ const providerList = () =>
 
 // Runs the OAuth flow for every provider; providers themselves are data-only modules
 const add_auth_oauth_adapter = async (apiAppData: ApiAppData) => {
-  const { AppNameSnake, ApiNameSnake, ApiNameCamel } = apiAppData;
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const content = `defmodule ${ApiNameCamel}.OAuth.Adapter do
+  const { AppNameSnake, ApiNameSnake, ApiNameCamel } = apiAppData,
+    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    content = `defmodule ${ApiNameCamel}.OAuth.Adapter do
   @moduledoc """
   Runs the OAuth2 authorization code flow for any \`${ApiNameCamel}.OAuth.Provider\`.
 
@@ -196,8 +196,8 @@ end
 
 // Behaviour each provider module implements through `use ...OAuth.Provider`
 const add_auth_oauth_provider_behaviour = async (apiAppData: ApiAppData) => {
-  const { ApiNameCamel } = apiAppData;
-  const content = `defmodule ${ApiNameCamel}.OAuth.Provider do
+  const { ApiNameCamel } = apiAppData,
+    content = `defmodule ${ApiNameCamel}.OAuth.Provider do
   @moduledoc """
   Behaviour for OAuth providers.
 

@@ -21,8 +21,8 @@ const ENTRY =
 
 // The list may be on one line or, once formatted, on many: it ends at its own closing bracket
 const componentsList = (config: string) => {
-  const start = config.indexOf("components:", config.indexOf("config :imm_release_manager"));
-  const open = config.indexOf("[", start);
+  const start = config.indexOf("components:", config.indexOf("config :imm_release_manager")),
+    open = config.indexOf("[", start);
   return start < 0 || open < 0 ? "" : config.slice(open, closing(config, open) + 1);
 };
 
@@ -48,8 +48,8 @@ const toComponent =
 
 // Every component the project declares, in declaration order
 const get_components = ({ UmbrellaDir, AppDir }: AppData): Component[] => {
-  const file = join(UmbrellaDir, "config/config.exs");
-  const config = existsSync(file) ? readFileSync(file, "utf8") : "";
+  const file = join(UmbrellaDir, "config/config.exs"),
+    config = existsSync(file) ? readFileSync(file, "utf8") : "";
   return [...componentsList(config).matchAll(ENTRY)].map(toComponent(AppDir));
 };
 

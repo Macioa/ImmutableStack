@@ -11,18 +11,17 @@ const generate_entity_state_tests = async (
   reducers: string[],
   selectors: string[],
 ) => {
-  const { name, generate, AppData } = generator;
-  const { singleUpperCamel } = name;
-  const { stateSlice, factory, test } = generate;
-  const { LibDir } = AppData;
+  const { name, generate, AppData } = generator,
+    { singleUpperCamel } = name,
+    { stateSlice, factory, test } = generate,
+    { LibDir } = AppData;
   if (test) {
-    const reducerTests = await get_reducer_tests(generator);
-    const selectorTests = await get_selector_tests(generator);
-    const reducerExports = get_reducer_exports(reducers);
-    const selectorExports = get_selector_exports(selectors);
-
-    const content =
-      `
+    const reducerTests = await get_reducer_tests(generator),
+      selectorTests = await get_selector_tests(generator),
+      reducerExports = get_reducer_exports(reducers),
+      selectorExports = get_selector_exports(selectors),
+      content =
+        `
     import ${stateSlice?.name || ""}, {
   ${reducerExports.join(", ")},
   ${selectorExports.join(", ")},
@@ -30,14 +29,14 @@ const generate_entity_state_tests = async (
   initial${singleUpperCamel}StoreStateState,
 } from "./${singleUpperCamel}";
     ` +
-      "\n\n" +
-      reducerTests
-        .map((test) => mark({ str: test, entity: singleUpperCamel, type: "REDUCER TEST" }))
-        .join("\n") +
-      "\n\n" +
-      selectorTests
-        ?.map((test) => mark({ str: test, entity: singleUpperCamel, type: "SELECTOR TEST" }))
-        ?.join("\n");
+        "\n\n" +
+        reducerTests
+          .map((test) => mark({ str: test, entity: singleUpperCamel, type: "REDUCER TEST" }))
+          .join("\n") +
+        "\n\n" +
+        selectorTests
+          ?.map((test) => mark({ str: test, entity: singleUpperCamel, type: "SELECTOR TEST" }))
+          ?.join("\n");
 
     return generateFile({
       filename: `${singleUpperCamel}.test.tsx`,

@@ -3,13 +3,11 @@ import { ImmutableGenerator, GenTypes } from "@/commands/immutable_gen";
 import { generateFile } from "@/generators/gen_react";
 
 const gen_full_demo_component = async (generator: ImmutableGenerator, _genTypes: GenTypes) => {
-  const { name, AppData } = generator;
-  const { singleUpperCamel, singleLowerCamel, pluralLowerCamel, pluralUpperCamel } = name;
-  const { LibDir } = AppData;
-
-  const filedir = join(LibDir || "", `lib/typescript/components/${singleLowerCamel}/`);
-
-  const content = `import React, { useState } from "react";
+  const { name, AppData } = generator,
+    { singleUpperCamel, singleLowerCamel, pluralLowerCamel, pluralUpperCamel } = name,
+    { LibDir } = AppData,
+    filedir = join(LibDir || "", `lib/typescript/components/${singleLowerCamel}/`),
+    content = `import React, { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import type { Dispatch } from "redux";
 import type { ${singleUpperCamel} as ${singleUpperCamel}T } from "../../state/${singleUpperCamel}";

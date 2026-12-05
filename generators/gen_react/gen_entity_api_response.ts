@@ -4,13 +4,12 @@ import { GenTypes, ImmutableGenerator } from "@/commands/immutable_gen";
 import { mark } from "../../repair";
 
 const gen_entity_api_response = async (generator: ImmutableGenerator, _typeDict: GenTypes) => {
-  const { name, AppData } = generator;
-  const { singleUpperCamel } = name;
-  const { LibDir } = AppData;
-  const dir = join(LibDir || "", "lib/typescript/requests");
-  const filename = `${singleUpperCamel}Response.tsx`;
-
-  const contentInit = `import type { ${singleUpperCamel} } from "../state/${singleUpperCamel}";
+  const { name, AppData } = generator,
+    { singleUpperCamel } = name,
+    { LibDir } = AppData,
+    dir = join(LibDir || "", "lib/typescript/requests"),
+    filename = `${singleUpperCamel}Response.tsx`,
+    contentInit = `import type { ${singleUpperCamel} } from "../state/${singleUpperCamel}";
 
 type BaseQuery = {
   query?: Record<string, any>;
@@ -39,12 +38,12 @@ type All${singleUpperCamel}Response =
   | Partial${singleUpperCamel}Response;
 
   export type { ${singleUpperCamel}Response, Count${singleUpperCamel}Response, Partial${singleUpperCamel}Response, All${singleUpperCamel}Response };
-  `;
-  const content = mark({
-    str: contentInit,
-    entity: singleUpperCamel,
-    type: "API_RESPONSE",
-  });
+  `,
+    content = mark({
+      str: contentInit,
+      entity: singleUpperCamel,
+      type: "API_RESPONSE",
+    });
 
   return generateFile({ dir, filename, content }, "gen_entity_api_response");
 };

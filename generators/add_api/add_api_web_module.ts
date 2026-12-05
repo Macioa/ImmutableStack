@@ -8,10 +8,10 @@ const add_api_web_module = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const filename = `${apiAppName}.ex`;
-  const dir = join(AppDir || "", `${apiAppName}/lib`);
-  const content = `defmodule ${ApiNameCamel} do
+  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    filename = `${apiAppName}.ex`,
+    dir = join(AppDir || "", `${apiAppName}/lib`),
+    content = `defmodule ${ApiNameCamel} do
   @moduledoc """
   The entrypoint for defining your web interface, such
   as controllers, components, channels, and so on.

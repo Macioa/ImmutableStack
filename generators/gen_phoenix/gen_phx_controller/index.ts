@@ -40,27 +40,24 @@ const gen_routes = (
 };
 
 const gen_phx_controller = async (generator: ImmutableGenerator, _typeDict: any) => {
-  const { AppData, generate, name: genNames } = generator;
-  const { AppNameSnake, AppNameCamel, WebDir } = AppData;
-  const { http_controller, context } = generate;
-  const { singleSnake: genName, singleUpperCamel: camelName, pluralSnake } = genNames;
-
-  const { name, routes } = http_controller as ImmutableController;
-  const { name: contextName } = context as ImmutableContext;
-  const controllerPath = join(WebDir || "", `/lib/${AppNameSnake}_web/controllers/`);
-  const snakeController = name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
-
-  const dict: StringOnlyMap = {
-    camelName: camelName || "",
-    genName,
-    context: contextName,
-    pluralNameSnake: pluralSnake || "",
-    AppNameCamel: AppNameCamel || "",
-    camelUpperName: camelName || "",
-  };
-  log({ level: 7 }, "Generating controller: ", name, snakeController, dict);
-
-  const content = `
+  const { AppData, generate, name: genNames } = generator,
+    { AppNameSnake, AppNameCamel, WebDir } = AppData,
+    { http_controller, context } = generate,
+    { singleSnake: genName, singleUpperCamel: camelName, pluralSnake } = genNames,
+    { name, routes } = http_controller as ImmutableController,
+    { name: contextName } = context as ImmutableContext,
+    controllerPath = join(WebDir || "", `/lib/${AppNameSnake}_web/controllers/`),
+    snakeController = name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase(),
+    dict: StringOnlyMap = {
+      camelName: camelName || "",
+      genName,
+      context: contextName,
+      pluralNameSnake: pluralSnake || "",
+      AppNameCamel: AppNameCamel || "",
+      camelUpperName: camelName || "",
+    },
+    _logged = log({ level: 7 }, "Generating controller: ", name, snakeController, dict),
+    content = `
 defmodule ${AppNameCamel}Web.${name} do
 use ${AppNameCamel}Web, :controller
 plug ${AppNameCamel}.Plugs.ListAsJSON

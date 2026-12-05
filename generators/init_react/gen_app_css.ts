@@ -4,10 +4,10 @@ import { generateFile } from "..";
 import { AppData } from "../../readers/get_app_data";
 
 const gen_app_css = async ({ AppNameSnake, AppDir }: AppData, uiName: string = "ui") => {
-  const UiDir = path.join(AppDir, `${AppNameSnake}_${uiName}`);
-  const filename = "App.css";
-  const dir = join(UiDir, "/src/");
-  const content = `/* Hero: matches immutablestack.com (Copperplate title, animated gradient, layered logo) */
+  const UiDir = path.join(AppDir, `${AppNameSnake}_${uiName}`),
+    filename = "App.css",
+    dir = join(UiDir, "/src/"),
+    content = `/* Hero: matches immutablestack.com (Copperplate title, animated gradient, layered logo) */
 .hero {
   display: flex;
   flex-direction: column;

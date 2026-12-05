@@ -35,15 +35,14 @@ const childInjection = (content: string, app: string, camel: string): Injection 
     : [T.AFTER, CHILDREN_START, dnsClusterChild(app) + clusterChildren(camel)];
 
 const inject_cluster_to_application = async ({ LibDir, AppNameCamel, AppNameSnake }: AppData) => {
-  const file = path.join(LibDir, `lib/${AppNameSnake}/application.ex`);
-  const content = fs.readFileSync(file, "utf8");
+  const file = path.join(LibDir, `lib/${AppNameSnake}/application.ex`),
+    content = fs.readFileSync(file, "utf8"),
+    injections: Injection[] = [
+      [T.AFTER, /def start\(_type, _args\) do\s*\n/, topologies(AppNameSnake)],
+      childInjection(content, AppNameSnake, AppNameCamel),
+    ];
 
   if (content.includes("Cluster.Supervisor")) return [file];
-
-  const injections: Injection[] = [
-    [T.AFTER, /def start\(_type, _args\) do\s*\n/, topologies(AppNameSnake)],
-    childInjection(content, AppNameSnake, AppNameCamel),
-  ];
 
   return inject_file({ file, injections }, "inject_cluster_to_application");
 };

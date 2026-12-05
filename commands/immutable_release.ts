@@ -25,30 +25,15 @@ const USAGE = [
 
 const fail = (message: string) => (console.error(message), process.exit(1));
 
-const main = async () => {
-  const argv = process.argv.slice(2);
-  const { cloud } = parseFlags(argv);
-  const [env, names = "", platform = "android"] = positionalArgs(argv).map((arg) =>
-    arg.toLowerCase(),
-  );
-  if (!env || !/^[a-z0-9_]+$/.test(env)) return fail(USAGE.join("\n"));
-  if (cloud && !CLOUDS.includes(cloud as Cloud))
-    return fail(`-cloud must be one of: ${CLOUDS.join(", ")}`);
-  if (!PLATFORMS.includes(platform as Platform))
-    return fail(`The platform must be one of: ${PLATFORMS.join(", ")}`);
+type ReleaseArgs = { env: string; names: string; cloud?: string; platform: string };
 
-  const appData = (await getAppData()) as AppData;
-  if (!appData)
-    return fail(
-      "Could not find umbrella project. Please run this command from the umbrella root directory.",
-    );
-  setUmbrellaDirCache(appData.UmbrellaDir);
-
-  const { releaseData, files, error, notes } = await release(appData, env, {
-    names: names.split(",").filter(Boolean),
-    cloud: cloud as Cloud,
-    platform: platform as Platform,
-  });
+const release_app = async (appData: AppData, { env, names, cloud, platform }: ReleaseArgs) => {
+  const _cache = setUmbrellaDirCache(appData.UmbrellaDir),
+    { releaseData, files, error, notes } = await release(appData, env, {
+      names: names.split(",").filter(Boolean),
+      cloud: cloud as Cloud,
+      platform: platform as Platform,
+    });
   if (!releaseData.components.length) return fail(`No components match: ${names}`);
   if (error) return fail(error);
   if (notes.length) return log({ level: 1, color: "GREEN" }, `\n${notes.join("\n")}\n`);
@@ -63,6 +48,27 @@ const main = async () => {
       ? `\n\nRelease written:\n${files.map((f) => `  ${f}`).join("\n")}\n`
       : `\n\nRelease files already exist for ${env}: left as they are.\n`,
   );
+};
+
+const find_app_and_release = async (args: ReleaseArgs) => {
+  const appData = (await getAppData()) as AppData;
+  if (!appData)
+    return fail(
+      "Could not find umbrella project. Please run this command from the umbrella root directory.",
+    );
+  return release_app(appData, args);
+};
+
+const main = async () => {
+  const argv = process.argv.slice(2),
+    { cloud } = parseFlags(argv),
+    [env, names = "", platform = "android"] = positionalArgs(argv).map((arg) => arg.toLowerCase());
+  if (!env || !/^[a-z0-9_]+$/.test(env)) return fail(USAGE.join("\n"));
+  if (cloud && !CLOUDS.includes(cloud as Cloud))
+    return fail(`-cloud must be one of: ${CLOUDS.join(", ")}`);
+  if (!PLATFORMS.includes(platform as Platform))
+    return fail(`The platform must be one of: ${PLATFORMS.join(", ")}`);
+  return find_app_and_release({ env, names, cloud, platform });
 };
 
 main().catch(exitOnError);

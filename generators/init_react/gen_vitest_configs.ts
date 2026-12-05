@@ -6,8 +6,8 @@ const uiDir = ({ AppNameSnake, AppDir }: AppData, uiName: string) =>
   path.join(AppDir, `${AppNameSnake}_${uiName}`);
 
 const gen_vitest_config = async (appdata: AppData, uiName: string = "ui") => {
-  const { AppNameSnake } = appdata;
-  const content = `import { defineConfig, mergeConfig } from "vitest/config";
+  const { AppNameSnake } = appdata,
+    content = `import { defineConfig, mergeConfig } from "vitest/config";
 import viteConfig from "./vite.config";
 
 export default mergeConfig(

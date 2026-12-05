@@ -5,9 +5,9 @@ import { AppData } from "@/readers/get_app_data";
 import { devCorsConfig } from "@/utils/cors";
 
 const gen_docker_config_env = async ({ UmbrellaDir, AppNameCamel, AppNameSnake }: AppData) => {
-  const filename = "config.exs";
-  const dir = envConfigDir(UmbrellaDir, "docker");
-  const content = `import Config
+  const filename = "config.exs",
+    dir = envConfigDir(UmbrellaDir, "docker"),
+    content = `import Config
 
 # Set UI variables
 config :${AppNameSnake}, :ui,

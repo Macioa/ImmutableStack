@@ -23,11 +23,11 @@ type FileInjection = {
 // which need formatFirst, then formats the file so the run continues
 const probeFormatNeed = async (file: string, injections: Injection[], caller: string | null) => {
   if (!isPendingFormat(file)) return;
-  const raw = fs.readFileSync(file, "utf8");
-  const misses = injections.filter(
-    ([, regex, content]) =>
-      typeof content != "function" && !new RegExp(regex.source, regex.flags).test(raw),
-  );
+  const raw = fs.readFileSync(file, "utf8"),
+    misses = injections.filter(
+      ([, regex, content]) =>
+        typeof content != "function" && !new RegExp(regex.source, regex.flags).test(raw),
+    );
   if (!misses.length) return;
   console.log(`NEEDS_FORMAT_FIRST ${caller} ${file}`);
   await format(file, { force: true });

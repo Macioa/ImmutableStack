@@ -30,14 +30,14 @@ const inject_vite_build_output = async (
   { AppNameSnake, AppDir }: AppData,
   uiName: string = "ui",
 ) => {
-  const UiDir = path.join(AppDir, `${AppNameSnake}_${uiName}`);
-  const file = path.join(UiDir, "vite.config.ts");
-  const port = nextVitePort(AppDir, UiDir);
-  const injections: Injection[] = [
-    [
-      InjectType.AFTER,
-      /export\s+default\s+defineConfig\(\{/,
-      `\n
+  const UiDir = path.join(AppDir, `${AppNameSnake}_${uiName}`),
+    file = path.join(UiDir, "vite.config.ts"),
+    port = nextVitePort(AppDir, UiDir),
+    injections: Injection[] = [
+      [
+        InjectType.AFTER,
+        /export\s+default\s+defineConfig\(\{/,
+        `\n
   base: "/${uiName}/",
   // Vite still moves to a free port if another project holds this one
   server: { port: ${port} },
@@ -46,8 +46,8 @@ const inject_vite_build_output = async (
     assetsDir: 'assets',
   },
 `,
-    ],
-  ];
+      ],
+    ];
 
   return inject_file({ file, injections }, "inject_vite_build_output");
 };

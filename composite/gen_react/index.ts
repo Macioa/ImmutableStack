@@ -9,13 +9,12 @@ import { execute as exec } from "@/runners";
 
 const gen_react = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
   // Ensure state directory exists before any generators try to use it
-  const _stateDir = join(generator.AppData.LibDir, "lib/typescript/state");
-  await exec(
-    { dir: generator.AppData.LibDir, command: `mkdir -p lib/typescript/state` },
-    "gen_react",
-  );
-
-  const { stateSlice, requests, demoComponents } = generator.generate;
+  const _stateDir = join(generator.AppData.LibDir, "lib/typescript/state"),
+    _made = await exec(
+      { dir: generator.AppData.LibDir, command: `mkdir -p lib/typescript/state` },
+      "gen_react",
+    ),
+    { stateSlice, requests, demoComponents } = generator.generate;
 
   return Promise.all([
     stateSlice && addReducerToGlobal(generator),

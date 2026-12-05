@@ -32,16 +32,11 @@ import { sync_docker } from "@/composite/init_docker";
 import { log } from "../../utils/logger";
 import { timed } from "../../utils/profile";
 
-// movePackages: false when the caller adds packages to the new app itself and moves them after (add_auth)
-const add_api = async (
-  apiAppData: ApiAppData,
-  { movePackages = true }: { movePackages?: boolean } = {},
-) => {
-  const { AppNameSnake, ApiNameSnake, UmbrellaDir: _UmbrellaDir } = apiAppData;
-
+const generateApi = (apiAppData: ApiAppData) => {
+  const { AppNameSnake, ApiNameSnake } = apiAppData;
   log({ level: 2, color: "BLUE" }, `\nGenerating Web API: ${AppNameSnake}_${ApiNameSnake}...`);
 
-  const generators = await timed("api generators", () =>
+  return timed("api generators", () =>
     Promise.all([
       add_api_mix_exs(apiAppData),
       add_api_web_module(apiAppData),
@@ -62,10 +57,12 @@ const add_api = async (
       gen_gitignore_api(apiAppData),
     ]),
   );
+};
 
+const injectApi = (apiAppData: ApiAppData) => {
   log({ level: 2, color: "BLUE" }, "\nInjecting API into umbrella configuration...");
 
-  const injectors = await timed("api injectors", () =>
+  return timed("api injectors", () =>
     Promise.all([
       inject_api_to_umbrella_mix(apiAppData),
       inject_api_to_config(apiAppData),
@@ -73,16 +70,26 @@ const add_api = async (
       inject_api_to_runtime_config(apiAppData),
     ]),
   );
-  // After inject_api_to_config, which writes config.exs too
-  const release = [
-    await inject_component_to_config(apiAppData, {
-      name: ApiNameSnake,
-      app: `${AppNameSnake}_${ApiNameSnake}`,
-    }),
-    ...(movePackages ? [await inject_packages_to_dep_manager(apiAppData)] : []),
-    // Its dockerfile, and every compose file with it
-    await sync_docker(apiAppData),
-  ];
+};
+
+// movePackages: false when the caller adds packages to the new app itself and moves them after (add_auth)
+const add_api = async (
+  apiAppData: ApiAppData,
+  { movePackages = true }: { movePackages?: boolean } = {},
+) => {
+  const { AppNameSnake, ApiNameSnake, UmbrellaDir: _UmbrellaDir } = apiAppData,
+    generators = await generateApi(apiAppData),
+    injectors = await injectApi(apiAppData),
+    // After inject_api_to_config, which writes config.exs too
+    release = [
+      await inject_component_to_config(apiAppData, {
+        name: ApiNameSnake,
+        app: `${AppNameSnake}_${ApiNameSnake}`,
+      }),
+      ...(movePackages ? [await inject_packages_to_dep_manager(apiAppData)] : []),
+      // Its dockerfile, and every compose file with it
+      await sync_docker(apiAppData),
+    ];
 
   log(
     { level: 2, color: "GREEN" },

@@ -129,8 +129,8 @@ const installPrefix = (): Promise<string> =>
 const logScript = (message: string) => `node -e \\"console.log('${message}')\\"`;
 
 const linkNodeModulesScript = (typescriptDir: string, target: string) => {
-  const to = target.replace(/\\/g, "/");
-  const link = `${typescriptDir}/node_modules`;
+  const to = target.replace(/\\/g, "/"),
+    link = `${typescriptDir}/node_modules`;
   return (
     `node -e "const fs=require('fs');` +
     `if(fs.existsSync('${typescriptDir}')){` +

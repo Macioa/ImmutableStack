@@ -17,9 +17,9 @@ const add_auth_user_confirmation_controller = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const dir = buildControllersDir(AppDir, AppNameSnake, ApiNameSnake);
-  const filename = "user_confirmation_controller.ex";
-  const content = `defmodule ${ApiNameCamel}.UserConfirmationController do
+  const dir = buildControllersDir(AppDir, AppNameSnake, ApiNameSnake),
+    filename = "user_confirmation_controller.ex",
+    content = `defmodule ${ApiNameCamel}.UserConfirmationController do
   use ${ApiNameCamel}, :controller
 
   alias ${ApiNameCamel}.Accounts
@@ -85,9 +85,9 @@ const add_auth_user_registration_controller = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const dir = buildControllersDir(AppDir, AppNameSnake, ApiNameSnake);
-  const filename = "user_registration_controller.ex";
-  const content = `defmodule ${ApiNameCamel}.UserRegistrationController do
+  const dir = buildControllersDir(AppDir, AppNameSnake, ApiNameSnake),
+    filename = "user_registration_controller.ex",
+    content = `defmodule ${ApiNameCamel}.UserRegistrationController do
   use ${ApiNameCamel}, :controller
 
   alias ${ApiNameCamel}.Accounts
@@ -127,9 +127,9 @@ const add_auth_user_reset_password_controller = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const dir = buildControllersDir(AppDir, AppNameSnake, ApiNameSnake);
-  const filename = "user_reset_password_controller.ex";
-  const content = `defmodule ${ApiNameCamel}.UserResetPasswordController do
+  const dir = buildControllersDir(AppDir, AppNameSnake, ApiNameSnake),
+    filename = "user_reset_password_controller.ex",
+    content = `defmodule ${ApiNameCamel}.UserResetPasswordController do
   use ${ApiNameCamel}, :controller
 
   alias ${ApiNameCamel}.Accounts
@@ -197,9 +197,9 @@ const add_auth_user_session_controller = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const dir = buildControllersDir(AppDir, AppNameSnake, ApiNameSnake);
-  const filename = "user_session_controller.ex";
-  const content = `defmodule ${ApiNameCamel}.UserSessionController do
+  const dir = buildControllersDir(AppDir, AppNameSnake, ApiNameSnake),
+    filename = "user_session_controller.ex",
+    content = `defmodule ${ApiNameCamel}.UserSessionController do
   use ${ApiNameCamel}, :controller
 
   alias ${ApiNameCamel}.Accounts
@@ -238,9 +238,9 @@ const add_auth_user_settings_controller = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const dir = buildControllersDir(AppDir, AppNameSnake, ApiNameSnake);
-  const filename = "user_settings_controller.ex";
-  const content = `defmodule ${ApiNameCamel}.UserSettingsController do
+  const dir = buildControllersDir(AppDir, AppNameSnake, ApiNameSnake),
+    filename = "user_settings_controller.ex",
+    content = `defmodule ${ApiNameCamel}.UserSettingsController do
   use ${ApiNameCamel}, :controller
 
   alias ${ApiNameCamel}.Accounts
@@ -324,9 +324,9 @@ const add_auth_user_json = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const dir = buildControllersDir(AppDir, AppNameSnake, ApiNameSnake);
-  const filename = "user_json.ex";
-  const content = `defmodule ${ApiNameCamel}.UserJSON do
+  const dir = buildControllersDir(AppDir, AppNameSnake, ApiNameSnake),
+    filename = "user_json.ex",
+    content = `defmodule ${ApiNameCamel}.UserJSON do
   @doc """
   Renders a user or list of users.
   """
@@ -577,9 +577,9 @@ const add_auth_user_registration_json_controller = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const dir = buildControllersDir(AppDir, AppNameSnake, ApiNameSnake);
-  const filename = "user_registration_json_controller.ex";
-  const content = `defmodule ${ApiNameCamel}.UserRegistrationJSONController do
+  const dir = buildControllersDir(AppDir, AppNameSnake, ApiNameSnake),
+    filename = "user_registration_json_controller.ex",
+    content = `defmodule ${ApiNameCamel}.UserRegistrationJSONController do
   use ${ApiNameCamel}, :controller
 
   alias ${ApiNameCamel}.Accounts
@@ -631,9 +631,9 @@ const add_auth_user_session_json_controller = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const dir = buildControllersDir(AppDir, AppNameSnake, ApiNameSnake);
-  const filename = "user_session_json_controller.ex";
-  const content = `defmodule ${ApiNameCamel}.UserSessionJSONController do
+  const dir = buildControllersDir(AppDir, AppNameSnake, ApiNameSnake),
+    filename = "user_session_json_controller.ex",
+    content = `defmodule ${ApiNameCamel}.UserSessionJSONController do
   use ${ApiNameCamel}, :controller
 
   alias ${ApiNameCamel}.Accounts
@@ -697,9 +697,9 @@ const add_auth_user_settings_json_controller = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const dir = buildControllersDir(AppDir, AppNameSnake, ApiNameSnake);
-  const filename = "user_settings_json_controller.ex";
-  const content = `defmodule ${ApiNameCamel}.UserSettingsJSONController do
+  const dir = buildControllersDir(AppDir, AppNameSnake, ApiNameSnake),
+    filename = "user_settings_json_controller.ex",
+    content = `defmodule ${ApiNameCamel}.UserSettingsJSONController do
   use ${ApiNameCamel}, :controller
 
   action_fallback ${ApiNameCamel}.FallbackController
@@ -734,9 +734,9 @@ const add_auth_changeset_json = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const dir = buildControllersDir(AppDir, AppNameSnake, ApiNameSnake);
-  const filename = "changeset_json.ex";
-  const content = `defmodule ${ApiNameCamel}.ChangesetJSON do
+  const dir = buildControllersDir(AppDir, AppNameSnake, ApiNameSnake),
+    filename = "changeset_json.ex",
+    content = `defmodule ${ApiNameCamel}.ChangesetJSON do
   @doc """
   Renders changeset errors.
   """

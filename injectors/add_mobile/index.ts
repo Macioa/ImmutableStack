@@ -37,16 +37,16 @@ const mobileScripts = ({ name, app }: MobileNames) => ({
 
 // Existing keys keep their place, so a re-run leaves the file as it was
 const withMobile = (names: MobileNames, scaffold: Deps, bundled: Deps) => (content: string) => {
-  const pkg = JSON.parse(content);
-  const scripts = { ...pkg.scripts, ...mobileScripts(names) };
-  const dependencies = { ...pkg.dependencies, ...expoDeps(scaffold, bundled, pkg.dependencies) };
+  const pkg = JSON.parse(content),
+    scripts = { ...pkg.scripts, ...mobileScripts(names) },
+    dependencies = { ...pkg.dependencies, ...expoDeps(scaffold, bundled, pkg.dependencies) };
   return JSON.stringify({ ...pkg, scripts, dependencies }, null, 2);
 };
 
 // scaffold: the package.json create-expo-app wrote, read before it is replaced with scripts only
 const inject_mobile_packages = ({ AppDir }: AppData, names: MobileNames, scaffold: Deps) => {
-  const bundled = readJson(join(AppDir, "node_modules", "expo", "bundledNativeModules.json"));
-  const injections: Injection[] = [[T.REPLACE, /[\s\S]*/, withMobile(names, scaffold, bundled)]];
+  const bundled = readJson(join(AppDir, "node_modules", "expo", "bundledNativeModules.json")),
+    injections: Injection[] = [[T.REPLACE, /[\s\S]*/, withMobile(names, scaffold, bundled)]];
   return inject_file({ file: join(AppDir, "package.json"), injections }, "inject_mobile_packages");
 };
 

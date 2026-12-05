@@ -9,10 +9,10 @@ const add_auth_accounts_context = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`);
-  const filename = "accounts.ex";
-  const content = `defmodule ${ApiNameCamel}.Accounts do
+  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`),
+    filename = "accounts.ex",
+    content = `defmodule ${ApiNameCamel}.Accounts do
   @moduledoc """
   The Accounts context.
   """
@@ -551,10 +551,10 @@ const add_auth_user_schema = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`);
-  const filename = "user.ex";
-  const content = `defmodule ${ApiNameCamel}.Accounts.User do
+  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`),
+    filename = "user.ex",
+    content = `defmodule ${ApiNameCamel}.Accounts.User do
   use Ecto.Schema
   use Ithibati.Schema.User,
     identifier: :email,
@@ -763,10 +763,10 @@ const add_auth_user_token = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`);
-  const filename = "user_token.ex";
-  const content = `defmodule ${ApiNameCamel}.Accounts.UserToken do
+  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`),
+    filename = "user_token.ex",
+    content = `defmodule ${ApiNameCamel}.Accounts.UserToken do
   use Ecto.Schema
   import Ecto.Query
   alias ${ApiNameCamel}.Accounts.UserToken
@@ -1378,11 +1378,11 @@ const add_auth_user_notifier = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`);
-  const filename = "user_notifier.ex";
-  const _displayName = ApiNameCamel.replace(/Web$/, "");
-  const content = `defmodule ${ApiNameCamel}.Accounts.UserNotifier do
+  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`),
+    filename = "user_notifier.ex",
+    _displayName = ApiNameCamel.replace(/Web$/, ""),
+    content = `defmodule ${ApiNameCamel}.Accounts.UserNotifier do
   @moduledoc "Every email the auth app sends, as themed HTML with a plain-text part."
   import Swoosh.Email
 
@@ -1480,10 +1480,10 @@ const add_auth_oauth_state = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`);
-  const filename = "oauth_state.ex";
-  const content = `defmodule ${ApiNameCamel}.Accounts.OAuthState do
+  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`),
+    filename = "oauth_state.ex",
+    content = `defmodule ${ApiNameCamel}.Accounts.OAuthState do
   use Ecto.Schema
   import Ecto.Changeset
 
@@ -1522,10 +1522,10 @@ const add_auth_oauth_token = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`);
-  const filename = "oauth_token.ex";
-  const content = `defmodule ${ApiNameCamel}.Accounts.OAuthToken do
+  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`),
+    filename = "oauth_token.ex",
+    content = `defmodule ${ApiNameCamel}.Accounts.OAuthToken do
   use Ecto.Schema
   import Ecto.Changeset
 
@@ -1590,10 +1590,10 @@ const add_auth_account_schema = async ({
   ApiNameCamel,
   AppNameCamel,
 }: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`);
-  const filename = "account.ex";
-  const content = `defmodule ${ApiNameCamel}.Accounts.Account do
+  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`),
+    filename = "account.ex",
+    content = `defmodule ${ApiNameCamel}.Accounts.Account do
   use Ecto.Schema
   import Ecto.Changeset
   import Ecto.Query
@@ -1732,10 +1732,10 @@ const add_auth_access_group = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`);
-  const filename = "access_group.ex";
-  const content = `defmodule ${ApiNameCamel}.Accounts.AccessGroup do
+  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`),
+    filename = "access_group.ex",
+    content = `defmodule ${ApiNameCamel}.Accounts.AccessGroup do
   use Ecto.Schema
   import Ecto.Changeset
 
@@ -1777,10 +1777,10 @@ const add_auth_access_tag = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`);
-  const filename = "access_tag.ex";
-  const content = `defmodule ${ApiNameCamel}.Accounts.AccessTag do
+  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`),
+    filename = "access_tag.ex",
+    content = `defmodule ${ApiNameCamel}.Accounts.AccessTag do
   use Ecto.Schema
   import Ecto.Changeset
 
@@ -1822,10 +1822,10 @@ const add_auth_account_access = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`);
-  const filename = "account_access.ex";
-  const content = `defmodule ${ApiNameCamel}.Accounts.AccountAccess do
+  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`),
+    filename = "account_access.ex",
+    content = `defmodule ${ApiNameCamel}.Accounts.AccountAccess do
   use Ecto.Schema
   import Ecto.Changeset
 
@@ -1874,10 +1874,10 @@ const add_auth_user_access = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`);
-  const filename = "user_access.ex";
-  const content = `defmodule ${ApiNameCamel}.Accounts.UserAccess do
+  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`),
+    filename = "user_access.ex",
+    content = `defmodule ${ApiNameCamel}.Accounts.UserAccess do
   use Ecto.Schema
   import Ecto.Changeset
 
@@ -1930,10 +1930,10 @@ const add_auth_group_tag = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`);
-  const filename = "group_tag.ex";
-  const content = `defmodule ${ApiNameCamel}.Accounts.GroupTag do
+  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`),
+    filename = "group_tag.ex",
+    content = `defmodule ${ApiNameCamel}.Accounts.GroupTag do
   use Ecto.Schema
   import Ecto.Changeset
 

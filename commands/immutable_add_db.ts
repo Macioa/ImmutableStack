@@ -19,27 +19,12 @@ const USAGE = [
   "Example: immutable -add_db analytics -time_series -vector",
 ];
 
-const main = async () => {
-  const argv = process.argv.slice(2);
-  const { quick, aspects } = parseFlags(argv);
-  const [nameArg] = positionalArgs(argv);
+type AddDbOptions = Pick<ReturnType<typeof parseFlags>, "quick" | "aspects">;
 
-  if (!nameArg) {
-    USAGE.forEach((line) => console.error(line));
-    process.exit(1);
-  }
-
-  const appData = (await getAppData()) as AppData;
-  if (!appData) {
-    console.error(
-      "Could not find umbrella project. Please run this command from the umbrella root directory.",
-    );
-    process.exit(1);
-  }
-
-  const name = nameArg.toLowerCase().replace(/[^a-z0-9_]/g, "");
-  const { AppNameSnake, UmbrellaDir } = appData;
-  const { OtpApp, Repo, DbDir } = dbNames(appData, name, aspects);
+const addDbNamed = async (appData: AppData, nameArg: string, { quick, aspects }: AddDbOptions) => {
+  const name = nameArg.toLowerCase().replace(/[^a-z0-9_]/g, ""),
+    { AppNameSnake, UmbrellaDir } = appData,
+    { OtpApp, Repo, DbDir } = dbNames(appData, name, aspects);
   exit_if_name_in_use([DbDir], { label: "Database", name });
   start_quick_mode(AppNameSnake, "add_db", { quick });
   setUmbrellaDirCache(UmbrellaDir);
@@ -55,6 +40,31 @@ const main = async () => {
     { level: 1, color: "GREEN" },
     `\n\nDatabase added: ${OtpApp} holding ${Repo}.\nRun mix deps.get, then mix ecto.create && mix ecto.migrate.\n`,
   );
+};
+
+const addDbFromUmbrella = async (nameArg: string, options: AddDbOptions) => {
+  const appData = (await getAppData()) as AppData;
+  if (!appData) {
+    console.error(
+      "Could not find umbrella project. Please run this command from the umbrella root directory.",
+    );
+    process.exit(1);
+  }
+
+  return addDbNamed(appData, nameArg, options);
+};
+
+const main = async () => {
+  const argv = process.argv.slice(2),
+    { quick, aspects } = parseFlags(argv),
+    [nameArg] = positionalArgs(argv);
+
+  if (!nameArg) {
+    USAGE.forEach((line) => console.error(line));
+    process.exit(1);
+  }
+
+  return addDbFromUmbrella(nameArg, { quick, aspects });
 };
 
 main().catch(exitOnError);

@@ -12,8 +12,8 @@ const gen_phx = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
 
   // A kept schema was marked when first generated
   if (gen.schema) {
-    const existed = schema_exists(generator);
-    const schema = await gen_schema(generator, genTypes);
+    const existed = schema_exists(generator),
+      schema = await gen_schema(generator, genTypes);
     if (!existed) await mark_schema(generator);
     res.push(schema);
   }

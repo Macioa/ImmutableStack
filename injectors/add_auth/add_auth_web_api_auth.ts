@@ -20,25 +20,24 @@ const add_auth_web_api_auth = async ({
   AppNameCamel,
   ApiNameSnake,
 }: ApiAppData) => {
-  const authApp = `${AppNameSnake}_${ApiNameSnake}`;
-  const plug = `${AppNameCamel}Web.Plugs.ApiAuth`;
-  const mixFile = join(WebDir || "", "mix.exs");
-  const routerFile = join(WebDir || "", `lib/${AppNameSnake}_web/router.ex`);
-  const socketFile = join(WebDir || "", "lib/channels/user_socket.ex");
-  const appDep = new RegExp(`(\\{:${AppNameSnake}, in_umbrella: true\\},\\n)`);
-
-  const edit = (
-    file: string,
-    marker: string,
-    pattern: RegExp,
-    apply: (content: string) => string,
-  ): Injection[] => [
-    [
-      InjectType.REPLACE,
-      pattern,
-      once(marker, (content) => apply(required(pattern, file)(content))),
-    ],
-  ];
+  const authApp = `${AppNameSnake}_${ApiNameSnake}`,
+    plug = `${AppNameCamel}Web.Plugs.ApiAuth`,
+    mixFile = join(WebDir || "", "mix.exs"),
+    routerFile = join(WebDir || "", `lib/${AppNameSnake}_web/router.ex`),
+    socketFile = join(WebDir || "", "lib/channels/user_socket.ex"),
+    appDep = new RegExp(`(\\{:${AppNameSnake}, in_umbrella: true\\},\\n)`),
+    edit = (
+      file: string,
+      marker: string,
+      pattern: RegExp,
+      apply: (content: string) => string,
+    ): Injection[] => [
+      [
+        InjectType.REPLACE,
+        pattern,
+        once(marker, (content) => apply(required(pattern, file)(content))),
+      ],
+    ];
 
   return Promise.all([
     inject_file(

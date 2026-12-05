@@ -2,11 +2,10 @@ import { exitOnError } from "@/utils/exit";
 import { getAppData } from "@/readers/get_app_data";
 
 const gen_links = async () => {
-  const { AppNameCamel, UmbrellaDir } = (await getAppData()) || {};
-  const appname = AppNameCamel;
-  const prefix = `${UmbrellaDir}/`;
-
-  const links = `## back end folders:
+  const { AppNameCamel, UmbrellaDir } = (await getAppData()) || {},
+    appname = AppNameCamel,
+    prefix = `${UmbrellaDir}/`,
+    links = `## back end folders:
 
 * \x1b[33m\x1b[1mmigrations\x1b[0m\x1b[0m - \x1b[34m${prefix}apps/${appname}/priv/repo/migrations\x1b[0m
 * \x1b[33m\x1b[1mschemas\x1b[0m\x1b[0m - \x1b[34m${prefix}apps/${appname}/lib/${appname}\x1b[0m

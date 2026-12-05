@@ -6,14 +6,14 @@ const inject_dynamic_port_config = async ({
   UmbrellaDir,
   AppNameSnake: _AppNameSnake,
 }: AppData) => {
-  const file = envConfigFile(UmbrellaDir, "dev");
-  const injections: Injection[] = [
-    [
-      T.REPLACE,
-      /http: \[ip: \{0, 0, 0, 0\}, port: 4000\],/,
-      `http: [ip: {0, 0, 0, 0}, port: System.get_env("PORT", "4000") |> String.to_integer()],`,
-    ],
-  ];
+  const file = envConfigFile(UmbrellaDir, "dev"),
+    injections: Injection[] = [
+      [
+        T.REPLACE,
+        /http: \[ip: \{0, 0, 0, 0\}, port: 4000\],/,
+        `http: [ip: {0, 0, 0, 0}, port: System.get_env("PORT", "4000") |> String.to_integer()],`,
+      ],
+    ];
 
   return inject_file({ file, injections }, "inject_dynamic_port_config");
 };

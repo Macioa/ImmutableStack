@@ -4,10 +4,10 @@ import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 
 const gen_app_tsx = async ({ AppNameSnake, AppDir }: AppData, uiName: string = "ui") => {
-  const UiDir = path.join(AppDir, `${AppNameSnake}_${uiName}`);
-  const filename = "App.tsx";
-  const dir = join(UiDir, "/src/");
-  const content = `import reactLogo from "./assets/react.svg";
+  const UiDir = path.join(AppDir, `${AppNameSnake}_${uiName}`),
+    filename = "App.tsx",
+    dir = join(UiDir, "/src/"),
+    content = `import reactLogo from "./assets/react.svg";
 import immutablelogo from "./assets/logo3.webp";
 import { Evolution } from "./evolution/Evolution";
 // Shared --imm-* tokens and primitives; the page styles depend on them

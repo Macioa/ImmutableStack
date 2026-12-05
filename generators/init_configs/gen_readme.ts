@@ -3,10 +3,9 @@ import { generateFile } from "../index";
 import { getSetting } from "../../utils/settings";
 
 const gen_readme = async ({ UmbrellaDir, AppNameCamel, AppNameSnake }: AppData) => {
-  const gitDomain = await getSetting("gitDom");
-  let dir = UmbrellaDir || "";
-  const filename = "README.md";
-  const content = `# ${AppNameCamel}.Umbrella
+  const gitDomain = await getSetting("gitDom"),
+    filename = "README.md",
+    content = `# ${AppNameCamel}.Umbrella
 
 Phoenix umbrella application with React frontend.
 
@@ -54,6 +53,7 @@ docker-compose up
 ---
 
 *Generated with [ImmutableStack](https://www.immutablestack.com)*`;
+  let dir = UmbrellaDir || "";
 
   return generateFile({ filename, dir, content }, "gen_readme");
 };

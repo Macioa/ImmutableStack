@@ -7,9 +7,9 @@ const gen_channel_demo_component = (
   { singleUpperCamel, singleSnake }: Names,
   { LibDir }: AppData,
 ) => {
-  const filename = `${singleUpperCamel}Channel.tsx`;
-  const dir = join(LibDir, "lib/typescript/components");
-  const content = `import { useEffect, useState } from "react";
+  const filename = `${singleUpperCamel}Channel.tsx`,
+    dir = join(LibDir, "lib/typescript/components"),
+    content = `import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import use${singleUpperCamel}Channel from "../requests/${singleUpperCamel}Channel";
 import "./styles.css";

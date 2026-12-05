@@ -77,27 +77,27 @@ const argv = yargs(hideBin(process.argv))
 
 const main = async () => {
   //@ts-ignore
-  const { file, entity: _entity, prompt, targets, context, contexttargets, options } = argv;
-  log({ level: 8 }, "Processed Args", {
-    file,
-    targets,
-    context,
-    contexttargets,
-    options,
-    prompt,
-  });
-  const _result = await repair({
-    filename: "",
-    prompt: prompt || "Fix the target code in this file.",
-    context: (await contextsFromArgs(argv)) || [],
-    target: (await targetsFromArgs(argv)) || "",
-    dir: file,
-    output: [
-      "Return the full contents of the file with changes made",
-      "do not alter any code except in targets",
-      "minimal changes for working code",
-    ],
-  });
+  const { file, entity: _entity, prompt, targets, context, contexttargets, options } = argv,
+    _logged = log({ level: 8 }, "Processed Args", {
+      file,
+      targets,
+      context,
+      contexttargets,
+      options,
+      prompt,
+    }),
+    _result = await repair({
+      filename: "",
+      prompt: prompt || "Fix the target code in this file.",
+      context: (await contextsFromArgs(argv)) || [],
+      target: (await targetsFromArgs(argv)) || "",
+      dir: file,
+      output: [
+        "Return the full contents of the file with changes made",
+        "do not alter any code except in targets",
+        "minimal changes for working code",
+      ],
+    });
 
   log({ level: 4, color: "GREEN" }, "Repair complete");
   log({ level: 4, color: "BLUE" }, `           in ${file}`);
@@ -131,10 +131,8 @@ const entityContexts = async (entity: string, contexttargets: string[]): Promise
 };
 
 const contextsFromArgs = async (args: ARGS) => {
-  const { context = [], contexttargets = [] } = args;
-  const contexts = await Promise.all(
-    context.map((entity) => entityContexts(entity, contexttargets)),
-  );
+  const { context = [], contexttargets = [] } = args,
+    contexts = await Promise.all(context.map((entity) => entityContexts(entity, contexttargets)));
   return contexts.flat();
 };
 

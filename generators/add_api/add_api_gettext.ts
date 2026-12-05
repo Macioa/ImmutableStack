@@ -8,10 +8,10 @@ const add_api_gettext = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const filename = "gettext.ex";
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`);
-  const content = `defmodule ${ApiNameCamel}.Gettext do
+  const filename = "gettext.ex",
+    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`),
+    content = `defmodule ${ApiNameCamel}.Gettext do
   @moduledoc """
   A module providing Internationalization with a gettext-based API.
 

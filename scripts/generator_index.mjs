@@ -50,16 +50,16 @@ const line = (label, items) =>
   items.length ? `- **${label}:** ${items.map((i) => `\`${i}\``).join(", ")}` : "";
 
 const section = (path) => {
-  const f = facts(readFileSync(path, "utf8"));
-  const lines = [
-    line("Exports", f.exports),
-    line("Writes", f.writes),
-    line("Edits", f.edits),
-    line("Elixir modules", f.modules),
-    line("Config", f.config),
-    line("Deps", f.deps),
-    line("Routes", f.routes),
-  ].filter(Boolean);
+  const f = facts(readFileSync(path, "utf8")),
+    lines = [
+      line("Exports", f.exports),
+      line("Writes", f.writes),
+      line("Edits", f.edits),
+      line("Elixir modules", f.modules),
+      line("Config", f.config),
+      line("Deps", f.deps),
+      line("Routes", f.routes),
+    ].filter(Boolean);
   return `## ${relative(".", path).replace(/\\/g, "/")}\n\n${lines.join("\n") || "- (no template content)"}\n`;
 };
 

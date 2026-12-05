@@ -14,28 +14,33 @@ import { getNamesFromSingularSnakeCase as getNames, Names } from "@/utils/string
 
 setLogLevel(5);
 
+const loadNames = (entityName: string) => {
+  const names = getNames(entityName) as Names;
+  delete names?.singleChar;
+  return names;
+};
+
+const generate = async ([entityName, fileArg]: string[]) => {
+  const filePath = path.resolve(fileArg),
+    appData = (await getAppData()) as AppData,
+    names = loadNames(entityName),
+    fileContent = await fs.readFile(filePath, "utf-8"),
+    _started = log({ level: 1, color: "GREEN" }, `Generating from existing code...`),
+    _entity = log({ level: 2, color: "BLUE" }, `     Entity: ${entityName}. File: ${filePath}`),
+    result = createTemplate(names, appData, fileContent);
+
+  log({ level: 1, color: "GREEN" }, `\n\nResult:\n\n`);
+  log({ level: 1, color: "BLUE" }, result);
+  log({ level: 1, color: "GREEN" }, `\n\ Complete.`);
+};
+
 const main = async () => {
   const args = process.argv.slice(2);
   if (args.length < 2) {
     console.error("Please provide an entity name and filepath as arguments.");
     process.exit(1);
   }
-  const entityName = args[0];
-  const filePath = path.resolve(args[1]);
-
-  const appData = (await getAppData()) as AppData;
-  const names = getNames(entityName) as Names;
-  delete names?.singleChar;
-  const fileContent = await fs.readFile(filePath, "utf-8");
-
-  log({ level: 1, color: "GREEN" }, `Generating from existing code...`);
-  log({ level: 2, color: "BLUE" }, `     Entity: ${entityName}. File: ${filePath}`);
-
-  const result = createTemplate(names, appData, fileContent);
-
-  log({ level: 1, color: "GREEN" }, `\n\nResult:\n\n`);
-  log({ level: 1, color: "BLUE" }, result);
-  log({ level: 1, color: "GREEN" }, `\n\ Complete.`);
+  return generate(args);
 };
 
 main().catch(exitOnError);
@@ -47,24 +52,22 @@ const createTemplate = (
   { AppNameCamel, AppNameSnake, AppNameCaps }: AppData,
   file: string,
 ): string => {
-  const appData: AppNames = { AppNameCamel, AppNameSnake, AppNameCaps };
-
-  // Generate operations for replacing enitity and app names
-  const entityNameOperations: [string, (str: string) => string][] = Object.keys(entityNames)
-    .reverse()
-    .map((key) => {
-      const value = entityNames[key as NameKey] || "";
-      return [`replace_${value}`, (str: string) => str?.replaceAll(value, `\$\{${key}\}`)];
-    });
-  const appNameOperations: [string, (str: string) => string][] = Object.keys(appData).map((key) => {
-    return [
-      `replace_${appData[key as AppKey]}`,
-      (str: string) => str?.replaceAll(AppNameCamel, `\$\{${key}\}`),
-    ];
-  });
-
-  // Concat operations
-  const operationResults: { [key: string]: string | object } = {},
+  const appData: AppNames = { AppNameCamel, AppNameSnake, AppNameCaps },
+    // Generate operations for replacing enitity and app names
+    entityNameOperations: [string, (str: string) => string][] = Object.keys(entityNames)
+      .reverse()
+      .map((key) => {
+        const value = entityNames[key as NameKey] || "";
+        return [`replace_${value}`, (str: string) => str?.replaceAll(value, `\$\{${key}\}`)];
+      }),
+    appNameOperations: [string, (str: string) => string][] = Object.keys(appData).map((key) => {
+      return [
+        `replace_${appData[key as AppKey]}`,
+        (str: string) => str?.replaceAll(AppNameCamel, `\$\{${key}\}`),
+      ];
+    }),
+    // Concat operations
+    operationResults: { [key: string]: string | object } = {},
     operations: [string, (str: string) => string][] = [
       ["escape_chars", (str) => str?.replace(/\\/g, "\\\\")],
       ...entityNameOperations,

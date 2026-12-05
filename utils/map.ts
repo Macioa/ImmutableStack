@@ -22,29 +22,29 @@ const get_in = (map: { [key: string]: any }, keys: string[]): any =>
   keys.reduce((acc, key) => acc?.[key], map);
 
 const immutable_set_in = (map: { [key: string]: any }, keys: string[], value: any): object => {
-  const reversedKeys = [...keys].reverse();
-  const { result } = reversedKeys.reduce(
-    ({ result, processed_keys, unprocessed_keys }, key) => {
-      unprocessed_keys = unprocessed_keys.slice(1);
-      const newResult = {
-        ...(get_in(map, unprocessed_keys.reverse()) || {}),
-        [key]: processed_keys.length ? { ...result } : value,
-      };
+  const reversedKeys = [...keys].reverse(),
+    { result } = reversedKeys.reduce(
+      ({ result, processed_keys, unprocessed_keys }, key) => {
+        unprocessed_keys = unprocessed_keys.slice(1);
+        const newResult = {
+          ...(get_in(map, unprocessed_keys.reverse()) || {}),
+          [key]: processed_keys.length ? { ...result } : value,
+        };
 
-      return {
-        result: newResult,
-        processed_keys: [...processed_keys, key],
-        unprocessed_keys,
-      };
-    },
-    { result: {}, processed_keys: [] as string[], unprocessed_keys: reversedKeys },
-  );
+        return {
+          result: newResult,
+          processed_keys: [...processed_keys, key],
+          unprocessed_keys,
+        };
+      },
+      { result: {}, processed_keys: [] as string[], unprocessed_keys: reversedKeys },
+    );
   return result;
 };
 
 const referenced_set_in = (map: { [key: string]: any }, keys: string[], value: any): void => {
-  const lastKey = keys.pop() as string;
-  const tailRef = get_in(map, keys);
+  const lastKey = keys.pop() as string,
+    tailRef = get_in(map, keys);
   if (tailRef && typeof tailRef == "object") tailRef[lastKey] = value;
   else referenced_set_in(map, keys, { [lastKey]: value });
 };

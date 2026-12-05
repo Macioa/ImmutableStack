@@ -7,9 +7,8 @@ const gen_custom_compiler = async (
   { AppNameSnake, AppNameCamel, LibDir, AppDir: _AppDir }: AppData,
   uiName: string = "ui",
 ) => {
-  const compilerPath = join(LibDir, `/lib/mix/tasks`);
-
-  const content = `
+  const compilerPath = join(LibDir, `/lib/mix/tasks`),
+    content = `
 defmodule Mix.Tasks.Compile.CustomCompiler do
   use Mix.Task.Compiler
 

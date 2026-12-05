@@ -11,9 +11,9 @@ const gen_dev_config_env = async ({
   AppNameSnake,
   Database: _Database,
 }: AppData) => {
-  const filename = "config.exs";
-  const dir = envConfigDir(UmbrellaDir, "dev");
-  const content = `import Config
+  const filename = "config.exs",
+    dir = envConfigDir(UmbrellaDir, "dev"),
+    content = `import Config
 
 # The UI calls the server on PORT, so a project on another port talks to its own server
 web_port = System.get_env("PORT", "4000")

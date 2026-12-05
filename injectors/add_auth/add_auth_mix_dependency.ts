@@ -39,6 +39,21 @@ const add_core_email_deps = (coreMix: string) => {
   return [coreMix];
 };
 
+// Writes the api mix.exs, adds the web and core deps, then fetches and formats
+const write_auth_deps = async (
+  file: string,
+  content: string,
+  { LibDir, WebDir, UmbrellaDir }: Pick<ApiAppData, "LibDir" | "WebDir" | "UmbrellaDir">,
+) => {
+  const _written = writeFileSync(file, content, "utf8"),
+    webFiles = add_web_test_deps(join(WebDir || "", "mix.exs")),
+    coreFiles = add_core_email_deps(join(LibDir, "mix.exs")),
+    _deps = await execute({ command: "mix deps.get", dir: UmbrellaDir }, "add_auth_mix_dependency"),
+    _formatted = await format(file);
+
+  return [file, ...webFiles, ...coreFiles];
+};
+
 const add_auth_mix_dependency = async ({
   LibDir,
   AppDir,
@@ -47,10 +62,9 @@ const add_auth_mix_dependency = async ({
   ApiNameSnake,
   UmbrellaDir,
 }: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const file = join(AppDir || "", `${apiAppName}/mix.exs`);
-
-  const corsPlugRegex = /{:cors_plug,\s*"[^"]*"},/;
+  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    file = join(AppDir || "", `${apiAppName}/mix.exs`),
+    corsPlugRegex = /{:cors_plug,\s*"[^"]*"},/;
   let content = readFileSync(file, "utf8");
 
   if (content.includes("{:pbkdf2_elixir")) {
@@ -73,15 +87,7 @@ const add_auth_mix_dependency = async ({
       `setup: ["deps.get"],\n      "ithibati.check": ["compile", "ithibati.doctor", "credo --checks Ithibati"],`,
     );
 
-  writeFileSync(file, content, "utf8");
-  const webFiles = add_web_test_deps(join(WebDir || "", "mix.exs"));
-  const coreFiles = add_core_email_deps(join(LibDir, "mix.exs"));
-
-  await execute({ command: "mix deps.get", dir: UmbrellaDir }, "add_auth_mix_dependency");
-
-  await format(file);
-
-  return [file, ...webFiles, ...coreFiles];
+  return write_auth_deps(file, content, { LibDir, WebDir, UmbrellaDir });
 };
 
 export { add_auth_mix_dependency };

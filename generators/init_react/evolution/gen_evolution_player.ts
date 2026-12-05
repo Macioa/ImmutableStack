@@ -5,9 +5,9 @@ import { AppData } from "@/readers/get_app_data";
 
 // Drives the Rive file: autoplay, stepping, scrubbing and cursor reactions
 const gen_evolution_player = async ({ AppNameSnake, AppDir }: AppData, uiName: string = "ui") => {
-  const filename = "player.ts";
-  const dir = join(path.join(AppDir, `${AppNameSnake}_${uiName}`), "src/evolution");
-  const content = `import RiveRuntime from "@rive-app/canvas-advanced-lite";
+  const filename = "player.ts",
+    dir = join(path.join(AppDir, `${AppNameSnake}_${uiName}`), "src/evolution"),
+    content = `import RiveRuntime from "@rive-app/canvas-advanced-lite";
 import wasmUrl from "@rive-app/canvas-advanced-lite/rive.wasm?url";
 import rivUrl from "../assets/evolution.riv.br?brotli";
 import timeline from "../assets/evolution_timeline.json";

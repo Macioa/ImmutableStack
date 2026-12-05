@@ -8,9 +8,9 @@ const gen_evolution_brotli_types = async (
   { AppNameSnake, AppDir }: AppData,
   uiName: string = "ui",
 ) => {
-  const filename = "brotli.d.ts";
-  const dir = join(path.join(AppDir, `${AppNameSnake}_${uiName}`), "src/evolution");
-  const content = `declare module "*?brotli" {
+  const filename = "brotli.d.ts",
+    dir = join(path.join(AppDir, `${AppNameSnake}_${uiName}`), "src/evolution"),
+    content = `declare module "*?brotli" {
   const url: string;
   export default url;
 }

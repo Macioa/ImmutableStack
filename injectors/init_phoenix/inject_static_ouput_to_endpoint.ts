@@ -20,16 +20,16 @@ const inject_static_output_to_endpoint = async (
   uiName: string = "ui",
   webName: string = "web",
 ) => {
-  const WebDir = path.join(AppDir, `${AppNameSnake}_${webName}`);
-  const file = path.join(WebDir, `lib/${AppNameSnake}_web/endpoint.ex`);
-  const injections: Injection[] = [
-    [
-      InjectType.REPLACE,
-      /(?<=plug\(Plug\.Static,[^)]*\sonly:\s)[^,\n]*/s,
-      `~w(assets fonts images js css vite.svg index.html)`,
-    ],
-    uiStaticPlug(AppNameSnake, uiName),
-  ];
+  const WebDir = path.join(AppDir, `${AppNameSnake}_${webName}`),
+    file = path.join(WebDir, `lib/${AppNameSnake}_web/endpoint.ex`),
+    injections: Injection[] = [
+      [
+        InjectType.REPLACE,
+        /(?<=plug\(Plug\.Static,[^)]*\sonly:\s)[^,\n]*/s,
+        `~w(assets fonts images js css vite.svg index.html)`,
+      ],
+      uiStaticPlug(AppNameSnake, uiName),
+    ];
 
   // Matches plug(Plug.Static, ...), parens the formatter adds
   return inject_file({ file, injections, formatFirst: true }, "inject_static_output_to_endpoint");

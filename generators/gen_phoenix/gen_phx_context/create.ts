@@ -106,16 +106,16 @@ const definition_map: ApiIdMap = {
 
 const gen_create_apis: ApiGenFunction = (apis, dict) => {
   const computed_apis = create_apis.map(({ id, fn, header }) => ({
-    id,
-    def: fn(dict),
-    header: header(dict),
-  }));
-  log({ level: 7 }, "Gen Create APIS", computed_apis);
-  const filtered_apis = computed_apis.filter(({ header }) => apis.includes(header));
-  const requested_ids = filtered_apis.map(({ id }) => id || "");
-  const examples = requested_ids.map((id) => comment_map[id](dict)).join("\n");
-  const comments = comment_main(dict, examples);
-  const definitions = requested_ids.map((id) => definition_map[id](dict)).join("\n");
+      id,
+      def: fn(dict),
+      header: header(dict),
+    })),
+    _logged = log({ level: 7 }, "Gen Create APIS", computed_apis),
+    filtered_apis = computed_apis.filter(({ header }) => apis.includes(header)),
+    requested_ids = filtered_apis.map(({ id }) => id || ""),
+    examples = requested_ids.map((id) => comment_map[id](dict)).join("\n"),
+    comments = comment_main(dict, examples),
+    definitions = requested_ids.map((id) => definition_map[id](dict)).join("\n");
 
   return {
     result: comments + "\n" + definitions,

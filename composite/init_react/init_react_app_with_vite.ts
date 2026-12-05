@@ -41,23 +41,21 @@ const init_react_app_with_vite = async (
   uiName: string = "ui",
   { scaffold = true, offline = false }: { scaffold?: boolean; offline?: boolean } = {},
 ) => {
-  const _init = scaffold ? await scaffold_react_app_with_vite(appdata, uiName, { offline }) : null;
-
-  log({ level: 1, color: "BLUE" }, "\nConfiguring Vite build output and aliases...");
-
-  const tasks = [
-    await inject_build_aliases(appdata, uiName),
-    await inject_vite_build_output(appdata, uiName),
-    await gen_vite_supervisor(appdata, uiName),
-    await inject_vite_supervisor_to_application_ex(appdata),
-    await gen_app_tsx(appdata, uiName),
-    await gen_app_css(appdata, uiName),
-    await gen_index_css(appdata, uiName),
-    await remove_vite_template_assets(appdata, uiName),
-    await inject_display_font(appdata, uiName),
-    await gen_ssr_lib(appdata),
-    await init_evolution(appdata, uiName),
-  ];
+  const _init = scaffold ? await scaffold_react_app_with_vite(appdata, uiName, { offline }) : null,
+    _logged = log({ level: 1, color: "BLUE" }, "\nConfiguring Vite build output and aliases..."),
+    tasks = [
+      await inject_build_aliases(appdata, uiName),
+      await inject_vite_build_output(appdata, uiName),
+      await gen_vite_supervisor(appdata, uiName),
+      await inject_vite_supervisor_to_application_ex(appdata),
+      await gen_app_tsx(appdata, uiName),
+      await gen_app_css(appdata, uiName),
+      await gen_index_css(appdata, uiName),
+      await remove_vite_template_assets(appdata, uiName),
+      await inject_display_font(appdata, uiName),
+      await gen_ssr_lib(appdata),
+      await init_evolution(appdata, uiName),
+    ];
 
   return tasks.flat();
 };

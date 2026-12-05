@@ -19,13 +19,13 @@ const newProjectCommand = (cmd: string, app: string) =>
 
 const mixOrDocker = async (cmd: string, appNameSnake: string) => {
   if ((await getSetting("nomix")) != "true") return cmd;
-  const hasmix = /\bmix\b/.test(cmd);
-  const hasnew = /\bphx.new\b/.test(cmd);
-  const command = hasnew ? newProjectCommand(cmd, appNameSnake) : cmd;
+  const hasmix = /\bmix\b/.test(cmd),
+    hasnew = /\bphx.new\b/.test(cmd),
+    command = hasnew ? newProjectCommand(cmd, appNameSnake) : cmd,
+    prefix = hasnew ? newProjectPrefix(appNameSnake) : "";
   if (!hasmix) return command;
 
   log({ level: 2, color: "PINK" }, `Running MIX in Docker...`);
-  const prefix = hasnew ? newProjectPrefix(appNameSnake) : "";
   return `${prefix}docker compose -f ${COMPOSE_FILE} run --rm ${appNameSnake}_dev bash -c "shopt -s dotglob && ${command}"`;
 };
 

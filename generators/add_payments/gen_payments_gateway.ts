@@ -342,8 +342,8 @@ end
 `;
 
 const gen_payments_gateway = async (data: PaymentsAppData) => {
-  const { PaymentsDir: dir } = data;
-  const gatewayDir = join(dir, "gateway");
+  const { PaymentsDir: dir } = data,
+    gatewayDir = join(dir, "gateway");
   return Promise.all([
     generateFile({ dir, filename: "gateway.ex", content: gateway(data) }, "gen_payments_gateway"),
     generateFile(

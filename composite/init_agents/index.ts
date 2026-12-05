@@ -45,8 +45,8 @@ const init_agents = async (
   appData: AppData,
   { agents, version }: { agents: string[]; version: string },
 ) => {
-  const { UmbrellaDir: dir } = appData;
-  const linked = syncedAgents(agents);
+  const { UmbrellaDir: dir } = appData,
+    linked = syncedAgents(agents);
   log(
     { level: 1, color: "BLUE" },
     `\n\n Linking agent rules for ${agents.join(", ")} with AgentSync...\n\n`,

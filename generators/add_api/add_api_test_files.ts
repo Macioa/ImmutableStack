@@ -8,10 +8,10 @@ const add_api_conn_case = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const filename = "conn_case.ex";
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/test/support`);
-  const content = `defmodule ${ApiNameCamel}.ConnCase do
+  const filename = "conn_case.ex",
+    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/test/support`),
+    content = `defmodule ${ApiNameCamel}.ConnCase do
   use ExUnit.CaseTemplate
 
   using do
@@ -33,10 +33,10 @@ end`;
 };
 
 const add_api_test_helper = async ({ AppDir, AppNameSnake, ApiNameSnake }: ApiAppData) => {
-  const filename = "test_helper.exs";
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/test`);
-  const content = `ExUnit.start()`;
+  const filename = "test_helper.exs",
+    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/test`),
+    content = `ExUnit.start()`;
 
   return generateFile({ filename, dir, content }, "add_api_test_helper");
 };
@@ -47,10 +47,10 @@ const add_api_error_json_test = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const filename = "error_json_test.exs";
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/test/${AppNameSnake}_${ApiNameSnake}/controllers`);
-  const content = `defmodule ${ApiNameCamel}.ErrorJSONTest do
+  const filename = "error_json_test.exs",
+    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/test/${AppNameSnake}_${ApiNameSnake}/controllers`),
+    content = `defmodule ${ApiNameCamel}.ErrorJSONTest do
   use ${ApiNameCamel}.ConnCase, async: true
 
   test "renders 404" do

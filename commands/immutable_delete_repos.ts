@@ -21,12 +21,11 @@ async function main() {
   }
 
   const appName = args[0]
-    .toLowerCase()
-    .replace(/[\s-]/g, "_")
-    .replace(/[^a-z0-9_]/g, "");
-
-  // Get git domain from settings
-  const gitDomain = await getSetting("gitDom");
+      .toLowerCase()
+      .replace(/[\s-]/g, "_")
+      .replace(/[^a-z0-9_]/g, ""),
+    // Get git domain from settings
+    gitDomain = await getSetting("gitDom");
   if (!gitDomain) {
     console.error(
       "Git domain not found in settings. Please set it first with: immutable -settings gitDomain: <your_git_domain>",

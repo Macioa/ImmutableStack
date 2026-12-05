@@ -3,9 +3,8 @@ import { generateFile } from "../index";
 import { AppData } from "../../readers/get_app_data";
 
 const gen_lorem_utils = async ({ LibDir }: AppData) => {
-  const utilsPath = join(LibDir, "/lib/typescript/utils/");
-
-  const content = `
+  const utilsPath = join(LibDir, "/lib/typescript/utils/"),
+    content = `
 import { LoremIpsum } from "lorem-ipsum";
 
 const Lorem = new LoremIpsum();

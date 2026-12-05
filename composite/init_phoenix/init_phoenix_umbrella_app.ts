@@ -54,38 +54,38 @@ const init_phoenix_umbrella_app = async (
   webName: string = "web",
   { scaffold = true }: { scaffold?: boolean } = {},
 ) => {
-  const init = scaffold ? await scaffold_phoenix_umbrella(appdata) : null;
-  const envConfigs = await inject_env_config_folders(appdata);
-  const runtimeKeys = await inject_runtime_keys(appdata);
-  const declarations = await inject_app_declarations(appdata);
-  const tasks = await Promise.all([
-    inject_phoenix_deps(appdata, webName),
-    inject_cluster_deps(appdata),
-    inject_web_endpoint(appdata, webName),
-    inject_dev_config(appdata),
-    inject_test_config(appdata),
-    gen_phx_utils(appdata),
-    gen_os_adapter(appdata),
-    gen_id_validation_plug(appdata),
-    gen_fallback_controller(appdata, webName),
-    gen_status_controller(appdata, webName),
-    gen_cluster_monitor(appdata),
-    gen_infisical(appdata),
-    gen_cluster_test_script(appdata),
-    mark_router(appdata, webName),
-    gen_docker_config_env(appdata),
-    gen_dev_config_env(appdata),
-  ]);
-  const configure = await configure_phoenix_to_serve_react(appdata, uiName, webName);
-  const format = await configure_phoenix_to_format_react(appdata, uiName);
-  const depsget = await inject_deps_get_aliases_to_mix_exs(appdata, uiName);
-  const user_socket = await gen_user_socket(appdata, webName);
-  const socket = await inject_socket_to_endpoint(appdata, webName);
-  const cluster_application = await inject_cluster_to_application(appdata);
-  const status_route = await inject_status_route(appdata, webName);
-  const test_helper_exclusions = await inject_test_helper_exclusions(appdata);
-  const dynamic_port = await inject_dynamic_port_config(appdata);
-  const lib_source_paths = await inject_lib_source_paths(appdata);
+  const init = scaffold ? await scaffold_phoenix_umbrella(appdata) : null,
+    envConfigs = await inject_env_config_folders(appdata),
+    runtimeKeys = await inject_runtime_keys(appdata),
+    declarations = await inject_app_declarations(appdata),
+    tasks = await Promise.all([
+      inject_phoenix_deps(appdata, webName),
+      inject_cluster_deps(appdata),
+      inject_web_endpoint(appdata, webName),
+      inject_dev_config(appdata),
+      inject_test_config(appdata),
+      gen_phx_utils(appdata),
+      gen_os_adapter(appdata),
+      gen_id_validation_plug(appdata),
+      gen_fallback_controller(appdata, webName),
+      gen_status_controller(appdata, webName),
+      gen_cluster_monitor(appdata),
+      gen_infisical(appdata),
+      gen_cluster_test_script(appdata),
+      mark_router(appdata, webName),
+      gen_docker_config_env(appdata),
+      gen_dev_config_env(appdata),
+    ]),
+    configure = await configure_phoenix_to_serve_react(appdata, uiName, webName),
+    format = await configure_phoenix_to_format_react(appdata, uiName),
+    depsget = await inject_deps_get_aliases_to_mix_exs(appdata, uiName),
+    user_socket = await gen_user_socket(appdata, webName),
+    socket = await inject_socket_to_endpoint(appdata, webName),
+    cluster_application = await inject_cluster_to_application(appdata),
+    status_route = await inject_status_route(appdata, webName),
+    test_helper_exclusions = await inject_test_helper_exclusions(appdata),
+    dynamic_port = await inject_dynamic_port_config(appdata),
+    lib_source_paths = await inject_lib_source_paths(appdata);
 
   return [
     init,

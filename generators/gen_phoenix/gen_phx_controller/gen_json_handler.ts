@@ -4,20 +4,17 @@ import { generateFile } from "@/generators/index";
 import { CommentType, mark } from "@/repair";
 
 const gen_json_handler = async (generator: ImmutableGenerator, typeDict: GenTypes) => {
-  const { AppData, generate, name } = generator;
-  const { WebDir, AppNameCamel, AppNameSnake } = AppData;
-  const { http_controller } = generate;
-  const { singleUpperCamel, pluralSnake, singleSnake } = name;
-  const { ImmutableGlobal, Schema } = typeDict;
-  const jsonHandlerPath = join(WebDir || ".", `lib/${AppNameSnake}_web/controllers`);
-
-  const typeSource = (ImmutableGlobal || Schema)?.ex;
-
-  const renderKeys = Object.keys(typeSource || {})
-    .map((key) => `${key}: Map.get(${singleSnake}, :${key})`)
-    .join(",\n      ");
-
-  const contentInit = `
+  const { AppData, generate, name } = generator,
+    { WebDir, AppNameCamel, AppNameSnake } = AppData,
+    { http_controller } = generate,
+    { singleUpperCamel, pluralSnake, singleSnake } = name,
+    { ImmutableGlobal, Schema } = typeDict,
+    jsonHandlerPath = join(WebDir || ".", `lib/${AppNameSnake}_web/controllers`),
+    typeSource = (ImmutableGlobal || Schema)?.ex,
+    renderKeys = Object.keys(typeSource || {})
+      .map((key) => `${key}: Map.get(${singleSnake}, :${key})`)
+      .join(",\n      "),
+    contentInit = `
 defmodule ${AppNameCamel}Web.${singleUpperCamel}JSON do
   alias ${AppNameCamel}Web.FallbackController
 
@@ -85,11 +82,11 @@ defmodule ${AppNameCamel}Web.${singleUpperCamel}JSON do
     }
   end
 end
-`;
-  const content = mark(
-    { str: contentInit, type: "JSON_HANDLER", entity: singleSnake },
-    "EX" as CommentType,
-  );
+`,
+    content = mark(
+      { str: contentInit, type: "JSON_HANDLER", entity: singleSnake },
+      "EX" as CommentType,
+    );
 
   return http_controller
     ? generateFile(

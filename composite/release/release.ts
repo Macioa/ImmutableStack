@@ -36,6 +36,32 @@ const iosSteps = (appData: AppData, { app }: Component) => [
   `Sign and upload the archive from Xcode's Organizer, with the team set in ios/ (or app.json's ios.bundleIdentifier).`,
 ];
 
+type ReleaseData = { env: string; components: Component[] };
+
+// The dockerfile, and the .tf for a cloud
+const releaseFiles = async (appData: AppData, releaseData: ReleaseData, cloud?: Cloud) => {
+  const dockerfile = await gen_release_dockerfile(appData, releaseData),
+    terraform = cloud ? await gen_release_terraform(appData, releaseData, cloud) : [];
+  return [...dockerfile, ...terraform];
+};
+
+// iOS gets the steps to run on a Mac; everything else gets its files
+const releaseFor = async (
+  appData: AppData,
+  releaseData: ReleaseData,
+  { cloud, platform }: { cloud?: Cloud; platform: Platform },
+) => {
+  const [first] = releaseData.components;
+  if (first?.kind === "mobile" && platform === "ios")
+    return { releaseData, files: [], error: "", notes: iosSteps(appData, first) };
+  return {
+    releaseData,
+    files: await releaseFiles(appData, releaseData, cloud),
+    error: "",
+    notes: [],
+  };
+};
+
 // immutable -release <env> [components] [android|ios] [-cloud gcp|aws|azure]: docker/build/<env>/<env>__<components>.dockerfile,
 // and the .tf of the same name for a cloud. Both are written only when new.
 const release = async (
@@ -43,15 +69,10 @@ const release = async (
   env: string,
   { names, cloud, platform = "android" }: ReleaseOpts = {},
 ) => {
-  const releaseData = { env, components: pick(get_components(appData), names) };
-  const error = mobileError(releaseData.components, cloud);
+  const releaseData = { env, components: pick(get_components(appData), names) },
+    error = mobileError(releaseData.components, cloud);
   if (error) return { releaseData, files: [], error, notes: [] };
-  const [first] = releaseData.components;
-  if (first?.kind === "mobile" && platform === "ios")
-    return { releaseData, files: [], error: "", notes: iosSteps(appData, first) };
-  const dockerfile = await gen_release_dockerfile(appData, releaseData);
-  const terraform = cloud ? await gen_release_terraform(appData, releaseData, cloud) : [];
-  return { releaseData, files: [...dockerfile, ...terraform], error: "", notes: [] };
+  return releaseFor(appData, releaseData, { cloud, platform });
 };
 
 export { release, PLATFORMS };

@@ -8,10 +8,10 @@ const add_api_telemetry = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const filename = "telemetry.ex";
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`);
-  const content = `defmodule ${ApiNameCamel}.Telemetry do
+  const filename = "telemetry.ex",
+    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`),
+    content = `defmodule ${ApiNameCamel}.Telemetry do
   use Supervisor
   import Telemetry.Metrics
 

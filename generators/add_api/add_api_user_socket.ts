@@ -8,10 +8,10 @@ const add_api_user_socket = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const filename = "user_socket.ex";
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/channels`);
-  const content = `defmodule ${ApiNameCamel}.UserSocket do
+  const filename = "user_socket.ex",
+    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/lib/channels`),
+    content = `defmodule ${ApiNameCamel}.UserSocket do
   use Phoenix.Socket
 
   def connect(_params, socket, _connect_info) do

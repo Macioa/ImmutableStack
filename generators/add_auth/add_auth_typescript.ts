@@ -7,9 +7,9 @@ const add_auth_user_requests = async ({
   ApiNameSnake: _ApiNameSnake,
   ApiPort,
 }: ApiAppData) => {
-  const dir = join(LibDir || "", "lib/typescript/requests");
-  const filename = "User.tsx";
-  const content = `import type { Dispatch } from "redux";
+  const dir = join(LibDir || "", "lib/typescript/requests"),
+    filename = "User.tsx",
+    content = `import type { Dispatch } from "redux";
 import { setUserdata, setToken } from "../state/User";
 import { storeToken, withSlash, Request } from "./index";
 import type { requestAPIinterface } from "./index";
@@ -220,9 +220,9 @@ export type { OAuthProvider };
 };
 
 const add_auth_user_response = async ({ LibDir }: ApiAppData) => {
-  const dir = join(LibDir || "", "lib/typescript/requests");
-  const filename = "UserResponse.tsx";
-  const content = `// ** IMMUTABLE User API_RESPONSE cd4e6565-45ea-4e2b-b332-81a692d67add **
+  const dir = join(LibDir || "", "lib/typescript/requests"),
+    filename = "UserResponse.tsx",
+    content = `// ** IMMUTABLE User API_RESPONSE cd4e6565-45ea-4e2b-b332-81a692d67add **
 import type { User } from "../state/User";
 
 type BaseQuery = { query?: Record<string, any> };
@@ -248,9 +248,9 @@ export type { UserResponse, CountUserResponse, PartialUserResponse, AllUserRespo
 };
 
 const add_auth_user_state = async ({ LibDir }: ApiAppData) => {
-  const dir = join(LibDir || "", "lib/typescript/state");
-  const filename = "User.tsx";
-  const content = `import { createSlice } from "@reduxjs/toolkit";
+  const dir = join(LibDir || "", "lib/typescript/state"),
+    filename = "User.tsx",
+    content = `import { createSlice } from "@reduxjs/toolkit";
 import type { PayloadAction } from "@reduxjs/toolkit";
 
 // ** IMMUTABLE Account TYPEDEF a7c32642-db39-4182-b0b6-fbbe96ce9785 **
@@ -339,9 +339,9 @@ export default userSlice;
 };
 
 const add_auth_user_state_test = async ({ LibDir }: ApiAppData) => {
-  const dir = join(LibDir || "", "lib/typescript/state");
-  const filename = "User.test.tsx";
-  const content = `import userSlice, {
+  const dir = join(LibDir || "", "lib/typescript/state"),
+    filename = "User.test.tsx",
+    content = `import userSlice, {
   setUserdata,
   setToken,
   selectUserdata,

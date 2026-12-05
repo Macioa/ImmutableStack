@@ -5,8 +5,8 @@ import { AppData } from "../../readers/get_app_data";
 // Request.API is the one path for UI requests: the requests store tracks each
 // call, it resolves the full typed response body, and failures reject with the server error.
 const gen_request_lib = async ({ LibDir }: AppData) => {
-  const dir = join(LibDir, "lib/typescript/requests");
-  const content = `
+  const dir = join(LibDir, "lib/typescript/requests"),
+    content = `
 import type { Dispatch } from "redux";
 import { createSlice } from "@reduxjs/toolkit";
 import type { PayloadAction } from "@reduxjs/toolkit";

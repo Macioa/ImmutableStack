@@ -141,12 +141,12 @@ const definition_map: ApiIdMap = {
 
 const gen_update_apis: ApiGenFunction = (apis, dict) => {
   const computed_apis = update_apis
-    .map(({ id, fn, header }) => ({ id, def: fn(dict), header: header(dict) }))
-    .filter(({ header }) => apis.includes(header));
-  const requested_ids = computed_apis.map(({ id }) => id || "");
-  const examples = requested_ids.map((id) => comment_map[id](dict)).join("\n");
-  const comments = comment_main(dict, examples);
-  const definitions = requested_ids.map((id) => definition_map[id](dict)).join("\n");
+      .map(({ id, fn, header }) => ({ id, def: fn(dict), header: header(dict) }))
+      .filter(({ header }) => apis.includes(header)),
+    requested_ids = computed_apis.map(({ id }) => id || ""),
+    examples = requested_ids.map((id) => comment_map[id](dict)).join("\n"),
+    comments = comment_main(dict, examples),
+    definitions = requested_ids.map((id) => definition_map[id](dict)).join("\n");
 
   return {
     result: comments + "\n" + definitions,

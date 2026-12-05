@@ -8,10 +8,10 @@ const add_api_error_json = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const filename = "error_json.ex";
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`);
-  const content = `defmodule ${ApiNameCamel}.ErrorJSON do
+  const filename = "error_json.ex",
+    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`),
+    content = `defmodule ${ApiNameCamel}.ErrorJSON do
   def render(template, _assigns) do
     %{errors: %{detail: Phoenix.Controller.status_message_from_template(template)}}
   end
@@ -26,10 +26,10 @@ const add_api_fallback_controller = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const filename = "fallback_controller.ex";
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`);
-  const content = `defmodule ${ApiNameCamel}.FallbackController do
+  const filename = "fallback_controller.ex",
+    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`),
+    content = `defmodule ${ApiNameCamel}.FallbackController do
   use ${ApiNameCamel}, :controller
 
   def call(conn, {:error, %Ecto.Changeset{} = changeset}) do
@@ -56,10 +56,10 @@ const add_api_page_controller = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const filename = "page_controller.ex";
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`);
-  const content = `defmodule ${ApiNameCamel}.PageController do
+  const filename = "page_controller.ex",
+    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`),
+    content = `defmodule ${ApiNameCamel}.PageController do
   use ${ApiNameCamel}, :controller
   
   # API apps have no UI, so the root reports the app and its status
@@ -77,10 +77,10 @@ const add_api_status_controller = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const filename = "status_controller.ex";
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`);
-  const content = `defmodule ${ApiNameCamel}.StatusController do
+  const filename = "status_controller.ex",
+    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`),
+    content = `defmodule ${ApiNameCamel}.StatusController do
   use ${ApiNameCamel}, :controller
 
   def index(conn, _params) do

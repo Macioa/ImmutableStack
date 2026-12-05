@@ -4,6 +4,32 @@ import { getContext, getTarget, repairFn, RepairI } from "../";
 import { log } from "@/utils/logger";
 import { API_Fn } from "../adapters";
 
+type QueryInputs = {
+  prompt: string;
+  context: Awaited<ReturnType<typeof getContext>>;
+  output: string[];
+};
+
+const queryTargets = (
+  query: API_Fn,
+  targets: Awaited<ReturnType<typeof getTarget>>,
+  { prompt, context, output }: QueryInputs,
+) => {
+  log({ level: 9, color: "YELLOW" }, "Resolved:", { targets, context });
+  return Promise.all(
+    targets.map(async (target) => {
+      const queryParams = {
+        prompt,
+        context: context || [],
+        target: target,
+        output: output || [],
+      };
+      log({ level: 8, color: "YELLOW" }, "Reduced params:", { queryParams });
+      return query(queryParams);
+    }),
+  );
+};
+
 const fullFileRepair = async (query: API_Fn, params: RepairI) => {
   log(
     { level: 6, color: "YELLOW" },
@@ -24,29 +50,15 @@ const fullFileRepair = async (query: API_Fn, params: RepairI) => {
   prompt ||= "";
   output ||= [];
 
-  const targets = await getTarget(params);
-  const context = await getContext(params);
-
-  log({ level: 9, color: "YELLOW" }, "Resolved:", { targets, context });
-  const updates = await Promise.all(
-    targets.map(async (target) => {
-      const queryParams = {
-        prompt,
-        context: context || [],
-        target: target,
-        output: output || [],
-      };
-      log({ level: 8, color: "YELLOW" }, "Reduced params:", { queryParams });
-      return query(queryParams);
-    }),
-  );
-
-  const results = (await Promise.all(updates)).map((r) => r?.result);
-  const fileContent = await readFile(resolve(params.dir || ""), "utf-8");
-  const fileContentWithUpdates = targets.reduce(
-    (acc, target, i) => acc.replace(target, results[i] || target),
-    fileContent,
-  );
+  const targets = await getTarget(params),
+    context = await getContext(params),
+    updates = await queryTargets(query, targets, { prompt, context, output }),
+    results = (await Promise.all(updates)).map((r) => r?.result),
+    fileContent = await readFile(resolve(params.dir || ""), "utf-8"),
+    fileContentWithUpdates = targets.reduce(
+      (acc, target, i) => acc.replace(target, results[i] || target),
+      fileContent,
+    );
   log({ level: 9 }, { fileContentWithUpdates });
   return writeFile(resolve(params.dir || ""), fileContentWithUpdates, "utf-8");
 };

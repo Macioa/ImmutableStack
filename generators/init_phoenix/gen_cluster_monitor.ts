@@ -3,9 +3,9 @@ import { generateFile } from "..";
 import { AppData } from "../../readers/get_app_data";
 
 const gen_cluster_monitor = async ({ LibDir, AppNameCamel, AppNameSnake }: AppData) => {
-  const filename = "cluster_monitor.ex";
-  const dir = join(LibDir || "", "lib", AppNameSnake);
-  const content = `defmodule ${AppNameCamel}.ClusterMonitor do
+  const filename = "cluster_monitor.ex",
+    dir = join(LibDir || "", "lib", AppNameSnake),
+    content = `defmodule ${AppNameCamel}.ClusterMonitor do
   @moduledoc """
   Monitors cluster node events and emits telemetry.
   """

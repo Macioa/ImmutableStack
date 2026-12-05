@@ -17,10 +17,27 @@ const schema_exists = ({ generate, AppData }: ImmutableGenerator) => {
   return existsSync(schema_file(schema || "", AppData));
 };
 
+const run_phx_gen_schema = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
+  const { generate, AppData } = generator,
+    { schema, databaseTable } = generate,
+    { WebDir, UmbrellaDir } = AppData,
+    source = (genTypes.Schema || genTypes.ImmutableGlobal)?.["ex"] || {},
+    _logged = log({ level: 9 }, "Gen schema source: ", source),
+    command =
+      `cd apps/${basename(WebDir)} && mix phx.gen.schema ${schema} ${databaseTable}` +
+      Object.keys(source)
+        .map((k) => ` ${k}:${source[k]}`)
+        .join("") +
+      mainMigrationDirFlag(generator.AppData) +
+      " --no-prompts";
+
+  log({ level: 2, color: "BLUE" }, `Generating Phoenix Schema and Migrations for ${schema}`);
+  return execute({ command, dir: UmbrellaDir }, "gen_schema");
+};
+
 const gen_schema = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
-  const { generate, AppData } = generator;
-  const { schema, databaseTable } = generate;
-  const { WebDir, UmbrellaDir } = AppData;
+  const { generate } = generator,
+    { schema } = generate;
 
   // Regenerating an entity keeps its schema and migration: phx.gen.schema would stop at an
   // overwrite prompt, and a second create-table migration would break ecto.migrate
@@ -32,18 +49,7 @@ const gen_schema = async (generator: ImmutableGenerator, genTypes: GenTypes) => 
     return [];
   }
 
-  const source = (genTypes.Schema || genTypes.ImmutableGlobal)?.["ex"] || {};
-  log({ level: 9 }, "Gen schema source: ", source);
-  const command =
-    `cd apps/${basename(WebDir)} && mix phx.gen.schema ${schema} ${databaseTable}` +
-    Object.keys(source)
-      .map((k) => ` ${k}:${source[k]}`)
-      .join("") +
-    mainMigrationDirFlag(generator.AppData) +
-    " --no-prompts";
-
-  log({ level: 2, color: "BLUE" }, `Generating Phoenix Schema and Migrations for ${schema}`);
-  return execute({ command, dir: UmbrellaDir }, "gen_schema");
+  return run_phx_gen_schema(generator, genTypes);
 };
 
 export { gen_schema, schema_exists };

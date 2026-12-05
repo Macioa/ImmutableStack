@@ -3,9 +3,8 @@ import { generateFile } from "../index";
 import { AppData } from "../../readers/get_app_data";
 
 const gen_vite_supervisor = async ({ AppNameCamel, LibDir }: AppData, uiName: string = "ui") => {
-  const supervisorPath = join(LibDir, `/lib/mix/processes/`);
-
-  const content = `
+  const supervisorPath = join(LibDir, `/lib/mix/processes/`),
+    content = `
 if Mix.env() == :dev do
 defmodule ${AppNameCamel}.ViteDevSupervisor do
   use GenServer

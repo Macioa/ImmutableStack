@@ -7,9 +7,9 @@ const gen_phx_channel = (
   { singleSnake, singleUpperCamel }: Names,
   { WebDir, AppNameCamel }: AppData,
 ) => {
-  const filename = `${singleSnake}_channel.ex`;
-  const dir = join(WebDir, "lib/channels");
-  const content = `defmodule ${AppNameCamel}Web.${singleUpperCamel}Channel do
+  const filename = `${singleSnake}_channel.ex`,
+    dir = join(WebDir, "lib/channels"),
+    content = `defmodule ${AppNameCamel}Web.${singleUpperCamel}Channel do
   use ${AppNameCamel}Web, :channel
 
   def join("${singleSnake}:" <> room_id, params, socket) do

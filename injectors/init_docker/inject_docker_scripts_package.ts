@@ -57,10 +57,10 @@ const dockerScriptsContent = (app: string) =>
   `\n${dockerScripts(app).map(scriptEntry).join("\n    ")}\n`;
 
 const inject_docker_scripts_package = ({ UmbrellaDir, AppNameSnake }: AppData) => {
-  const file = join(UmbrellaDir || "", "package.json");
-  const injections: Injection[] = [
-    [InjectType.AFTER, /"scripts"\s*:\s\{/g, dockerScriptsContent(AppNameSnake)],
-  ];
+  const file = join(UmbrellaDir || "", "package.json"),
+    injections: Injection[] = [
+      [InjectType.AFTER, /"scripts"\s*:\s\{/g, dockerScriptsContent(AppNameSnake)],
+    ];
   return inject_file({ file, injections }, "inject_docker_scripts_package");
 };
 

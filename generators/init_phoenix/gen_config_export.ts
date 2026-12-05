@@ -3,9 +3,8 @@ import { AppData } from "../../readers/get_app_data";
 import { generateFile } from "../index";
 
 const gen_config_export = async ({ AppNameCamel, AppNameSnake, LibDir }: AppData) => {
-  const compilerPath = join(LibDir, `/lib/mix/tasks`);
-
-  const content = `defmodule ${AppNameCamel}.Tasks.ExportConfig do
+  const compilerPath = join(LibDir, `/lib/mix/tasks`),
+    content = `defmodule ${AppNameCamel}.Tasks.ExportConfig do
   # Values in these config groups will be passed to React as environment variables
   @configs [:ui]
 

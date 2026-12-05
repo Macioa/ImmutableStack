@@ -69,9 +69,9 @@ const definition_map: ApiIdMap = {
 
 const gen_list_apis: ApiGenFunction = (apis, dict) => {
   const computed_apis = list_apis
-    .map(({ id, fn, header }) => ({ id, def: fn(dict), header: header(dict) }))
-    .filter(({ header }) => apis.includes(header));
-  const requested_ids = computed_apis.map(({ id }) => id || "");
+      .map(({ id, fn, header }) => ({ id, def: fn(dict), header: header(dict) }))
+      .filter(({ header }) => apis.includes(header)),
+    requested_ids = computed_apis.map(({ id }) => id || "");
   return {
     result: requested_ids
       .map((id) => comment_map[id](dict) + "\n" + definition_map[id](dict))

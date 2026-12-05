@@ -7,10 +7,9 @@ const gen_store = async (
   { AppNameCamel, AppNameSnake, AppDir }: AppData,
   uiName: string = "ui",
 ) => {
-  const UiDir = path.join(AppDir, `${AppNameSnake}_${uiName}`);
-  const storePath = join(UiDir, "/src/store");
-
-  const content = `
+  const UiDir = path.join(AppDir, `${AppNameSnake}_${uiName}`),
+    storePath = join(UiDir, "/src/store"),
+    content = `
 import { configureStore, combineReducers } from "@reduxjs/toolkit";
 import { requestReducer } from "@requests/index"; 
 import type { RequestsStoreState } from "@requests/index";

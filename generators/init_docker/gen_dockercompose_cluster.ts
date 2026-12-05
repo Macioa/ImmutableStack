@@ -41,14 +41,14 @@ ${indent(4)(yamlEnv(serverEnv(db, components)))}
       condition: service_healthy`;
 
 const clusterCompose = (appData: AppData, components: Component[]) => {
-  const app = appData.AppNameSnake;
-  const db = `${app}_db`;
-  const services = [
-    migrateService(app, db, components),
-    ...NODES.map(nodeService(app, db, components)),
-    dbService(db, components),
-    mailpitService(appData),
-  ];
+  const app = appData.AppNameSnake,
+    db = `${app}_db`,
+    services = [
+      migrateService(app, db, components),
+      ...NODES.map(nodeService(app, db, components)),
+      dbService(db, components),
+      mailpitService(appData),
+    ];
   return `${HEADER(`Cluster: the single server as ${NODES.length} clustered nodes, one Postgres holding every database.`)}
 services:
 ${services.map(indent(2)).join("\n\n")}

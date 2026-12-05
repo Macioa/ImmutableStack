@@ -30,10 +30,10 @@ const main = async () => {
 
 const new_genfile = async () => {
   const { singleUpperCamel, singleLowerCamel, pluralUpperCamel, pluralLowerCamel, pluralSnake } =
-    getNames(genName) || {};
-  const appData = await getAppData();
-  const defaultUiPath = appData?.UiDirs?.[0] || "";
-  const tsContent = `
+      getNames(genName) || {},
+    appData = await getAppData(),
+    defaultUiPath = appData?.UiDirs?.[0] || "",
+    tsContent = `
 /*
                     *****************************
                 *** APPLICATION TYPE DECLARATIONS ***
@@ -298,24 +298,24 @@ export type {
 };
 
 const update_genfile = () => {
-  const fileContent = fs.readFileSync(file, "utf8");
+  const fileContent = fs.readFileSync(file, "utf8"),
+    interfaces = fileContent.match(/interface \w+\s+extends GenType<.*?> \{\}/gs),
+    parsed = interfaces?.map((str: string) => parse_interface(str)),
+    [_, global_def] = parsed?.find(([name, _]) => name === "ImmutableGlobal") || [],
+    updated_interfaces = parsed?.map(([_name, definition, _fullstr], i: number) => {
+      if (definition.length === 0 && global_def) {
+        let res = "";
+        interfaces?.[i].replace(
+          /interface\s(\w+).*?extends\sGenType<\{(.*?)\}?> \{\}/gs,
+          (_match, name) => {
+            res = `interface ${name} extends GenType<{\n${global_def}\n}> {}`;
+            return res;
+          },
+        );
+        return res;
+      } else return interfaces?.[i];
+    });
   let updatedContent = fileContent;
-  const interfaces = fileContent.match(/interface \w+\s+extends GenType<.*?> \{\}/gs);
-  const parsed = interfaces?.map((str: string) => parse_interface(str));
-  const [_, global_def] = parsed?.find(([name, _]) => name === "ImmutableGlobal") || [];
-  const updated_interfaces = parsed?.map(([_name, definition, _fullstr], i: number) => {
-    if (definition.length === 0 && global_def) {
-      let res = "";
-      interfaces?.[i].replace(
-        /interface\s(\w+).*?extends\sGenType<\{(.*?)\}?> \{\}/gs,
-        (_match, name) => {
-          res = `interface ${name} extends GenType<{\n${global_def}\n}> {}`;
-          return res;
-        },
-      );
-      return res;
-    } else return interfaces?.[i];
-  });
 
   updated_interfaces?.forEach((interf, index) => {
     if (interf) updatedContent = updatedContent.replace(interfaces?.[index] || "", interf);
@@ -330,8 +330,8 @@ const update_genfile = () => {
 // Utils
 
 const parse_interface = (str: string): [string, string, string] => {
-  const name = str.match(/interface\s(\w+)/)?.[1] || "";
-  const attr = str.match(/\w+\:\s\w+/gs)?.join("\n") || "";
+  const name = str.match(/interface\s(\w+)/)?.[1] || "",
+    attr = str.match(/\w+\:\s\w+/gs)?.join("\n") || "";
   return [name, attr, str];
 };
 

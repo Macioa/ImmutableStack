@@ -36,9 +36,9 @@ const gen_page_controller = async (
   uiName: string = "ui",
   webName: string = "web",
 ) => {
-  const { AppNameSnake, AppDir } = appData;
-  const WebDir = join(AppDir, `${AppNameSnake}_${webName}`);
-  const controllersPath = join(WebDir, `/lib/${AppNameSnake}_web/controllers`);
+  const { AppNameSnake, AppDir } = appData,
+    WebDir = join(AppDir, `${AppNameSnake}_${webName}`),
+    controllersPath = join(WebDir, `/lib/${AppNameSnake}_web/controllers`);
 
   return generateFile(
     {

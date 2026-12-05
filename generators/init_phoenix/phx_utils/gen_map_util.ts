@@ -3,9 +3,8 @@ import { generateFile } from "../../index";
 import { AppData } from "../../../readers/get_app_data";
 
 const gen_map_util = async ({ AppNameCamel, LibDir }: AppData) => {
-  const utilsPath = join(LibDir || "", "/lib/utils");
-
-  const content = `
+  const utilsPath = join(LibDir || "", "/lib/utils"),
+    content = `
 defmodule ${AppNameCamel}.Utils.MapUtil do
   def get(map, key, default \\\\ nil),
     do: Map.get(map, key, false) || Map.get(map, Atom.to_string(key), default)

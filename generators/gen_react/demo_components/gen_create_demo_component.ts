@@ -25,20 +25,18 @@ const createPropertyField = (name: string, type: string, singleLowerCamel: strin
 };
 
 const gen_create_demo_component = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
-  const { name, AppData } = generator;
-  const { singleUpperCamel, singleLowerCamel } = name;
-  const { LibDir } = AppData;
-  const sourceType = genTypes.TsType || genTypes.ImmutableGlobal;
-  const source = sourceType?.ts || {};
-  const filedir = join(LibDir || "", `lib/typescript/components/${singleLowerCamel}/`);
-
-  const propertyFields = Object.keys(source)
-    .map((k) => {
-      return createPropertyField(k, (source as StringOnlyMap)[k], singleLowerCamel);
-    })
-    .join("\n");
-
-  const content = `import React, { useState } from "react";
+  const { name, AppData } = generator,
+    { singleUpperCamel, singleLowerCamel } = name,
+    { LibDir } = AppData,
+    sourceType = genTypes.TsType || genTypes.ImmutableGlobal,
+    source = sourceType?.ts || {},
+    filedir = join(LibDir || "", `lib/typescript/components/${singleLowerCamel}/`),
+    propertyFields = Object.keys(source)
+      .map((k) => {
+        return createPropertyField(k, (source as StringOnlyMap)[k], singleLowerCamel);
+      })
+      .join("\n"),
+    content = `import React, { useState } from "react";
 import { useDispatch } from "react-redux";
 import type { Dispatch } from "redux";
 import type { ${singleUpperCamel} as ${singleUpperCamel}T } from "../../state/${singleUpperCamel}";

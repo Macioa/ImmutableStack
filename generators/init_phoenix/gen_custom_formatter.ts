@@ -4,9 +4,8 @@ import { AppData } from "../../readers/get_app_data";
 import { elixirRunCmd } from "./elixir_os_helpers";
 
 const gen_custom_formatter = async ({ AppNameSnake, LibDir }: AppData, uiName: string = "ui") => {
-  const formatterPath = join(LibDir, `/lib/mix/tasks/`);
-
-  const content = `
+  const formatterPath = join(LibDir, `/lib/mix/tasks/`),
+    content = `
 defmodule Mix.Tasks.CustomFormatter do
   use Mix.Task
 

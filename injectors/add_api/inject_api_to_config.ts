@@ -9,18 +9,18 @@ const inject_api_to_config = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const file = path.join(UmbrellaDir, "config/config.exs");
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const signingKey = crypto.randomBytes(8).toString("hex");
-  const AppNameCamel = AppNameSnake.replace(/_([a-z])/g, (g: string) => g[1].toUpperCase()).replace(
-    /^./,
-    (g: string) => g.toUpperCase(),
-  );
-  const injections: Injection[] = [
-    [
-      InjectType.BEFORE,
-      /config\s+:logger/,
-      `
+  const file = path.join(UmbrellaDir, "config/config.exs"),
+    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    signingKey = crypto.randomBytes(8).toString("hex"),
+    AppNameCamel = AppNameSnake.replace(/_([a-z])/g, (g: string) => g[1].toUpperCase()).replace(
+      /^./,
+      (g: string) => g.toUpperCase(),
+    ),
+    injections: Injection[] = [
+      [
+        InjectType.BEFORE,
+        /config\s+:logger/,
+        `
 config :${apiAppName},
   generators: [context_app: :${AppNameSnake}, binary_id: true]
 
@@ -35,8 +35,8 @@ config :${apiAppName}, ${ApiNameCamel}.Endpoint,
   live_view: [signing_salt: "${signingKey}"]
 
 `,
-    ],
-  ];
+      ],
+    ];
 
   return inject_file({ file, injections }, "inject_api_to_config");
 };

@@ -37,32 +37,32 @@ config :phoenix_test,
 
 const add_auth_test_config = async (apiAppData: ApiAppData) => {
   // The auth database's test config comes from add_db auth
-  const { UmbrellaDir } = apiAppData;
-  const file = envConfigFile(UmbrellaDir, "test");
-  const marker = "config :pbkdf2_elixir, :rounds, 1";
+  const // The auth database's test config comes from add_db auth
+    { UmbrellaDir } = apiAppData,
+    file = envConfigFile(UmbrellaDir, "test"),
+    marker = "config :pbkdf2_elixir, :rounds, 1",
+    injections: Injection[] = [
+      [
+        InjectType.REPLACE,
+        /import Config\n/,
+        (content: string) => {
+          if (content.includes(marker)) return content;
 
-  const injections: Injection[] = [
-    [
-      InjectType.REPLACE,
-      /import Config\n/,
-      (content: string) => {
-        if (content.includes(marker)) return content;
-
-        return content.replace(
-          /import Config\n/,
-          `import Config\n\n# Only in tests, remove the complexity from the password hashing algorithm\nconfig :pbkdf2_elixir, :rounds, 1\n\n`,
-        );
-      },
-    ],
-    [
-      InjectType.REPLACE,
-      /[\s\S]*/,
-      (content: string) =>
-        content.includes("config :phoenix_test")
-          ? content
-          : `${content.trimEnd()}\n${browserTestConfig(apiAppData)}`,
-    ],
-  ];
+          return content.replace(
+            /import Config\n/,
+            `import Config\n\n# Only in tests, remove the complexity from the password hashing algorithm\nconfig :pbkdf2_elixir, :rounds, 1\n\n`,
+          );
+        },
+      ],
+      [
+        InjectType.REPLACE,
+        /[\s\S]*/,
+        (content: string) =>
+          content.includes("config :phoenix_test")
+            ? content
+            : `${content.trimEnd()}\n${browserTestConfig(apiAppData)}`,
+      ],
+    ];
 
   return inject_file({ file, injections }, "add_auth_test_config");
 };

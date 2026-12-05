@@ -39,12 +39,7 @@
     ],
     "no-nested-ternary": "warn",
     "immutable/no-nested-destructuring": "warn",
-    "one-var": [
-      "warn",
-      {
-        "const": "always"
-      }
-    ]
+    "immutable/one-const-per-block": "warn"
   },
   "jsPlugins": ["./lint/immutable_rules.mjs"]
 }

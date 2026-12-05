@@ -21,7 +21,11 @@ import {
 import { gen_all_configs } from "@/generators/init_configs";
 import { init_release } from "@/composite/release";
 import { add_db } from "@/composite/add_db";
-import { appDataFromAppnNameSnake, setAppData } from "@/readers/get_app_data";
+import {
+  appDataFromAppnNameSnake,
+  setAppData,
+  type AppData as AppDataType,
+} from "@/readers/get_app_data";
 import { execute as exec } from "@/runners";
 import { setUmbrellaDirCache, writeLog } from "@/utils/history_cache";
 import { log, setLogFile, setLogLevel } from "@/utils/logger";
@@ -40,99 +44,110 @@ const args = process.argv.slice(2);
 const { db, cache, quick, agents } = parseFlags(args);
 const [projectArg] = positionalArgs(args);
 
-async function main() {
-  if (!projectArg) {
-    console.error(
-      "Usage: node init_proj.js <project_name> [-sqlite] [-cache] [-quick] [-agents claude,cursor,...]\n   Or: immutable -init <project_name> [-sqlite] [-cache] [-quick] [-agents claude,cursor,...]",
-    );
-    process.exit(1);
-  }
-  applyPinnedVersions(__dirname);
-  const { AGENTSYNC_VERSION } = readVersions(__dirname);
-
-  let projectName = projectArg
+// Lowercase snake_case project name from the command line argument
+const toProjectName = (arg: string) =>
+  arg
     .toLowerCase()
     .replace(/[\s-]/g, "_")
     .replace(/[^a-z0-9_]/g, "");
 
-  const AppData = await appDataFromAppnNameSnake(projectName, false, db);
-  setAppData(AppData);
-  const { AppNameSnake, UmbrellaDir } = AppData;
-  const initStart = Date.now();
-
-  // -cache and -quick stream logs to a file, skipping the terminal reading delay
-  const logFile =
-    cache || quick ? setLogFile(join(DEFAULT_CACHE_DIR, "logs", `${AppNameSnake}_init.log`)) : null;
+// Sets the project's AppData, log file and deferred format, then asks for the git domain
+const startInit = async (AppData: AppDataType) => {
+  const { AppNameSnake } = AppData,
+    _set = setAppData(AppData),
+    // -cache and -quick stream logs to a file, skipping the terminal reading delay
+    logFile =
+      cache || quick
+        ? setLogFile(join(DEFAULT_CACHE_DIR, "logs", `${AppNameSnake}_init.log`))
+        : null;
   if (logFile) process.stdout.write(`Logging to ${logFile}\n`);
 
   // Files are formatted in one pass at the end; injectors needing formatted input use formatFirst
   setDeferredFormat(true);
 
   // Prompt for git domain
-  const gitDomain = await promptGitDomain();
+  return promptGitDomain();
+};
 
-  log({ level: 1, color: "GREEN" }, `\n\n Generating ${AppNameSnake} App with Immutable Stack\n\n`);
-  setUmbrellaDirCache(UmbrellaDir);
-
-  const _dir = await exec({ command: `mkdir -p .`, dir: UmbrellaDir }, "init_proj");
-
-  // Phoenix and Vite scaffold into separate folders, so they run together
-  const _scaffold = await timed("scaffold (phx.new + vite)", () =>
-    Promise.all([
-      init_docker(AppData),
-      scaffold_phoenix_umbrella(AppData),
-      scaffold_react_app_with_vite(AppData, "ui", { offline: cache }),
+// Scaffolds Phoenix and React, writes configs and the main database, then formats in one pass
+const generateProject = async (AppData: AppDataType) => {
+  const { AppNameSnake, UmbrellaDir } = AppData,
+    _start = log(
+      { level: 1, color: "GREEN" },
+      `\n\n Generating ${AppNameSnake} App with Immutable Stack\n\n`,
+    ),
+    _cache = setUmbrellaDirCache(UmbrellaDir),
+    _dir = await exec({ command: `mkdir -p .`, dir: UmbrellaDir }, "init_proj"),
+    // Phoenix and Vite scaffold into separate folders, so they run together
+    _scaffold = await timed("scaffold (phx.new + vite)", () =>
+      Promise.all([
+        init_docker(AppData),
+        scaffold_phoenix_umbrella(AppData),
+        scaffold_react_app_with_vite(AppData, "ui", { offline: cache }),
+      ]),
+    ),
+    _init = await timed("configure phoenix + assets", () =>
+      Promise.all([
+        init_phoenix_umbrella_app(AppData, "ui", "web", { scaffold: false }),
+        write_assets(AppData, "ui"),
+      ]),
+    ),
+    _react = await timed("configure react", () =>
+      init_react_app_with_vite(AppData, "ui", { scaffold: false }),
+    ),
+    _build_tools = await timed("ui build tools", () =>
+      build_tool_agnostic_init_tasks(AppData, "ui"),
+    ),
+    _configs = await timed("configs + release", async () => [
+      await gen_all_configs(AppData),
+      await init_release(AppData),
     ]),
-  );
-  const _init = await timed("configure phoenix + assets", () =>
-    Promise.all([
-      init_phoenix_umbrella_app(AppData, "ui", "web", { scaffold: false }),
-      write_assets(AppData, "ui"),
-    ]),
-  );
-  const _react = await timed("configure react", () =>
-    init_react_app_with_vite(AppData, "ui", { scaffold: false }),
-  );
-  const _build_tools = await timed("ui build tools", () =>
-    build_tool_agnostic_init_tasks(AppData, "ui"),
-  );
-  const _configs = await timed("configs + release", async () => [
-    await gen_all_configs(AppData),
-    await init_release(AppData),
-  ]);
-  // phx.new ran without Ecto: the main database (AppName.Repo) is its own app and component,
-  // added like any other once the components list exists
-  const _db = await timed("main database (add_db)", () => add_db(AppData, AppNameSnake));
+    // phx.new ran without Ecto: the main database (AppName.Repo) is its own app and component,
+    // added like any other once the components list exists
+    _db = await timed("main database (add_db)", () => add_db(AppData, AppNameSnake));
 
-  const _format = await timed("format (one pass)", async () => {
+  return timed("format (one pass)", async () => {
     setDeferredFormat(false);
     return flushFormat();
   });
+};
 
-  if (cache) link_dep_cache(AppData);
+// Links the dep cache, installs deps, cleans up and sets up agents and graphify
+const installProject = async (
+  AppData: AppDataType,
+  { projectName, version }: { projectName: string; version: string },
+) => {
+  const { AppNameSnake, UmbrellaDir } = AppData,
+    _linked = cache && link_dep_cache(AppData),
+    _written = writeLog(UmbrellaDir, `init_project_${projectName}`),
+    // Compiling is left to the first mix phx.server
+    _deps = await timed("deps (mix + pnpm)", () => install_all_deps(AppData, { offline: cache })),
+    _cleanup = await exec(
+      {
+        command: `rm -rf ${AppNameSnake} ${AppNameSnake}_umbrella`,
+        dir: UmbrellaDir,
+      },
+      "init_proj",
+    ),
+    // Links agent rules before graphify writes its sections through those links
+    _agents = await timed("agents (agentsync)", () => init_agents(AppData, { agents, version }));
 
-  writeLog(UmbrellaDir, `init_project_${projectName}`);
-  // Compiling is left to the first mix phx.server
-  const _deps = await timed("deps (mix + pnpm)", () =>
-    install_all_deps(AppData, { offline: cache }),
-  );
+  return timed("graphify (background)", () => init_graphify(AppData, { background: true, agents }));
+};
 
-  const _cleanup = await exec(
-    {
-      command: `rm -rf ${AppNameSnake} ${AppNameSnake}_umbrella`,
-      dir: UmbrellaDir,
-    },
-    "init_proj",
-  );
-
-  // Links agent rules before graphify writes its sections through those links
-  const _agents = await timed("agents (agentsync)", () =>
-    init_agents(AppData, { agents, version: AGENTSYNC_VERSION }),
-  );
-  const _graphify = await timed("graphify (background)", () =>
-    init_graphify(AppData, { background: true, agents }),
-  );
-
+// Reports the total time, then initializes git only if a git domain is provided
+const finishInit = async (
+  { UmbrellaDir }: AppDataType,
+  {
+    projectName,
+    initStart,
+    gitDomain,
+  }: {
+    projectName: string;
+    initStart: number;
+    gitDomain: Awaited<ReturnType<typeof promptGitDomain>>;
+  },
+) => {
   log(
     { level: 1, color: "GREEN" },
     `\n\nInitialization Complete.\n\nGenerated ${projectName}_umbrella`,
@@ -146,6 +161,25 @@ async function main() {
 
     log({ level: 1, color: "GREEN" }, `\n\nGit repository initialized with submodules.\n\n`);
   }
+};
+
+async function main() {
+  if (!projectArg) {
+    console.error(
+      "Usage: node init_proj.js <project_name> [-sqlite] [-cache] [-quick] [-agents claude,cursor,...]\n   Or: immutable -init <project_name> [-sqlite] [-cache] [-quick] [-agents claude,cursor,...]",
+    );
+    process.exit(1);
+  }
+  applyPinnedVersions(__dirname);
+  const { AGENTSYNC_VERSION } = readVersions(__dirname),
+    projectName = toProjectName(projectArg),
+    AppData = await appDataFromAppnNameSnake(projectName, false, db),
+    initStart = Date.now(),
+    gitDomain = await startInit(AppData),
+    _generated = await generateProject(AppData),
+    _installed = await installProject(AppData, { projectName, version: AGENTSYNC_VERSION });
+
+  return finishInit(AppData, { projectName, initStart, gitDomain });
 }
 
 main().catch(exitOnError);

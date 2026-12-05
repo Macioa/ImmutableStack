@@ -4,9 +4,9 @@ import { generateFile } from "../index";
 
 // Single source of agent rules. AgentSync links it to CLAUDE.md, AGENTS.md and each agent's file.
 const gen_agents_md = async ({ UmbrellaDir }: AppData) => {
-  const dir = join(UmbrellaDir || "", ".agents");
-  const filename = "AGENTS.md";
-  const content = `# Agent Instructions
+  const dir = join(UmbrellaDir || "", ".agents"),
+    filename = "AGENTS.md",
+    content = `# Agent Instructions
 
 This file is the single source of agent rules. Edit \`.agents/AGENTS.md\`, then run \`pnpm run agents\` (AgentSync) to relink it to each agent's file.
 

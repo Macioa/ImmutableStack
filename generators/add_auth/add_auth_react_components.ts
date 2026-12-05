@@ -8,9 +8,9 @@ const add_auth_user_menu = async ({
   LibDir,
   ApiNameSnake: _ApiNameSnake,
 }: ApiAppData) => {
-  const dir = join(LibDir || "", "lib/typescript/components");
-  const filename = "UserMenu.tsx";
-  const content = `import React, { useState, useEffect, useCallback } from "react";
+  const dir = join(LibDir || "", "lib/typescript/components"),
+    filename = "UserMenu.tsx",
+    content = `import React, { useState, useEffect, useCallback } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import type { Dispatch } from "redux";
 import { pipe } from "mincurrypipe";
@@ -370,9 +370,9 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
 };
 
 const add_auth_login_modal = async ({ LibDir }: ApiAppData) => {
-  const dir = join(LibDir || "", "lib/typescript/components/auth");
-  const filename = "LoginModal.tsx";
-  const content = `import React, { useState, useEffect } from "react";
+  const dir = join(LibDir || "", "lib/typescript/components/auth"),
+    filename = "LoginModal.tsx",
+    content = `import React, { useState, useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import type { Dispatch } from "redux";
 import { Form, Input, Button, message } from "antd";
@@ -596,9 +596,9 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 };
 
 const add_auth_register_modal = async ({ LibDir }: ApiAppData) => {
-  const dir = join(LibDir || "", "lib/typescript/components/auth");
-  const filename = "RegisterModal.tsx";
-  const content = `import React, { useState, useEffect } from "react";
+  const dir = join(LibDir || "", "lib/typescript/components/auth"),
+    filename = "RegisterModal.tsx",
+    content = `import React, { useState, useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import type { Dispatch } from "redux";
 import { Form, Input, Button, message } from "antd";
@@ -849,9 +849,9 @@ export const RegisterModal: React.FC<RegisterModalProps> = ({
 };
 
 const add_auth_index = async ({ LibDir }: ApiAppData) => {
-  const dir = join(LibDir || "", "lib/typescript/components/auth");
-  const filename = "index.tsx";
-  const content = `export { UserMenu } from "../UserMenu";
+  const dir = join(LibDir || "", "lib/typescript/components/auth"),
+    filename = "index.tsx",
+    content = `export { UserMenu } from "../UserMenu";
 export { AccountModal } from "./account/AccountModal";
 export { showRecoveryCodes } from "./RecoveryCodes";
 export { LoginModal } from "./LoginModal";

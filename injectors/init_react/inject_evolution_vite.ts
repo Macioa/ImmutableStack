@@ -30,9 +30,9 @@ const tsconfigApp: Injection[] = [
 
 // Runs after inject_build_aliases, which adds the paths and matches the plain plugins list
 const inject_evolution_vite = async ({ AppNameSnake, AppDir }: AppData, uiName: string = "ui") => {
-  const UiDir = path.join(AppDir, `${AppNameSnake}_${uiName}`);
-  const inject = (file: string, injections: Injection[]) =>
-    inject_file({ file: path.join(UiDir, file), injections }, "inject_evolution_vite");
+  const UiDir = path.join(AppDir, `${AppNameSnake}_${uiName}`),
+    inject = (file: string, injections: Injection[]) =>
+      inject_file({ file: path.join(UiDir, file), injections }, "inject_evolution_vite");
   return Promise.all([
     inject("vite.config.ts", vite),
     inject("tsconfig.node.json", tsconfigNode),

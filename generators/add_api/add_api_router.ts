@@ -4,10 +4,10 @@ import { mark, CommentType } from "../../repair";
 import { ApiAppData } from "./add_api_endpoint";
 
 const add_api_router = async ({ AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) => {
-  const filename = "router.ex";
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`);
-  const routerContent = `defmodule ${ApiNameCamel}.Router do
+  const filename = "router.ex",
+    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`),
+    routerContent = `defmodule ${ApiNameCamel}.Router do
   use ${ApiNameCamel}, :router
 
   scope "/", ${ApiNameCamel} do
@@ -32,9 +32,8 @@ const add_api_router = async ({ AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel
       live_dashboard("/dashboard", metrics: ${ApiNameCamel}.Telemetry)
     end
   end
-end`;
-
-  const content = mark({ str: routerContent, type: "ROUTER" }, "EX" as CommentType);
+end`,
+    content = mark({ str: routerContent, type: "ROUTER" }, "EX" as CommentType);
 
   return generateFile({ filename, dir, content }, "add_api_router");
 };

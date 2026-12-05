@@ -4,8 +4,8 @@ import { AppData } from "../../readers/get_app_data";
 import { log } from "../../utils/logger";
 
 const gen_update_apps_package_json = async (appdata: AppData, uiName: string) => {
-  const { AppNameSnake, AppDir } = appdata;
-  const file = path.join(AppDir, "package.json");
+  const { AppNameSnake, AppDir } = appdata,
+    file = path.join(AppDir, "package.json");
 
   log(
     { level: 2, color: "BLUE" },
@@ -13,42 +13,39 @@ const gen_update_apps_package_json = async (appdata: AppData, uiName: string) =>
   );
 
   try {
-    const existingContent = await readFile(file, "utf-8");
-    const existingPackageJson = JSON.parse(existingContent);
-
-    const newScripts = {
-      [`dev:${uiName}`]: `cd ${AppNameSnake}_${uiName} && vite`,
-      [`build:${uiName}`]: `cd ${AppNameSnake}_${uiName} && tsc -b && vite build`,
-      [`test:${uiName}`]: `cd ${AppNameSnake}_${uiName} && vitest run`,
-    };
-
-    const updatedScripts = {
-      ...existingPackageJson.scripts,
-      ...newScripts,
-      dev: Object.keys(existingPackageJson.scripts)
-        .filter((key) => key.startsWith("dev:") && key !== "dev")
-        .map((key) => `pnpm run ${key}`)
-        .join(" & "),
-      build: Object.keys(existingPackageJson.scripts)
-        .filter((key) => key.startsWith("build:") && key !== "build")
-        .map((key) => `pnpm run ${key}`)
-        .join(" && "),
-      test: Object.keys(existingPackageJson.scripts)
-        .filter((key) => key.startsWith("test:") && key !== "test")
-        .map((key) => `pnpm run ${key}`)
-        .join(" && "),
-    };
-
-    const updatedPackageJson = {
-      ...existingPackageJson,
-      scripts: updatedScripts,
-      // Every UI's main.tsx imports the display font fallback, and its hero runs on Rive
-      dependencies: {
-        "@fontsource/cinzel": "^5.3.0",
-        "@rive-app/canvas-advanced-lite": "2.26.4",
-        ...existingPackageJson.dependencies,
+    const existingContent = await readFile(file, "utf-8"),
+      existingPackageJson = JSON.parse(existingContent),
+      newScripts = {
+        [`dev:${uiName}`]: `cd ${AppNameSnake}_${uiName} && vite`,
+        [`build:${uiName}`]: `cd ${AppNameSnake}_${uiName} && tsc -b && vite build`,
+        [`test:${uiName}`]: `cd ${AppNameSnake}_${uiName} && vitest run`,
       },
-    };
+      updatedScripts = {
+        ...existingPackageJson.scripts,
+        ...newScripts,
+        dev: Object.keys(existingPackageJson.scripts)
+          .filter((key) => key.startsWith("dev:") && key !== "dev")
+          .map((key) => `pnpm run ${key}`)
+          .join(" & "),
+        build: Object.keys(existingPackageJson.scripts)
+          .filter((key) => key.startsWith("build:") && key !== "build")
+          .map((key) => `pnpm run ${key}`)
+          .join(" && "),
+        test: Object.keys(existingPackageJson.scripts)
+          .filter((key) => key.startsWith("test:") && key !== "test")
+          .map((key) => `pnpm run ${key}`)
+          .join(" && "),
+      },
+      updatedPackageJson = {
+        ...existingPackageJson,
+        scripts: updatedScripts,
+        // Every UI's main.tsx imports the display font fallback, and its hero runs on Rive
+        dependencies: {
+          "@fontsource/cinzel": "^5.3.0",
+          "@rive-app/canvas-advanced-lite": "2.26.4",
+          ...existingPackageJson.dependencies,
+        },
+      };
 
     await writeFile(file, JSON.stringify(updatedPackageJson, null, 2));
 

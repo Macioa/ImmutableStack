@@ -19,8 +19,8 @@ const mobileName = (raw: string = "mobile") => {
 };
 
 const mobileNames = ({ AppNameSnake, AppDir }: AppData, raw?: string): MobileNames => {
-  const name = mobileName(raw);
-  const app = `${AppNameSnake}_${name}`;
+  const name = mobileName(raw),
+    app = `${AppNameSnake}_${name}`;
   return { name, app, dir: join(AppDir, app), appId: `com.${AppNameSnake}.${name}` };
 };
 

@@ -89,10 +89,10 @@ type SpawnOptions = { shell: ReturnType<typeof resolveShell>; env?: NodeJS.Proce
 // Runs a prereq command and resolves with its exit code
 const spawnPrereq = (command: string, dir: string, { shell, env }: SpawnOptions) =>
   new Promise<number>((resolve, reject) => {
-    const executedDir = pathResolve(dir);
-    mkdirSync(executedDir, { recursive: true });
-    const [cmd, ...args] = command.split(" ");
-    const child = spawn(cmd, args, { cwd: executedDir, shell, env });
+    const executedDir = pathResolve(dir),
+      [cmd, ...args] = command.split(" "),
+      _madeDir = mkdirSync(executedDir, { recursive: true }),
+      child = spawn(cmd, args, { cwd: executedDir, shell, env });
 
     child.on("close", (exitcode) => resolve(exitcode || 0));
     child.on("error", (error) => {
@@ -108,9 +108,9 @@ const spawnPrereq = (command: string, dir: string, { shell, env }: SpawnOptions)
 // Runs one recover command; rejects on a non-zero exit code
 const spawnRecover = (command: string, dir: string, { shell, env }: SpawnOptions) =>
   new Promise<void>((resolve, reject) => {
-    const executedDir = pathResolve(dir);
-    const [cmd, ...args] = command.split(" ");
-    const child = spawn(cmd, args, { cwd: executedDir, shell, env });
+    const executedDir = pathResolve(dir),
+      [cmd, ...args] = command.split(" "),
+      child = spawn(cmd, args, { cwd: executedDir, shell, env });
 
     child.on("close", (exitcode) => {
       if (!exitcode) return resolve();
@@ -147,44 +147,47 @@ const runPrereq = async (
   dir: string,
   spawnOptions: SpawnOptions,
 ) => {
-  const prereqDir = prereq.dir || dir;
-  const prereqCommand = await mixOrDocker(prereq.command, (await getAppData())?.AppNameSnake || "");
-  const prereqResult = await spawnPrereq(prereqCommand, prereqDir, spawnOptions);
+  const prereqDir = prereq.dir || dir,
+    prereqCommand = await mixOrDocker(prereq.command, (await getAppData())?.AppNameSnake || ""),
+    prereqResult = await spawnPrereq(prereqCommand, prereqDir, spawnOptions);
 
   if (prereqResult === 0) return;
   if (!prereq.recover) throw new Error(`Prereq failed: ${prereq.command}`);
   await runRecover(prereq.recover, prereqDir, spawnOptions);
 };
 
+// Logs the commands about to run and their directory
+const logExecuting = (commands: string[], dir: string) => {
+  const commandList = commands.map((cmd) => `      ${cmd}`).join("\n");
+  log({ level: 1, color: "PURPLE" }, `Executing:\n${commandList}`);
+  log({ level: 1, color: "TEAL" }, `      in ${dir}...\n\n`);
+};
+
 const execute = async (execution: Execution, caller: string | null = null) => {
-  const { dir, command: cInit, env, options, prereq } = { ...ExecutionDefaults, ...execution };
-  const { timeoutResolve, timeoutReject, forceReturnOnPrompt, resolveOnErrorCode } = {
-    ...ExecutionDefaults.options,
-    ...options,
-  };
-  const shell = resolveShell(await getSetting("shell"));
+  const { dir, command: cInit, env, options, prereq } = { ...ExecutionDefaults, ...execution },
+    { timeoutResolve, timeoutReject, forceReturnOnPrompt, resolveOnErrorCode } = {
+      ...ExecutionDefaults.options,
+      ...options,
+    },
+    shell = resolveShell(await getSetting("shell")),
+    commands = Array.isArray(cInit) ? cInit : [cInit],
+    processedCommands = [];
 
   if (prereq) await runPrereq(prereq, dir, { shell, env });
-
-  const commands = Array.isArray(cInit) ? cInit : [cInit];
-
-  const processedCommands = [];
   for (const cmdInit of commands) {
     const command = await mixOrDocker(cmdInit, (await getAppData())?.AppNameSnake || "");
     processedCommands.push(command);
     cacheLogCommand({ command, dir }, caller);
   }
 
-  const commandList = processedCommands.map((cmd) => `      ${cmd}`).join("\n");
-  log({ level: 1, color: "PURPLE" }, `Executing:\n${commandList}`);
-  log({ level: 1, color: "TEAL" }, `      in ${dir}...\n\n`);
+  logExecuting(processedCommands, dir);
 
   for (const command of processedCommands) {
     await new Promise((resolve, reject) => {
-      const executedDir = pathResolve(dir);
-      mkdirSync(executedDir, { recursive: true });
-      const [cmd, ...args] = command.split(" ");
-      const child = spawn(cmd, args, { cwd: executedDir, shell, env });
+      const executedDir = pathResolve(dir),
+        [cmd, ...args] = command.split(" "),
+        _madeDir = mkdirSync(executedDir, { recursive: true }),
+        child = spawn(cmd, args, { cwd: executedDir, shell, env });
 
       child.stdout.on("data", (data) => {
         log({ level: 5 }, data.toString());

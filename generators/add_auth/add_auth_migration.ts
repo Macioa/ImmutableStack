@@ -18,8 +18,8 @@ const MIGRATION_ORDER = [
 
 // Ecto requires unique versions, and users must migrate before tables that reference it
 const migrationVersion = (baseName: string) => {
-  const now = new Date();
-  const pad = (value: number) => value.toString().padStart(2, "0");
+  const now = new Date(),
+    pad = (value: number) => value.toString().padStart(2, "0");
   return (
     now.getUTCFullYear().toString() +
     pad(now.getUTCMonth() + 1) +
@@ -31,28 +31,11 @@ const migrationVersion = (baseName: string) => {
 };
 
 const add_auth_migration = async ({ AppDir, AppNameSnake, AppNameCamel, Database }: ApiAppData) => {
-  const { citext, uuid } = db(Database);
-  const dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`);
-  const legacyDir = join(AppDir || "", `${AppNameSnake}/priv/repo/migrations`);
-  const baseName = "create_users_auth_tables.exs";
-
-  let filename = `${migrationVersion(baseName)}_${baseName}`;
-
-  if (existsSync(dir)) {
-    const existing = readdirSync(dir).find((name) => name.endsWith(baseName));
-    if (existing) {
-      filename = existing;
-    }
-  }
-
-  if (existsSync(legacyDir)) {
-    const legacyMigration = readdirSync(legacyDir).find((name) => name.endsWith(baseName));
-    if (legacyMigration) {
-      unlinkSync(join(legacyDir, legacyMigration));
-    }
-  }
-
-  const content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.CreateUsersAuthTables do
+  const { citext, uuid } = db(Database),
+    dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`),
+    legacyDir = join(AppDir || "", `${AppNameSnake}/priv/repo/migrations`),
+    baseName = "create_users_auth_tables.exs",
+    content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.CreateUsersAuthTables do
   use Ecto.Migration
 
   def change do
@@ -84,18 +67,6 @@ const add_auth_migration = async ({ AppDir, AppNameSnake, AppNameCamel, Database
   end
 end`;
 
-  return generateFile({ dir, filename, content }, "add_auth_migration");
-};
-
-const add_auth_oauth_tokens_migration = async ({
-  AppDir,
-  AppNameSnake,
-  AppNameCamel,
-  Database,
-}: ApiAppData) => {
-  const { uuid } = db(Database);
-  const dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`);
-  const baseName = "create_oauth_tokens.exs";
   let filename = `${migrationVersion(baseName)}_${baseName}`;
 
   if (existsSync(dir)) {
@@ -105,7 +76,26 @@ const add_auth_oauth_tokens_migration = async ({
     }
   }
 
-  const content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.CreateOAuthTokens do
+  if (existsSync(legacyDir)) {
+    const legacyMigration = readdirSync(legacyDir).find((name) => name.endsWith(baseName));
+    if (legacyMigration) {
+      unlinkSync(join(legacyDir, legacyMigration));
+    }
+  }
+
+  return generateFile({ dir, filename, content }, "add_auth_migration");
+};
+
+const add_auth_oauth_tokens_migration = async ({
+  AppDir,
+  AppNameSnake,
+  AppNameCamel,
+  Database,
+}: ApiAppData) => {
+  const { uuid } = db(Database),
+    dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`),
+    baseName = "create_oauth_tokens.exs",
+    content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.CreateOAuthTokens do
   use Ecto.Migration
 
   def change do
@@ -129,17 +119,6 @@ const add_auth_oauth_tokens_migration = async ({
     create index(:oauth_tokens, [:provider_user_id])
   end
 end`;
-
-  return generateFile({ dir, filename, content }, "add_auth_oauth_tokens_migration");
-};
-
-const add_auth_oauth_states_migration = async ({
-  AppDir,
-  AppNameSnake,
-  AppNameCamel,
-}: ApiAppData) => {
-  const dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`);
-  const baseName = "create_oauth_states.exs";
   let filename = `${migrationVersion(baseName)}_${baseName}`;
 
   if (existsSync(dir)) {
@@ -149,7 +128,17 @@ const add_auth_oauth_states_migration = async ({
     }
   }
 
-  const content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.CreateOAuthStates do
+  return generateFile({ dir, filename, content }, "add_auth_oauth_tokens_migration");
+};
+
+const add_auth_oauth_states_migration = async ({
+  AppDir,
+  AppNameSnake,
+  AppNameCamel,
+}: ApiAppData) => {
+  const dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`),
+    baseName = "create_oauth_states.exs",
+    content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.CreateOAuthStates do
   use Ecto.Migration
 
   def change do
@@ -165,6 +154,14 @@ const add_auth_oauth_states_migration = async ({
     create index(:oauth_states, [:expires_at])
   end
 end`;
+  let filename = `${migrationVersion(baseName)}_${baseName}`;
+
+  if (existsSync(dir)) {
+    const existing = readdirSync(dir).find((name) => name.endsWith(baseName));
+    if (existing) {
+      filename = existing;
+    }
+  }
 
   return generateFile({ dir, filename, content }, "add_auth_oauth_states_migration");
 };
@@ -175,19 +172,10 @@ const add_auth_accounts_migration = async ({
   AppNameCamel,
   Database,
 }: ApiAppData) => {
-  const { uuid } = db(Database);
-  const dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`);
-  const baseName = "create_accounts_table.exs";
-  let filename = `${migrationVersion(baseName)}_${baseName}`;
-
-  if (existsSync(dir)) {
-    const existing = readdirSync(dir).find((name) => name.endsWith(baseName));
-    if (existing) {
-      filename = existing;
-    }
-  }
-
-  const content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.CreateAccountsTable do
+  const { uuid } = db(Database),
+    dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`),
+    baseName = "create_accounts_table.exs",
+    content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.CreateAccountsTable do
   use Ecto.Migration
 
   def change do
@@ -204,17 +192,6 @@ const add_auth_accounts_migration = async ({
     create index(:accounts, [:parent_account_id])
   end
 end`;
-
-  return generateFile({ dir, filename, content }, "add_auth_accounts_migration");
-};
-
-const add_auth_access_control_migration = async ({
-  AppDir,
-  AppNameSnake,
-  AppNameCamel,
-}: ApiAppData) => {
-  const dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`);
-  const baseName = "create_access_control_tables.exs";
   let filename = `${migrationVersion(baseName)}_${baseName}`;
 
   if (existsSync(dir)) {
@@ -224,7 +201,17 @@ const add_auth_access_control_migration = async ({
     }
   }
 
-  const content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.CreateAccessControlTables do
+  return generateFile({ dir, filename, content }, "add_auth_accounts_migration");
+};
+
+const add_auth_access_control_migration = async ({
+  AppDir,
+  AppNameSnake,
+  AppNameCamel,
+}: ApiAppData) => {
+  const dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`),
+    baseName = "create_access_control_tables.exs",
+    content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.CreateAccessControlTables do
   use Ecto.Migration
 
   def change do
@@ -278,6 +265,14 @@ const add_auth_access_control_migration = async ({
     create unique_index(:account_access, [:account_id, :tag_id])
   end
 end`;
+  let filename = `${migrationVersion(baseName)}_${baseName}`;
+
+  if (existsSync(dir)) {
+    const existing = readdirSync(dir).find((name) => name.endsWith(baseName));
+    if (existing) {
+      filename = existing;
+    }
+  }
 
   return generateFile({ dir, filename, content }, "add_auth_access_control_migration");
 };
@@ -289,8 +284,8 @@ const migrationFilename = (dir: string, baseName: string) =>
 
 // Ithibati's passkey, recovery-code, session, bootstrap, challenge and setup-code tables
 const add_auth_ithibati_migration = async ({ AppDir, AppNameSnake, AppNameCamel }: ApiAppData) => {
-  const dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`);
-  const content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.AddIthibati do
+  const dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`),
+    content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.AddIthibati do
   use Ecto.Migration
 
   def up, do: Ithibati.Migration.up(version: 5)
@@ -310,8 +305,8 @@ const add_auth_invitations_migration = async ({
   AppNameSnake,
   AppNameCamel,
 }: ApiAppData) => {
-  const dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`);
-  const content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.CreateInvitations do
+  const dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`),
+    content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.CreateInvitations do
   use Ecto.Migration
 
   def change do
@@ -344,8 +339,8 @@ const add_auth_two_factor_migration = async ({
   AppNameSnake,
   AppNameCamel,
 }: ApiAppData) => {
-  const dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`);
-  const content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.AddTwoFactorToUsers do
+  const dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`),
+    content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.AddTwoFactorToUsers do
   use Ecto.Migration
 
   def change do

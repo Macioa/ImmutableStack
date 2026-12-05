@@ -30,16 +30,15 @@ const scaffold = async (
   { app, dir }: MobileNames,
   { offline = false } = {},
 ) => {
-  const npx = offline ? "npx --prefer-offline --yes" : "npx --yes";
-  const run = await exec(
-    {
-      command: `${npx} ${CREATE_EXPO_APP} ${app} --template ${EXPO_TEMPLATE} --no-install`,
-      dir: AppDir,
-    },
-    "add_mobile",
-  );
-  const scaffoldDeps =
-    JSON.parse(readFileSync(join(dir, "package.json"), "utf8")).dependencies || {};
+  const npx = offline ? "npx --prefer-offline --yes" : "npx --yes",
+    run = await exec(
+      {
+        command: `${npx} ${CREATE_EXPO_APP} ${app} --template ${EXPO_TEMPLATE} --no-install`,
+        dir: AppDir,
+      },
+      "add_mobile",
+    ),
+    scaffoldDeps = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")).dependencies || {};
   TEMPLATE_EXTRAS.forEach((file) => rmSync(join(dir, file), { recursive: true, force: true }));
   return { run, scaffoldDeps };
 };
@@ -56,37 +55,34 @@ const add_mobile = async (
   raw?: string,
   { offline = false }: { offline?: boolean } = {},
 ) => {
-  const names = mobileNames(appData, raw);
-  log({ level: 1, color: "BLUE" }, `\nAdding mobile app ${names.app} (Expo)...`);
-
-  const { run, scaffoldDeps } = await timed("create-expo-app", () =>
-    scaffold(appData, names, { offline }),
-  );
-  const files = await timed("mobile files", () =>
-    Promise.all([
-      gen_mobile_app(appData, names),
-      gen_store(appData, names.name),
-      gen_mobile_keys(appData, names),
-    ]),
-  );
-
-  // Expo's packages join apps/package.json; a second pass pins react-native-web to the installed SDK
-  const packages = [await inject_mobile_packages(appData, names, scaffoldDeps)];
-  const install = await timed("pnpm install", () => pnpmInstall(appData));
-  const pinned = [await inject_mobile_packages(appData, names, scaffoldDeps)];
-  const reinstall = await timed("pnpm install (pinned)", () => pnpmInstall(appData));
-
-  const component = await inject_component_to_config(appData, {
-    name: names.name,
-    app: names.app,
-    value: `{:${names.app}, mobile: [:android, :ios]}`,
-  });
-  const cors = await inject_mobile_cors(appData);
-  const docker = [
-    await gen_docker_shared_mobile(appData),
-    await inject_mobile_dockerignore(appData),
-    await sync_docker(appData),
-  ];
+  const names = mobileNames(appData, raw),
+    _start = log({ level: 1, color: "BLUE" }, `\nAdding mobile app ${names.app} (Expo)...`),
+    { run, scaffoldDeps } = await timed("create-expo-app", () =>
+      scaffold(appData, names, { offline }),
+    ),
+    files = await timed("mobile files", () =>
+      Promise.all([
+        gen_mobile_app(appData, names),
+        gen_store(appData, names.name),
+        gen_mobile_keys(appData, names),
+      ]),
+    ),
+    // Expo's packages join apps/package.json; a second pass pins react-native-web to the installed SDK
+    packages = [await inject_mobile_packages(appData, names, scaffoldDeps)],
+    install = await timed("pnpm install", () => pnpmInstall(appData)),
+    pinned = [await inject_mobile_packages(appData, names, scaffoldDeps)],
+    reinstall = await timed("pnpm install (pinned)", () => pnpmInstall(appData)),
+    component = await inject_component_to_config(appData, {
+      name: names.name,
+      app: names.app,
+      value: `{:${names.app}, mobile: [:android, :ios]}`,
+    }),
+    cors = await inject_mobile_cors(appData),
+    docker = [
+      await gen_docker_shared_mobile(appData),
+      await inject_mobile_dockerignore(appData),
+      await sync_docker(appData),
+    ];
 
   return [run, files, packages, install, pinned, reinstall, component, cors, docker].flat(3);
 };

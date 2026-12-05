@@ -7,9 +7,9 @@ const inject_channel_to_socket = async (
   { singleUpperCamel, singleSnake }: Names,
   { WebDir, AppNameCamel }: AppData,
 ) => {
-  const file = join(WebDir || "", "lib/channels/user_socket.ex");
-  const content = `\nchannel "${singleSnake}:*", ${AppNameCamel}Web.${singleUpperCamel}Channel\n`;
-  const injections: Injection[] = [[InjectType.AFTER, /use\sPhoenix.Socket/gm, content]];
+  const file = join(WebDir || "", "lib/channels/user_socket.ex"),
+    content = `\nchannel "${singleSnake}:*", ${AppNameCamel}Web.${singleUpperCamel}Channel\n`,
+    injections: Injection[] = [[InjectType.AFTER, /use\sPhoenix.Socket/gm, content]];
   return inject_file(
     {
       file,

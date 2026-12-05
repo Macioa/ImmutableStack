@@ -5,9 +5,9 @@ import { AppData } from "@/readers/get_app_data";
 
 // Hero animation component
 const gen_evolution_tsx = async ({ AppNameSnake, AppDir }: AppData, uiName: string = "ui") => {
-  const filename = "Evolution.tsx";
-  const dir = join(path.join(AppDir, `${AppNameSnake}_${uiName}`), "src/evolution");
-  const content = `import "./evolution.css";
+  const filename = "Evolution.tsx",
+    dir = join(path.join(AppDir, `${AppNameSnake}_${uiName}`), "src/evolution"),
+    content = `import "./evolution.css";
 
 // The animation runtime loads after first paint. Used as a callback ref: returns a stop function.
 const loadEvolution = (host: HTMLElement | null) => {

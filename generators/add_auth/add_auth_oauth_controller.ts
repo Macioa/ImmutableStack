@@ -8,10 +8,10 @@ const add_auth_oauth_controller = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`);
-  const filename = "oauth_controller.ex";
-  const content = `defmodule ${ApiNameCamel}.OAuthController do
+  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`),
+    filename = "oauth_controller.ex",
+    content = `defmodule ${ApiNameCamel}.OAuthController do
   use ${ApiNameCamel}, :controller
 
   alias ${ApiNameCamel}.Accounts.OAuthAccounts

@@ -54,15 +54,15 @@ ${allowEnvKeys(AppNameSnake, env)}`,
   );
 
 const inject_env_config_folders = async (appdata: AppData) => {
-  const moved = CONFIG_ENVS.map((env) => move_env_config(appdata.UmbrellaDir, env));
-  const imports = await import_env_folders(appdata.UmbrellaDir);
-  // dev and docker config.exs are generated later with the line already in them
-  const allow = await Promise.all(
-    CONFIG_ENVS.filter((env) => existsSync(envConfigFile(appdata.UmbrellaDir, env))).map((env) =>
-      inject_allow_env_keys(appdata, env),
+  const moved = CONFIG_ENVS.map((env) => move_env_config(appdata.UmbrellaDir, env)),
+    imports = await import_env_folders(appdata.UmbrellaDir),
+    // dev and docker config.exs are generated later with the line already in them
+    allow = await Promise.all(
+      CONFIG_ENVS.filter((env) => existsSync(envConfigFile(appdata.UmbrellaDir, env))).map((env) =>
+        inject_allow_env_keys(appdata, env),
+      ),
     ),
-  );
-  const keys = await gen_all_env_keys(appdata);
+    keys = await gen_all_env_keys(appdata);
   return [moved, imports, allow, keys].flat(3);
 };
 

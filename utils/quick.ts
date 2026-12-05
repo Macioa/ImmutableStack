@@ -33,10 +33,10 @@ const flush_deferred_format = () =>
 
 // Call start_quick_mode first, so logs before the command body skip the delay too
 const run_command = async <T>(main: () => Promise<T>) => {
-  const start = Date.now();
-  setDeferredFormat(true);
-  const result = await main();
-  await flush_deferred_format();
+  const start = Date.now(),
+    _deferred = setDeferredFormat(true),
+    result = await main(),
+    _flushed = await flush_deferred_format();
   process.stdout.write(`  [time] ${"total".padEnd(28)} ${formatSeconds(Date.now() - start)}\n`);
   return result;
 };

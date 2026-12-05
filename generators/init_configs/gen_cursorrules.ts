@@ -3,8 +3,8 @@ import { generateFile } from "../index";
 
 const gen_cursorrules = async ({ UmbrellaDir }: AppData) => {
   let dir = UmbrellaDir || "";
-  const filename = ".cursorrules";
-  const content = `# ImmutableStack Umbrella Project Rules
+  const filename = ".cursorrules",
+    content = `# ImmutableStack Umbrella Project Rules
 
 ## Project Overview
 This is an Immutable Stack project - Elixir/Phoenix backend with React/TypeScript frontend in an umbrella structure.

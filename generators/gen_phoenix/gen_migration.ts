@@ -2,11 +2,11 @@ import { exec } from "child_process";
 import { readFile, writeFile } from "fs/promises";
 
 const updateMigration = (path: string, generator: any, typeDict: any): Promise<boolean> => {
-  const source = (typeDict.DatabaseTable || typeDict.ImmutableGlobal)["ex"];
-  const nameStr = generator.generate.databaseTable;
-  const addStr = Object.keys(source)
-    .map((k) => `add :${k}, :${source[k]}`)
-    .join("\n");
+  const source = (typeDict.DatabaseTable || typeDict.ImmutableGlobal)["ex"],
+    nameStr = generator.generate.databaseTable,
+    addStr = Object.keys(source)
+      .map((k) => `add :${k}, :${source[k]}`)
+      .join("\n");
 
   if (!path) return Promise.reject(false);
   return readFile(path, "utf-8")

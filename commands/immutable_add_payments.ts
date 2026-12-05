@@ -13,26 +13,11 @@ applyPinnedVersions(__dirname);
 const USAGE = "Usage: immutable -add_payments [-quick]";
 
 // immutable -add_payments: plans and checkout (mishka_pay) on the auth app's accounts; runs add_auth first if needed
-const main = async () => {
-  const argv = process.argv.slice(2);
-  const { quick } = parseFlags(argv);
-  if (positionalArgs(argv).length)
-    return (console.error(`${USAGE}\nExample: immutable -add_payments`), process.exit(1));
-
-  const appData = (await getAppData()) as AppData | null;
-  if (!appData)
-    return (
-      console.error(
-        "Could not find umbrella project. Please run this command from the umbrella root directory.",
-      ),
-      process.exit(1)
-    );
-
-  const { AppNameSnake, UmbrellaDir } = appData;
-  start_quick_mode(AppNameSnake, "add_payments", { quick });
-  setUmbrellaDirCache(UmbrellaDir);
-
-  log({ level: 1, color: "GREEN" }, `\n\n Adding payments to ${AppNameSnake}\n\n`);
+const add_payments_to_app = async (appData: AppData, { quick }: { quick?: boolean } = {}) => {
+  const { AppNameSnake, UmbrellaDir } = appData,
+    _quick = start_quick_mode(AppNameSnake, "add_payments", { quick }),
+    _cache = setUmbrellaDirCache(UmbrellaDir),
+    _logged = log({ level: 1, color: "GREEN" }, `\n\n Adding payments to ${AppNameSnake}\n\n`);
 
   await run_command(async () => {
     await add_payments(appData);
@@ -43,6 +28,26 @@ const main = async () => {
     { level: 1, color: "GREEN" },
     `\n\nPayments added: subscription_plans, purchase_plans and payments in ${AppNameSnake}_auth.\nAdd keys in config/<env>/external_service_keys/payments.exs or Infisical.\n`,
   );
+};
+
+const find_app_and_add_payments = async ({ quick }: { quick?: boolean } = {}) => {
+  const appData = (await getAppData()) as AppData | null;
+  if (!appData)
+    return (
+      console.error(
+        "Could not find umbrella project. Please run this command from the umbrella root directory.",
+      ),
+      process.exit(1)
+    );
+  return add_payments_to_app(appData, { quick });
+};
+
+const main = async () => {
+  const argv = process.argv.slice(2),
+    { quick } = parseFlags(argv);
+  if (positionalArgs(argv).length)
+    return (console.error(`${USAGE}\nExample: immutable -add_payments`), process.exit(1));
+  return find_app_and_add_payments({ quick });
 };
 
 main().catch(exitOnError);

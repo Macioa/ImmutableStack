@@ -233,15 +233,15 @@ end
 `;
 
 const gen_payments_schemas = async (data: PaymentsAppData) => {
-  const { PaymentsDir: dir } = data;
-  const files: [string, (d: PaymentsAppData) => string][] = [
-    ["billing_account.ex", billing_account],
-    ["subscription_plan.ex", subscription_plan],
-    ["purchase_plan.ex", purchase_plan],
-    ["subscription.ex", subscription],
-    ["purchase.ex", purchase],
-    ["payment.ex", payment],
-  ];
+  const { PaymentsDir: dir } = data,
+    files: [string, (d: PaymentsAppData) => string][] = [
+      ["billing_account.ex", billing_account],
+      ["subscription_plan.ex", subscription_plan],
+      ["purchase_plan.ex", purchase_plan],
+      ["subscription.ex", subscription],
+      ["purchase.ex", purchase],
+      ["payment.ex", payment],
+    ];
   return Promise.all(
     files.map(([filename, content]) =>
       generateFile({ dir, filename, content: content(data) }, "gen_payments_schemas"),

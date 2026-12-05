@@ -4,12 +4,11 @@ import { ImmutableGenerator } from "@/commands/immutable_gen";
 import { generateFile } from "../index";
 
 const gen_docker_config_env = async (generator: ImmutableGenerator) => {
-  const filename = "docker.exs";
-  let dir = generator.dir?.ProjectDir || "";
-  dir = join(dir, "config");
-  const AppNameSnake = generator.appName.snake;
-  const AppNameCamel = generator.appName.camel;
-  const content = `import Config
+  const filename = "docker.exs",
+    AppNameSnake = generator.appName.snake,
+    AppNameCamel = generator.appName.camel,
+    dir = join(generator.dir?.ProjectDir || "", "config"),
+    content = `import Config
 
 # Configure your database
 config :${AppNameSnake}, ${AppNameCamel}.Repo,

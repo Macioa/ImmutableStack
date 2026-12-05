@@ -49,10 +49,10 @@ const isFlagValue = (args: string[], index: number) => index > 0 && args[index -
 const parseFlag =
   (args: string[]) =>
   (flags: Flags, arg: string, index: number): Flags => {
-    const parseValue = VALUE_FLAGS[arg];
-    const value = args[index + 1];
+    const parseValue = VALUE_FLAGS[arg],
+      value = args[index + 1],
+      aspect = ASPECT_FLAGS[arg];
     if (parseValue) return value && !isFlag(value) ? { ...flags, ...parseValue(value) } : flags;
-    const aspect = ASPECT_FLAGS[arg];
     if (aspect)
       return flags.aspects.includes(aspect)
         ? flags

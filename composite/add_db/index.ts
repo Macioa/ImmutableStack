@@ -54,42 +54,39 @@ const add_db = async (
   name: string,
   { aspects = [], usedBy = [], movePackages = true }: AddDbOptions = {},
 ) => {
-  checkAspects(appData, aspects);
-  const dbData = dbAppData(appData, name, aspects);
-  const { OtpApp, Repo, Main, LibDir } = dbData;
-
-  log(
-    { level: 2, color: "BLUE" },
-    `\nAdding database ${OtpApp} (${Repo})${aspects.length ? ` with ${aspects.join(", ")}` : ""}...`,
-  );
-
-  const generators = await timed("db generators", () =>
-    Promise.all([
-      add_db_mix_exs(dbData),
-      add_db_application(dbData),
-      add_db_repo(dbData),
-      add_db_project_files(dbData),
-      add_db_aspect_migrations(dbData),
-      Main ? add_db_data_case(dbData) : Promise.resolve([]),
-      ...aspects.map((aspect) => ADAPTERS[aspect](dbData)),
-    ]),
-  );
-
-  // config.exs takes several injections in turn; the others are separate files
-  const config = [await inject_db_config_root(dbData), await inject_db_component(dbData)];
-  const injectors = await timed("db injectors", () =>
-    Promise.all([
-      inject_db_to_umbrella_mix(dbData),
-      inject_db_env_configs(dbData),
-      inject_db_runtime_config(dbData),
-      ...[...(Main ? [LibDir] : []), ...usedBy].map((dir) => inject_db_dep(dbData, dir)),
-    ]),
-  );
-  const extras = Main ? await inject_main_db_extras(dbData) : [];
-  // The new app's packages (and phoenix_ecto for the web app) join config :imm_dep_manager
-  const packages = movePackages ? await inject_packages_to_dep_manager(appData) : [];
-  // Its Postgres dockerfile, and every compose file with it
-  const docker = await sync_docker(appData);
+  const _checked = checkAspects(appData, aspects),
+    dbData = dbAppData(appData, name, aspects),
+    { OtpApp, Repo, Main, LibDir } = dbData,
+    _logged = log(
+      { level: 2, color: "BLUE" },
+      `\nAdding database ${OtpApp} (${Repo})${aspects.length ? ` with ${aspects.join(", ")}` : ""}...`,
+    ),
+    generators = await timed("db generators", () =>
+      Promise.all([
+        add_db_mix_exs(dbData),
+        add_db_application(dbData),
+        add_db_repo(dbData),
+        add_db_project_files(dbData),
+        add_db_aspect_migrations(dbData),
+        Main ? add_db_data_case(dbData) : Promise.resolve([]),
+        ...aspects.map((aspect) => ADAPTERS[aspect](dbData)),
+      ]),
+    ),
+    // config.exs takes several injections in turn; the others are separate files
+    config = [await inject_db_config_root(dbData), await inject_db_component(dbData)],
+    injectors = await timed("db injectors", () =>
+      Promise.all([
+        inject_db_to_umbrella_mix(dbData),
+        inject_db_env_configs(dbData),
+        inject_db_runtime_config(dbData),
+        ...[...(Main ? [LibDir] : []), ...usedBy].map((dir) => inject_db_dep(dbData, dir)),
+      ]),
+    ),
+    extras = Main ? await inject_main_db_extras(dbData) : [],
+    // The new app's packages (and phoenix_ecto for the web app) join config :imm_dep_manager
+    packages = movePackages ? await inject_packages_to_dep_manager(appData) : [],
+    // Its Postgres dockerfile, and every compose file with it
+    docker = await sync_docker(appData);
 
   log({ level: 2, color: "GREEN" }, `\nDatabase ${OtpApp} added.`);
   return [...generators, ...config, ...injectors, ...extras, ...packages, ...docker].flat(3);

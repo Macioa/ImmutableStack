@@ -6,10 +6,10 @@ import { db } from "../../utils/database";
 // A database's test host comes from DATABASE_HOST (or <NAME>_DATABASE_HOST) through config/runtime.exs,
 // so the test config keeps plain localhost defaults
 const inject_test_config = async ({ UmbrellaDir, Database }: AppData) => {
-  const file = envConfigFile(UmbrellaDir, "test");
-  const injections: Injection[] = [
-    [InjectType.REPLACE, /[\s\S]*/, (content: string) => db(Database).localize(content)],
-  ];
+  const file = envConfigFile(UmbrellaDir, "test"),
+    injections: Injection[] = [
+      [InjectType.REPLACE, /[\s\S]*/, (content: string) => db(Database).localize(content)],
+    ];
   return inject_file({ file, injections }, "inject_test_config");
 };
 

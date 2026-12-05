@@ -101,8 +101,8 @@ const inject_db_config_root = (dbData: DbAppData) =>
 
 // components: [..., auth_db: {:my_app_auth_db, db: [:vector]}]
 const inject_db_component = (dbData: DbAppData) => {
-  const { Component, OtpApp, Aspects } = dbData;
-  const value = `{:${OtpApp}, db: [${Aspects.map((a) => `:${a}`).join(", ")}]}`;
+  const { Component, OtpApp, Aspects } = dbData,
+    value = `{:${OtpApp}, db: [${Aspects.map((a) => `:${a}`).join(", ")}]}`;
   return inject_component_to_config(dbData, { name: Component, app: OtpApp, value });
 };
 
@@ -110,8 +110,8 @@ const inject_db_component = (dbData: DbAppData) => {
 const tuning = ({ Database, Main }: DbAppData) => (Main ? "" : db(Database).authRepoTuning);
 
 const devBlock = (dbData: DbAppData) => {
-  const { connection } = db(dbData.Database);
-  const authRepoTuning = tuning(dbData);
+  const { connection } = db(dbData.Database),
+    authRepoTuning = tuning(dbData);
   return `
 # ${dbData.Name} database (immutable -add_db)
 ${repoConfigKey(dbData)}
@@ -123,9 +123,9 @@ ${repoConfigKey(dbData)}
 };
 
 const testBlock = (dbData: DbAppData) => {
-  const { connection } = db(dbData.Database);
-  const authRepoTuning = tuning(dbData);
-  const name = `${dbData.OtpApp}_test#{System.get_env("MIX_TEST_PARTITION")}`;
+  const { connection } = db(dbData.Database),
+    authRepoTuning = tuning(dbData),
+    name = `${dbData.OtpApp}_test#{System.get_env("MIX_TEST_PARTITION")}`;
   return `
 # ${dbData.Name} database (immutable -add_db). MIX_TEST_PARTITION splits it for partitioned CI runs.
 ${repoConfigKey(dbData)}
@@ -283,13 +283,13 @@ const inject_main_db_extras = ({
   Repo,
   OtpApp,
 }: DbAppData) => {
-  const web = `${AppNameSnake}_web`;
-  const gettext = join(WebDir, "priv/gettext");
-  // phx.new's AGENTS.md, until init_agents merges it into .agents/AGENTS.md
-  const agents =
-    [join(UmbrellaDir, "AGENTS.md"), join(UmbrellaDir, ".agents/AGENTS.md")].find((f) =>
-      existsSync(f),
-    ) || "";
+  const web = `${AppNameSnake}_web`,
+    gettext = join(WebDir, "priv/gettext"),
+    // phx.new's AGENTS.md, until init_agents merges it into .agents/AGENTS.md
+    agents =
+      [join(UmbrellaDir, "AGENTS.md"), join(UmbrellaDir, ".agents/AGENTS.md")].find((f) =>
+        existsSync(f),
+      ) || "";
   return Promise.all([
     // Web uses the main database without depending on its app directly: phoenix_ecto plus the test alias
     injectIf(

@@ -13,13 +13,13 @@ interface Names {
 
 const getNamesFromSingularSnakeCase = (singularSnakeStr: string): Names | null => {
   if (!singularSnakeStr) return null;
-  const pluralSnake = pluralizeSnakeCase(singularSnakeStr);
-  const singleUpperCamel = toUpperCamel(singularSnakeStr);
-  const singleLowerCamel = toLowerCamel(singleUpperCamel);
-  const pluralUpperCamel = toUpperCamel(pluralSnake);
-  const pluralLowerCamel = toLowerCamel(pluralUpperCamel);
-  const singleChar = singularSnakeStr[0];
-  const singleCAPS = singularSnakeStr.toUpperCase();
+  const pluralSnake = pluralizeSnakeCase(singularSnakeStr),
+    singleUpperCamel = toUpperCamel(singularSnakeStr),
+    singleLowerCamel = toLowerCamel(singleUpperCamel),
+    pluralUpperCamel = toUpperCamel(pluralSnake),
+    pluralLowerCamel = toLowerCamel(pluralUpperCamel),
+    singleChar = singularSnakeStr[0],
+    singleCAPS = singularSnakeStr.toUpperCase();
 
   return {
     singleSnake: singularSnakeStr,
@@ -34,8 +34,8 @@ const getNamesFromSingularSnakeCase = (singularSnakeStr: string): Names | null =
 };
 
 const pluralizeSnakeCase = (str: string): string => {
-  const parts = str.split("_");
-  const lastPartPlural = pluralize(parts.pop() || "");
+  const parts = str.split("_"),
+    lastPartPlural = pluralize(parts.pop() || "");
   return [...parts, lastPartPlural].join("_");
 };
 

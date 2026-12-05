@@ -84,14 +84,14 @@ ${indent(4)(yamlEnv([["MIX_ENV", "docker"], ["NODE_ENV", "development"], ["DATAB
   stdin_open: true`;
 
 const singleCompose = (appData: AppData, components: Component[]) => {
-  const app = appData.AppNameSnake;
-  const db = `${app}_db`;
-  const services = [
-    serverService(app, db, components),
-    dbService(db, components),
-    mailpitService(appData),
-    devService(app, db),
-  ];
+  const app = appData.AppNameSnake,
+    db = `${app}_db`,
+    services = [
+      serverService(app, db, components),
+      dbService(db, components),
+      mailpitService(appData),
+      devService(app, db),
+    ];
   return `${HEADER("Single server: the whole umbrella in one container, one Postgres holding every database.")}
 services:
 ${services.map(indent(2)).join("\n\n")}

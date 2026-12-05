@@ -44,8 +44,8 @@ const searched = ({ tool_name, tool_input = {} }) => {
 };
 
 const check = (input) => {
-  const file = marker(input.session_id);
-  const command = (input.tool_input && input.tool_input.command) || "";
+  const file = marker(input.session_id),
+    command = (input.tool_input && input.tool_input.command) || "";
   if (GRAPH_CMD.test(command)) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     return fs.writeFileSync(file, "");

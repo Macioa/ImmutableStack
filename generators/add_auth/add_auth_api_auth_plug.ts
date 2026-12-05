@@ -8,8 +8,8 @@ const add_auth_api_auth_plug = async ({
   AppNameCamel,
   ApiNameCamel,
 }: ApiAppData) => {
-  const dir = join(WebDir || "", `lib/${AppNameSnake}_web/plugs`);
-  const content = `defmodule ${AppNameCamel}Web.Plugs.ApiAuth do
+  const dir = join(WebDir || "", `lib/${AppNameSnake}_web/plugs`),
+    content = `defmodule ${AppNameCamel}Web.Plugs.ApiAuth do
   @moduledoc """
   Requires a bearer token issued by the auth app: a PASETO access token,
   checked by its signature, or a session token, checked in the shared database.

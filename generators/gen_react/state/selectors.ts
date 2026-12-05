@@ -49,16 +49,15 @@ it("${header}", () => {
 })`;
 
 const get_selectors = (generator: ImmutableGenerator) => {
-  const { name, generate } = generator;
-  const selectors = generate?.stateSlice?.selectors,
-    appstate = generate?.appstate || "";
-
-  const generatedSelectors = [getOne, getMany].map((selector) => selector({ ...name, appstate }));
-
-  const processedSelectors = selectors?.map(
-    (selector) =>
-      generatedSelectors.find((r) => selector === r.header)?.definition || customSelector(selector),
-  );
+  const { name, generate } = generator,
+    selectors = generate?.stateSlice?.selectors,
+    appstate = generate?.appstate || "",
+    generatedSelectors = [getOne, getMany].map((selector) => selector({ ...name, appstate })),
+    processedSelectors = selectors?.map(
+      (selector) =>
+        generatedSelectors.find((r) => selector === r.header)?.definition ||
+        customSelector(selector),
+    );
 
   return processedSelectors;
 };
@@ -67,21 +66,20 @@ const get_selector_exports = (selectors: string[]) =>
   selectors?.map((r) => typeof r === "string" && r.match(/(?<=\bconst\s)\w+/)?.[0]);
 
 const get_selector_tests = async (generator: ImmutableGenerator) => {
-  const { name, generate } = generator;
-  const selectors = generate?.stateSlice?.selectors,
-    appstate = generate?.appstate || "";
+  const { name, generate } = generator,
+    selectors = generate?.stateSlice?.selectors,
+    appstate = generate?.appstate || "",
+    generatedSelectorTests = [getOneTest, getManyTest].map((selector) =>
+      selector({ ...name, appstate }),
+    ),
+    processedSelectorTests = selectors?.map(
+      (selector) =>
+        generatedSelectorTests.find((r) => selector === r.header)?.definition ||
+        customSelectorTest(selector),
+    );
   log({ level: 8 }, { selectors });
 
-  const generatedSelectorTests = [getOneTest, getManyTest].map((selector) =>
-    selector({ ...name, appstate }),
-  );
-
   log({ level: 8 }, { generatedSelectorTests });
-  const processedSelectorTests = selectors?.map(
-    (selector) =>
-      generatedSelectorTests.find((r) => selector === r.header)?.definition ||
-      customSelectorTest(selector),
-  );
 
   log({ level: 8 }, { processedSelectorTests });
 

@@ -48,9 +48,9 @@ end
 `;
 
 const gen_worker = (appData: AppData, { name, queue }: WorkerOpts) => {
-  const app = workerApp(appData, name);
-  const module = workerModule(appData, name);
-  const dir = join(appData.AppDir || "", app);
+  const app = workerApp(appData, name),
+    module = workerModule(appData, name),
+    dir = join(appData.AppDir || "", app);
   return Promise.all([
     gen_lib_app(appData, { app, deps: [appData.AppNameSnake], caller: "gen_worker" }),
     generateFile(

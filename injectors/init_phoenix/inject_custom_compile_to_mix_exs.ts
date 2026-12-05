@@ -6,28 +6,28 @@ const inject_custom_compile_to_web_mix_exs = async (
   { AppDir, AppNameSnake }: AppData,
   webName: string = "web",
 ) => {
-  const WebDir = path.join(AppDir, `${AppNameSnake}_${webName}`);
-  const file = path.join(WebDir, `mix.exs`);
-  const injections: Injection[] = [
-    [
-      InjectType.AFTER,
-      /def\sproject\s+do[\s\n]+\[/,
-      `compilers: Mix.compilers() ++ [:custom_compiler],\n`,
-    ],
-  ];
+  const WebDir = path.join(AppDir, `${AppNameSnake}_${webName}`),
+    file = path.join(WebDir, `mix.exs`),
+    injections: Injection[] = [
+      [
+        InjectType.AFTER,
+        /def\sproject\s+do[\s\n]+\[/,
+        `compilers: Mix.compilers() ++ [:custom_compiler],\n`,
+      ],
+    ];
 
   return inject_file({ file, injections }, "inject_custom_compile_to_web_mix_exs");
 };
 
 const inject_custom_compile_to_app_mix_exs = async ({ UmbrellaDir }: AppData) => {
-  const file = path.join(UmbrellaDir, `mix.exs`);
-  const injections: Injection[] = [
-    [
-      InjectType.AFTER,
-      /def\sproject\s+do[\s\n]+\[/,
-      `compilers: Mix.compilers() ++ [:custom_compiler],\n`,
-    ],
-  ];
+  const file = path.join(UmbrellaDir, `mix.exs`),
+    injections: Injection[] = [
+      [
+        InjectType.AFTER,
+        /def\sproject\s+do[\s\n]+\[/,
+        `compilers: Mix.compilers() ++ [:custom_compiler],\n`,
+      ],
+    ];
 
   return inject_file({ file, injections }, "inject_custom_compile_to_mix_exs");
 };

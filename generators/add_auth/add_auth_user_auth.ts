@@ -8,10 +8,10 @@ const add_auth_user_auth = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`);
-  const filename = "user_auth.ex";
-  const content = `defmodule ${ApiNameCamel}.UserAuth do
+  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`),
+    filename = "user_auth.ex",
+    content = `defmodule ${ApiNameCamel}.UserAuth do
   use ${ApiNameCamel}, :verified_routes
 
   import Plug.Conn

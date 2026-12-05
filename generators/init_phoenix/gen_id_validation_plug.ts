@@ -5,9 +5,10 @@ import { AppData } from "@/readers/get_app_data";
 const gen_id_validation_plug = async ({ AppNameCamel, AppNameSnake, LibDir }: AppData) => {
   // App code, not lib/mix: a component release copies all of lib/mix (mix tasks), and this
   // needs Plug, which a component without Phoenix (a worker) never has
-  const plug_path = join(LibDir, `/lib/${AppNameSnake}/plugs/`);
-
-  const content = `
+  const // App code, not lib/mix: a component release copies all of lib/mix (mix tasks), and this
+    // needs Plug, which a component without Phoenix (a worker) never has
+    plug_path = join(LibDir, `/lib/${AppNameSnake}/plugs/`),
+    content = `
 defmodule ${AppNameCamel}.Plugs.ValidateBinaryId do
   import Plug.Conn
   alias Ecto.UUID

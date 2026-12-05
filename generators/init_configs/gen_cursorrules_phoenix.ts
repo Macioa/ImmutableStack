@@ -2,10 +2,9 @@ import { AppData } from "../../readers/get_app_data";
 import { generateFile } from "../index";
 
 const gen_cursorrules_phoenix = async ({ LibDir, WebDir }: AppData) => {
-  const filename = ".cursorrules";
-
-  // Phoenix lib app cursor rules
-  const libContent = `# Phoenix Application Rules
+  const filename = ".cursorrules",
+    // Phoenix lib app cursor rules
+    libContent = `# Phoenix Application Rules
 
 ## Project Type
 Elixir/Phoenix application with shared functionality and data layer.
@@ -36,10 +35,9 @@ Elixir/Phoenix application with shared functionality and data layer.
 - Use ExUnit for testing
 - Test files in \`test/\` directory
 - Use \`mix test\` to run tests
-- Mock external dependencies appropriately`;
-
-  // Phoenix web app cursor rules
-  const webContent = `# Phoenix Web Interface Rules
+- Mock external dependencies appropriately`,
+    // Phoenix web app cursor rules
+    webContent = `# Phoenix Web Interface Rules
 
 ## Project Type
 Phoenix web interface handling HTTP requests, WebSocket connections, and static assets.

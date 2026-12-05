@@ -17,11 +17,11 @@ const add_api_endpoint = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const filename = "endpoint.ex";
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`);
-  const signingKey = crypto.randomBytes(8).toString("hex");
-  const content = `defmodule ${ApiNameCamel}.Endpoint do
+  const filename = "endpoint.ex",
+    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`),
+    signingKey = crypto.randomBytes(8).toString("hex"),
+    content = `defmodule ${ApiNameCamel}.Endpoint do
   use Phoenix.Endpoint, otp_app: :${apiAppName}
 
   socket("/socket", ${ApiNameCamel}.UserSocket,

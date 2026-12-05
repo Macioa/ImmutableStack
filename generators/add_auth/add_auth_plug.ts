@@ -8,10 +8,10 @@ const add_auth_require_access_plug = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${apiAppName}/plugs`);
-  const filename = "require_access.ex";
-  const content = `defmodule ${ApiNameCamel}.Plugs.RequireAccess do
+  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/lib/${apiAppName}/plugs`),
+    filename = "require_access.ex",
+    content = `defmodule ${ApiNameCamel}.Plugs.RequireAccess do
   @moduledoc """
   Restricts routes to users holding any of the listed access tags or groups.
 
@@ -91,10 +91,10 @@ const add_auth_require_access_test = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/test/${apiAppName}/plugs`);
-  const filename = "require_access_test.exs";
-  const content = `defmodule ${ApiNameCamel}.Plugs.RequireAccessTest do
+  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/test/${apiAppName}/plugs`),
+    filename = "require_access_test.exs",
+    content = `defmodule ${ApiNameCamel}.Plugs.RequireAccessTest do
   use ExUnit.Case, async: true
 
   import Plug.Conn

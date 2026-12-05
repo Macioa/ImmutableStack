@@ -8,9 +8,9 @@ const gen_evolution_reactions = async (
   { AppNameSnake, AppDir }: AppData,
   uiName: string = "ui",
 ) => {
-  const filename = "reactions.ts";
-  const dir = join(path.join(AppDir, `${AppNameSnake}_${uiName}`), "src/evolution");
-  const content = `import type {
+  const filename = "reactions.ts",
+    dir = join(path.join(AppDir, `${AppNameSnake}_${uiName}`), "src/evolution"),
+    content = `import type {
   Artboard,
   LinearAnimationInstance,
   RiveCanvas,

@@ -3,9 +3,9 @@ import { AppData } from "@/readers/get_app_data";
 import { generateFile } from "@/generators/index";
 
 const gen_phx_channel_case = ({ WebDir, AppNameCamel }: AppData) => {
-  const filename = "channel_case.ex";
-  const dir = join(WebDir, "test/support");
-  const content = `defmodule ${AppNameCamel}Web.ChannelCase do
+  const filename = "channel_case.ex",
+    dir = join(WebDir, "test/support"),
+    content = `defmodule ${AppNameCamel}Web.ChannelCase do
   use ExUnit.CaseTemplate
 
   using do

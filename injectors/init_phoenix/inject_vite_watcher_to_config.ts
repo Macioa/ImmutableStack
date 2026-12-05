@@ -6,12 +6,12 @@ const inject_vite_watcher_to_config = async (
   AppNameCamel: string,
   umbrellaDir: string,
 ) => {
-  const file = path.join(umbrellaDir, `config/config.exs`);
-  const injections: Injection[] = [
-    [
-      InjectType.BEFORE,
-      /\# Import environment specific config\. This must remain at the bottom[\s\n]+\# of this file so it overrides the configuration defined above\.[\s\n]+import_config \"\#\{config_env\(\)\}\.exs\"/,
-      `
+  const file = path.join(umbrellaDir, `config/config.exs`),
+    injections: Injection[] = [
+      [
+        InjectType.BEFORE,
+        /\# Import environment specific config\. This must remain at the bottom[\s\n]+\# of this file so it overrides the configuration defined above\.[\s\n]+import_config \"\#\{config_env\(\)\}\.exs\"/,
+        `
 if Mix.env() == :dev do
   config :${AppName}_web, ${AppNameCamel}Web.Endpoint,
     watchers: [
@@ -23,8 +23,8 @@ if Mix.env() == :dev do
     ]
   end\n\n
 `,
-    ],
-  ];
+      ],
+    ];
 
   return inject_file({ file, injections }, "inject_vite_watcher_to_config");
 };

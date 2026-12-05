@@ -5,9 +5,9 @@ import { AppData } from "@/readers/get_app_data";
 
 // Vite plugin that serves stored .br assets compressed, in dev and in builds
 const gen_vite_brotli = async ({ AppNameSnake, AppDir }: AppData, uiName: string = "ui") => {
-  const filename = "vite_brotli.ts";
-  const dir = join(path.join(AppDir, `${AppNameSnake}_${uiName}`), "");
-  const content = `import { readFileSync } from "node:fs";
+  const filename = "vite_brotli.ts",
+    dir = join(path.join(AppDir, `${AppNameSnake}_${uiName}`), ""),
+    content = `import { readFileSync } from "node:fs";
 import { brotliDecompressSync } from "node:zlib";
 import type { Plugin } from "vite";
 

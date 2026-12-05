@@ -5,18 +5,16 @@ import { log } from "../../utils/logger";
 import { pageControllerInjection } from "./inject_ui_to_page_controller";
 
 const inject_ui_to_page_controller_add_ui = async (appdata: AppData, uiName: string) => {
-  const { AppNameSnake, AppDir } = appdata;
-  const file = path.join(
-    AppDir,
-    `${AppNameSnake}_web/lib/${AppNameSnake}_web/controllers/page_controller.ex`,
-  );
-
-  log(
-    { level: 2, color: "BLUE" },
-    `\nAdding ${AppNameSnake}_${uiName} route to page controller (add_ui process)...`,
-  );
-
-  const injections: Injection[] = [pageControllerInjection(file, appdata, uiName)];
+  const { AppNameSnake, AppDir } = appdata,
+    file = path.join(
+      AppDir,
+      `${AppNameSnake}_web/lib/${AppNameSnake}_web/controllers/page_controller.ex`,
+    ),
+    _logged = log(
+      { level: 2, color: "BLUE" },
+      `\nAdding ${AppNameSnake}_${uiName} route to page controller (add_ui process)...`,
+    ),
+    injections: Injection[] = [pageControllerInjection(file, appdata, uiName)];
 
   return inject_file({ file, injections }, "inject_ui_to_page_controller_add_ui");
 };

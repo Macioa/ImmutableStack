@@ -6,9 +6,9 @@ const gen_index_html = async (
   { AppNameCaps, AppNameSnake, AppDir }: AppData,
   uiName: string = "ui",
 ) => {
-  const UiDir = path.join(AppDir, `${AppNameSnake}_${uiName}`);
-  const filename = "index.html";
-  const content = `<!doctype html>
+  const UiDir = path.join(AppDir, `${AppNameSnake}_${uiName}`),
+    filename = "index.html",
+    content = `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />

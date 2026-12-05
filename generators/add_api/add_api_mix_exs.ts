@@ -4,13 +4,13 @@ import { ApiAppData } from "./add_api_endpoint";
 import { dbNames } from "@/utils/db_names";
 
 const add_api_mix_exs = async (apiAppData: ApiAppData) => {
-  const { AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel } = apiAppData;
-  // The API uses the main database: its test alias names that repo (only the database app lists it in ecto_repos)
-  const { Repo } = dbNames(apiAppData, AppNameSnake);
-  const filename = "mix.exs";
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}`);
-  const content = `defmodule ${ApiNameCamel}.MixProject do
+  const { AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel } = apiAppData,
+    // The API uses the main database: its test alias names that repo (only the database app lists it in ecto_repos)
+    { Repo } = dbNames(apiAppData, AppNameSnake),
+    filename = "mix.exs",
+    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}`),
+    content = `defmodule ${ApiNameCamel}.MixProject do
   use Mix.Project
 
   def project do

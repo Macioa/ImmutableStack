@@ -80,9 +80,9 @@ const definition_map: ApiIdMap = {
 
 const gen_list_api_tests: ApiGenFunction = (apis, dict) => {
   const computed_apis = list_api_tests
-    .map(({ id, fn, header }) => ({ id, def: fn(dict), header: header(dict) }))
-    .filter(({ header }) => apis.includes(header));
-  const requested_ids = computed_apis.map(({ id }) => id || "");
+      .map(({ id, fn, header }) => ({ id, def: fn(dict), header: header(dict) }))
+      .filter(({ header }) => apis.includes(header)),
+    requested_ids = computed_apis.map(({ id }) => id || "");
   return {
     result: requested_ids.map((id) => definition_map[id](dict)).join("\n"),
     remaining_apis: apis.filter((api) => !computed_apis.map(({ header }) => header).includes(api)),

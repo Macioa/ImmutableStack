@@ -43,6 +43,26 @@ const closing = (text: string, open: number) =>
     { depth: 0, at: -1 },
   ).at;
 
+// Adds `name: value` to the components list starting at `at`, unless it is already there
+const appendComponent = (
+  content: string,
+  at: number,
+  { name, app, value }: { name: string; app: string; value: string },
+) => {
+  const open = content.indexOf("[", at),
+    close = closing(content, open),
+    list = content.slice(open + 1, close),
+    separator = list.trim() ? ", " : "";
+  if (
+    new RegExp(`(^|[\\s,\\[])${name}:\\s`).test(list) ||
+    list.includes(`:${app},`) ||
+    list.includes(`:${app}]`) ||
+    new RegExp(`:${app}\\s*$`).test(list)
+  )
+    return content;
+  return `${content.slice(0, close).trimEnd()}${separator}${name}: ${value}${content.slice(close)}`;
+};
+
 // add_api / add_auth: `components: [web: :app_web]` becomes `components: [web: :app_web, api: :app_api]`;
 // add_db passes `value`: `auth_db: {:app_auth_db, db: []}`. Entries may hold lists, so the list end is matched.
 const withComponent =
@@ -50,18 +70,7 @@ const withComponent =
   (content: string) => {
     const at = content.indexOf("components:", content.indexOf(COMPONENTS));
     if (content.indexOf(COMPONENTS) < 0 || at < 0) return content;
-    const open = content.indexOf("[", at);
-    const close = closing(content, open);
-    const list = content.slice(open + 1, close);
-    if (
-      new RegExp(`(^|[\\s,\\[])${name}:\\s`).test(list) ||
-      list.includes(`:${app},`) ||
-      list.includes(`:${app}]`) ||
-      new RegExp(`:${app}\\s*$`).test(list)
-    )
-      return content;
-    const separator = list.trim() ? ", " : "";
-    return `${content.slice(0, close).trimEnd()}${separator}${name}: ${value}${content.slice(close)}`;
+    return appendComponent(content, at, { name, app, value });
   };
 
 const inject_component_to_config = (

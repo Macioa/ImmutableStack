@@ -4,9 +4,9 @@ import { generateFile } from "@/generators/index";
 import { Names } from "@/commands/immutable_gen";
 
 const gen_react_channel = ({ singleUpperCamel }: Names, { LibDir }: AppData) => {
-  const filename = `${singleUpperCamel}Channel.ts`;
-  const dir = join(LibDir, "lib/typescript/requests");
-  const content = `import { useEffect, useRef, useState } from "react";
+  const filename = `${singleUpperCamel}Channel.ts`,
+    dir = join(LibDir, "lib/typescript/requests"),
+    content = `import { useEffect, useRef, useState } from "react";
 import { Channel } from "phoenix";
 import { usePhoenixSocket } from "../utils/PhoenixSocketContext";
 

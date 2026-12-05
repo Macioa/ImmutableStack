@@ -28,25 +28,25 @@ const withoutSyntax = (dockerfile: string) => dockerfile.replace(`${SYNTAX}\n`, 
 
 // Shared files whose stages these components build FROM (Mailpit is dev only, never released)
 const sharedFiles = (components: Component[]) => {
-  const stages = components.flatMap(baseStages);
-  const needs: Record<string, boolean> = {
-    "elixir.dockerfile": stages.some((s) => s.startsWith("elixir")),
-    "node.dockerfile": stages.includes("node_runtime"),
-    "postgres.dockerfile": stages.some((s) => s.startsWith("pg")),
-    "mobile.dockerfile": stages.includes("mobile_deps"),
-  };
+  const stages = components.flatMap(baseStages),
+    needs: Record<string, boolean> = {
+      "elixir.dockerfile": stages.some((s) => s.startsWith("elixir")),
+      "node.dockerfile": stages.includes("node_runtime"),
+      "postgres.dockerfile": stages.some((s) => s.startsWith("pg")),
+      "mobile.dockerfile": stages.includes("mobile_deps"),
+    };
   return [...SHARED, MOBILE_SHARED].filter(([file]) => needs[file]);
 };
 
 // One self-contained file: the shared stages once, then a target per component built FROM them
 const releaseDockerfile = (appData: AppData, release: Release) => {
   const shared = sharedFiles(release.components).map(([file, template]) =>
-    readOr(join(sharedDir(appData), file), template),
-  );
-  const parts = release.components.map((c) =>
-    readOr(join(componentsDir(appData), componentFile(c)), () => componentDockerfile(c)),
-  );
-  const targets = release.components.map(({ name }) => name).join(", ");
+      readOr(join(sharedDir(appData), file), template),
+    ),
+    parts = release.components.map((c) =>
+      readOr(join(componentsDir(appData), componentFile(c)), () => componentDockerfile(c)),
+    ),
+    targets = release.components.map(({ name }) => name).join(", ");
   return `${SYNTAX}
 # Release ${releaseName(release)} for ${release.env}: written once, never overwritten.
 # Targets: ${targets}

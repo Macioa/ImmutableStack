@@ -3,9 +3,9 @@ import { generateFile } from "..";
 import { AppData } from "../../readers/get_app_data";
 
 const gen_socket_context = async ({ LibDir, AppNameSnake: _AppNameSnake }: AppData) => {
-  const dir = join(LibDir, `lib/typescript/utils`);
-  const filename = "PhoenixSocketContext.tsx";
-  const content = `import { createContext, useContext, useEffect, useState } from "react";
+  const dir = join(LibDir, `lib/typescript/utils`),
+    filename = "PhoenixSocketContext.tsx",
+    content = `import { createContext, useContext, useEffect, useState } from "react";
 import { Socket } from "phoenix";
 import { readToken } from "../requests";
 

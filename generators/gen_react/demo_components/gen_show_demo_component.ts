@@ -7,21 +7,18 @@ const createProperty = (name: string, singleLowerCamel: string) => {
 };
 
 const gen_show_demo_component = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
-  const { name, AppData } = generator;
-  const { singleUpperCamel, singleLowerCamel } = name;
-  const { LibDir } = AppData;
-  const sourceType = genTypes.TsType || genTypes.ImmutableGlobal;
-  const source = sourceType?.ts || {};
-
-  const filedir = join(LibDir || "", `lib/typescript/components/${singleLowerCamel}/`);
-
-  const _properties = Object.keys(source || {})
-    .map((k) => {
-      return createProperty(k, singleLowerCamel);
-    })
-    .join(" ");
-
-  const content = `import { useEffect } from "react";
+  const { name, AppData } = generator,
+    { singleUpperCamel, singleLowerCamel } = name,
+    { LibDir } = AppData,
+    sourceType = genTypes.TsType || genTypes.ImmutableGlobal,
+    source = sourceType?.ts || {},
+    filedir = join(LibDir || "", `lib/typescript/components/${singleLowerCamel}/`),
+    _properties = Object.keys(source || {})
+      .map((k) => {
+        return createProperty(k, singleLowerCamel);
+      })
+      .join(" "),
+    content = `import { useEffect } from "react";
 import { useDispatch } from "react-redux";
 import type { Dispatch } from "redux";
 import type { ${singleUpperCamel} as ${singleUpperCamel}T } from "../../state/${singleUpperCamel}";

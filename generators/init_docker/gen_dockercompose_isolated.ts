@@ -100,17 +100,17 @@ ${indent(4)(yamlEnv([...APP_ENV, ...dbHosts(appData, components)]))}
 ${indent(2)(healthy(databases(components).map(({ app }) => app)))}`;
 
 const isolatedCompose = (appData: AppData, components: Component[]) => {
-  const app = appData.AppNameSnake;
-  const stages = [...new Set(components.flatMap(baseStages))].filter(
-    (stage) => stage !== "elixir_build",
-  );
-  const services = [
-    migrateService(appData, components),
-    ...stages.map(sharedService(app)),
-    ...runnable(components).map(appService(appData, components)),
-    ...databases(components).map(dbService(appData)),
-    mailpitService(appData),
-  ];
+  const app = appData.AppNameSnake,
+    stages = [...new Set(components.flatMap(baseStages))].filter(
+      (stage) => stage !== "elixir_build",
+    ),
+    services = [
+      migrateService(appData, components),
+      ...stages.map(sharedService(app)),
+      ...runnable(components).map(appService(appData, components)),
+      ...databases(components).map(dbService(appData)),
+      mailpitService(appData),
+    ];
   return `${HEADER("Isolated: every component in its own container, every database on its own Postgres.")}
 services:
 ${services.map(indent(2)).join("\n\n")}

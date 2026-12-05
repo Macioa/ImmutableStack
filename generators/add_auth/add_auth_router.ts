@@ -10,10 +10,10 @@ const add_auth_router = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`);
-  const filename = "router.ex";
-  const routerContent = `# ** IMMUTABLE  ROUTER b12c9b12-eb42-4f84-88b7-90bae1609733 **
+  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`),
+    filename = "router.ex",
+    routerContent = `# ** IMMUTABLE  ROUTER b12c9b12-eb42-4f84-88b7-90bae1609733 **
 defmodule ${ApiNameCamel}.Router do
   use ${ApiNameCamel}, :router
 
@@ -173,9 +173,8 @@ defmodule ${ApiNameCamel}.Router do
   end
 end
 # ** IMMUTABLE  ROUTER b12c9b12-eb42-4f84-88b7-90bae1609733 **
-`;
-
-  const content = mark({ str: routerContent, type: "ROUTER" }, "EX" as CommentType);
+`,
+    content = mark({ str: routerContent, type: "ROUTER" }, "EX" as CommentType);
 
   return generateFile({ dir, filename, content }, "add_auth_router");
 };

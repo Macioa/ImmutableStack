@@ -31,10 +31,10 @@ const dbNames = (
   name: string,
   aspects: DbAspect[] = [],
 ): DbNames => {
-  const Name = name.replace(/_db$/, "");
-  const Main = Name === AppNameSnake || Name === "main";
-  const OtpApp = Main ? `${AppNameSnake}_db` : `${AppNameSnake}_${Name}_db`;
-  const prefix = Main ? "" : `${Name}_`;
+  const Name = name.replace(/_db$/, ""),
+    Main = Name === AppNameSnake || Name === "main",
+    OtpApp = Main ? `${AppNameSnake}_db` : `${AppNameSnake}_${Name}_db`,
+    prefix = Main ? "" : `${Name}_`;
   return {
     Name: Main ? AppNameSnake : Name,
     Main,

@@ -6,9 +6,9 @@ const PATTERNS = ["ObjectPattern", "ArrayPattern"];
 // and rest elements (`[...[a, b]]`)
 const outerPattern = ({ parent }) => {
   const holder = ["AssignmentPattern", "RestElement"].includes(parent?.type)
-    ? parent.parent
-    : parent;
-  const owner = holder?.type === "Property" ? holder.parent : holder;
+      ? parent.parent
+      : parent,
+    owner = holder?.type === "Property" ? holder.parent : holder;
   return PATTERNS.includes(owner?.type) ? owner : null;
 };
 
@@ -28,7 +28,29 @@ const noNestedDestructuring = {
   },
 };
 
+// One `const` per function or block body: `const a = 1, b = 2;`. Module-level consts
+// (top-level helpers) keep a statement each.
+const oneConstPerBlock = {
+  meta: {
+    type: "suggestion",
+    docs: { description: "Group a block's consts into one declaration" },
+    messages: {
+      extra: "Group this into the block's first const: `const a = 1, b = 2;`.",
+    },
+  },
+  create: (context) => ({
+    BlockStatement: ({ body }) =>
+      body
+        .filter((s) => s.type === "VariableDeclaration" && s.kind === "const")
+        .slice(1)
+        .forEach((node) => context.report({ node, messageId: "extra" })),
+  }),
+};
+
 export default {
   meta: { name: "immutable" },
-  rules: { "no-nested-destructuring": noNestedDestructuring },
+  rules: {
+    "no-nested-destructuring": noNestedDestructuring,
+    "one-const-per-block": oneConstPerBlock,
+  },
 };

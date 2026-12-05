@@ -42,14 +42,14 @@ const cacheLogCommand = (
 
 const cacheLog = ({ filename, dir }: StringOnlyMap, caller: string | null = null): Log => {
   validate({ filename, dir }, caller);
-  const reducedDir = reduceDir(dir);
-  const { file_modifications } = memLog;
-  const directories = reducedDir
-    .split("/")
-    .filter((f) => f)
-    .concat([filename]);
-  const existingLog = get_in(file_modifications, directories) || [];
-  const updatedLog = existingLog.concat([caller || "unreferenced"]);
+  const reducedDir = reduceDir(dir),
+    { file_modifications } = memLog,
+    directories = reducedDir
+      .split("/")
+      .filter((f) => f)
+      .concat([filename]),
+    existingLog = get_in(file_modifications, directories) || [],
+    updatedLog = existingLog.concat([caller || "unreferenced"]);
   set_in(memLog, ["file_modifications", ...directories], updatedLog);
   return memLog;
 };
@@ -61,9 +61,9 @@ const writeLog = (umbrellaDir: string, name: string) => {
 };
 
 const cacheLogByPath = (filepath: string, caller: string | null = null) => {
-  const paths = filepath.split("/").filter((f) => f);
-  const filename = paths.slice(-1)[0];
-  const dir = paths.slice(0, -1).join("/");
+  const paths = filepath.split("/").filter((f) => f),
+    filename = paths.slice(-1)[0],
+    dir = paths.slice(0, -1).join("/");
   return cacheLog({ filename, dir }, caller);
 };
 
@@ -72,8 +72,8 @@ const setUmbrellaDirCache = (dir: string) => {
 };
 const reduceDir = (dir: string) => {
   dir = dir.replace(/^[^\w]+/, "");
-  const reducedDir = umbrellaDirCache ? dir.replace(umbrellaDirCache, "") : dir;
-  const formattedDir = reducedDir.replace(/^[^\w]+/, "");
+  const reducedDir = umbrellaDirCache ? dir.replace(umbrellaDirCache, "") : dir,
+    formattedDir = reducedDir.replace(/^[^\w]+/, "");
   return formattedDir;
 };
 

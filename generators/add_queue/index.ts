@@ -45,8 +45,8 @@ end
 `;
 
 const gen_queue = (appData: AppData, opts: QueueOpts) => {
-  const app = queueApp(appData, opts);
-  const content = queueEx(queueModule(appData, opts), { ...opts, name: baseName(opts.name) });
+  const app = queueApp(appData, opts),
+    content = queueEx(queueModule(appData, opts), { ...opts, name: baseName(opts.name) });
   return Promise.all([
     gen_lib_app(appData, { app, deps: [appData.AppNameSnake], caller: "gen_queue" }),
     generateFile(

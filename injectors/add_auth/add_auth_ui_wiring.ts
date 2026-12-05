@@ -31,10 +31,10 @@ const has_auth_ui = ({ LibDir }: AppData) =>
 
 // The auth components use antd; add it before dependencies are installed for the apps workspace
 const add_auth_ui_dependencies = async ({ AppDir }: AppData) => {
-  const file = join(AppDir, "package.json");
-  const pkg = JSON.parse(readFileSync(file, "utf8"));
-  const dependencies = sorted({ ...pkg.dependencies, ...AUTH_UI_DEPENDENCIES });
-  const devDependencies = sorted({ ...pkg.devDependencies, ...AUTH_UI_DEV_DEPENDENCIES });
+  const file = join(AppDir, "package.json"),
+    pkg = JSON.parse(readFileSync(file, "utf8")),
+    dependencies = sorted({ ...pkg.dependencies, ...AUTH_UI_DEPENDENCIES }),
+    devDependencies = sorted({ ...pkg.devDependencies, ...AUTH_UI_DEV_DEPENDENCIES });
   writeFileSync(
     file,
     `${JSON.stringify({ ...pkg, dependencies, devDependencies }, null, 2)}\n`,

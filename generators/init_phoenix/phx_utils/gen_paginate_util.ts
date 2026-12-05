@@ -3,9 +3,8 @@ import { generateFile } from "../../index";
 import { AppData } from "../../../readers/get_app_data";
 
 const gen_paginate_util = async ({ AppNameCamel, LibDir }: AppData) => {
-  const utilsPath = join(LibDir || "", "/lib/utils");
-
-  const content = `
+  const utilsPath = join(LibDir || "", "/lib/utils"),
+    content = `
 defmodule ${AppNameCamel}.Utils.Paginate do
   @doc """
   Utility functions for pagination with Scriniver Lib.

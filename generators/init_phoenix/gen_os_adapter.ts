@@ -3,9 +3,8 @@ import { generateFile } from "../index";
 import { AppData } from "../../readers/get_app_data";
 
 const gen_os_adapter = async ({ AppNameCamel, LibDir }: AppData) => {
-  const dir = join(LibDir, `/lib/mix/processes/`);
-
-  const content = `
+  const dir = join(LibDir, `/lib/mix/processes/`),
+    content = `
 if Mix.env() == :dev do
 defmodule ${AppNameCamel}.OSAdapter do
   @moduledoc "Simple OS commands with Windows and Unix versions."

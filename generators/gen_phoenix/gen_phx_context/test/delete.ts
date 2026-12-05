@@ -68,10 +68,10 @@ const definition_map: ApiIdMap = {
 
 const gen_delete_api_tests: ApiGenFunction = (apis, dict) => {
   const computed_apis = delete_api_tests
-    .map(({ id, fn, header }) => ({ id, def: fn(dict), header: header(dict) }))
-    .filter(({ header }) => apis.includes(header));
-  const requested_ids = computed_apis.map(({ id }) => id || "");
-  const definitions = requested_ids.map((id) => definition_map[id](dict)).join("\n");
+      .map(({ id, fn, header }) => ({ id, def: fn(dict), header: header(dict) }))
+      .filter(({ header }) => apis.includes(header)),
+    requested_ids = computed_apis.map(({ id }) => id || ""),
+    definitions = requested_ids.map((id) => definition_map[id](dict)).join("\n");
 
   return {
     result: definitions,

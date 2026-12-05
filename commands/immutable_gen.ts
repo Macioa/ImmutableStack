@@ -85,23 +85,18 @@ enum GenTypesKey {
 
 type GenTypes = { [key in GenTypesKey]?: TypeDict };
 
-const main = async () => {
-  const argv = process.argv.slice(2);
-  const { quick } = parseFlags(argv);
-  const args = positionalArgs(argv);
-  const filePath = path.resolve(args[0]);
-  if (args.length < 1) {
-    console.error("Please provide the input file path as an argument.");
-    process.exit(1);
-  }
-
+const startGen = async (filePath: string, { quick }: { quick: boolean }) => {
   start_quick_mode((await getAppData())?.AppNameSnake || "app", "gen", { quick });
 
   log({ level: 1, color: "GREEN" }, `\n\n Reading genfile...\n\n`);
-  const { generator, genTypes } = await timed("read genfile", () => readGenFile(filePath));
-  const { name, AppData } = generator;
-  const { pluralUpperCamel, singleSnake } = name;
-  const { AppNameCaps, UmbrellaDir } = AppData;
+  return timed("read genfile", () => readGenFile(filePath));
+};
+
+const generate = async (filePath: string, { quick }: { quick: boolean }) => {
+  const { generator, genTypes } = await startGen(filePath, { quick }),
+    { name, AppData } = generator,
+    { pluralUpperCamel, singleSnake } = name,
+    { AppNameCaps, UmbrellaDir } = AppData;
   setUmbrellaDirCache(UmbrellaDir);
 
   await run_command(async () => {
@@ -123,6 +118,19 @@ const main = async () => {
   log({ level: 4, color: "BLUE" }, `    yarn d.mig\n`);
   log({ level: 4, color: "BLUE" }, `          or\n`);
   log({ level: 4, color: "BLUE" }, `    mix ecto.migrate\n`);
+};
+
+const main = async () => {
+  const argv = process.argv.slice(2),
+    { quick } = parseFlags(argv),
+    args = positionalArgs(argv),
+    filePath = path.resolve(args[0]);
+  if (args.length < 1) {
+    console.error("Please provide the input file path as an argument.");
+    process.exit(1);
+  }
+
+  return generate(filePath, { quick });
 };
 
 main().catch(exitOnError);

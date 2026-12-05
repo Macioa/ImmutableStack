@@ -12,9 +12,9 @@ ${OAUTH_PROVIDERS.map(privacyEntry).join("\n")}
 
 // One button per provider the server reports as configured; icons are the only per-provider UI code
 const add_auth_oauth_buttons = async ({ LibDir }: ApiAppData) => {
-  const dir = join(LibDir || "", "lib/typescript/components/auth");
-  const filename = "OAuthButtons.tsx";
-  const content = `import React, { useEffect, useState } from "react";
+  const dir = join(LibDir || "", "lib/typescript/components/auth"),
+    filename = "OAuthButtons.tsx",
+    content = `import React, { useEffect, useState } from "react";
 import { Button, Popover, Tooltip } from "antd";
 import {
   CheckCircleFilled,

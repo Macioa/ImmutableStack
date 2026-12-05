@@ -3,8 +3,8 @@ import { generateFile } from "../index";
 
 const gen_gitignore = async ({ UmbrellaDir }: AppData) => {
   let dir = UmbrellaDir || "";
-  const filename = ".gitignore";
-  const content = `# Phoenix/Elixir
+  const filename = ".gitignore",
+    content = `# Phoenix/Elixir
 /_build/
 /cover/
 /deps/

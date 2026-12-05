@@ -7,10 +7,9 @@ const gen_fallback_controller = async (
   { AppDir, AppNameCamel, AppNameSnake }: AppData,
   webName: string = "web",
 ) => {
-  const WebDir = join(AppDir, `${AppNameSnake}_${webName}`);
-  const fallbackControllerPath = join(WebDir || ".", `lib/${AppNameSnake}_web/controllers`);
-
-  const contentInit = `
+  const WebDir = join(AppDir, `${AppNameSnake}_${webName}`),
+    fallbackControllerPath = join(WebDir || ".", `lib/${AppNameSnake}_web/controllers`),
+    contentInit = `
 defmodule ${AppNameCamel}Web.FallbackController do
   @moduledoc """
   Translates controller action results into valid \`Plug.Conn\` responses.
@@ -64,9 +63,8 @@ defmodule ${AppNameCamel}Web.FallbackController do
     Map.put(cs.changes, :errors, errors)
   end
 end
-`;
-
-  const content = mark({ str: contentInit, type: "FALLBACK_CONTROLLER" }, "EX" as CommentType);
+`,
+    content = mark({ str: contentInit, type: "FALLBACK_CONTROLLER" }, "EX" as CommentType);
 
   return generateFile(
     {

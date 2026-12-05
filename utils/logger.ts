@@ -36,9 +36,11 @@ const setLogFile = (file: string | null) => {
 const writeToFile = (file: string, args: any[]) => appendFileSync(file, `${format(...args)}\n`);
 
 const writeToTerminal = (level: number, color: LogOptions["color"], args: any[]) => {
-  const colored = color ? [COLOR[color], ...args] : args;
-  const styled =
-    level === 1 ? colored.map((a) => (typeof a === "string" ? `\x1b[1m${a}\x1b[0m` : a)) : colored;
+  const colored = color ? [COLOR[color], ...args] : args,
+    styled =
+      level === 1
+        ? colored.map((a) => (typeof a === "string" ? `\x1b[1m${a}\x1b[0m` : a))
+        : colored;
   if (level < 4) process.stdout.write("\n");
   if (level === 1) process.stdout.write("\n");
   console.log(...styled);

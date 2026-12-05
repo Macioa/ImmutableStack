@@ -16,8 +16,8 @@ const gitPrereq = {
 export const initGitRepository = async (projectDir: string, gitDomain: string) => {
   log({ level: 1, color: "BLUE" }, "\nInitializing git repository...");
 
-  const projectName = projectDir.split("/").pop();
-  const remoteUrl = `${gitDomain.replace(/\.git$/, "")}/${projectName}.git`;
+  const projectName = projectDir.split("/").pop(),
+    remoteUrl = `${gitDomain.replace(/\.git$/, "")}/${projectName}.git`;
 
   await execute(
     {
@@ -44,8 +44,8 @@ export const deleteAppRepositories = async (appName: string, gitDomain?: string)
 
   log({ level: 1, color: "BLUE" }, `\nDeleting repositories for app: ${appName}`);
 
-  const repositories = [`${appName}_umbrella`, `${appName}_lib`, `${appName}_ui`, `${appName}_web`];
-  const deleteCommands = repositories.map((repoName) => `gh repo delete ${repoName} --yes || true`);
+  const repositories = [`${appName}_umbrella`, `${appName}_lib`, `${appName}_ui`, `${appName}_web`],
+    deleteCommands = repositories.map((repoName) => `gh repo delete ${repoName} --yes || true`);
 
   await execute(
     {
@@ -61,15 +61,37 @@ export const addGitSubmodules = async (projectDir: string, appsDir: string, gitD
 
   try {
     const directories = (await readdir(appsDir, { withFileTypes: true }))
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name);
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name),
+      projectName = projectDir.split("/").pop()?.replace("_umbrella", "") || "",
+      repoCreationCommands = directories.map((dir) => {
+        const repoName = dir === projectName ? `${projectName}_lib` : dir;
+        return `gh repo create ${repoName} --private --confirm || true`;
+      }),
+      appInitCommands = directories.flatMap((dir) => {
+        const repoName = dir === projectName ? `${projectName}_lib` : dir,
+          submoduleUrl = `${gitDomain.replace(/\.git$/, "")}/${repoName}.git`,
+          appPath = join(appsDir, dir);
 
-    const projectName = projectDir.split("/").pop()?.replace("_umbrella", "") || "";
-
-    const repoCreationCommands = directories.map((dir) => {
-      const repoName = dir === projectName ? `${projectName}_lib` : dir;
-      return `gh repo create ${repoName} --private --confirm || true`;
-    });
+        return [
+          `cd ${appPath} && rm -rf .git`,
+          `cd ${appPath} && git init`,
+          `cd ${appPath} && git remote add origin ${submoduleUrl}`,
+          `cd ${appPath} && git add .`,
+          `cd ${appPath} && git commit -m "Initial commit"`,
+          `cd ${appPath} && git push -u origin master`,
+        ];
+      }),
+      submoduleCommands = [
+        ...directories.map((dir) => `git rm -r --cached apps/${dir} || true`),
+        ...directories.map((dir) => {
+          const repoName = dir === projectName ? `${projectName}_lib` : dir,
+            submoduleUrl = `${gitDomain.replace(/\.git$/, "")}/${repoName}.git`;
+          return `git submodule add ${submoduleUrl} apps/${dir}`;
+        }),
+        'git commit -m "Add app submodules"',
+        "git push -u origin master",
+      ];
 
     await execute(
       {
@@ -79,21 +101,6 @@ export const addGitSubmodules = async (projectDir: string, appsDir: string, gitD
       "git",
     );
 
-    const appInitCommands = directories.flatMap((dir) => {
-      const repoName = dir === projectName ? `${projectName}_lib` : dir;
-      const submoduleUrl = `${gitDomain.replace(/\.git$/, "")}/${repoName}.git`;
-      const appPath = join(appsDir, dir);
-
-      return [
-        `cd ${appPath} && rm -rf .git`,
-        `cd ${appPath} && git init`,
-        `cd ${appPath} && git remote add origin ${submoduleUrl}`,
-        `cd ${appPath} && git add .`,
-        `cd ${appPath} && git commit -m "Initial commit"`,
-        `cd ${appPath} && git push -u origin master`,
-      ];
-    });
-
     await execute(
       {
         command: appInitCommands,
@@ -102,17 +109,6 @@ export const addGitSubmodules = async (projectDir: string, appsDir: string, gitD
       },
       "git",
     );
-
-    const submoduleCommands = [
-      ...directories.map((dir) => `git rm -r --cached apps/${dir} || true`),
-      ...directories.map((dir) => {
-        const repoName = dir === projectName ? `${projectName}_lib` : dir;
-        const submoduleUrl = `${gitDomain.replace(/\.git$/, "")}/${repoName}.git`;
-        return `git submodule add ${submoduleUrl} apps/${dir}`;
-      }),
-      'git commit -m "Add app submodules"',
-      "git push -u origin master",
-    ];
 
     await execute(
       {

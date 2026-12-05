@@ -44,27 +44,27 @@ const add_payments_mix_dependency = async ({
   UmbrellaDir,
   AppNameSnake,
 }: PaymentsAppData) => {
-  const file = join(BillingDir, "mix.exs");
-  const authDep = `{:${AppNameSnake}_auth, in_umbrella: true}`;
-  const auth = edit(
-    file,
-    authDep,
-    DEPS_START,
-    (m) => `${m}      ${authDep},\n`,
-    "add_payments_mix_dependency",
-  );
-  const hasMishka = readFileSync(join(UmbrellaDir, "config", "config.exs"), "utf8").includes(
-    "{:mishka_pay",
-  );
-  const mishka = hasMishka
-    ? []
-    : edit(
-        file,
-        "{:mishka_pay",
-        DEPS_START,
-        (m) => `${m}      ${MISHKA_PAY},\n`,
-        "add_payments_mix_dependency",
-      );
+  const file = join(BillingDir, "mix.exs"),
+    authDep = `{:${AppNameSnake}_auth, in_umbrella: true}`,
+    auth = edit(
+      file,
+      authDep,
+      DEPS_START,
+      (m) => `${m}      ${authDep},\n`,
+      "add_payments_mix_dependency",
+    ),
+    hasMishka = readFileSync(join(UmbrellaDir, "config", "config.exs"), "utf8").includes(
+      "{:mishka_pay",
+    ),
+    mishka = hasMishka
+      ? []
+      : edit(
+          file,
+          "{:mishka_pay",
+          DEPS_START,
+          (m) => `${m}      ${MISHKA_PAY},\n`,
+          "add_payments_mix_dependency",
+        );
   if (mishka.length)
     await execute({ command: "mix deps.get", dir: UmbrellaDir }, "add_payments_mix_dependency");
   return formatted([...new Set([...auth, ...mishka])]);
@@ -245,9 +245,7 @@ const add_payments_seeds = ({ SeedsFile, Web }: PaymentsAppData) =>
     : [];
 
 // mishka_installer keeps its plugin registry in .mnesia/<env>
-const add_payments_gitignore = ({ UmbrellaDir }: PaymentsAppData) => {
-  const file = join(UmbrellaDir, ".gitignore");
-  if (!existsSync(file)) return [];
+const append_mnesia_ignore = (file: string) => {
   const content = readFileSync(file, "utf8");
   if (content.includes(".mnesia")) return [];
   writeFileSync(
@@ -256,6 +254,12 @@ const add_payments_gitignore = ({ UmbrellaDir }: PaymentsAppData) => {
     "utf8",
   );
   return [file];
+};
+
+const add_payments_gitignore = ({ UmbrellaDir }: PaymentsAppData) => {
+  const file = join(UmbrellaDir, ".gitignore");
+  if (!existsSync(file)) return [];
+  return append_mnesia_ignore(file);
 };
 
 export {

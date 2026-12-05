@@ -9,10 +9,10 @@ const inject_agents_script_package = (
   { UmbrellaDir }: AppData,
   { version }: { version: string },
 ) => {
-  const file = join(UmbrellaDir || "", "package.json");
-  const injections: Injection[] = [
-    [InjectType.AFTER, /"scripts"\s*:\s\{/g, `\n    "agents": "${agentsyncCommand(version)}",`],
-  ];
+  const file = join(UmbrellaDir || "", "package.json"),
+    injections: Injection[] = [
+      [InjectType.AFTER, /"scripts"\s*:\s\{/g, `\n    "agents": "${agentsyncCommand(version)}",`],
+    ];
   return inject_file({ file, injections }, "inject_agents_script_package");
 };
 

@@ -3,9 +3,9 @@ import { join } from "@/utils/path";
 import { AppData } from "@/readers/get_app_data";
 
 const gen_demo_component_styles = ({ LibDir }: AppData) => {
-  const filename = "styles.css";
-  const dir = join(LibDir, "lib/typescript/components");
-  const content = `/* Shared design tokens and primitives for every Immutable UI.
+  const filename = "styles.css",
+    dir = join(LibDir, "lib/typescript/components"),
+    content = `/* Shared design tokens and primitives for every Immutable UI.
    Components import this file, so any UI that renders them gets the tokens. */
 :root {
   --imm-cyan: #61dafb;
