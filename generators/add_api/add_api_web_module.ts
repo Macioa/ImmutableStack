@@ -54,7 +54,7 @@ const add_api_web_module = async ({
         layouts: [html: ${ApiNameCamel}.Layouts]
 
       import Plug.Conn
-      import ${ApiNameCamel}.Gettext
+      use Gettext, backend: ${ApiNameCamel}.Gettext
 
       unquote(verified_routes())
     end

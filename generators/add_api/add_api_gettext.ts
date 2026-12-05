@@ -18,7 +18,7 @@ const add_api_gettext = async ({
   By using [Gettext](https://hexdocs.pm/gettext),
   your module gains a set of macros for translations, for example:
 
-      import ${ApiNameCamel}.Gettext
+      use Gettext, backend: ${ApiNameCamel}.Gettext
 
       # Simple translation
       gettext("Here is the string to translate")
@@ -33,7 +33,7 @@ const add_api_gettext = async ({
 
   See the [Gettext Docs](https://hexdocs.pm/gettext) for detailed usage.
   """
-  use Gettext, otp_app: :${apiAppName}
+  use Gettext.Backend, otp_app: :${apiAppName}
 end`;
 
   return generateFile({ filename, dir, content }, "add_api_gettext");
