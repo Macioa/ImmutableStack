@@ -23,9 +23,9 @@ const getOneTest = (
 ) => ({
   header,
   definition: `it("${header}", () => {
-  const ${singleLowerCamel} = ${singleUpperCamel}Factory();
-  const state = ${singleLowerCamel}Slice.reducer(initial${singleUpperCamel}StoreStateState, set${singleUpperCamel}(${singleLowerCamel}));
-  const selected${singleUpperCamel} = select${singleUpperCamel}({ ${singleUpperCamel}Store: state });
+  const ${singleLowerCamel} = ${singleUpperCamel}Factory(),
+    state = ${singleLowerCamel}Slice.reducer(initial${singleUpperCamel}StoreStateState, set${singleUpperCamel}(${singleLowerCamel})),
+    selected${singleUpperCamel} = select${singleUpperCamel}({ ${singleUpperCamel}Store: state });
   expect(selected${singleUpperCamel}).toEqual(${singleLowerCamel});
 });`,
 });
@@ -36,9 +36,9 @@ const getManyTest = (
 ) => ({
   header,
   definition: `it("select${singleUpperCamel}s", () => {
-  const ${singleLowerCamel}s = [${singleUpperCamel}Factory(), ${singleUpperCamel}Factory()];
-  const state = ${singleLowerCamel}Slice.reducer(initial${singleUpperCamel}StoreStateState, set${singleUpperCamel}s(${singleLowerCamel}s));
-  const selected${singleUpperCamel}s = select${singleUpperCamel}s({ ${singleUpperCamel}Store: state });
+  const ${singleLowerCamel}s = [${singleUpperCamel}Factory(), ${singleUpperCamel}Factory()],
+    state = ${singleLowerCamel}Slice.reducer(initial${singleUpperCamel}StoreStateState, set${singleUpperCamel}s(${singleLowerCamel}s)),
+    selected${singleUpperCamel}s = select${singleUpperCamel}s({ ${singleUpperCamel}Store: state });
   expect(selected${singleUpperCamel}s).toEqual(${singleLowerCamel}s);
 });`,
 });

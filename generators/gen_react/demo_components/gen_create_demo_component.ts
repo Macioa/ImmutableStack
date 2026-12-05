@@ -56,14 +56,13 @@ const fieldValue = ({ type, value }: HTMLInputElement) =>
   type === "number" && value !== "" ? Number(value) : value;
 
 export const ${singleUpperCamel}Form = ({ onSubmit, submitText }: CreateProps) => {
-  const dispatch = useDispatch();
-  const [${singleLowerCamel}, set${singleUpperCamel}] = useState<${singleUpperCamel}T | null>(null);
-
-  const onChange = (e: React.ChangeEvent<HTMLInputElement>) =>
-    set${singleUpperCamel}(
-      (prev${singleUpperCamel}) =>
-        ({ ...prev${singleUpperCamel}, [e.target.name]: fieldValue(e.target) }) as ${singleUpperCamel}T,
-    );
+  const dispatch = useDispatch(),
+    [${singleLowerCamel}, set${singleUpperCamel}] = useState<${singleUpperCamel}T | null>(null),
+    onChange = (e: React.ChangeEvent<HTMLInputElement>) =>
+      set${singleUpperCamel}(
+        (prev${singleUpperCamel}) =>
+          ({ ...prev${singleUpperCamel}, [e.target.name]: fieldValue(e.target) }) as ${singleUpperCamel}T,
+      );
 
   return (
     <form className="form-container"

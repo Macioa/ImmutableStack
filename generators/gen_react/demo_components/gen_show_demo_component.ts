@@ -45,8 +45,8 @@ export const ${singleUpperCamel}Render = ({ ${singleLowerCamel} }: ${singleUpper
 };
 
 export const ${singleUpperCamel} = (props: ${singleUpperCamel}Props) => {
-  const { ${singleLowerCamel}, effect } = props;
-  const dispatch = useDispatch();
+  const { ${singleLowerCamel}, effect } = props,
+    dispatch = useDispatch();
 
   useEffect(() => {
     if (effect) effect(dispatch as Dispatch);

@@ -35,8 +35,8 @@ const setOneTest = (
 ) => ({
   header,
   definition: `it("${header}", () => {
-    const ${singleLowerCamel} = ${singleUpperCamel}Factory();
-    const state = ${singleLowerCamel}Slice.reducer(initial${singleUpperCamel}StoreStateState, set${singleUpperCamel}(${singleLowerCamel}));
+    const ${singleLowerCamel} = ${singleUpperCamel}Factory(),
+      state = ${singleLowerCamel}Slice.reducer(initial${singleUpperCamel}StoreStateState, set${singleUpperCamel}(${singleLowerCamel}));
     expect(state.${singleLowerCamel}).toEqual(${singleLowerCamel});
   });`,
 });
@@ -53,8 +53,8 @@ const setManyTest = (
 ) => ({
   header,
   definition: `it("${header}", () => {
-  const ${pluralLowerCamel} = [${singleUpperCamel}Factory(), ${singleUpperCamel}Factory()];
-  const state = ${singleLowerCamel}Slice.reducer(initial${singleUpperCamel}StoreStateState, set${pluralUpperCamel}(${pluralLowerCamel}));
+  const ${pluralLowerCamel} = [${singleUpperCamel}Factory(), ${singleUpperCamel}Factory()],
+    state = ${singleLowerCamel}Slice.reducer(initial${singleUpperCamel}StoreStateState, set${pluralUpperCamel}(${pluralLowerCamel}));
   expect(state.${pluralLowerCamel}).toEqual(${pluralLowerCamel});
 });`,
 });

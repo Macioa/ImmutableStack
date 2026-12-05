@@ -43,8 +43,11 @@ const TRAILING_SEPARATORS = /[;,]\s*(?=$)/gm;
 const KEY_VALUE_LINE = /^\s*\"?(\w+)\"?\s*:\s*(.*?)\s*$/gm;
 
 const interperetType = (name: string, definition: string, dict: Dict = {}): TypeDict => {
-  const definitionList: { key: string; value: string }[] = [],
-    sanitized = definition.replace(COMMENTS, "").replace(TRAILING_SEPARATORS, "").trim(),
+  const sanitized = definition.replace(COMMENTS, "").replace(TRAILING_SEPARATORS, "").trim(),
+    definitionList = [...sanitized.matchAll(KEY_VALUE_LINE)].map(([_, key, value]) => ({
+      key,
+      value: value.trim(),
+    })),
     type: TypeDict = definitionList.reduce(
       (acc, { key, value }) =>
         Object.assign(acc, {
@@ -53,12 +56,7 @@ const interperetType = (name: string, definition: string, dict: Dict = {}): Type
         }),
       { name, ts: {}, ex: {} },
     );
-  sanitized.replace(KEY_VALUE_LINE, (_, key, value) => {
-    value = value.trim();
-    log({ level: 8 }, { key, value });
-    definitionList.push({ key, value });
-    return "";
-  });
+  definitionList.forEach((pair) => log({ level: 8 }, pair));
   log({ level: 6 }, "Parsed Type: ", type);
   return type;
 };
