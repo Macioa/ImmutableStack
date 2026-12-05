@@ -738,7 +738,7 @@ dep or route.
 
 ## generators/init_phoenix/gen_page_handler.ts
 
-- **Exports:** `gen_page_controller`
+- **Exports:** `gen_page_controller`, `uiAction`
 - **Writes:** `page_controller.ex`
 - **Elixir modules:** `Web.PageController`
 
