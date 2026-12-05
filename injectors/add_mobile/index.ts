@@ -63,4 +63,16 @@ const inject_mobile_dockerignore = ({ UmbrellaDir }: AppData) => {
   return inject_file({ file: join(UmbrellaDir, ".dockerignore"), injections }, "inject_mobile_dockerignore");
 };
 
-export { inject_mobile_packages, inject_mobile_dockerignore };
+// Expo's dev server (pnpm start:<name>, w for the web) serves on 8081. Native apps send no CORS
+// preflight; the react-native-web preview does, so dev allows it with the UI ports.
+const EXPO_PORT = 8081;
+
+const withExpoOrigin = (content: string) =>
+  content.includes(`${EXPO_PORT}`) ? content : content.replace(/(\b4200)(\s*\|)/, `$1, ${EXPO_PORT}$2`);
+
+const inject_mobile_cors = ({ UmbrellaDir }: AppData) => {
+  const injections: Injection[] = [[T.REPLACE, /[\s\S]*/, withExpoOrigin]];
+  return inject_file({ file: join(UmbrellaDir, "config", "dev", "config.exs"), injections }, "inject_mobile_cors");
+};
+
+export { inject_mobile_packages, inject_mobile_dockerignore, inject_mobile_cors, EXPO_PORT };

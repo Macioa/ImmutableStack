@@ -1,5 +1,5 @@
 import { AppData } from "@/readers/get_app_data";
-import { gen_category_keys, KeyCategory } from "@/generators/init_configs/gen_keys";
+import { gen_key_file, KeyCategory } from "@/generators/init_configs/gen_keys";
 import type { MobileNames } from "@/utils/mobile_names";
 
 // One file per mobile app (config/<env>/external_service_keys/<name>.exs), its group named after it,
@@ -26,7 +26,8 @@ const mobileKeys = ({ name, app }: MobileNames): KeyCategory => ({
   ],
 });
 
-const gen_mobile_keys = (appData: AppData, names: MobileNames) =>
-  gen_category_keys(appData, mobileKeys(names)).then((files) => files.flat());
+// Prod only: only the prod Android build reads them, and a blank key in dev would make the dev
+// server pull from Infisical (and open its login page) for keys Phoenix never uses
+const gen_mobile_keys = (appData: AppData, names: MobileNames) => gen_key_file(appData, "prod", mobileKeys(names));
 
 export { gen_mobile_keys };
