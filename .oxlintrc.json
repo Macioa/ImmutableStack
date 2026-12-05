@@ -24,6 +24,19 @@
       }
     ],
     "unicorn/no-useless-spread": "off",
-    "unicorn/no-useless-fallback-in-spread": "off"
+    "unicorn/no-useless-fallback-in-spread": "off",
+    "max-depth": [
+      "warn",
+      {
+        "max": 2
+      }
+    ],
+    "max-nested-callbacks": [
+      "warn",
+      {
+        "max": 2
+      }
+    ],
+    "no-nested-ternary": "warn"
   }
 }
