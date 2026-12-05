@@ -37,6 +37,8 @@
         "max": 2
       }
     ],
-    "no-nested-ternary": "warn"
-  }
+    "no-nested-ternary": "warn",
+    "immutable/no-nested-destructuring": "warn"
+  },
+  "jsPlugins": ["./lint/immutable_rules.mjs"]
 }

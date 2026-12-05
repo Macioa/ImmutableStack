@@ -19,6 +19,8 @@ This rule takes priority over every other project rule.
 
 ### Control flow
 - Prioritize switch statements and destructuring to avoid redundant statements.
+- Destructure one layer at a time: `const { a } = thing; const { b } = a;`, not `const { a: { b } } = thing`. Function params too. oxlint enforces this (`immutable/no-nested-destructuring` in `lint/immutable_rules.mjs`).
+- Keep nesting to two layers: block depth, nested callbacks, and no nested ternaries.
 - Prioritize array functions over for loops whenever possible.
 - Prioritize minimal code one or two line if statements.
 - Avoid while loops.
