@@ -1,6 +1,6 @@
 import { exitOnError } from "@/utils/exit";
 import { release } from "@/composite/release/release";
-import { CLOUDS, type Cloud } from "@/generators/release/terraform/tf_common";
+import { CLOUDS, type Cloud, timeSeriesUnsupported, timeSeriesWarning } from "@/generators/release/terraform/tf_common";
 import { getAppData, AppData } from "@/readers/get_app_data";
 import { setUmbrellaDirCache, writeLog } from "@/utils/history_cache";
 import { log, setLogLevel } from "@/utils/logger";
@@ -32,6 +32,9 @@ const main = async () => {
   const { releaseData, files } = await release(appData, env, { names: names.split(",").filter(Boolean), cloud: cloud as Cloud });
   if (!releaseData.components.length) return fail(`No components match: ${names}`);
   writeLog(appData.UmbrellaDir, `release_${env}`);
+  timeSeriesUnsupported(cloud as Cloud, releaseData.components).forEach((db) =>
+    log({ level: 1, color: "YELLOW" }, `\nWARNING: ${timeSeriesWarning(cloud as Cloud, db)}`)
+  );
 
   log(
     { level: 1, color: "GREEN" },

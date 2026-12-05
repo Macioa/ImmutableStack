@@ -33,10 +33,23 @@ const appEnv = (appData: AppData, components: Component[], component: Component,
   ...databases(components).map((db): [string, string] => [`${dbEnvPrefix(appData, db)}_DATABASE_HOST`, dbHost(db)]),
 ];
 
+// Cloud SQL and RDS have no TimescaleDB: a time series database there needs another server
+const NO_TIME_SERIES: Cloud[] = ["gcp", "aws"];
+const timeSeriesUnsupported = (cloud: Cloud | undefined, components: Component[]) =>
+  cloud && NO_TIME_SERIES.includes(cloud) ? databases(components).filter(({ aspects }) => aspects.includes("time_series")) : [];
+
+const timeSeriesWarning = (cloud: Cloud, db: Component) =>
+  `${db.app} uses time series, but ${cloud.toUpperCase()}'s managed Postgres has no TimescaleDB: its migration will fail. ` +
+  `Point ${db.app} at a server with TimescaleDB (Timescale Cloud, or the pg_time_series image on a VM).`;
+
+// The warning above the database's resource, for the reader of the .tf
+const timeSeriesComment = (cloud: Cloud, db: Component) =>
+  db.aspects.includes("time_series") ? `# WARNING: ${timeSeriesWarning(cloud, db)}\n` : "";
+
 const header = (cloud: Cloud, release: string) => `# ${release} on ${cloud.toUpperCase()}: written once by immutable -release, never overwritten.
 # Images: build each target of ${release}.dockerfile and push it as <component>:\${var.image_tag}.
-# Each database component is its own managed Postgres server, as in compose.cluster.yaml.
+# Each database component is its own managed Postgres server, as in compose.isolated.yaml.
 `;
 
-export { CLOUDS, COMMON_VARIABLES, cloudName, appEnv, header };
+export { CLOUDS, COMMON_VARIABLES, cloudName, appEnv, header, timeSeriesUnsupported, timeSeriesWarning, timeSeriesComment };
 export type { Cloud };

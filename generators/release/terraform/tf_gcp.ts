@@ -1,13 +1,13 @@
 import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
 import { CONTAINER_PORT, runnable, databases } from "@/generators/init_docker/docker_names";
-import { COMMON_VARIABLES, cloudName, appEnv, header } from "./tf_common";
+import { COMMON_VARIABLES, cloudName, appEnv, header, timeSeriesComment } from "./tf_common";
 import type { Release } from "../gen_release_dockerfile";
 
 const dbHost = (db: Component) => `google_sql_database_instance.${db.app}.public_ip_address`;
 
 // Cloud SQL has pgvector; TimescaleDB is not offered, so time series databases need another server
-const database = (env: string) => (db: Component) => `resource "google_sql_database_instance" "${db.app}" {
+const database = (env: string) => (db: Component) => `${timeSeriesComment("gcp", db)}resource "google_sql_database_instance" "${db.app}" {
   name                = "${cloudName(env, db.app)}"
   database_version    = "POSTGRES_17"
   deletion_protection = true

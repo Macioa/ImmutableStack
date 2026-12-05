@@ -920,7 +920,7 @@ dep or route.
 
 ## generators/release/terraform/tf_common.ts
 
-- **Exports:** `CLOUDS`, `COMMON_VARIABLES`, `cloudName`, `appEnv`, `header`
+- **Exports:** `CLOUDS`, `COMMON_VARIABLES`, `cloudName`, `appEnv`, `header`, `timeSeriesUnsupported`, `timeSeriesWarning`, `timeSeriesComment`
 
 ## generators/release/terraform/tf_gcp.ts
 
