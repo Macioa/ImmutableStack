@@ -64,7 +64,6 @@ plug ${AppNameCamel}.Plugs.ListAsJSON
 plug ${AppNameCamel}.Plugs.ValidateBinaryId, fallback: ${AppNameCamel}Web.FallbackController
 
 alias ${AppNameCamel}.Utils.Paginate
-alias ${AppNameCamel}.Utils.MapUtil
 
 alias ${AppNameCamel}.${contextName}
 alias ${AppNameCamel}.${camelName}

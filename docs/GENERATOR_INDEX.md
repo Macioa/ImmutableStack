@@ -205,6 +205,7 @@ dep or route.
 
 - **Exports:** `add_api_gettext`
 - **Writes:** `gettext.ex`
+- **Elixir modules:** `Gettext.Backend`
 
 ## generators/add_api/add_api_mix_exs.ts
 
@@ -608,7 +609,7 @@ dep or route.
 
 - **Exports:** `gen_json_handler`, `gen_phx_controller`
 - **Writes:** `${snakeController}.ex`
-- **Elixir modules:** `Plugs.ListAsJSON`, `Plugs.ValidateBinaryId`, `Utils.MapUtil`, `Utils.Paginate`, `Web.FallbackController`
+- **Elixir modules:** `Plugs.ListAsJSON`, `Plugs.ValidateBinaryId`, `Utils.Paginate`, `Web.FallbackController`
 
 ## generators/gen_phoenix/gen_phx_controller/index_route.ts
 
