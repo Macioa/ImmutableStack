@@ -3,7 +3,7 @@ import { generateFileOnce } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { join } from "@/utils/path";
 import type { Component } from "@/readers/get_components";
-import { SHARED } from "@/generators/init_docker/gen_docker_shared";
+import { SHARED, MOBILE_SHARED } from "@/generators/init_docker/gen_docker_shared";
 import { componentDockerfile } from "@/generators/init_docker/gen_docker_component";
 import { SYNTAX, buildDir, sharedDir, componentsDir, componentFile, baseStages } from "@/generators/init_docker/docker_names";
 
@@ -24,8 +24,9 @@ const sharedFiles = (components: Component[]) => {
     "elixir.dockerfile": stages.some((s) => s.startsWith("elixir")),
     "node.dockerfile": stages.includes("node_runtime"),
     "postgres.dockerfile": stages.some((s) => s.startsWith("pg")),
+    "mobile.dockerfile": stages.includes("mobile_deps"),
   };
-  return SHARED.filter(([file]) => needs[file]);
+  return [...SHARED, MOBILE_SHARED].filter(([file]) => needs[file]);
 };
 
 // One self-contained file: the shared stages once, then a target per component built FROM them

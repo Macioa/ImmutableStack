@@ -1,7 +1,7 @@
 import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
 import { CONTAINER_PORT, runnable, databases } from "@/generators/init_docker/docker_names";
-import { COMMON_VARIABLES, cloudName, appEnv, header } from "./tf_common";
+import { COMMON_VARIABLES, INGRESS_VARIABLE, cloudName, appEnv, header } from "./tf_common";
 import type { Release } from "../gen_release_dockerfile";
 
 const dbHost = (db: Component) => `azurerm_postgresql_flexible_server.${db.app}.fqdn`;
@@ -79,6 +79,14 @@ ${envBlocks(appEnv(appData, components, component, dbHost))}
   ingress {
     external_enabled = true
     target_port      = ${CONTAINER_PORT}
+    dynamic "ip_security_restriction" {
+      for_each = var.ingress_cidrs
+      content {
+        name             = "allow-\${ip_security_restriction.key}"
+        action           = "Allow"
+        ip_address_range = ip_security_restriction.value
+      }
+    }
     traffic_weight {
       percentage      = 100
       latest_revision = true
@@ -104,6 +112,8 @@ variable "location" {
   type    = string
   default = "eastus"
 }
+
+${INGRESS_VARIABLE}
 
 ${COMMON_VARIABLES}
 

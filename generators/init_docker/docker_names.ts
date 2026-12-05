@@ -3,7 +3,8 @@ import { AppData } from "@/readers/get_app_data";
 import { DB_ASPECTS, type DbAspect } from "@/utils/db_names";
 import type { Component } from "@/readers/get_components";
 
-// Every image is Alpine: Elixir, Node, Postgres (TimescaleDB's image is Alpine too) and Mailpit
+// Every image is Alpine (Elixir, Node, Postgres, TimescaleDB, Mailpit) but the mobile one: Android
+// builds need the JDK and the Android SDK, on reactnativecommunity's Ubuntu image
 const IMAGES = {
   elixir: "elixir:1.20-alpine",
   alpine: "alpine:3.22", // the release runtime: keep it on the Alpine the Elixir image is built on
@@ -11,6 +12,7 @@ const IMAGES = {
   postgres: "postgres:17-alpine",
   timescale: "timescale/timescaledb:latest-pg17",
   pgvector: "0.8.0",
+  android: "reactnativecommunity/react-native-android:v22.0",
 };
 
 // Every container listens on 4000; compose maps each to its own host port
@@ -33,6 +35,8 @@ const baseStages = ({ kind, aspects }: Component): string[] => {
       return [pgStage(aspects)];
     case "ui":
       return ["elixir_build", "node_runtime"];
+    case "mobile":
+      return ["mobile_deps"];
     default:
       return ["elixir_build", "elixir_runtime"];
   }
@@ -49,7 +53,10 @@ const dbEnvPrefix = ({ AppNameSnake }: AppData, { name }: Component) =>
 const portEnvs = ({ name }: Component) =>
   ["PORT", `${name.toUpperCase()}_PORT`, ...(name.match(/\d+$/) ? [`PORT${name.match(/\d+$/)![0]}`] : [])];
 
-const runnable = (components: Component[]) => components.filter(({ kind }) => kind !== "db");
+const runnable = (components: Component[]) => components.filter(({ kind }) => kind !== "db" && kind !== "mobile");
+// Everything compose runs: a mobile app is compiled to an .apk/.aab, never run as a service
+const servable = (components: Component[]) => components.filter(({ kind }) => kind !== "mobile");
+const mobiles = (components: Component[]) => components.filter(({ kind }) => kind === "mobile");
 const databases = (components: Component[]) => components.filter(({ kind }) => kind === "db");
 
 export {
@@ -66,5 +73,7 @@ export {
   dbEnvPrefix,
   portEnvs,
   runnable,
+  servable,
+  mobiles,
   databases,
 };
