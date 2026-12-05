@@ -1,5 +1,14 @@
-// The TypeScript style every app and the shared lib/typescript follow, in step with
-// ImmutableStack's own .cursorrules; apps/.oxlintrc.json enforces it
+/**
+ * The TypeScript style every app and the shared lib/typescript follow, in step with
+ * ImmutableStack's own .cursorrules; apps/.oxlintrc.json enforces it.
+ *
+ * @module generators/init_configs/typescript_style_rules
+ * @example
+ * ```ts
+ * import { TYPESCRIPT_STYLE_RULES } from "@/generators/init_configs/typescript_style_rules";
+ * const content = `# Rules\n${TYPESCRIPT_STYLE_RULES}`;
+ * ```
+ */
 const TYPESCRIPT_STYLE_RULES = `## TypeScript Style (every app and apps/<app>/lib/typescript)
 One set of rules for all TypeScript: apps/.oxfmtrc.json (format) and apps/.oxlintrc.json (lint).
 No app keeps rules of its own. Run \`mix format\` and \`mix lint\` from the umbrella root.

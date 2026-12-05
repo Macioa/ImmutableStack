@@ -1,3 +1,13 @@
+/**
+ * Moves each config/<env>.exs to config/<env>/config.exs, makes config.exs import each env's external_service_keys and connections files, adds allow_env_keys to the existing env configs, and generates the keys and connections files.
+ *
+ * @module injectors/init_phoenix/inject_env_config_folders
+ * @example
+ * ```ts
+ * import { inject_env_config_folders } from "@/injectors/init_phoenix/inject_env_config_folders";
+ * await inject_env_config_folders(appData);
+ * ```
+ */
 import { existsSync, mkdirSync, renameSync } from "fs";
 import { join } from "@/utils/path";
 import { inject_file, InjectType } from "..";

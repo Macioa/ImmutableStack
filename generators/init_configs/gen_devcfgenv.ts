@@ -1,3 +1,13 @@
+/**
+ * Writes the dev environment config.exs with UI variables, CORS and the allowed env keys.
+ *
+ * @module generators/init_configs/gen_devcfgenv
+ * @example
+ * ```ts
+ * import { gen_dev_config_env } from "@/generators/init_configs/gen_devcfgenv";
+ * await gen_dev_config_env(appData);
+ * ```
+ */
 import { allowEnvKeys } from "@/generators/init_configs/gen_keys";
 import { envConfigDir } from "@/utils/config_paths";
 

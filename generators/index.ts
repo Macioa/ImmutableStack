@@ -1,3 +1,13 @@
+/**
+ * Shared file writers for every generator: generateFile creates the directory, formats and writes a file and logs it to the history cache; generateFileOnce skips files that already exist.
+ *
+ * @module generators/index
+ * @example
+ * ```ts
+ * import { generateFile } from "@/generators/index";
+ * await generateFile({ dir: UmbrellaDir, filename: ".gitignore", content }, "gen_gitignore");
+ * ```
+ */
 import { mkdirSync, writeFileSync, existsSync, unlinkSync } from "fs";
 import { resolve, join } from "@/utils/path";
 import { log } from "@/utils/logger";

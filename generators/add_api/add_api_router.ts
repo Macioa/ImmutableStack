@@ -1,3 +1,13 @@
+/**
+ * Writes the API app's router with marked insertion points for later routes.
+ *
+ * @module generators/add_api/add_api_router
+ * @example
+ * ```ts
+ * import { add_api_router } from "@/generators/add_api/add_api_router";
+ * add_api_router(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { mark, CommentType } from "../../repair";

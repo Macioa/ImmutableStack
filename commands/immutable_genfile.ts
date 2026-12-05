@@ -1,12 +1,15 @@
 /**
- * immutable -genfile <name> [-quick]
- *
  * Creates .genfile_<name>.ts in the current dir: the entity's type declarations and the
  * generator config to customize, then run with immutable -gen. When the genfile already exists,
  * copies its ImmutableGlobal fields into every empty type instead. Run from the umbrella root.
  *
- * Examples:
- *   immutable -genfile post
+ * Usage: immutable -genfile <name> [-quick]
+ *
+ * @module commands/immutable_genfile
+ * @example
+ * ```sh
+ * immutable -genfile post
+ * ```
  */
 import { exitOnError } from "@/utils/exit";
 import { parseFlags, positionalArgs } from "@/utils/flags";

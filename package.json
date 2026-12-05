@@ -31,7 +31,8 @@
     "b_add_payments": "esbuild commands/immutable_add_payments.ts --minify --bundle --outfile=.build/add_payments.js --platform=node",
     "lint": "oxlint",
     "format": "oxfmt \"**/*.{ts,js,mjs,cjs}\"",
-    "format:check": "oxfmt --check \"**/*.{ts,js,mjs,cjs}\""
+    "format:check": "oxfmt --check \"**/*.{ts,js,mjs,cjs}\"",
+    "docs": "typedoc"
   },
   "keywords": [],
   "author": "macioa",
@@ -45,6 +46,7 @@
     "lorem-ipsum": "^2.0.8",
     "oxfmt": "^0.81.0",
     "oxlint": "^1.96.0",
+    "typedoc": "0.28.20",
     "typescript": "^5.7.2"
   },
   "dependencies": {

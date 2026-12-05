@@ -1,3 +1,13 @@
+/**
+ * Git helpers: initializes a project repository with a remote on the git domain, deletes an app's repositories and adds the apps as submodules. Installs and configures git first when missing.
+ *
+ * @module utils/git
+ * @example
+ * ```ts
+ * import { initGitRepository } from "@/utils/git";
+ * await initGitRepository(projectDir, "github.com/my_org");
+ * ```
+ */
 import { execute } from "../runners";
 import { log } from "./logger";
 import { join } from "./path";

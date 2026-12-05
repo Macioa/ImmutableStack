@@ -1,3 +1,13 @@
+/**
+ * Adds the require_2fa setting (off by default) to every env config, once per file, so two-factor can be required for every account.
+ *
+ * @module injectors/add_auth/add_auth_require_2fa
+ * @example
+ * ```ts
+ * import { add_auth_require_2fa } from "@/injectors/add_auth/add_auth_require_2fa";
+ * await add_auth_require_2fa(apiAppData);
+ * ```
+ */
 import { inject_once, InjectType } from "..";
 import { ApiAppData } from "@/generators/add_api";
 import { CONFIG_ENVS, envConfigFile } from "@/utils/config_paths";

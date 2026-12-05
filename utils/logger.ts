@@ -1,3 +1,14 @@
+/**
+ * Leveled, colored logging to the terminal, or to a log file when one is set, plus sleep and pause helpers.
+ *
+ * @module utils/logger
+ * @example
+ * ```ts
+ * import { log, setLogLevel } from "@/utils/logger";
+ * setLogLevel(5);
+ * log({ level: 1, color: "GREEN" }, "Done");
+ * ```
+ */
 import { appendFileSync, mkdirSync } from "fs";
 import { dirname } from "path";
 import { format } from "util";

@@ -1,3 +1,13 @@
+/**
+ * Writes the Evolution React component, which lazily loads the evolution animation into its host element.
+ *
+ * @module generators/init_react/evolution/gen_evolution_tsx
+ * @example
+ * ```ts
+ * import { gen_evolution_tsx } from "@/generators/init_react/evolution/gen_evolution_tsx";
+ * gen_evolution_tsx(appData, "ui");
+ * ```
+ */
 import path from "path";
 import { join } from "@/utils/path";
 import { generateFile } from "@/generators/index";

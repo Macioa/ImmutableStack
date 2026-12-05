@@ -1,3 +1,13 @@
+/**
+ * Writes the UI .env file with the web API URL and related settings.
+ *
+ * @module generators/init_react/gen_react_config
+ * @example
+ * ```ts
+ * import { gen_react_config } from "@/generators/init_react/gen_react_config";
+ * gen_react_config("my_app", uiDir);
+ * ```
+ */
 import { generateFile } from "../index";
 
 const gen_react_config = async (AppName: string, UiDir: string) => {

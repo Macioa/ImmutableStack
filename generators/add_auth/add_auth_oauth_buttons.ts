@@ -1,3 +1,13 @@
+/**
+ * Writes the React OAuthButtons component with provider icons and privacy notes.
+ *
+ * @module generators/add_auth/add_auth_oauth_buttons
+ * @example
+ * ```ts
+ * import { add_auth_oauth_buttons } from "@/generators/add_auth/add_auth_oauth_buttons";
+ * add_auth_oauth_buttons(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";

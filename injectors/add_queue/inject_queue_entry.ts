@@ -1,3 +1,13 @@
+/**
+ * Adds a queue or stream entry to the imm_queue config block, creating the block if needed.
+ *
+ * @module injectors/add_queue/inject_queue_entry
+ * @example
+ * ```ts
+ * import { inject_queue_entry } from "@/injectors/add_queue/inject_queue_entry";
+ * inject_queue_entry(appData, queueOpts);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { inject_file, Injection, InjectType as T } from "..";
 import { AppData } from "@/readers/get_app_data";

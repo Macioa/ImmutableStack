@@ -1,3 +1,13 @@
+/**
+ * Writes the auth TypeScript requests and Redux user state.
+ *
+ * @module generators/add_auth/add_auth_typescript
+ * @example
+ * ```ts
+ * import { add_auth_user_requests } from "@/generators/add_auth/add_auth_typescript";
+ * add_auth_user_requests(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";

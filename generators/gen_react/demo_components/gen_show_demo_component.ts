@@ -1,3 +1,13 @@
+/**
+ * Writes the React show demo component for an entity.
+ *
+ * @module generators/gen_react/demo_components/gen_show_demo_component
+ * @example
+ * ```ts
+ * import { gen_show_demo_component } from "@/generators/gen_react/demo_components/gen_show_demo_component";
+ * await gen_show_demo_component(generator, genTypes);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { ImmutableGenerator, GenTypes } from "@/commands/immutable_gen";
 import { generateFile } from "@/generators/gen_react";

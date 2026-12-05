@@ -1,3 +1,14 @@
+/**
+ * Adds a new lib app to the umbrella mix.exs apps list and the queue data folder to .gitignore.
+ *
+ * @module injectors/add_queue/inject_lib_app_to_umbrella
+ * @example
+ * ```ts
+ * import { inject_lib_app_to_umbrella, inject_queue_gitignore } from "@/injectors/add_queue/inject_lib_app_to_umbrella";
+ * inject_lib_app_to_umbrella(appData, { app: "imm_queue" });
+ * inject_queue_gitignore(appData);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { inject_file, Injection, InjectType as T } from "..";
 import { AppData } from "@/readers/get_app_data";

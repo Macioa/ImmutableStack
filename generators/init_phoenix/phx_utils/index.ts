@@ -1,3 +1,13 @@
+/**
+ * Writes all the shared Phoenix utility modules (chunk, dynamic query, map, paginate) in one call.
+ *
+ * @module generators/init_phoenix/phx_utils/index
+ * @example
+ * ```ts
+ * import { gen_phx_utils } from "@/generators/init_phoenix/phx_utils/index";
+ * gen_phx_utils(appData);
+ * ```
+ */
 import { AppData } from "../../../readers/get_app_data";
 import { gen_chunk_util } from "./gen_chunk_util";
 import { gen_dynamic_query_util } from "./gen_dynamic_query_util";

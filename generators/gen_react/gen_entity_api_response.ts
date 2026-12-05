@@ -1,3 +1,13 @@
+/**
+ * Writes the TypeScript API response types for an entity.
+ *
+ * @module generators/gen_react/gen_entity_api_response
+ * @example
+ * ```ts
+ * import { gen_entity_api_response } from "@/generators/gen_react/gen_entity_api_response";
+ * await gen_entity_api_response(generator, typeDict);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { generateFile } from "@/generators/gen_react";
 import { GenTypes, ImmutableGenerator } from "@/commands/immutable_gen";

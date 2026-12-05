@@ -1,3 +1,13 @@
+/**
+ * Adds the docker compose scripts to the umbrella package.json.
+ *
+ * @module injectors/init_docker/inject_docker_scripts_package
+ * @example
+ * ```ts
+ * import { inject_docker_scripts_package } from "@/injectors/init_docker/inject_docker_scripts_package";
+ * inject_docker_scripts_package(appData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { inject_file, Injection, InjectType } from "../../injectors/index";
 import { AppData } from "../../readers/get_app_data";

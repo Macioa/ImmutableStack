@@ -1,3 +1,13 @@
+/**
+ * Wires email into auth: the mailer module, Mailpit for dev, email keys and the runtime and dev email config.
+ *
+ * @module injectors/add_auth/add_auth_email
+ * @example
+ * ```ts
+ * import { add_auth_email } from "@/injectors/add_auth/add_auth_email";
+ * add_auth_email(apiAppData);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { inject_once, InjectType } from "..";
 import { generateFile } from "@/generators/index";

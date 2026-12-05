@@ -1,3 +1,13 @@
+/**
+ * Writes the UserAuth module that manages sessions and tokens for requests.
+ *
+ * @module generators/add_auth/add_auth_user_auth
+ * @example
+ * ```ts
+ * import { add_auth_user_auth } from "@/generators/add_auth/add_auth_user_auth";
+ * add_auth_user_auth(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";

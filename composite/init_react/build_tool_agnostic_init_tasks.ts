@@ -1,3 +1,13 @@
+/**
+ * Runs the build-tool independent setup tasks (package.json, formatter and config files) for the React UI.
+ *
+ * @module composite/init_react/build_tool_agnostic_init_tasks
+ * @example
+ * ```ts
+ * import { build_tool_agnostic_init_tasks } from "@/composite/init_react/build_tool_agnostic_init_tasks";
+ * await build_tool_agnostic_init_tasks(appData, "ui");
+ * ```
+ */
 import { gen_apps_oxfmt_config } from "../../generators/init_react/gen_apps_oxfmt_config";
 import { gen_apps_pnpm_workspace } from "../../generators/init_react/gen_apps_pnpm_workspace";
 import { gen_demo_component_styles } from "../../generators/gen_react/demo_components/gen_demo_component_styles";

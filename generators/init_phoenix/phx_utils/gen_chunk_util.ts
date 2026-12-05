@@ -1,3 +1,13 @@
+/**
+ * Writes the ChunkUtil Elixir module, which processes lists in chunks and reports succeeded and failed results.
+ *
+ * @module generators/init_phoenix/phx_utils/gen_chunk_util
+ * @example
+ * ```ts
+ * import { gen_chunk_util } from "@/generators/init_phoenix/phx_utils/gen_chunk_util";
+ * gen_chunk_util(appData);
+ * ```
+ */
 import { join } from "../../../utils/path";
 import { generateFile } from "../../index";
 import { AppData } from "../../../readers/get_app_data";

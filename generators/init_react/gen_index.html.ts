@@ -1,3 +1,13 @@
+/**
+ * Writes index.html for a UI, titled with the app name.
+ *
+ * @module generators/init_react/gen_index.html
+ * @example
+ * ```ts
+ * import { gen_index_html } from "@/generators/init_react/gen_index.html";
+ * gen_index_html(appData, "ui");
+ * ```
+ */
 import path from "path";
 import { generateFile } from "..";
 import { AppData } from "../../readers/get_app_data";

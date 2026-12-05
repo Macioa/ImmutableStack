@@ -1,3 +1,13 @@
+/**
+ * Names for a database app (OTP app, module, repo, component) and the AppData for one, plus the main database's migration dir flag.
+ *
+ * @module utils/db_names
+ * @example
+ * ```ts
+ * import { dbAppData } from "@/utils/db_names";
+ * const eventsDb = dbAppData(appData, "events", ["time_series"]);
+ * ```
+ */
 import { existsSync } from "fs";
 import { join } from "@/utils/path";
 import type { AppData } from "@/readers/get_app_data";

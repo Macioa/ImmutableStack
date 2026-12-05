@@ -1,3 +1,13 @@
+/**
+ * Writes the Vite plugin that serves ?brotli imports as brotli compressed assets.
+ *
+ * @module generators/init_react/evolution/gen_vite_brotli
+ * @example
+ * ```ts
+ * import { gen_vite_brotli } from "@/generators/init_react/evolution/gen_vite_brotli";
+ * gen_vite_brotli(appData, "ui");
+ * ```
+ */
 import path from "path";
 import { join } from "@/utils/path";
 import { generateFile } from "@/generators/index";

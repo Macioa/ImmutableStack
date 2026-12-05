@@ -1,3 +1,13 @@
+/**
+ * Writes the timeline data for the evolution animation stages.
+ *
+ * @module generators/init_react/evolution/gen_evolution_timeline
+ * @example
+ * ```ts
+ * import { gen_evolution_timeline } from "@/generators/init_react/evolution/gen_evolution_timeline";
+ * gen_evolution_timeline(appData, "ui");
+ * ```
+ */
 import path from "path";
 import { join } from "@/utils/path";
 import { generateFile } from "@/generators/index";

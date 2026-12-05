@@ -1,3 +1,13 @@
+/**
+ * Writes the Mix .gitignore files for the Phoenix lib and web apps, and for an added API app.
+ *
+ * @module generators/init_configs/gen_gitignore_phoenix
+ * @example
+ * ```ts
+ * import { gen_gitignore_phoenix } from "@/generators/init_configs/gen_gitignore_phoenix";
+ * await gen_gitignore_phoenix(appData);
+ * ```
+ */
 import { AppData } from "../../readers/get_app_data";
 import { join } from "../../utils/path";
 import { ApiAppData } from "../add_api";

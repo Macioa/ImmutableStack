@@ -1,13 +1,16 @@
 /**
- * immutable -add_mobile [name] [-quick]
- *
  * Adds an Expo mobile app to the umbrella project: <app>_mobile, or <app>_<name>_mobile when a
  * name is given. Projects that already ran add_auth get the sign in panel too. Released alone
  * for android or ios with immutable -release. Run from the umbrella root.
  *
- * Examples:
- *   immutable -add_mobile
- *   immutable -add_mobile driver
+ * Usage: immutable -add_mobile [name] [-quick]
+ *
+ * @module commands/immutable_add_mobile
+ * @example
+ * ```sh
+ * immutable -add_mobile
+ * immutable -add_mobile driver
+ * ```
  */
 import { exitOnError } from "@/utils/exit";
 import { setLogLevel } from "@/utils/logger";

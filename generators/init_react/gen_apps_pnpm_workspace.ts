@@ -1,3 +1,13 @@
+/**
+ * Writes the pnpm workspace file under apps/ so every UI shares one install.
+ *
+ * @module generators/init_react/gen_apps_pnpm_workspace
+ * @example
+ * ```ts
+ * import { gen_apps_pnpm_workspace } from "@/generators/init_react/gen_apps_pnpm_workspace";
+ * gen_apps_pnpm_workspace(appData);
+ * ```
+ */
 import path from "path";
 import { writeFile } from "fs/promises";
 import { AppData } from "../../readers/get_app_data";

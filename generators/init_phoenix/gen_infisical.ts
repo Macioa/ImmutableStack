@@ -1,3 +1,13 @@
+/**
+ * Writes the native Infisical integration (no CLI): a config provider that fills blank external service keys and connection settings on start, and mix infisical.add_local_keys to push local values up.
+ *
+ * @module generators/init_phoenix/gen_infisical
+ * @example
+ * ```ts
+ * import { gen_infisical } from "@/generators/init_phoenix/gen_infisical";
+ * await gen_infisical(appData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { AppData } from "../../readers/get_app_data";

@@ -1,4 +1,13 @@
-// The gen command's operations: quick mode, reading the genfile, generation and its log
+/**
+ * The gen command's operations: quick mode, reading the genfile, generation and its log.
+ *
+ * @module composite/gen/command
+ * @example
+ * ```ts
+ * import { run_gen } from "@/composite/gen/command";
+ * await run_gen(".genfile_animal.ts", { quick: true });
+ * ```
+ */
 import { gen_phx } from "@/composite/gen_phoenix";
 import { gen_react } from "@/composite/gen_react";
 import { readGenFile } from "@/readers/genfile";

@@ -1,3 +1,13 @@
+/**
+ * Adds the /socket UserSocket (websocket only) to the web app's endpoint.
+ *
+ * @module injectors/init_phoenix/inject_socket_to_endpoint
+ * @example
+ * ```ts
+ * import { inject_socket_to_endpoint } from "@/injectors/init_phoenix/inject_socket_to_endpoint";
+ * await inject_socket_to_endpoint(appData, "web");
+ * ```
+ */
 import { join } from "../../utils/path";
 import { Injection, InjectType, inject_file } from "..";
 import { AppData } from "../../readers/get_app_data";

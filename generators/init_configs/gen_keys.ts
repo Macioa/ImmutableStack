@@ -1,3 +1,13 @@
+/**
+ * Writes config/<env>/keys/<category>.exs files, each holding a key category's groups whose env var fallback is <GROUP>_<KEY>. Existing files are left alone.
+ *
+ * @module generators/init_configs/gen_keys
+ * @example
+ * ```ts
+ * import { gen_all_env_keys } from "@/generators/init_configs/gen_keys";
+ * await gen_all_env_keys(appData);
+ * ```
+ */
 import { existsSync } from "fs";
 import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";

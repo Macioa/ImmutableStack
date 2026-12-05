@@ -1,12 +1,15 @@
 /**
- * immutable -add_api <api_name> [port] [-quick]
- *
  * Adds a Phoenix web API app <app>_<api_name> to the umbrella project, on the given port
  * (1024-65535) or one resolved from the dev config. Run from the umbrella root.
  *
- * Examples:
- *   immutable -add_api web2
- *   immutable -add_api admin 5000
+ * Usage: immutable -add_api <api_name> [port] [-quick]
+ *
+ * @module commands/immutable_add_api
+ * @example
+ * ```sh
+ * immutable -add_api web2
+ * immutable -add_api admin 5000
+ * ```
  */
 import { exitOnError } from "@/utils/exit";
 import { setLogLevel } from "@/utils/logger";

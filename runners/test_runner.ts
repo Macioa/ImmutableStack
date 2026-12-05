@@ -1,3 +1,12 @@
+/**
+ * Manual tests for the command runner: runs execute against a temp dir and logs each result.
+ *
+ * @module runners/test_runner
+ * @example
+ * ```sh
+ * npx tsx runners/test_runner.ts
+ * ```
+ */
 import { execute } from "./index";
 import { mkdirSync, writeFileSync, unlinkSync, rmdirSync } from "fs";
 import { join } from "path";

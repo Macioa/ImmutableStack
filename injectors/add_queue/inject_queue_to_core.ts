@@ -1,3 +1,13 @@
+/**
+ * Adds imm_queue to the core app's packages and its supervision children.
+ *
+ * @module injectors/add_queue/inject_queue_to_core
+ * @example
+ * ```ts
+ * import { inject_queue_to_core } from "@/injectors/add_queue/inject_queue_to_core";
+ * inject_queue_to_core(appData);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { immLibDep } from "@/utils/imm_libs";
 import { inject_file, Injection, InjectType as T } from "..";

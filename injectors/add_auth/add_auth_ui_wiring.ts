@@ -1,3 +1,13 @@
+/**
+ * Wires auth into the UIs and mobile apps: dependencies, store, app and main entry changes.
+ *
+ * @module injectors/add_auth/add_auth_ui_wiring
+ * @example
+ * ```ts
+ * import { add_auth_to_all_uis } from "@/injectors/add_auth/add_auth_ui_wiring";
+ * add_auth_to_all_uis(appData);
+ * ```
+ */
 import { existsSync, readFileSync, writeFileSync } from "fs";
 import { join } from "@/utils/path";
 import { inject_once, InjectType } from "..";

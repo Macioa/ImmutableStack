@@ -1,3 +1,13 @@
+/**
+ * Computes an Elixir function head (name and args) from the definition a generator function returns.
+ *
+ * @module utils/gen_header
+ * @example
+ * ```ts
+ * import { compute_header } from "@/utils/gen_header";
+ * const header = compute_header(dict, genFn);
+ * ```
+ */
 import { StringOnlyMap } from "./map";
 import { log } from "./logger";
 const compute_header = (dict: StringOnlyMap, genFn: (dict: StringOnlyMap) => string): string => {

@@ -1,3 +1,13 @@
+/**
+ * Configures the Phoenix web app to serve the React UI.
+ *
+ * @module composite/init_phoenix/configure_phoenix_to_serve_react
+ * @example
+ * ```ts
+ * import { configure_phoenix_to_serve_react } from "@/composite/init_phoenix/configure_phoenix_to_serve_react";
+ * await configure_phoenix_to_serve_react(appData, "ui", "web");
+ * ```
+ */
 import { gen_config_export } from "@/generators/init_phoenix/gen_config_export";
 import { gen_custom_compiler } from "@/generators/init_phoenix/gen_custom_compiler";
 import { gen_page_controller } from "@/generators/init_phoenix/gen_page_handler";

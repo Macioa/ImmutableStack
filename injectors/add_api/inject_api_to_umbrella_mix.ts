@@ -1,3 +1,13 @@
+/**
+ * Adds a new API app to the apps and applications lists of the umbrella mix.exs.
+ *
+ * @module injectors/add_api/inject_api_to_umbrella_mix
+ * @example
+ * ```ts
+ * import { inject_api_to_umbrella_mix } from "@/injectors/add_api/inject_api_to_umbrella_mix";
+ * inject_api_to_umbrella_mix(apiAppData);
+ * ```
+ */
 import path from "path";
 import { inject_file, Injection, InjectType } from "../index";
 import { ApiAppData } from "../../generators/add_api";

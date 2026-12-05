@@ -1,3 +1,13 @@
+/**
+ * Adds a new API endpoint's dev config, picking the next free dev port, and resolves the API's port from the dev config.
+ *
+ * @module injectors/add_api/inject_api_to_dev_config
+ * @example
+ * ```ts
+ * import { inject_api_to_dev_config, resolve_api_port } from "@/injectors/add_api/inject_api_to_dev_config";
+ * inject_api_to_dev_config(resolve_api_port(apiAppData));
+ * ```
+ */
 import { envConfigFile } from "@/utils/config_paths";
 import { inject_file, Injection, InjectType } from "../index";
 import { ApiAppData } from "../../generators/add_api";

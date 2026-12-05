@@ -1,10 +1,16 @@
-/*
-** Apps TypeScript rules **
-    One set of TypeScript rules for every app and the shared lib/typescript, all under apps/:
-      - apps/.oxfmtrc.json: formatting (Prettier 3 style, width 100)
-      - apps/.oxlintrc.json + apps/lint/immutable_rules.mjs: lint rules, the same as ImmutableStack's own
-    No app keeps rules of its own.
-*/
+/**
+ * Writes the TypeScript rules shared by every app and lib/typescript under apps/:
+ * - apps/.oxfmtrc.json: formatting (Prettier 3 style, width 100)
+ * - apps/.oxlintrc.json and apps/lint/immutable_rules.mjs: lint rules, the same as ImmutableStack's own
+ * No app keeps rules of its own.
+ *
+ * @module generators/init_react/gen_apps_oxfmt_config
+ * @example
+ * ```ts
+ * import { gen_apps_oxfmt_config } from "@/generators/init_react/gen_apps_oxfmt_config";
+ * gen_apps_oxfmt_config(appData);
+ * ```
+ */
 import path from "path";
 import { mkdir, writeFile } from "fs/promises";
 import { AppData } from "../../readers/get_app_data";

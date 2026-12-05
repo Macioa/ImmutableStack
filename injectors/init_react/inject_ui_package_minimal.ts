@@ -1,3 +1,13 @@
+/**
+ * Writes a minimal package.json for a UI with only its scripts and a postinstall hook that links the shared TypeScript to node_modules.
+ *
+ * @module injectors/init_react/inject_ui_package_minimal
+ * @example
+ * ```ts
+ * import { inject_ui_package_minimal } from "@/injectors/init_react/inject_ui_package_minimal";
+ * await inject_ui_package_minimal(appData, "ui");
+ * ```
+ */
 import path from "path";
 import { writeFile } from "fs/promises";
 import { AppData } from "../../readers/get_app_data";

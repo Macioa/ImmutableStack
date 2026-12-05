@@ -1,3 +1,13 @@
+/**
+ * Writes the umbrella project's .dockerignore.
+ *
+ * @module generators/init_docker/gen_dockerignore
+ * @example
+ * ```ts
+ * import { gen_docker_ignore } from "@/generators/init_docker/gen_dockerignore";
+ * await gen_docker_ignore(appData);
+ * ```
+ */
 import { AppData } from "../../readers/get_app_data";
 import { generateFile } from "../index";
 

@@ -1,3 +1,13 @@
+/**
+ * Sets the root Plug.Static `only` list in the web endpoint and adds a Plug.Static before it that serves a UI's built assets under /<ui>.
+ *
+ * @module injectors/init_phoenix/inject_static_ouput_to_endpoint
+ * @example
+ * ```ts
+ * import { inject_static_output_to_endpoint } from "@/injectors/init_phoenix/inject_static_ouput_to_endpoint";
+ * await inject_static_output_to_endpoint(appData, "ui", "web");
+ * ```
+ */
 import path from "path";
 import { inject_file, Injection, InjectType } from "../index";
 import { AppData } from "../../readers/get_app_data";

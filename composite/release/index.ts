@@ -1,3 +1,13 @@
+/**
+ * Sets up components and their releases (imm_release_manager) and packages through imm_dep_manager.
+ *
+ * @module composite/release/index
+ * @example
+ * ```ts
+ * import { init_release } from "@/composite/release";
+ * await init_release(appData);
+ * ```
+ */
 import {
   inject_components_config,
   inject_packages_to_dep_manager,

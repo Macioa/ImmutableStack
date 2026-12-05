@@ -1,12 +1,15 @@
 /**
- * immutable -add_ui <ui_name> [-quick]
- *
  * Adds a React UI app <app>_<ui_name>_ui to the umbrella project (names always end in _ui),
  * registers it as a release component, syncs docker and installs its pnpm deps. Projects that
  * already ran add_auth get the sign in menu too. Run from the umbrella root.
  *
- * Examples:
- *   immutable -add_ui admin
+ * Usage: immutable -add_ui <ui_name> [-quick]
+ *
+ * @module commands/immutable_add_ui
+ * @example
+ * ```sh
+ * immutable -add_ui admin
+ * ```
  */
 import { exitOnError } from "@/utils/exit";
 import { setLogLevel } from "@/utils/logger";

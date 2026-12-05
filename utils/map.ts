@@ -1,3 +1,14 @@
+/**
+ * Map helpers: validate that values are set, and get or set nested keys.
+ *
+ * @module utils/map
+ * @example
+ * ```ts
+ * import { validate, get_in } from "@/utils/map";
+ * validate({ AppNameSnake, LibDir }, "gen_context");
+ * const value = get_in(map, ["a", "b"]);
+ * ```
+ */
 interface StringOnlyMap {
   [key: string]: string;
 }

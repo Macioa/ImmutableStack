@@ -1,3 +1,13 @@
+/**
+ * Creates the React app for a UI added with add_ui.
+ *
+ * @module composite/add_ui/init_react_app_for_add_ui
+ * @example
+ * ```ts
+ * import { init_react_app_for_add_ui } from "@/composite/add_ui/init_react_app_for_add_ui";
+ * await init_react_app_for_add_ui(appData, "admin", { offline: false });
+ * ```
+ */
 import { gen_app_css } from "../../generators/init_react/gen_app_css";
 import { gen_app_tsx } from "../../generators/init_react/gen_app_tsx";
 import { gen_index_css } from "../../generators/init_react/gen_index_css";

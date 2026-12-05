@@ -1,3 +1,13 @@
+/**
+ * Writes config/docker.exs for a generator's project, with UI variables and CORS settings.
+ *
+ * @module generators/init_docker/gen_dockercfgenv
+ * @example
+ * ```ts
+ * import { gen_docker_config_env } from "@/generators/init_docker/gen_dockercfgenv";
+ * await gen_docker_config_env(generator);
+ * ```
+ */
 import { join } from "path";
 import { devCorsConfig } from "@/utils/cors";
 import { ImmutableGenerator } from "@/commands/immutable_gen";

@@ -1,3 +1,13 @@
+/**
+ * Builds a mix command for a project, or its Docker equivalent when the nomix setting is on, stopping containers that hold the dev ports first.
+ *
+ * @module runners/nomix
+ * @example
+ * ```ts
+ * import mixOrDocker from "@/runners/nomix";
+ * const command = await mixOrDocker("mix deps.get", appData.AppNameSnake);
+ * ```
+ */
 import { log } from "@/utils/logger";
 import { ignoreErrors } from "../utils/os_adapter";
 import { getSetting } from "../utils/settings";

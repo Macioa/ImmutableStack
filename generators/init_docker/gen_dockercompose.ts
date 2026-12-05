@@ -1,3 +1,13 @@
+/**
+ * Writes the docker compose file for all components, with their servers, databases and Mailpit.
+ *
+ * @module generators/init_docker/gen_dockercompose
+ * @example
+ * ```ts
+ * import { gen_docker_compose } from "@/generators/init_docker/gen_dockercompose";
+ * await gen_docker_compose(appData);
+ * ```
+ */
 import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { get_components, type Component } from "@/readers/get_components";

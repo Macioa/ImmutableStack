@@ -1,3 +1,13 @@
+/**
+ * Hooks auth steps into the core app's custom compiler mix task.
+ *
+ * @module injectors/add_auth/add_auth_custom_compiler
+ * @example
+ * ```ts
+ * import { add_auth_custom_compiler } from "@/injectors/add_auth/add_auth_custom_compiler";
+ * add_auth_custom_compiler(apiAppData);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { inject_file, Injection, InjectType } from "..";
 import { ApiAppData } from "@/generators/add_api";

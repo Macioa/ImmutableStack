@@ -1,3 +1,13 @@
+/**
+ * Writes the key file for a mobile app's external service keys.
+ *
+ * @module generators/add_mobile/gen_mobile_keys
+ * @example
+ * ```ts
+ * import { gen_mobile_keys } from "@/generators/add_mobile/gen_mobile_keys";
+ * gen_mobile_keys(appData, names);
+ * ```
+ */
 import { AppData } from "@/readers/get_app_data";
 import { gen_key_file, KeyCategory } from "@/generators/init_configs/gen_keys";
 import type { MobileNames } from "@/utils/mobile_names";

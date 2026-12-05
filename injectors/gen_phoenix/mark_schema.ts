@@ -1,3 +1,13 @@
+/**
+ * Marks a generated schema file with repair comments.
+ *
+ * @module injectors/gen_phoenix/mark_schema
+ * @example
+ * ```ts
+ * import { mark_schema } from "@/injectors/gen_phoenix/mark_schema";
+ * mark_schema(generator);
+ * ```
+ */
 import path from "path";
 import { inject_file, Injection, InjectType } from "..";
 import { ImmutableGenerator } from "@/commands/immutable_gen";

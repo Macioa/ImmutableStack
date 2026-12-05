@@ -1,3 +1,13 @@
+/**
+ * Writes .tool-versions pinning the Erlang, Elixir and Node versions the project was generated with, so mise and asdf agree and the shared dep cache stays valid.
+ *
+ * @module generators/init_configs/gen_tool_versions
+ * @example
+ * ```ts
+ * import { gen_tool_versions } from "@/generators/init_configs/gen_tool_versions";
+ * await gen_tool_versions(appData);
+ * ```
+ */
 import { generateFile } from "..";
 import { AppData } from "../../readers/get_app_data";
 

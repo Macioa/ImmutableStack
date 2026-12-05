@@ -1,3 +1,13 @@
+/**
+ * Writes the payments JSON controller and the ApiAuth plug.
+ *
+ * @module generators/add_payments/gen_payments_controller
+ * @example
+ * ```ts
+ * import { gen_payments_controller } from "@/generators/add_payments/gen_payments_controller";
+ * gen_payments_controller(paymentsAppData(appData));
+ * ```
+ */
 import { join } from "@/utils/path";
 import { generateFile } from "..";
 import type { PaymentsAppData } from "./payments_app_data";

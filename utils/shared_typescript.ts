@@ -1,3 +1,13 @@
+/**
+ * The shared lib/typescript folders a UI or a mobile app imports by alias (@utils/*, @state/*), and that folder's path from apps/.
+ *
+ * @module utils/shared_typescript
+ * @example
+ * ```ts
+ * import { sharedTsPath } from "@/utils/shared_typescript";
+ * const path = sharedTsPath(appData); // my_app/lib/typescript
+ * ```
+ */
 import path from "path";
 import type { AppData } from "@/readers/get_app_data";
 

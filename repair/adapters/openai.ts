@@ -1,3 +1,13 @@
+/**
+ * Repair adapter for OpenAI chat completions: sends the prompt and context with the openai key from settings and returns the reply.
+ *
+ * @module repair/adapters/openai
+ * @example
+ * ```ts
+ * import query from "@/repair/adapters/openai";
+ * const reply = await query(repairRequest);
+ * ```
+ */
 // import { OpenAI } from "openai";
 import { API_Fn, RepairRequest, RepairRequestReply } from "..";
 import { getSetting } from "@/utils/settings";

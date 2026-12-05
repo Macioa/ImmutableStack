@@ -1,3 +1,13 @@
+/**
+ * Writes App.css for a UI.
+ *
+ * @module generators/init_react/gen_app_css
+ * @example
+ * ```ts
+ * import { gen_app_css } from "@/generators/init_react/gen_app_css";
+ * gen_app_css(appData, "ui");
+ * ```
+ */
 import path from "path";
 import { join } from "../../utils/path";
 import { generateFile } from "..";

@@ -1,3 +1,13 @@
+/**
+ * Adds release settings to config/runtime.exs: the endpoints start only with PHX_SERVER, and component releases without the Repo or web endpoint skip DATABASE_URL and SECRET_KEY_BASE.
+ *
+ * @module injectors/release/inject_release_runtime_config
+ * @example
+ * ```ts
+ * import { inject_release_runtime_config } from "@/injectors/release/inject_release_runtime_config";
+ * await inject_release_runtime_config(appData);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { inject_file, Injection, InjectType as T } from "..";
 import { AppData } from "@/readers/get_app_data";

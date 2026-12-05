@@ -1,3 +1,13 @@
+/**
+ * Writes a docker compose file that runs the app as a three node libcluster cluster.
+ *
+ * @module generators/init_docker/gen_dockercompose_cluster
+ * @example
+ * ```ts
+ * import { gen_docker_compose_cluster } from "@/generators/init_docker/gen_dockercompose_cluster";
+ * await gen_docker_compose_cluster(appData);
+ * ```
+ */
 import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { get_components, type Component } from "@/readers/get_components";

@@ -1,4 +1,13 @@
-// The add_db command's operations: checks, quick mode, generation and its log
+/**
+ * The add_db command's operations: checks, quick mode, generation and its log.
+ *
+ * @module composite/add_db/command
+ * @example
+ * ```ts
+ * import { run_add_db } from "@/composite/add_db/command";
+ * await run_add_db(appData, "events", { aspects: ["time_series"], quick: true });
+ * ```
+ */
 import { exit_if_name_in_use } from "@/utils/name_in_use";
 import { add_db } from "@/composite/add_db";
 import { AppData } from "@/readers/get_app_data";

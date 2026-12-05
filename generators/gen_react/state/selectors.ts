@@ -1,3 +1,13 @@
+/**
+ * Builds the selector headers, definitions, exports and tests for an entity's Redux slice from the selectors its genfile lists.
+ *
+ * @module generators/gen_react/state/selectors
+ * @example
+ * ```ts
+ * import { get_selectors } from "@/generators/gen_react/state/selectors";
+ * const selectors = get_selectors(generator);
+ * ```
+ */
 import { ImmutableGenerator } from "@/commands/immutable_gen";
 import { log } from "@/utils/logger";
 import { StringOnlyMap } from "@/utils/map";

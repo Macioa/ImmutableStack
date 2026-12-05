@@ -1,3 +1,13 @@
+/**
+ * Writes the state test file for an entity, covering its generated reducers and selectors.
+ *
+ * @module generators/gen_react/state/test
+ * @example
+ * ```ts
+ * import { generate_entity_state_tests } from "@/generators/gen_react/state/test";
+ * await generate_entity_state_tests(generator, reducers, selectors);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { ImmutableGenerator } from "@/commands/immutable_gen";
 import { mark } from "@/repair/index";

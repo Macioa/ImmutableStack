@@ -1,3 +1,15 @@
+/**
+ * Wires auth into a mobile app: a React Native sign in panel on the shared User slice, the app entry and the API env.
+ *
+ * @module injectors/add_auth/add_auth_mobile_wiring
+ * @example
+ * ```ts
+ * import { add_auth_mobile_sign_in, add_auth_mobile_app, add_auth_mobile_env } from "@/injectors/add_auth/add_auth_mobile_wiring";
+ * add_auth_mobile_sign_in(mobileDir);
+ * add_auth_mobile_app(mobileDir);
+ * add_auth_mobile_env(mobileDir, { ApiPort: 4001 });
+ * ```
+ */
 import { join } from "@/utils/path";
 import { inject_once, InjectType } from "..";
 import { generateFile } from "@/generators/index";

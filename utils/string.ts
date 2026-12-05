@@ -1,3 +1,13 @@
+/**
+ * Name conversions: singular/plural snake, camel and caps names from a singular snake name, and clean snake names.
+ *
+ * @module utils/string
+ * @example
+ * ```ts
+ * import { getNamesFromSingularSnakeCase } from "@/utils/string";
+ * const names = getNamesFromSingularSnakeCase("blog_post");
+ * ```
+ */
 import pluralize from "pluralize";
 
 interface Names {

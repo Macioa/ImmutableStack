@@ -1,3 +1,13 @@
+/**
+ * Writes the files of an Expo mobile app: package.json, app.json, metro config and App.tsx with the shared providers.
+ *
+ * @module generators/add_mobile/gen_mobile_app
+ * @example
+ * ```ts
+ * import { gen_mobile_app } from "@/generators/add_mobile/gen_mobile_app";
+ * gen_mobile_app(appData, names);
+ * ```
+ */
 import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { join } from "@/utils/path";

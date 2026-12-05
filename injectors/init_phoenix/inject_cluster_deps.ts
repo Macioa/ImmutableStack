@@ -1,3 +1,13 @@
+/**
+ * Adds the libcluster dependency to the core app's mix.exs, unless it is already there.
+ *
+ * @module injectors/init_phoenix/inject_cluster_deps
+ * @example
+ * ```ts
+ * import { inject_cluster_deps } from "@/injectors/init_phoenix/inject_cluster_deps";
+ * await inject_cluster_deps(appData);
+ * ```
+ */
 import path from "path";
 import { inject_file, Injection, InjectType as T } from "../index";
 import { AppData } from "../../readers/get_app_data";

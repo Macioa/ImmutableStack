@@ -1,3 +1,13 @@
+/**
+ * Writes the docker .env with compose settings for both compose files. Written once, so values set there are kept.
+ *
+ * @module generators/init_docker/gen_dockerenv
+ * @example
+ * ```ts
+ * import { gen_docker_env } from "@/generators/init_docker/gen_dockerenv";
+ * await gen_docker_env(appData);
+ * ```
+ */
 import crypto from "crypto";
 import { AppData } from "@/readers/get_app_data";
 import { generateFileOnce } from "@/generators/index";

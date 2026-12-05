@@ -1,3 +1,13 @@
+/**
+ * Builds the Azure Terraform for a release: Postgres flexible servers, containers and their env.
+ *
+ * @module generators/release/terraform/tf_azure
+ * @example
+ * ```ts
+ * import { tf_azure } from "@/generators/release/terraform/tf_azure";
+ * const tf = tf_azure(appData, release, "prod__web");
+ * ```
+ */
 import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
 import { CONTAINER_PORT, runnable, databases } from "@/generators/init_docker/docker_names";

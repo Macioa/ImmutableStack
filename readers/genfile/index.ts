@@ -1,3 +1,13 @@
+/**
+ * Reads a genfile: its generator config, its entity types and their type equivalents, plus the app data, and reports what was found.
+ *
+ * @module readers/genfile/index
+ * @example
+ * ```ts
+ * import { readGenFile } from "@/readers/genfile";
+ * const genData = await readGenFile(".genfile_post.ts");
+ * ```
+ */
 import * as fs from "fs";
 
 import { getAppData } from "@/readers/get_app_data";

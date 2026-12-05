@@ -1,3 +1,13 @@
+/**
+ * Writes the lib app's .formatter.exs, which skips lib/typescript so mix format never walks its node_modules link.
+ *
+ * @module generators/init_phoenix/gen_lib_formatter
+ * @example
+ * ```ts
+ * import { gen_lib_formatter } from "@/generators/init_phoenix/gen_lib_formatter";
+ * await gen_lib_formatter(appData);
+ * ```
+ */
 import { generateFile } from "../index";
 import { AppData } from "../../readers/get_app_data";
 

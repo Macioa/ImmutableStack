@@ -1,3 +1,13 @@
+/**
+ * Adds libcluster topologies (hosts from the cluster connection config, CLUSTER_HOSTS or two local nodes), a Cluster.Supervisor and a ClusterMonitor to the core app's application.ex.
+ *
+ * @module injectors/init_phoenix/inject_cluster_to_application
+ * @example
+ * ```ts
+ * import { inject_cluster_to_application } from "@/injectors/init_phoenix/inject_cluster_to_application";
+ * await inject_cluster_to_application(appData);
+ * ```
+ */
 import fs from "fs";
 import path from "path";
 import { inject_file, Injection, InjectType as T } from "../index";

@@ -1,12 +1,15 @@
 /**
- * immutable -add_payments [-quick]
- *
  * Adds plans and checkout (mishka_pay: Stripe, PayPal) to the auth app's accounts:
  * subscription_plans, purchase_plans and payments in <app>_auth. Runs add_auth first if needed.
  * Takes no name. Run from the umbrella root.
  *
- * Examples:
- *   immutable -add_payments
+ * Usage: immutable -add_payments [-quick]
+ *
+ * @module commands/immutable_add_payments
+ * @example
+ * ```sh
+ * immutable -add_payments
+ * ```
  */
 import { exitOnError } from "@/utils/exit";
 import { setLogLevel } from "@/utils/logger";

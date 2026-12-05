@@ -1,3 +1,13 @@
+/**
+ * Adds a UI to the custom formatter's app patterns and format dirs, unless it is already there.
+ *
+ * @module injectors/add_ui/inject_ui_to_custom_formatter
+ * @example
+ * ```ts
+ * import { inject_ui_to_custom_formatter } from "@/injectors/add_ui/inject_ui_to_custom_formatter";
+ * inject_ui_to_custom_formatter(appData, "admin");
+ * ```
+ */
 import path from "path";
 import { existsSync } from "fs";
 import { inject_file, Injection, InjectType } from "../index";

@@ -1,3 +1,14 @@
+/**
+ * Parses command flags (-sqlite, -cache, -quick, -agents, -cloud, db aspects) and the positional args left after them.
+ *
+ * @module utils/flags
+ * @example
+ * ```ts
+ * import { parseFlags, positionalArgs } from "@/utils/flags";
+ * const { db, cache, quick } = parseFlags(args),
+ *   [name] = positionalArgs(args);
+ * ```
+ */
 import { Database } from "./database";
 import type { DbAspect } from "./db_names";
 

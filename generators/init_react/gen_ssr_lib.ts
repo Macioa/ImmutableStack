@@ -1,3 +1,13 @@
+/**
+ * Writes the shared SSR library every Vite UI uses: createRoot, render and the ssrConfig Vite plugin.
+ *
+ * @module generators/init_react/gen_ssr_lib
+ * @example
+ * ```ts
+ * import { gen_ssr_lib } from "@/generators/init_react/gen_ssr_lib";
+ * gen_ssr_lib(appData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "../index";
 import { AppData } from "../../readers/get_app_data";

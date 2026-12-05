@@ -1,8 +1,13 @@
-// Graph first: blocks Grep (and grep/rg in shell commands) until a graphify
-// query, explain, path or section has run since the user's last message.
-//   node graph_first.js reset   (UserPromptSubmit) clears the marker
-//   node graph_first.js check   (PreToolUse: Bash|PowerShell|Grep) sets or enforces it
-// Logs, temp files and tool output are exempt: the graph does not cover them.
+/**
+ * Graph first: blocks Grep (and grep/rg in shell commands) until a graphify query, explain, path or section has run since the user's last message. `reset` (UserPromptSubmit) clears the marker; `check` (PreToolUse: Bash|PowerShell|Grep) sets or enforces it. Logs, temp files and tool output are exempt: the graph does not cover them.
+ *
+ * @module .claude/hooks/graph_first
+ * @example
+ * ```sh
+ * node .claude/hooks/graph_first.js reset
+ * node .claude/hooks/graph_first.js check
+ * ```
+ */
 const fs = require("fs");
 const os = require("os");
 const path = require("path");

@@ -1,11 +1,14 @@
 /**
- * immutable -gen_channel <channel_name> [-quick]
- *
  * Generates a Phoenix channel and its React client: the channel module, socket wiring, a demo
  * component, a channel case and tests. Run from the umbrella root.
  *
- * Examples:
- *   immutable -gen_channel chat
+ * Usage: immutable -gen_channel <channel_name> [-quick]
+ *
+ * @module commands/immutable_gen_channel
+ * @example
+ * ```sh
+ * immutable -gen_channel chat
+ * ```
  */
 import { exitOnError } from "@/utils/exit";
 import { AppData, getAppData } from "@/readers/get_app_data";

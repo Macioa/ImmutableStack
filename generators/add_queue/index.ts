@@ -1,3 +1,13 @@
+/**
+ * Generates a queue component app (queue, pub_sub or logstream) with its Elixir module and helpers that name it.
+ *
+ * @module generators/add_queue/index
+ * @example
+ * ```ts
+ * import { gen_queue } from "@/generators/add_queue/index";
+ * gen_queue(appData, { name: "orders", type: "queue" });
+ * ```
+ */
 import { existsSync } from "fs";
 import { join } from "@/utils/path";
 import { toUpperCamel } from "@/utils/string";

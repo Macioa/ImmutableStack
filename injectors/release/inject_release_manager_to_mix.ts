@@ -1,3 +1,13 @@
+/**
+ * Adds the imm_release_manager dependency and a `release: "imm.release"` alias to the umbrella mix.exs.
+ *
+ * @module injectors/release/inject_release_manager_to_mix
+ * @example
+ * ```ts
+ * import { inject_release_manager_to_mix } from "@/injectors/release/inject_release_manager_to_mix";
+ * await inject_release_manager_to_mix(appData);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { immLibDep } from "@/utils/imm_libs";
 import { inject_file, Injection, InjectType as T } from "..";

@@ -1,3 +1,13 @@
+/**
+ * Writes the Payments Elixir context.
+ *
+ * @module generators/add_payments/gen_payments_context
+ * @example
+ * ```ts
+ * import { gen_payments_context } from "@/generators/add_payments/gen_payments_context";
+ * gen_payments_context(paymentsAppData(appData));
+ * ```
+ */
 import { join } from "@/utils/path";
 import { generateFile } from "..";
 import type { PaymentsAppData } from "./payments_app_data";

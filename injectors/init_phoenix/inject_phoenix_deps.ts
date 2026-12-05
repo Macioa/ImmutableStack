@@ -1,3 +1,13 @@
+/**
+ * Adds the Phoenix, Ecto, Scrivener and database dependencies to the core app's mix.exs and CORSPlug to the web app's mix.exs, and pins dns_cluster and phoenix_live_dashboard.
+ *
+ * @module injectors/init_phoenix/inject_phoenix_deps
+ * @example
+ * ```ts
+ * import { inject_phoenix_deps } from "@/injectors/init_phoenix/inject_phoenix_deps";
+ * await inject_phoenix_deps(appData, "web");
+ * ```
+ */
 import path from "path";
 import { inject_file, Injection, InjectType as T } from "../index";
 import { AppData } from "../../readers/get_app_data";

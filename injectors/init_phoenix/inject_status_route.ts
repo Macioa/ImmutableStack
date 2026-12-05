@@ -1,3 +1,13 @@
+/**
+ * Adds the /nodes StatusController route to the web app's root scope.
+ *
+ * @module injectors/init_phoenix/inject_status_route
+ * @example
+ * ```ts
+ * import { inject_status_route } from "@/injectors/init_phoenix/inject_status_route";
+ * await inject_status_route(appData, "web");
+ * ```
+ */
 import path from "path";
 import { inject_file, Injection, InjectType as T } from "../index";
 import { AppData } from "../../readers/get_app_data";

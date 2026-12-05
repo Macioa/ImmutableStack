@@ -1,3 +1,13 @@
+/**
+ * Names for a mobile app: every name ends in mobile, so add_mobile driver creates <app>_driver_mobile (component driver_mobile), with its dir and app id.
+ *
+ * @module utils/mobile_names
+ * @example
+ * ```ts
+ * import { mobileNames } from "@/utils/mobile_names";
+ * const { app, dir, appId } = mobileNames(appData, "driver");
+ * ```
+ */
 import { AppData, appFolder } from "@/readers/get_app_data";
 import { toCleanSnake } from "@/utils/string";
 

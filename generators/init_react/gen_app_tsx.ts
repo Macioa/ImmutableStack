@@ -1,3 +1,13 @@
+/**
+ * Writes App.tsx, the root React component of a UI.
+ *
+ * @module generators/init_react/gen_app_tsx
+ * @example
+ * ```ts
+ * import { gen_app_tsx } from "@/generators/init_react/gen_app_tsx";
+ * gen_app_tsx(appData, "ui");
+ * ```
+ */
 import path from "path";
 import { join } from "@/utils/path";
 import { generateFile } from "@/generators/index";

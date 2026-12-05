@@ -1,3 +1,13 @@
+/**
+ * Builds the reducer headers, definitions, exports and tests for an entity's Redux slice from the reducers its genfile lists.
+ *
+ * @module generators/gen_react/state/reducers
+ * @example
+ * ```ts
+ * import { get_reducers } from "@/generators/gen_react/state/reducers";
+ * const reducers = get_reducers(generator);
+ * ```
+ */
 import { ImmutableGenerator } from "@/commands/immutable_gen";
 import { log } from "@/utils/logger";
 import { StringOnlyMap } from "@/utils/map";

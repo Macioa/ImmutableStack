@@ -1,3 +1,13 @@
+/**
+ * Creates the React UI app with Vite, then sets it up.
+ *
+ * @module composite/init_react/init_react_app_with_vite
+ * @example
+ * ```ts
+ * import { init_react_app_with_vite } from "@/composite/init_react/init_react_app_with_vite";
+ * await init_react_app_with_vite(appData, "ui", { scaffold: true, offline: false });
+ * ```
+ */
 import { gen_vite_supervisor } from "../../generators/init_phoenix/gen_vite_supervisor";
 import { gen_app_css } from "../../generators/init_react/gen_app_css";
 import { gen_index_css } from "../../generators/init_react/gen_index_css";

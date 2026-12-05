@@ -1,3 +1,13 @@
+/**
+ * Writes a database's own umbrella app: mix.exs, application, repo, project files, aspect migrations and DataCase.
+ *
+ * @module generators/add_db/index
+ * @example
+ * ```ts
+ * import { add_db_repo } from "@/generators/add_db/index";
+ * add_db_repo(dbData);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { existsSync, readdirSync } from "fs";
 import { generateFileOnce } from "@/generators";

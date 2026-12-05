@@ -1,3 +1,13 @@
+/**
+ * Writes the payments migration and seeds.
+ *
+ * @module generators/add_payments/gen_payments_migration
+ * @example
+ * ```ts
+ * import { gen_payments_migration } from "@/generators/add_payments/gen_payments_migration";
+ * gen_payments_migration(paymentsAppData(appData));
+ * ```
+ */
 import { existsSync, readdirSync } from "fs";
 import { generateFile } from "..";
 import type { PaymentsAppData } from "./payments_app_data";

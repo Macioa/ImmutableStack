@@ -1,3 +1,13 @@
+/**
+ * Writes the API app's test support files: ConnCase, test_helper and the error JSON test.
+ *
+ * @module generators/add_api/add_api_test_files
+ * @example
+ * ```ts
+ * import { add_api_conn_case } from "@/generators/add_api/add_api_test_files";
+ * add_api_conn_case(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "./add_api_endpoint";

@@ -1,3 +1,13 @@
+/**
+ * Paths of the per-env config files: config/<env>/config.exs, external service keys in config/<env>/external_service_keys/<category>.exs and connections (Infisical, databases, cluster) in config/<env>/connections/<type>.exs.
+ *
+ * @module utils/config_paths
+ * @example
+ * ```ts
+ * import { CONFIG_ENVS, envConfigFile } from "@/utils/config_paths";
+ * const files = CONFIG_ENVS.map((env) => envConfigFile(appData.UmbrellaDir, env));
+ * ```
+ */
 import { join } from "@/utils/path";
 
 // Each Mix env keeps its settings in config/<env>/config.exs, external service keys in

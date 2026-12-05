@@ -1,3 +1,13 @@
+/**
+ * Shared pieces of AI repair: the adapter chosen by the llm setting, repair targets and their routes, and reading the context and target code to send.
+ *
+ * @module repair/index
+ * @example
+ * ```ts
+ * import { repairFn, getContext } from "@/repair";
+ * const query = await repairFn;
+ * ```
+ */
 import { readFile } from "fs/promises";
 import { join } from "@/utils/path";
 import { getAppData } from "@/readers/get_app_data";

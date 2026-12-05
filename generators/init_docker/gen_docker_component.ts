@@ -1,3 +1,13 @@
+/**
+ * Writes a component's dockerfile in docker/components, built from the shared stages in docker/shared. Written once, never overwritten.
+ *
+ * @module generators/init_docker/gen_docker_component
+ * @example
+ * ```ts
+ * import { gen_docker_component } from "@/generators/init_docker/gen_docker_component";
+ * await gen_docker_component(appData, component);
+ * ```
+ */
 import { generateFileOnce } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";

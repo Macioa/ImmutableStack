@@ -1,3 +1,13 @@
+/**
+ * Writes the dev-only Mailpit module that runs a local mail catcher, and exports its UI port and version.
+ *
+ * @module generators/add_auth/add_auth_mailpit
+ * @example
+ * ```ts
+ * import { add_auth_mailpit } from "@/generators/add_auth/add_auth_mailpit";
+ * add_auth_mailpit(apiAppData);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { generateFile } from "@/generators/index";
 import { ApiAppData } from "@/generators/add_api";

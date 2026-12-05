@@ -1,3 +1,13 @@
+/**
+ * Writes config/<env>/connections/<type>.exs files, each holding a connection type's groups whose env var fallback is <GROUP>_<KEY>. Existing files are left alone.
+ *
+ * @module generators/init_configs/gen_connections
+ * @example
+ * ```ts
+ * import { gen_all_env_connections } from "@/generators/init_configs/gen_connections";
+ * await gen_all_env_connections(appData);
+ * ```
+ */
 import { existsSync } from "fs";
 import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";

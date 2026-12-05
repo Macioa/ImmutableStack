@@ -1,4 +1,13 @@
-// The settings command's operations: clear, print, get or update the saved settings
+/**
+ * The settings command's operations: clear, print, get or update the saved settings.
+ *
+ * @module composite/settings/command
+ * @example
+ * ```ts
+ * import { run_settings } from "@/composite/settings/command";
+ * await run_settings(["my_key:", "my_value"]);
+ * ```
+ */
 import { log } from "@/utils/logger";
 import { clearSettings, getSetting, readSettings, updateSetting } from "@/utils/settings";
 

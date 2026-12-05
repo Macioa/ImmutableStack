@@ -1,3 +1,13 @@
+/**
+ * Adds the shared TypeScript aliases to a UI's vite.config.ts and tsconfig.app.json, pointing at the core app's lib/typescript folders.
+ *
+ * @module injectors/init_react/inject_build_aliases
+ * @example
+ * ```ts
+ * import { inject_build_aliases } from "@/injectors/init_react/inject_build_aliases";
+ * await inject_build_aliases(appData, "ui");
+ * ```
+ */
 import path from "path";
 import { inject_file, Injection, InjectType } from "../index";
 import { AppData } from "../../readers/get_app_data";

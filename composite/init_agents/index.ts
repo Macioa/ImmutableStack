@@ -1,3 +1,13 @@
+/**
+ * Sets up agent rule files linked by AgentSync for the chosen agents.
+ *
+ * @module composite/init_agents/index
+ * @example
+ * ```ts
+ * import { init_agents } from "@/composite/init_agents";
+ * await init_agents(appData, { agents: ["claude"], version });
+ * ```
+ */
 import { appendFileSync, existsSync, lstatSync, readFileSync, unlinkSync, writeFileSync } from "fs";
 import { AppData } from "../../readers/get_app_data";
 import { execute } from "../../runners/index";

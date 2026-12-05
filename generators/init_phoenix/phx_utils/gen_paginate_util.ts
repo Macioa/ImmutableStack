@@ -1,3 +1,13 @@
+/**
+ * Writes the PaginateUtil Elixir module for paginated Ecto queries.
+ *
+ * @module generators/init_phoenix/phx_utils/gen_paginate_util
+ * @example
+ * ```ts
+ * import { gen_paginate_util } from "@/generators/init_phoenix/phx_utils/gen_paginate_util";
+ * gen_paginate_util(appData);
+ * ```
+ */
 import { join } from "../../../utils/path";
 import { generateFile } from "../../index";
 import { AppData } from "../../../readers/get_app_data";

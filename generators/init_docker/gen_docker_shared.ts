@@ -1,3 +1,13 @@
+/**
+ * Writes the shared Elixir (and mobile) build and runtime stage dockerfiles in docker/shared that every component builds from.
+ *
+ * @module generators/init_docker/gen_docker_shared
+ * @example
+ * ```ts
+ * import { gen_docker_shared } from "@/generators/init_docker/gen_docker_shared";
+ * await gen_docker_shared(appData);
+ * ```
+ */
 import { generateFile, generateFileOnce } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { MAILPIT_VERSION } from "@/generators/add_auth/add_auth_mailpit";

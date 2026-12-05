@@ -1,0 +1,23 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "name": "ImmutableStack",
+  "entryPointStrategy": "expand",
+  "entryPoints": [
+    "assets",
+    "commands",
+    "composite",
+    "generators",
+    "injectors",
+    "prompts",
+    "readers",
+    "repair",
+    "runners",
+    "utils"
+  ],
+  "exclude": ["**/*.test.ts", "**/*.spec.ts", "**/test/**", "**/*.d.ts", "runners/test_runner.ts"],
+  "tsconfig": "tsconfig.json",
+  "out": "docs/api",
+  "skipErrorChecking": true,
+  "excludeExternals": true,
+  "treatWarningsAsErrors": false
+}

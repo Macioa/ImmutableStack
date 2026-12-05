@@ -1,3 +1,13 @@
+/**
+ * Adds a channel route for a generated channel to the user socket.
+ *
+ * @module injectors/gen_channel/inject_channel_to_socket
+ * @example
+ * ```ts
+ * import { inject_channel_to_socket } from "@/injectors/gen_channel/inject_channel_to_socket";
+ * inject_channel_to_socket(names, appData);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { Injection, InjectType, inject_file } from "..";
 import { Names } from "@/commands/immutable_gen";

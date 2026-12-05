@@ -1,3 +1,13 @@
+/**
+ * Appends a UI name to the Vite supervisor's @ui_names list, unless it is already there.
+ *
+ * @module injectors/add_ui/inject_ui_to_vite_supervisor
+ * @example
+ * ```ts
+ * import { inject_ui_to_vite_supervisor } from "@/injectors/add_ui/inject_ui_to_vite_supervisor";
+ * inject_ui_to_vite_supervisor(appData, "admin");
+ * ```
+ */
 import path from "path";
 import { inject_file, Injection, InjectType } from "../index";
 import { AppData } from "../../readers/get_app_data";

@@ -1,3 +1,13 @@
+/**
+ * Writes README.md files for the Phoenix lib and web apps.
+ *
+ * @module generators/init_configs/gen_readme_phoenix
+ * @example
+ * ```ts
+ * import { gen_readme_phoenix } from "@/generators/init_configs/gen_readme_phoenix";
+ * await gen_readme_phoenix(appData);
+ * ```
+ */
 import { AppData } from "../../readers/get_app_data";
 import { generateFile } from "../index";
 

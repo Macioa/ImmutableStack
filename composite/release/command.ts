@@ -1,4 +1,14 @@
-// The release command's operations: arg checks, writing the release, its warnings and its log
+/**
+ * The release command's operations: arg checks, writing the release, its warnings and its log.
+ *
+ * @module composite/release/command
+ * @example
+ * ```ts
+ * import { exit_if_bad_release_args, run_release } from "@/composite/release/command";
+ * exit_if_bad_release_args(args, usage);
+ * await run_release(appData, { env: "prod", names: "web,api", cloud: "gcp", platform: "android" });
+ * ```
+ */
 import { release, PLATFORMS, type Platform } from "@/composite/release/release";
 import {
   CLOUDS,

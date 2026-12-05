@@ -1,3 +1,13 @@
+/**
+ * Writes the MapUtil Elixir module with small map helpers.
+ *
+ * @module generators/init_phoenix/phx_utils/gen_map_util
+ * @example
+ * ```ts
+ * import { gen_map_util } from "@/generators/init_phoenix/phx_utils/gen_map_util";
+ * gen_map_util(appData);
+ * ```
+ */
 import { join } from "../../../utils/path";
 import { generateFile } from "../../index";
 import { AppData } from "../../../readers/get_app_data";

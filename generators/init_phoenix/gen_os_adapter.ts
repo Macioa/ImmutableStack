@@ -1,3 +1,13 @@
+/**
+ * Writes the OS adapter Elixir module into the app lib dir, wrapping operating system and shell calls behind one interface.
+ *
+ * @module generators/init_phoenix/gen_os_adapter
+ * @example
+ * ```ts
+ * import { gen_os_adapter } from "@/generators/init_phoenix/gen_os_adapter";
+ * gen_os_adapter(appData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "../index";
 import { AppData } from "../../readers/get_app_data";

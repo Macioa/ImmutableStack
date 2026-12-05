@@ -1,3 +1,13 @@
+/**
+ * Defines EMAIL_KEYS, the email provider key docs for external_service_keys/email.exs.
+ *
+ * @module generators/add_auth/email_providers
+ * @example
+ * ```ts
+ * import { EMAIL_KEYS } from "@/generators/add_auth/email_providers";
+ * gen_key_file(appData, EMAIL_KEYS);
+ * ```
+ */
 import { KeyCategory } from "@/generators/init_configs/gen_keys";
 
 // Single source of truth for email providers: drives external_service_keys/email.exs docs.

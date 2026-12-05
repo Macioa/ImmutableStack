@@ -1,4 +1,14 @@
-// The add_api command's operations: port check, quick mode, name check, generation and its log
+/**
+ * The add_api command's operations: port check, quick mode, name check, generation and its log.
+ *
+ * @module composite/add_api/command
+ * @example
+ * ```ts
+ * import { parse_api_args, run_add_api } from "@/composite/add_api/command";
+ * const { apiName, port } = parse_api_args("billing", "4001");
+ * await run_add_api(appData, apiName, { port, quick: true });
+ * ```
+ */
 import { exit_if_name_in_use } from "@/utils/name_in_use";
 import { join } from "@/utils/path";
 import { add_api } from "@/composite/add_api";

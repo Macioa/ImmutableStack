@@ -1,3 +1,13 @@
+/**
+ * Writes the API app's telemetry supervisor and metrics module.
+ *
+ * @module generators/add_api/add_api_telemetry
+ * @example
+ * ```ts
+ * import { add_api_telemetry } from "@/generators/add_api/add_api_telemetry";
+ * add_api_telemetry(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "./add_api_endpoint";

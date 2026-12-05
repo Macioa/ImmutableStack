@@ -1,3 +1,13 @@
+/**
+ * Writes the Vitest config, setup file and smoke test for a UI.
+ *
+ * @module generators/init_react/gen_vitest_configs
+ * @example
+ * ```ts
+ * import { gen_vitest_config } from "@/generators/init_react/gen_vitest_configs";
+ * gen_vitest_config(appData, "ui");
+ * ```
+ */
 import path from "path";
 import { AppData } from "@/readers/get_app_data";
 import { generateFile } from "@/generators/index";

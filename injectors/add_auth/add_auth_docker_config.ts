@@ -1,3 +1,13 @@
+/**
+ * Adds the auth endpoint to the docker env config; its database config comes from add_db.
+ *
+ * @module injectors/add_auth/add_auth_docker_config
+ * @example
+ * ```ts
+ * import { add_auth_docker_config } from "@/injectors/add_auth/add_auth_docker_config";
+ * add_auth_docker_config(apiAppData);
+ * ```
+ */
 import { envConfigFile } from "@/utils/config_paths";
 import crypto from "crypto";
 import { inject_file, Injection, InjectType } from "..";

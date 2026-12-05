@@ -1,3 +1,13 @@
+/**
+ * Writes the shared TypeScript Lorem helper into the lib dir.
+ *
+ * @module generators/init_react/gen_lorem_utils
+ * @example
+ * ```ts
+ * import { gen_lorem_utils } from "@/generators/init_react/gen_lorem_utils";
+ * gen_lorem_utils(appData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "../index";
 import { AppData } from "../../readers/get_app_data";

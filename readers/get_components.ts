@@ -1,3 +1,13 @@
+/**
+ * Lists the project's release components (db, ui, elixir, mobile) from config :imm_release_manager, components:, with their kinds and database aspects.
+ *
+ * @module readers/get_components
+ * @example
+ * ```ts
+ * import { get_components } from "@/readers/get_components";
+ * const components = get_components(appData);
+ * ```
+ */
 import { existsSync, readFileSync } from "fs";
 import { join } from "@/utils/path";
 import { AppData, isViteProject } from "@/readers/get_app_data";

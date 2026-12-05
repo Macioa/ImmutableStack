@@ -1,3 +1,13 @@
+/**
+ * Adds the ViteDevSupervisor child, only when it is compiled (dev), after the endpoint in the web app's application.ex.
+ *
+ * @module injectors/init_phoenix/inject_vite_supervisor_to_application_ex
+ * @example
+ * ```ts
+ * import { inject_vite_supervisor_to_application_ex } from "@/injectors/init_phoenix/inject_vite_supervisor_to_application_ex";
+ * await inject_vite_supervisor_to_application_ex(appData, "web");
+ * ```
+ */
 import path from "path";
 import { inject_file, Injection, InjectType } from "../index";
 import { AppData } from "../../readers/get_app_data";

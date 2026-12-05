@@ -1,4 +1,13 @@
-// The gen_channel command's operations: checks, quick mode, the channel generators and its log
+/**
+ * The gen_channel command's operations: checks, quick mode, the channel generators and its log.
+ *
+ * @module composite/gen_channel/command
+ * @example
+ * ```ts
+ * import { run_gen_channel } from "@/composite/gen_channel/command";
+ * await run_gen_channel(names, appData, { quick: true });
+ * ```
+ */
 import { exit_if_name_in_use } from "@/utils/name_in_use";
 import { join } from "@/utils/path";
 import { gen_channel_demo_component } from "@/generators/gen_channel/gen_demo_component";

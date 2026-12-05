@@ -1,3 +1,13 @@
+/**
+ * Writes the umbrella project's root .gitignore.
+ *
+ * @module generators/init_configs/gen_gitignore
+ * @example
+ * ```ts
+ * import { gen_gitignore } from "@/generators/init_configs/gen_gitignore";
+ * await gen_gitignore(appData);
+ * ```
+ */
 import { AppData } from "../../readers/get_app_data";
 import { generateFile } from "../index";
 

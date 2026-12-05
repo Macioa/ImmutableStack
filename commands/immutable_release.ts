@@ -1,14 +1,17 @@
 /**
- * immutable -release <env> [component,...] [android|ios] [-cloud gcp|aws|azure]
- *
  * Writes release files for an environment: docker/build/<env>/<env>__<components>.dockerfile,
  * plus terraform with -cloud. Existing release files are left as they are. Mobile apps are
  * released on their own, for android (the default) or ios. Run from the umbrella root.
  *
- * Examples:
- *   immutable -release prod
- *   immutable -release staging web,auth,auth_db -cloud gcp
- *   immutable -release prod mobile ios
+ * Usage: immutable -release <env> [component,...] [android|ios] [-cloud gcp|aws|azure]
+ *
+ * @module commands/immutable_release
+ * @example
+ * ```sh
+ * immutable -release prod
+ * immutable -release staging web,auth,auth_db -cloud gcp
+ * immutable -release prod mobile ios
+ * ```
  */
 import { exitOnError } from "@/utils/exit";
 import { setLogLevel } from "@/utils/logger";

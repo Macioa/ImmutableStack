@@ -1,3 +1,13 @@
+/**
+ * Writes brotli.d.ts, the TypeScript types for ?brotli asset imports in the evolution animation.
+ *
+ * @module generators/init_react/evolution/gen_evolution_brotli_types
+ * @example
+ * ```ts
+ * import { gen_evolution_brotli_types } from "@/generators/init_react/evolution/gen_evolution_brotli_types";
+ * gen_evolution_brotli_types(appData, "ui");
+ * ```
+ */
 import path from "path";
 import { join } from "@/utils/path";
 import { generateFile } from "@/generators/index";

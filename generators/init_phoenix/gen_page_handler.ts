@@ -1,3 +1,13 @@
+/**
+ * Writes the Phoenix page controller that serves each React UI, one serve_ui action per UI. Also exports the uiAction and serveUi helpers that add_ui uses to add its own action.
+ *
+ * @module generators/init_phoenix/gen_page_handler
+ * @example
+ * ```ts
+ * import { gen_page_controller } from "@/generators/init_phoenix/gen_page_handler";
+ * gen_page_controller(appData, "ui", "web");
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "../index";
 import { AppData } from "../../readers/get_app_data";

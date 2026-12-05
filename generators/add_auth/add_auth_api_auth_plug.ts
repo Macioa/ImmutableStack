@@ -1,3 +1,13 @@
+/**
+ * Writes the plug that authenticates API requests for the auth app.
+ *
+ * @module generators/add_auth/add_auth_api_auth_plug
+ * @example
+ * ```ts
+ * import { add_auth_api_auth_plug } from "@/generators/add_auth/add_auth_api_auth_plug";
+ * add_auth_api_auth_plug(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";

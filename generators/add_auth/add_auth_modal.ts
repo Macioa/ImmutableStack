@@ -1,3 +1,13 @@
+/**
+ * Writes the shared React AuthModal component and its auth styles.
+ *
+ * @module generators/add_auth/add_auth_modal
+ * @example
+ * ```ts
+ * import { add_auth_modal } from "@/generators/add_auth/add_auth_modal";
+ * add_auth_modal(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";

@@ -1,3 +1,13 @@
+/**
+ * Writes the time-series and vector adapter facades for a database app.
+ *
+ * @module generators/add_db/adapters
+ * @example
+ * ```ts
+ * import { add_db_time_series_adapter } from "@/generators/add_db/adapters";
+ * add_db_time_series_adapter(dbData);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { generateFileOnce } from "@/generators";
 import { DbAppData } from "@/utils/db_names";

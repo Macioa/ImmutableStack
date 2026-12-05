@@ -1,3 +1,13 @@
+/**
+ * Writes the payments Ecto schemas: billing account, plans, subscriptions, purchases and payments.
+ *
+ * @module generators/add_payments/gen_payments_schemas
+ * @example
+ * ```ts
+ * import { gen_payments_schemas } from "@/generators/add_payments/gen_payments_schemas";
+ * gen_payments_schemas(paymentsAppData(appData));
+ * ```
+ */
 import { generateFile } from "..";
 import type { PaymentsAppData } from "./payments_app_data";
 

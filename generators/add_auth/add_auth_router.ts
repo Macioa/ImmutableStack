@@ -1,3 +1,13 @@
+/**
+ * Writes the auth app's router with its auth, OAuth and passkey routes.
+ *
+ * @module generators/add_auth/add_auth_router
+ * @example
+ * ```ts
+ * import { add_auth_router } from "@/generators/add_auth/add_auth_router";
+ * add_auth_router(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { mark, CommentType } from "../../repair";

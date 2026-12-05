@@ -1,3 +1,13 @@
+/**
+ * Writes the OAuth provider keys and redirect URIs for every config env, with a privacy table intro.
+ *
+ * @module injectors/add_auth/add_auth_keys
+ * @example
+ * ```ts
+ * import { add_auth_keys } from "@/injectors/add_auth/add_auth_keys";
+ * add_auth_keys(apiAppData);
+ * ```
+ */
 import { existsSync } from "fs";
 import { join } from "@/utils/path";
 import { inject_file, InjectType } from "..";

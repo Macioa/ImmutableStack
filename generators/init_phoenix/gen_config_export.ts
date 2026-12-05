@@ -1,3 +1,13 @@
+/**
+ * Writes the ExportConfig mix task, which passes config groups such as :ui to React as environment variables.
+ *
+ * @module generators/init_phoenix/gen_config_export
+ * @example
+ * ```ts
+ * import { gen_config_export } from "@/generators/init_phoenix/gen_config_export";
+ * await gen_config_export(appData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { AppData } from "../../readers/get_app_data";
 import { generateFile } from "../index";

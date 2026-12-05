@@ -1,3 +1,13 @@
+/**
+ * Writes one Elixir module per OAuth provider and exports the OAuth directory helper.
+ *
+ * @module generators/add_auth/add_auth_oauth_providers
+ * @example
+ * ```ts
+ * import { add_auth_oauth_providers } from "@/generators/add_auth/add_auth_oauth_providers";
+ * add_auth_oauth_providers(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";

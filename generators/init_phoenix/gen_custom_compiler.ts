@@ -1,3 +1,13 @@
+/**
+ * Writes the custom Mix compiler task that builds the React UI alongside the Phoenix app.
+ *
+ * @module generators/init_phoenix/gen_custom_compiler
+ * @example
+ * ```ts
+ * import { gen_custom_compiler } from "@/generators/init_phoenix/gen_custom_compiler";
+ * await gen_custom_compiler(appData, "ui");
+ * ```
+ */
 import { join } from "@/utils/path";
 import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";

@@ -1,3 +1,13 @@
+/**
+ * Writes the OAuth controller that runs the provider sign-in and callback flow.
+ *
+ * @module generators/add_auth/add_auth_oauth_controller
+ * @example
+ * ```ts
+ * import { add_auth_oauth_controller } from "@/generators/add_auth/add_auth_oauth_controller";
+ * add_auth_oauth_controller(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";

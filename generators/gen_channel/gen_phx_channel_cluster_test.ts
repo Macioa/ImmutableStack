@@ -1,3 +1,13 @@
+/**
+ * Writes a cluster test for a Phoenix channel.
+ *
+ * @module generators/gen_channel/gen_phx_channel_cluster_test
+ * @example
+ * ```ts
+ * import { gen_phx_channel_cluster_test } from "@/generators/gen_channel/gen_phx_channel_cluster_test";
+ * gen_phx_channel_cluster_test(names, appData);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { AppData } from "@/readers/get_app_data";
 import { generateFile } from "@/generators/index";

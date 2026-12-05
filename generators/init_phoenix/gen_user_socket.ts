@@ -1,3 +1,13 @@
+/**
+ * Writes the user_socket.ex Phoenix socket module into the web app.
+ *
+ * @module generators/init_phoenix/gen_user_socket
+ * @example
+ * ```ts
+ * import { gen_user_socket } from "@/generators/init_phoenix/gen_user_socket";
+ * gen_user_socket(appData, "web");
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { AppData } from "../../readers/get_app_data";

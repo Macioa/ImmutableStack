@@ -1,3 +1,13 @@
+/**
+ * Writes the ClusterMonitor GenServer, which watches cluster node events and emits telemetry.
+ *
+ * @module generators/init_phoenix/gen_cluster_monitor
+ * @example
+ * ```ts
+ * import { gen_cluster_monitor } from "@/generators/init_phoenix/gen_cluster_monitor";
+ * await gen_cluster_monitor(appData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { AppData } from "../../readers/get_app_data";

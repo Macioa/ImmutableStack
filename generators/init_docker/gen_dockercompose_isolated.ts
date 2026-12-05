@@ -1,3 +1,13 @@
+/**
+ * Writes a docker compose file that runs each component isolated, with its own database.
+ *
+ * @module generators/init_docker/gen_dockercompose_isolated
+ * @example
+ * ```ts
+ * import { gen_docker_compose_isolated } from "@/generators/init_docker/gen_dockercompose_isolated";
+ * await gen_docker_compose_isolated(appData);
+ * ```
+ */
 import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { get_components, type Component } from "@/readers/get_components";

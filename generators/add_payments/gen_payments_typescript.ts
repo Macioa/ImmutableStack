@@ -1,3 +1,13 @@
+/**
+ * Writes the payments TypeScript request functions and types.
+ *
+ * @module generators/add_payments/gen_payments_typescript
+ * @example
+ * ```ts
+ * import { gen_payments_typescript } from "@/generators/add_payments/gen_payments_typescript";
+ * gen_payments_typescript(paymentsAppData(appData));
+ * ```
+ */
 import { join } from "@/utils/path";
 import { generateFile } from "..";
 import type { PaymentsAppData } from "./payments_app_data";

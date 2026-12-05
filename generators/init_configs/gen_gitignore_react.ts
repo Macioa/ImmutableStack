@@ -1,3 +1,13 @@
+/**
+ * Writes the .gitignore file for a React UI app.
+ *
+ * @module generators/init_configs/gen_gitignore_react
+ * @example
+ * ```ts
+ * import { gen_gitignore_react } from "@/generators/init_configs/gen_gitignore_react";
+ * await gen_gitignore_react(appData, "ui");
+ * ```
+ */
 import path from "path";
 import { AppData } from "../../readers/get_app_data";
 import { generateFile } from "../index";

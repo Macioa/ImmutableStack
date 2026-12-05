@@ -1,3 +1,13 @@
+/**
+ * Adds a dev-only pnpm watcher that runs the UI's Vite dev server to the endpoint in config/config.exs.
+ *
+ * @module injectors/init_phoenix/inject_vite_watcher_to_config
+ * @example
+ * ```ts
+ * import { inject_vite_watcher_to_config } from "@/injectors/init_phoenix/inject_vite_watcher_to_config";
+ * await inject_vite_watcher_to_config("my_app", "MyApp", umbrellaDir);
+ * ```
+ */
 import path from "path";
 import { inject_file, Injection, InjectType } from "../index";
 

@@ -1,4 +1,13 @@
-// The add_payments command's operations: quick mode, generation and its log
+/**
+ * The add_payments command's operations: quick mode, generation and its log.
+ *
+ * @module composite/add_payments/command
+ * @example
+ * ```ts
+ * import { run_add_payments } from "@/composite/add_payments/command";
+ * await run_add_payments(appData, { quick: true });
+ * ```
+ */
 import { add_payments } from "@/composite/add_payments";
 import { AppData } from "@/readers/get_app_data";
 import { setUmbrellaDirCache, writeLog } from "@/utils/history_cache";

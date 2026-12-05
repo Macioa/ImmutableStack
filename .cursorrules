@@ -26,6 +26,11 @@ This rule takes priority over every other project rule.
 - Prioritize minimal code one or two line if statements.
 - Avoid while loops.
 
+### Module docs
+- Every module starts with a TypeDoc header: a `/** ... */` block (after a shebang, if any) with its purpose in plain words, `@module <path without extension>` and an `@example` showing a real call (or the CLI usage for commands/).
+- Exempt: test files (`*.test.ts`, `*.spec.ts`, `test/`), `*.d.ts`, config files (`*.config.*`) and barrel files that only import and re-export.
+- oxlint enforces it (`immutable/module-doc`). `npm run docs` builds the API docs into `docs/api` (gitignored).
+
 ## Pull Requests and GitHub Actions
 - ALWAYS open pull requests into the `beta` branch, unless specifically asked to use another branch.
 - Do NOT touch the GitHub Actions (`.github/workflows`) without explicit consent.

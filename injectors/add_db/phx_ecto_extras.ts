@@ -1,6 +1,14 @@
-// What phx.new writes for Ecto, which --no-ecto leaves out: add_db restores it for the main database,
-// so a project whose database is its own app matches one phx.new made with Ecto
-
+/**
+ * What phx.new writes for Ecto, which --no-ecto leaves out: add_db restores it for the main database,
+ * so a project whose database is its own app matches one phx.new made with Ecto.
+ *
+ * @module injectors/add_db/phx_ecto_extras
+ * @example
+ * ```ts
+ * import { repoMetrics } from "@/injectors/add_db/phx_ecto_extras";
+ * const metrics = repoMetrics("my_app");
+ * ```
+ */
 const ECTO_ERRORS_POT = `## From Ecto.Changeset.cast/4
 msgid "can't be blank"
 msgstr ""

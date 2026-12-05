@@ -1,3 +1,13 @@
+/**
+ * Writes the ValidateBinaryId plug, which rejects requests whose id params are not valid binary ids.
+ *
+ * @module generators/init_phoenix/gen_id_validation_plug
+ * @example
+ * ```ts
+ * import { gen_id_validation_plug } from "@/generators/init_phoenix/gen_id_validation_plug";
+ * await gen_id_validation_plug(appData);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";

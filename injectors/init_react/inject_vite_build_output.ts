@@ -1,3 +1,13 @@
+/**
+ * Sets a UI's Vite base path, a dev port not used by the project's other UIs, and a build output in the web app's priv/static/<ui>.
+ *
+ * @module injectors/init_react/inject_vite_build_output
+ * @example
+ * ```ts
+ * import { inject_vite_build_output } from "@/injectors/init_react/inject_vite_build_output";
+ * await inject_vite_build_output(appData, "ui");
+ * ```
+ */
 import path from "path";
 import { existsSync, readdirSync, readFileSync } from "fs";
 import { inject_file, Injection, InjectType } from "../index";

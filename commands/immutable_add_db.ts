@@ -1,13 +1,16 @@
 /**
- * immutable -add_db <name> [-time_series] [-vector] [-quick]
- *
  * Adds a database to the umbrella project: a new <app>_<name>_db app holding <App>.<Name>Repo,
  * wired into the umbrella's config, deps and release. -time_series and -vector add those
  * aspects (TimescaleDB, pgvector) to the database. Run from the umbrella root.
  *
- * Examples:
- *   immutable -add_db events -time_series
- *   immutable -add_db search -vector
+ * Usage: immutable -add_db <name> [-time_series] [-vector] [-quick]
+ *
+ * @module commands/immutable_add_db
+ * @example
+ * ```sh
+ * immutable -add_db events -time_series
+ * immutable -add_db search -vector
+ * ```
  */
 import { exitOnError } from "@/utils/exit";
 import { setLogLevel } from "@/utils/logger";

@@ -1,3 +1,13 @@
+/**
+ * Adds a new API's runtime server switch after the web endpoint's PHX_SERVER block in runtime config.
+ *
+ * @module injectors/add_api/inject_api_to_runtime_config
+ * @example
+ * ```ts
+ * import { inject_api_to_runtime_config } from "@/injectors/add_api/inject_api_to_runtime_config";
+ * inject_api_to_runtime_config(apiAppData);
+ * ```
+ */
 import path from "path";
 import { inject_file, Injection, InjectType } from "../index";
 import { ApiAppData } from "../../generators/add_api";

@@ -1,13 +1,16 @@
 /**
- * immutable -gentemplate <entity_name> <file_path>
- *
  * Turns existing code into a string literal template for a generator: escapes backslashes and
  * replaces the entity's and app's names with template placeholders, then logs the result.
  * Use "null" as the entity name when the code is not entity specific (files created by init).
  * Run from the umbrella root.
  *
- * Examples:
- *   immutable -gentemplate post apps/my_app/lib/my_app/posts.ex
+ * Usage: immutable -gentemplate <entity_name> <file_path>
+ *
+ * @module commands/immutable_gen_template
+ * @example
+ * ```sh
+ * immutable -gentemplate post apps/my_app/lib/my_app/posts.ex
+ * ```
  */
 import { exitOnError } from "@/utils/exit";
 import { setLogLevel } from "@/utils/logger";

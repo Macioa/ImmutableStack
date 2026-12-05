@@ -1,3 +1,13 @@
+/**
+ * Builds AppData for the umbrella project found from the current dir: app names, dirs, database, auth, web APIs, UIs and mobile apps. The result is cached per process.
+ *
+ * @module readers/get_app_data
+ * @example
+ * ```ts
+ * import { getAppData } from "@/readers/get_app_data";
+ * const appData = await getAppData();
+ * ```
+ */
 import { readFile, readdir, stat } from "fs/promises";
 import path from "path";
 import { log } from "@/utils/logger";

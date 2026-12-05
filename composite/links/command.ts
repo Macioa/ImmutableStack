@@ -1,4 +1,13 @@
-// The links command's operations: print quick links to the project's common files and folders
+/**
+ * The links command's operations: print quick links to the project's common files and folders.
+ *
+ * @module composite/links/command
+ * @example
+ * ```ts
+ * import { run_links } from "@/composite/links/command";
+ * await run_links(appData);
+ * ```
+ */
 import { AppData } from "@/readers/get_app_data";
 
 // Prints the back and front end folders and files under the umbrella dir

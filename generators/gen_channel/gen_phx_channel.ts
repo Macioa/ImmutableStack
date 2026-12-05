@@ -1,3 +1,13 @@
+/**
+ * Writes the Phoenix channel module for a named channel.
+ *
+ * @module generators/gen_channel/gen_phx_channel
+ * @example
+ * ```ts
+ * import { gen_phx_channel } from "@/generators/gen_channel/gen_phx_channel";
+ * gen_phx_channel(names, appData);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { AppData } from "@/readers/get_app_data";
 import { generateFile } from "@/generators/index";

@@ -1,3 +1,13 @@
+/**
+ * Writes the auth migrations (users, OAuth tokens and states, accounts, access control, ithibati), reusing an existing migration's version.
+ *
+ * @module generators/add_auth/add_auth_migration
+ * @example
+ * ```ts
+ * import { add_auth_migration } from "@/generators/add_auth/add_auth_migration";
+ * add_auth_migration(apiAppData);
+ * ```
+ */
 import { existsSync, readdirSync, unlinkSync } from "fs";
 import { join } from "../../utils/path";
 import { generateFile } from "..";

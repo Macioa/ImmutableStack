@@ -1,3 +1,14 @@
+/**
+ * Injectors for add_db: the database app in the umbrella mix, its dep, root and env config and its component entry.
+ *
+ * @module injectors/add_db/index
+ * @example
+ * ```ts
+ * import { inject_db_to_umbrella_mix, inject_db_component } from "@/injectors/add_db";
+ * inject_db_to_umbrella_mix(dbData);
+ * inject_db_component(dbData);
+ * ```
+ */
 import { existsSync } from "fs";
 import { join } from "@/utils/path";
 import { inject_file, Injection, InjectType as T } from "..";

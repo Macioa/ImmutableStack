@@ -1,3 +1,13 @@
+/**
+ * Prompts for the git domain used for remote repositories, defaulting to the saved gitDom setting and saving a new answer.
+ *
+ * @module prompts/git
+ * @example
+ * ```ts
+ * import { promptGitDomain } from "@/prompts/git";
+ * const gitDomain = await promptGitDomain();
+ * ```
+ */
 import { getSetting, updateSetting } from "@/utils/settings";
 import { promptUser } from "./index";
 

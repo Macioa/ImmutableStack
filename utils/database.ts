@@ -1,3 +1,13 @@
+/**
+ * Database settings for Postgres and SQLite: Ecto adapter, deps, connection config and UUID defaults.
+ *
+ * @module utils/database
+ * @example
+ * ```ts
+ * import { db } from "@/utils/database";
+ * const { adapter } = db("sqlite");
+ * ```
+ */
 type Database = "postgres" | "sqlite";
 
 const PG_CONNECTION =

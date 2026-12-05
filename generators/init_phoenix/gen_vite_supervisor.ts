@@ -1,3 +1,13 @@
+/**
+ * Writes the Elixir supervisor that runs the Vite dev server for a UI alongside Phoenix.
+ *
+ * @module generators/init_phoenix/gen_vite_supervisor
+ * @example
+ * ```ts
+ * import { gen_vite_supervisor } from "@/generators/init_phoenix/gen_vite_supervisor";
+ * gen_vite_supervisor(appData, "ui");
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "../index";
 import { AppData } from "../../readers/get_app_data";

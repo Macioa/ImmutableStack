@@ -1,3 +1,14 @@
+/**
+ * Injectors for add_payments: billing mix deps, application, endpoint, router and the payment keys per config env.
+ *
+ * @module injectors/add_payments/index
+ * @example
+ * ```ts
+ * import { add_payments_mix_dependency, add_payments_router } from "@/injectors/add_payments";
+ * add_payments_mix_dependency(paymentsAppData);
+ * add_payments_router(paymentsAppData);
+ * ```
+ */
 import { existsSync, readFileSync } from "fs";
 import { join } from "@/utils/path";
 import { execute } from "@/runners";

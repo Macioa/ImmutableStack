@@ -1,3 +1,13 @@
+/**
+ * Generates a queue app of the given type and adds it to the umbrella.
+ *
+ * @module composite/add_queue/index
+ * @example
+ * ```ts
+ * import { add_queue } from "@/composite/add_queue";
+ * await add_queue(appData, { name: "jobs", type });
+ * ```
+ */
 import { gen_queue, baseName, queueApp, queueComponent, QueueOpts } from "@/generators/add_queue";
 import {
   inject_queue_to_core,

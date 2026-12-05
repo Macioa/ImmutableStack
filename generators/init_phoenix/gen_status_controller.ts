@@ -1,3 +1,13 @@
+/**
+ * Writes the status_controller.ex health check controller into the web app.
+ *
+ * @module generators/init_phoenix/gen_status_controller
+ * @example
+ * ```ts
+ * import { gen_status_controller } from "@/generators/init_phoenix/gen_status_controller";
+ * gen_status_controller(appData, "web");
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { AppData } from "../../readers/get_app_data";

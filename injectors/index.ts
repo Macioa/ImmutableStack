@@ -1,3 +1,13 @@
+/**
+ * Core file injection: applies regex based insert or replace injections to a file, with optional formatting and once-only markers.
+ *
+ * @module injectors/index
+ * @example
+ * ```ts
+ * import { inject_file, InjectType } from "@/injectors";
+ * inject_file({ file: "mix.exs", injections: [[InjectType.AFTER, /apps: \[/, ":my_app, "]] }, "caller");
+ * ```
+ */
 import fs from "fs";
 import { format, isPendingFormat } from "../utils/format";
 import { cacheLogByPath as cacheLog } from "../utils/history_cache";

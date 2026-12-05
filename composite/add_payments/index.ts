@@ -1,3 +1,13 @@
+/**
+ * Adds plans and checkout (mishka_pay) to the auth app's accounts, running add_auth and the billing API first when missing.
+ *
+ * @module composite/add_payments/index
+ * @example
+ * ```ts
+ * import { add_payments } from "@/composite/add_payments";
+ * await add_payments(appData);
+ * ```
+ */
 import { existsSync } from "fs";
 import { AppData } from "@/readers/get_app_data";
 import { ApiAppData } from "@/generators/add_api";

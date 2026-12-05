@@ -1,3 +1,13 @@
+/**
+ * Parses the GenType interfaces and initial app state declared in a genfile into type dictionaries, and maps them to their equivalents.
+ *
+ * @module readers/genfile/typedict
+ * @example
+ * ```ts
+ * import { readAllTypes } from "@/readers/genfile/typedict";
+ * const genTypes = readAllTypes(fileContent, dict);
+ * ```
+ */
 import { Dict, TypeDict, GenTypes, GenTypesKey } from "@/commands/immutable_gen";
 import { log } from "@/utils/logger";
 

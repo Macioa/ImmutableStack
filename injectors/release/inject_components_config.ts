@@ -1,3 +1,14 @@
+/**
+ * Adds the imm_release_manager components and imm_dep_manager packages declarations to config/config.exs, and adds components to that list.
+ *
+ * @module injectors/release/inject_components_config
+ * @example
+ * ```ts
+ * import { inject_components_config, inject_component_to_config } from "@/injectors/release/inject_components_config";
+ * await inject_components_config(appData);
+ * await inject_component_to_config(appData, { name: "api", app: "my_app_api" });
+ * ```
+ */
 import { join } from "@/utils/path";
 import { inject_file, Injection, InjectType as T } from "..";
 import { AppData } from "@/readers/get_app_data";

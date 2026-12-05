@@ -1,3 +1,13 @@
+/**
+ * Builds the AWS Terraform for a release: databases, containers and their env.
+ *
+ * @module generators/release/terraform/tf_aws
+ * @example
+ * ```ts
+ * import { tf_aws } from "@/generators/release/terraform/tf_aws";
+ * const tf = tf_aws(appData, release, "prod__web");
+ * ```
+ */
 import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
 import { CONTAINER_PORT, runnable, databases } from "@/generators/init_docker/docker_names";

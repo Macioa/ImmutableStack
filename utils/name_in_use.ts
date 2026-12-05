@@ -1,3 +1,13 @@
+/**
+ * add_* commands only take names not yet used: any existing path means the name is taken. Exits non-zero before anything is generated, so a rerun never alters existing code.
+ *
+ * @module utils/name_in_use
+ * @example
+ * ```ts
+ * import { exit_if_name_in_use } from "@/utils/name_in_use";
+ * exit_if_name_in_use([apiDir], { label: "API", name: "admin" });
+ * ```
+ */
 import { existsSync } from "fs";
 
 // add_* commands only take names not yet used: any existing path means the name is taken.

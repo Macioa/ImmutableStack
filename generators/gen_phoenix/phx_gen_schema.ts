@@ -1,3 +1,13 @@
+/**
+ * Runs mix phx.gen.schema for a generator unless the schema file already exists.
+ *
+ * @module generators/gen_phoenix/phx_gen_schema
+ * @example
+ * ```ts
+ * import { gen_schema } from "@/generators/gen_phoenix/phx_gen_schema";
+ * await gen_schema(generator, genTypes);
+ * ```
+ */
 import { basename } from "path";
 import { mainMigrationDirFlag } from "@/utils/db_names";
 import { existsSync } from "fs";

@@ -1,5 +1,13 @@
-// Expo's dev server (pnpm start:<name>, w for the web) serves on 8081. Native apps send no CORS
-// preflight; the react-native-web preview does, so a project with a mobile app allows it in dev.
+/**
+ * Dev CORSPlug config for a web app. Credentialed browser requests need explicit origins, so dev allows local UI and node ports, plus Expo's 8081 when the project has a mobile app (the react-native-web preview sends a preflight).
+ *
+ * @module utils/cors
+ * @example
+ * ```ts
+ * import { devCorsConfig } from "@/utils/cors";
+ * const config = devCorsConfig("my_app_web", { mobile: true });
+ * ```
+ */
 const EXPO_PORT = 8081;
 
 // Credentialed browser requests require explicit origins, so dev allows only local UI and node ports,

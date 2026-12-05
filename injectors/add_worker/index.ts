@@ -1,3 +1,13 @@
+/**
+ * Wires a worker module into its queue's config entry, making a commented entry left by add_queue live.
+ *
+ * @module injectors/add_worker/index
+ * @example
+ * ```ts
+ * import { inject_worker_to_queue } from "@/injectors/add_worker";
+ * inject_worker_to_queue(appData, { queue: "emails", module: "MyApp.EmailWorker" });
+ * ```
+ */
 import { join } from "@/utils/path";
 import { inject_file, Injection, InjectType as T } from "..";
 import { AppData } from "@/readers/get_app_data";

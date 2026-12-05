@@ -1,3 +1,13 @@
+/**
+ * Adds the code extensions and the format and lint aliases from gen_custom_formatter to the umbrella mix.exs.
+ *
+ * @module injectors/init_phoenix/inject_custom_format_to_mix_exs
+ * @example
+ * ```ts
+ * import { inject_custom_format_to_mix_exs } from "@/injectors/init_phoenix/inject_custom_format_to_mix_exs";
+ * await inject_custom_format_to_mix_exs(appData);
+ * ```
+ */
 import path from "path";
 import { AppData } from "../../readers/get_app_data";
 import { inject_file, Injection, InjectType } from "../index";

@@ -1,3 +1,13 @@
+/**
+ * Adds a UI to the core app's custom compiler mix task so it is built with the app.
+ *
+ * @module injectors/add_ui/inject_ui_to_custom_compiler
+ * @example
+ * ```ts
+ * import { inject_ui_to_custom_compiler } from "@/injectors/add_ui/inject_ui_to_custom_compiler";
+ * inject_ui_to_custom_compiler(appData, "admin");
+ * ```
+ */
 import path from "path";
 import { inject_file, Injection, InjectType } from "../index";
 import { AppData } from "@/readers/get_app_data";

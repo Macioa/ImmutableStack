@@ -1,3 +1,13 @@
+/**
+ * Writes the API app's OTP application module, which starts its telemetry, PubSub and endpoint.
+ *
+ * @module generators/add_api/add_api_application
+ * @example
+ * ```ts
+ * import { add_api_application } from "@/generators/add_api/add_api_application";
+ * add_api_application(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "./add_api_endpoint";

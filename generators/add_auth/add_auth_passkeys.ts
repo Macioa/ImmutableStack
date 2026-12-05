@@ -1,3 +1,13 @@
+/**
+ * Passkeys, recovery codes, invitations and the first-account claim (ithibati).
+ *
+ * @module generators/add_auth/add_auth_passkeys
+ * @example
+ * ```ts
+ * import { add_auth_passkey_handler } from "@/generators/add_auth/add_auth_passkeys";
+ * add_auth_passkey_handler(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";

@@ -1,3 +1,13 @@
+/**
+ * Updates the apps package.json with the scripts and dependencies a UI app needs.
+ *
+ * @module generators/add_ui/gen_update_apps_package_json
+ * @example
+ * ```ts
+ * import { gen_update_apps_package_json } from "@/generators/add_ui/gen_update_apps_package_json";
+ * await gen_update_apps_package_json(appData, "ui");
+ * ```
+ */
 import path from "path";
 import { readFile, writeFile } from "fs/promises";
 import { AppData } from "../../readers/get_app_data";

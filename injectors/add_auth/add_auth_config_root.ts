@@ -1,3 +1,13 @@
+/**
+ * Adds the auth API's config entries to the root config.
+ *
+ * @module injectors/add_auth/add_auth_config_root
+ * @example
+ * ```ts
+ * import { add_auth_config_root } from "@/injectors/add_auth/add_auth_config_root";
+ * add_auth_config_root(apiAppData);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { inject_file, Injection, InjectType } from "..";
 import { ApiAppData } from "@/generators/add_api";

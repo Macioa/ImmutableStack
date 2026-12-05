@@ -1,3 +1,13 @@
+/**
+ * Adds the external service key resolver to the top of config/runtime.exs: values from the keys files win, and blank ones fall back to env vars while allow_env_keys is on.
+ *
+ * @module injectors/init_phoenix/inject_runtime_keys
+ * @example
+ * ```ts
+ * import { inject_runtime_keys } from "@/injectors/init_phoenix/inject_runtime_keys";
+ * await inject_runtime_keys(appData);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { inject_file, Injection, InjectType } from "..";
 import { AppData } from "@/readers/get_app_data";

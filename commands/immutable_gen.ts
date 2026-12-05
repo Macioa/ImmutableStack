@@ -1,12 +1,15 @@
 /**
- * immutable -gen <genfile_path> [-quick]
- *
  * Generates Elixir (Phoenix) and React code for one entity from a genfile made with
- * immutable -genfile. Reads the genfile, writes the front end, then the server components,
  * and logs the generation. Run from the umbrella root.
  *
- * Examples:
- *   immutable -gen .genfile_post.ts
+ * Usage: immutable -gen <genfile_path> [-quick]
+ * Usage: immutable -genfile. Reads the genfile, writes the front end, then the server components,
+ *
+ * @module commands/immutable_gen
+ * @example
+ * ```sh
+ * immutable -gen .genfile_post.ts
+ * ```
  */
 import * as path from "path";
 import { exitOnError } from "@/utils/exit";

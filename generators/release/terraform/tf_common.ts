@@ -1,3 +1,13 @@
+/**
+ * Shared Terraform pieces for every cloud: common variables, names, app env and the file header.
+ *
+ * @module generators/release/terraform/tf_common
+ * @example
+ * ```ts
+ * import { header } from "@/generators/release/terraform/tf_common";
+ * const top = header("gcp", "prod__web");
+ * ```
+ */
 import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
 import {

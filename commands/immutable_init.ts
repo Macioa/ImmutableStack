@@ -1,14 +1,17 @@
 /**
- * immutable -init <project_name> [-sqlite] [-cache] [-quick] [-agents claude,cursor,...]
- *
  * Initializes a new Immutable Stack project, <project_name>_umbrella, in the current directory:
  * Phoenix umbrella, React (Vite) UI, configs, release, the main database, deps, agent rules and
  * graphify. -sqlite uses SQLite instead of Postgres; -cache installs offline from the shared dep
  * cache. Git is initialized only when a git domain is given at the prompt.
  *
- * Examples:
- *   immutable -init sample_proj -sqlite -cache
- *   immutable -init sample_proj -agents claude,cursor
+ * Usage: immutable -init <project_name> [-sqlite] [-cache] [-quick] [-agents claude,cursor,...]
+ *
+ * @module commands/immutable_init
+ * @example
+ * ```sh
+ * immutable -init sample_proj -sqlite -cache
+ * immutable -init sample_proj -agents claude,cursor
+ * ```
  */
 import { exitOnError } from "@/utils/exit";
 import { appDataFromAppnNameSnake } from "@/readers/get_app_data";

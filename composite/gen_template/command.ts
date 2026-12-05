@@ -1,4 +1,13 @@
-// The gentemplate command's operations: reading the file and turning it into a template
+/**
+ * The gentemplate command's operations: reading the file and turning it into a template.
+ *
+ * @module composite/gen_template/command
+ * @example
+ * ```ts
+ * import { run_gen_template } from "@/composite/gen_template/command";
+ * await run_gen_template(["animal", "lib/my_app/animals.ex"]);
+ * ```
+ */
 import fs from "fs/promises";
 import * as path from "path";
 import { AppData, AppNames, getAppData } from "@/readers/get_app_data";

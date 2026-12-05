@@ -1,3 +1,13 @@
+/**
+ * Adds the custom compiler to the compilers list of the umbrella mix.exs and the web app's mix.exs.
+ *
+ * @module injectors/init_phoenix/inject_custom_compile_to_mix_exs
+ * @example
+ * ```ts
+ * import { inject_custom_compile_to_mix_exs } from "@/injectors/init_phoenix/inject_custom_compile_to_mix_exs";
+ * await inject_custom_compile_to_mix_exs(appData, "web");
+ * ```
+ */
 import path from "path";
 import { inject_file, Injection, InjectType } from "../index";
 import { AppData } from "@/readers/get_app_data";

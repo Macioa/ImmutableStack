@@ -1,3 +1,13 @@
+/**
+ * Writes reactions.ts, which mixes the cursor reaction timelines of the evolution animation.
+ *
+ * @module generators/init_react/evolution/gen_evolution_reactions
+ * @example
+ * ```ts
+ * import { gen_evolution_reactions } from "@/generators/init_react/evolution/gen_evolution_reactions";
+ * gen_evolution_reactions(appData, "ui");
+ * ```
+ */
 import path from "path";
 import { join } from "@/utils/path";
 import { generateFile } from "@/generators/index";

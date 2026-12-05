@@ -1,3 +1,13 @@
+/**
+ * Adds the dev CORS config before the endpoint config in config/dev/config.exs.
+ *
+ * @module injectors/init_phoenix/inject_dev_config
+ * @example
+ * ```ts
+ * import { inject_dev_config } from "@/injectors/init_phoenix/inject_dev_config";
+ * await inject_dev_config(appData);
+ * ```
+ */
 import { envConfigFile } from "@/utils/config_paths";
 import { inject_file, Injection, InjectType } from "..";
 import { AppData } from "../../readers/get_app_data";

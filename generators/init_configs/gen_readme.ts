@@ -1,3 +1,13 @@
+/**
+ * Writes the umbrella project's README.md.
+ *
+ * @module generators/init_configs/gen_readme
+ * @example
+ * ```ts
+ * import { gen_readme } from "@/generators/init_configs/gen_readme";
+ * await gen_readme(appData);
+ * ```
+ */
 import { AppData } from "../../readers/get_app_data";
 import { generateFile } from "../index";
 import { getSetting } from "../../utils/settings";

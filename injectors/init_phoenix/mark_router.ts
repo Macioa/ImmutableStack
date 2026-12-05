@@ -1,3 +1,13 @@
+/**
+ * Marks the web app's router.ex with ROUTER comment markers so later generators can inject routes.
+ *
+ * @module injectors/init_phoenix/mark_router
+ * @example
+ * ```ts
+ * import { mark_router } from "@/injectors/init_phoenix/mark_router";
+ * await mark_router(appData, "web");
+ * ```
+ */
 import path from "path";
 import { inject_file, Injection, InjectType } from "..";
 import { CommentType, mark } from "../../repair";

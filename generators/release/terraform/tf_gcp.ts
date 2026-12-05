@@ -1,3 +1,13 @@
+/**
+ * Builds the GCP Terraform for a release: Cloud SQL, Cloud Run services and their env.
+ *
+ * @module generators/release/terraform/tf_gcp
+ * @example
+ * ```ts
+ * import { tf_gcp } from "@/generators/release/terraform/tf_gcp";
+ * const tf = tf_gcp(appData, release, "prod__web");
+ * ```
+ */
 import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
 import { CONTAINER_PORT, runnable, databases } from "@/generators/init_docker/docker_names";

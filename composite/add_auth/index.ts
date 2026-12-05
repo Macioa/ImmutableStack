@@ -1,3 +1,13 @@
+/**
+ * Adds the auth system (accounts API and its UI pages) to the project; has_auth_system checks whether it already exists.
+ *
+ * @module composite/add_auth/index
+ * @example
+ * ```ts
+ * import { add_auth, has_auth_system } from "@/composite/add_auth";
+ * if (!has_auth_system(apiAppData)) await add_auth(apiAppData, { uiDirs: apiAppData.UiDirs });
+ * ```
+ */
 import { add_api } from "../add_api";
 import { inject_packages_to_dep_manager } from "@/injectors/release";
 import { ApiAppData } from "../../generators/add_api";

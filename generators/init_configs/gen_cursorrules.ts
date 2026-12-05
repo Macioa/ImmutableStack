@@ -1,3 +1,13 @@
+/**
+ * Writes the umbrella project's .cursorrules, including the shared TypeScript style rules.
+ *
+ * @module generators/init_configs/gen_cursorrules
+ * @example
+ * ```ts
+ * import { gen_cursorrules } from "@/generators/init_configs/gen_cursorrules";
+ * await gen_cursorrules(appData);
+ * ```
+ */
 import { AppData } from "../../readers/get_app_data";
 import { generateFile } from "../index";
 import { TYPESCRIPT_STYLE_RULES } from "./typescript_style_rules";

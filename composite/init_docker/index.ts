@@ -1,3 +1,14 @@
+/**
+ * Writes the project's Docker files; sync_docker regenerates them for the current components.
+ *
+ * @module composite/init_docker/index
+ * @example
+ * ```ts
+ * import { init_docker, sync_docker } from "@/composite/init_docker";
+ * await init_docker(appData);
+ * await sync_docker(appData);
+ * ```
+ */
 import { gen_docker_shared } from "@/generators/init_docker/gen_docker_shared";
 import { gen_docker_component } from "@/generators/init_docker/gen_docker_component";
 import { gen_docker_compose } from "@/generators/init_docker/gen_dockercompose";

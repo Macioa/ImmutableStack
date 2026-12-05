@@ -1,3 +1,13 @@
+/**
+ * Adds a database app <app>_<name>_db holding its Repo to the umbrella, with optional aspects such as time series or vector.
+ *
+ * @module composite/add_db/index
+ * @example
+ * ```ts
+ * import { add_db } from "@/composite/add_db";
+ * await add_db(appData, "events", { aspects: ["time_series"], usedBy: [] });
+ * ```
+ */
 import { AppData } from "@/readers/get_app_data";
 import { dbAppData, DbAspect, DB_ASPECTS } from "@/utils/db_names";
 import {

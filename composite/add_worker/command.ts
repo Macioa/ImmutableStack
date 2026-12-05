@@ -1,4 +1,13 @@
-// The add_worker command's operations: checks, quick mode, generation, deps and its log
+/**
+ * The add_worker command's operations: checks, quick mode, generation, deps and its log.
+ *
+ * @module composite/add_worker/command
+ * @example
+ * ```ts
+ * import { run_add_worker } from "@/composite/add_worker/command";
+ * await run_add_worker(appData, "mailer", { queue: "jobs", quick: true });
+ * ```
+ */
 import { exit_if_name_in_use } from "@/utils/name_in_use";
 import { join } from "@/utils/path";
 import { findQueueType, baseName, queueApp } from "@/generators/add_queue";

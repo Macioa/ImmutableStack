@@ -1,3 +1,13 @@
+/**
+ * Writes an umbrella library app's mix.exs and files; every app depends on imm_dep_manager.
+ *
+ * @module generators/add_queue/gen_lib_app
+ * @example
+ * ```ts
+ * import { gen_lib_app } from "@/generators/add_queue/gen_lib_app";
+ * gen_lib_app(appData, { app: "my_queue", deps: [], caller: "add_queue" });
+ * ```
+ */
 import { join } from "@/utils/path";
 import { immLibDep } from "@/utils/imm_libs";
 import { toUpperCamel } from "@/utils/string";

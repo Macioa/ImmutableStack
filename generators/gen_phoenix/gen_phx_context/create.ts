@@ -1,3 +1,13 @@
+/**
+ * Builds the create functions (single and many) for a generated Phoenix context.
+ *
+ * @module generators/gen_phoenix/gen_phx_context/create
+ * @example
+ * ```ts
+ * import { gen_create_apis } from "@/generators/gen_phoenix/gen_phx_context/create";
+ * const code = gen_create_apis(apis, dict);
+ * ```
+ */
 import { StringOnlyMap, validate } from "@/utils/map";
 import { ImmAPI, ApiIdMap, ApiGenFunction } from ".";
 import { compute_header } from "@/utils/gen_header";

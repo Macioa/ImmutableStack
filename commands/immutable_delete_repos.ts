@@ -1,8 +1,14 @@
 /**
- * immutable -delete_repos <app_name>
- *
  * Deletes all git repositories for the given app name on the git domain saved in settings
  * (gitDom). Set the domain first with immutable -settings. Run from any directory.
+ *
+ * Usage: immutable -delete_repos <app_name>
+ *
+ * @module commands/immutable_delete_repos
+ * @example
+ * ```sh
+ * immutable -delete_repos <app_name>
+ * ```
  */
 import { exitOnError } from "@/utils/exit";
 import { setLogLevel } from "@/utils/logger";

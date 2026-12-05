@@ -1,3 +1,13 @@
+/**
+ * Makes the dev endpoint read its HTTP port from the PORT env var, defaulting to 4000.
+ *
+ * @module injectors/init_phoenix/inject_dynamic_port_config
+ * @example
+ * ```ts
+ * import { inject_dynamic_port_config } from "@/injectors/init_phoenix/inject_dynamic_port_config";
+ * await inject_dynamic_port_config(appData);
+ * ```
+ */
 import { envConfigFile } from "@/utils/config_paths";
 import { inject_file, Injection, InjectType as T } from "../index";
 import { AppData } from "../../readers/get_app_data";

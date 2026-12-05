@@ -1,3 +1,13 @@
+/**
+ * Writes the Terraform file for a release on the chosen cloud (gcp, aws or azure) once.
+ *
+ * @module generators/release/gen_release_terraform
+ * @example
+ * ```ts
+ * import { gen_release_terraform } from "@/generators/release/gen_release_terraform";
+ * gen_release_terraform(appData, { env: "prod", components }, "gcp");
+ * ```
+ */
 import { generateFileOnce } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { releaseName, releaseDir, type Release } from "./gen_release_dockerfile";

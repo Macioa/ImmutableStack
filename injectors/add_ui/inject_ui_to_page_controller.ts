@@ -1,3 +1,13 @@
+/**
+ * Adds a UI action to the page controller, using serve_ui when the controller has it.
+ *
+ * @module injectors/add_ui/inject_ui_to_page_controller
+ * @example
+ * ```ts
+ * import { inject_ui_to_page_controller } from "@/injectors/add_ui/inject_ui_to_page_controller";
+ * inject_ui_to_page_controller(appData, "admin");
+ * ```
+ */
 import path from "path";
 import { readFileSync } from "fs";
 import { inject_file, Injection, InjectType } from "../index";

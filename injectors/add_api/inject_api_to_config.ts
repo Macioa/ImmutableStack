@@ -1,3 +1,13 @@
+/**
+ * Adds a new API endpoint's config block, with a fresh secret key base, to the umbrella's shared config.
+ *
+ * @module injectors/add_api/inject_api_to_config
+ * @example
+ * ```ts
+ * import { inject_api_to_config } from "@/injectors/add_api/inject_api_to_config";
+ * inject_api_to_config(apiAppData);
+ * ```
+ */
 import path from "path";
 import { inject_file, Injection, InjectType } from "../index";
 import { ApiAppData } from "../../generators/add_api";

@@ -1,3 +1,13 @@
+/**
+ * Generates a worker component app that consumes a queue, with its Elixir module and test.
+ *
+ * @module generators/add_worker/index
+ * @example
+ * ```ts
+ * import { gen_worker } from "@/generators/add_worker/index";
+ * gen_worker(appData, { name: "mailer", queue: "orders" });
+ * ```
+ */
 import { join } from "@/utils/path";
 import { toUpperCamel } from "@/utils/string";
 import { generateFile } from "..";

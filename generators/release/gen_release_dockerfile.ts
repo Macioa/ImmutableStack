@@ -1,3 +1,13 @@
+/**
+ * Writes the release dockerfile for an env and its components once, named env__components.dockerfile.
+ *
+ * @module generators/release/gen_release_dockerfile
+ * @example
+ * ```ts
+ * import { gen_release_dockerfile } from "@/generators/release/gen_release_dockerfile";
+ * gen_release_dockerfile(appData, { env: "prod", components });
+ * ```
+ */
 import { existsSync, readFileSync } from "fs";
 import { generateFileOnce } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";

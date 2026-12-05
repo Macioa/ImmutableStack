@@ -1,3 +1,13 @@
+/**
+ * Adds the opt-in servers and Playwright config for passkey browser tests, plus the auth endpoint's secret, to test config.
+ *
+ * @module injectors/add_auth/add_auth_test_config
+ * @example
+ * ```ts
+ * import { add_auth_test_config } from "@/injectors/add_auth/add_auth_test_config";
+ * add_auth_test_config(apiAppData);
+ * ```
+ */
 import { envConfigFile } from "@/utils/config_paths";
 import { inject_once, Injection, InjectType } from "..";
 import { ApiAppData } from "@/generators/add_api";

@@ -1,3 +1,13 @@
+/**
+ * Writes the evolution player, which loads Rive and plays the animation stages by scroll position.
+ *
+ * @module generators/init_react/evolution/gen_evolution_player
+ * @example
+ * ```ts
+ * import { gen_evolution_player } from "@/generators/init_react/evolution/gen_evolution_player";
+ * gen_evolution_player(appData, "ui");
+ * ```
+ */
 import path from "path";
 import { join } from "@/utils/path";
 import { generateFile } from "@/generators/index";

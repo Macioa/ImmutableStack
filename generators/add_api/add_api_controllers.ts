@@ -1,3 +1,13 @@
+/**
+ * Writes the API app's base controllers: error JSON, fallback, page and status.
+ *
+ * @module generators/add_api/add_api_controllers
+ * @example
+ * ```ts
+ * import { add_api_status_controller } from "@/generators/add_api/add_api_controllers";
+ * add_api_status_controller(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "./add_api_endpoint";

@@ -1,3 +1,13 @@
+/**
+ * Builds PaymentsAppData, the names and dirs the payments generators use, from AppData.
+ *
+ * @module generators/add_payments/payments_app_data
+ * @example
+ * ```ts
+ * import { paymentsAppData } from "@/generators/add_payments/payments_app_data";
+ * const data = paymentsAppData(appData);
+ * ```
+ */
 import { join } from "@/utils/path";
 import type { AppData } from "@/readers/get_app_data";
 import type { ApiAppData } from "@/generators/add_api";

@@ -1,3 +1,13 @@
+/**
+ * Adds the Brotli assets plugin to a UI's vite.config.ts and tsconfig.node.json, and a Rive typings path to tsconfig.app.json. Runs after inject_build_aliases.
+ *
+ * @module injectors/init_react/inject_evolution_vite
+ * @example
+ * ```ts
+ * import { inject_evolution_vite } from "@/injectors/init_react/inject_evolution_vite";
+ * await inject_evolution_vite(appData, "ui");
+ * ```
+ */
 import path from "path";
 import { inject_file, Injection, InjectType } from "../index";
 import { AppData } from "../../readers/get_app_data";

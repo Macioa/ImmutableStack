@@ -1,3 +1,13 @@
+/**
+ * Writes the shared request library: Request.API and the requests slice that tracks each request and its loading state.
+ *
+ * @module generators/init_react/gen_request_lib
+ * @example
+ * ```ts
+ * import { gen_request_lib } from "@/generators/init_react/gen_request_lib";
+ * gen_request_lib(appData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "../index";
 import { AppData } from "../../readers/get_app_data";

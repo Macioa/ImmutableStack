@@ -1,5 +1,13 @@
-// Single source of truth for OAuth providers: drives provider adapters and external_service_keys/oauth.exs docs
-
+/**
+ * Single source of truth for OAuth providers: drives provider adapters and external_service_keys/oauth.exs docs.
+ *
+ * @module generators/add_auth/oauth_providers
+ * @example
+ * ```ts
+ * import { OAUTH_PROVIDERS } from "@/generators/add_auth/oauth_providers";
+ * OAUTH_PROVIDERS.map(({ key, label }) => `${key}: ${label}`);
+ * ```
+ */
 // text may span lines; redirect adds the provider's redirect URI after the link
 type OAuthStep = { text: string; url: string; redirect?: boolean };
 

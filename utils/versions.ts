@@ -1,3 +1,13 @@
+/**
+ * Reads the pinned tool versions (versions.sh) and puts them and mise shims on the process env.
+ *
+ * @module utils/versions
+ * @example
+ * ```ts
+ * import { applyPinnedVersions } from "@/utils/versions";
+ * applyPinnedVersions(__dirname);
+ * ```
+ */
 import { existsSync, readFileSync } from "fs";
 import { delimiter, join } from "path";
 import { isWindows } from "./os_adapter";

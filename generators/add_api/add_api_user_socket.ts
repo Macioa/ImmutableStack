@@ -1,3 +1,13 @@
+/**
+ * Writes the API app's user socket module for Phoenix channels.
+ *
+ * @module generators/add_api/add_api_user_socket
+ * @example
+ * ```ts
+ * import { add_api_user_socket } from "@/generators/add_api/add_api_user_socket";
+ * add_api_user_socket(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "./add_api_endpoint";

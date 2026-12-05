@@ -1,3 +1,13 @@
+/**
+ * Writes the Phoenix socket React context with usePhoenixSocket and PhoenixSocketProvider.
+ *
+ * @module generators/init_react/gen_socket_context
+ * @example
+ * ```ts
+ * import { gen_socket_context } from "@/generators/init_react/gen_socket_context";
+ * gen_socket_context(appData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { AppData } from "../../readers/get_app_data";

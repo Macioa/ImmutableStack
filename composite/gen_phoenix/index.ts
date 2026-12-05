@@ -1,3 +1,13 @@
+/**
+ * Runs the Phoenix generators selected in a genfile for one entity.
+ *
+ * @module composite/gen_phoenix/index
+ * @example
+ * ```ts
+ * import { gen_phx } from "@/composite/gen_phoenix";
+ * await gen_phx(generator, genTypes);
+ * ```
+ */
 import { gen_phx_context } from "@/generators/gen_phoenix/gen_phx_context";
 import { gen_phx_context_test } from "@/generators/gen_phoenix/gen_phx_context/test";
 import { gen_json_handler, gen_phx_controller } from "@/generators/gen_phoenix/gen_phx_controller";

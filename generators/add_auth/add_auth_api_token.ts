@@ -1,3 +1,13 @@
+/**
+ * Writes the API token module, its JSON controller and their tests.
+ *
+ * @module generators/add_auth/add_auth_api_token
+ * @example
+ * ```ts
+ * import { add_auth_api_token } from "@/generators/add_auth/add_auth_api_token";
+ * add_auth_api_token(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";

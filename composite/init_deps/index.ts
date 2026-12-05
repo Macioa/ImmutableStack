@@ -1,8 +1,15 @@
-/*
-** Init Deps **
-    Installs Phoenix and React dependencies in parallel
-      - offline: hex resolves from its local registry cache first, then falls back online
-*/
+/**
+ * Init Deps: installs Phoenix and React dependencies in parallel.
+ *
+ * With offline, hex resolves from its local registry cache first, then falls back online.
+ *
+ * @module composite/init_deps/index
+ * @example
+ * ```ts
+ * import { install_all_deps } from "@/composite/init_deps";
+ * await install_all_deps(appData, { offline: true });
+ * ```
+ */
 import { AppData } from "../../readers/get_app_data";
 import { execute } from "../../runners/index";
 import { log } from "../../utils/logger";

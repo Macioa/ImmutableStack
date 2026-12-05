@@ -1,3 +1,13 @@
+/**
+ * Creates an Ecto migration file and fills it from the generator's database table types, then formats it.
+ *
+ * @module generators/gen_phoenix/gen_migration
+ * @example
+ * ```ts
+ * import { createMigration } from "@/generators/gen_phoenix/gen_migration";
+ * await createMigration(generator, typeDict);
+ * ```
+ */
 import { exec } from "child_process";
 import { readFile, writeFile } from "fs/promises";
 

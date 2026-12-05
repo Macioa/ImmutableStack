@@ -1,3 +1,13 @@
+/**
+ * Writes the JSON view handler for a generated controller.
+ *
+ * @module generators/gen_phoenix/gen_phx_controller/gen_json_handler
+ * @example
+ * ```ts
+ * import { gen_json_handler } from "@/generators/gen_phoenix/gen_phx_controller/gen_json_handler";
+ * await gen_json_handler(generator, typeDict);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { ImmutableGenerator, GenTypes } from "@/commands/immutable_gen";
 import { generateFile } from "@/generators/index";

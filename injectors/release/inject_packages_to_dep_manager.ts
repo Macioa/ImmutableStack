@@ -1,3 +1,13 @@
+/**
+ * Moves every umbrella app's packages from its mix.exs to its group in config :imm_dep_manager, packages, so a component's release declares only the packages its code reaches. Run after anything adds packages.
+ *
+ * @module injectors/release/inject_packages_to_dep_manager
+ * @example
+ * ```ts
+ * import { inject_packages_to_dep_manager } from "@/injectors/release/inject_packages_to_dep_manager";
+ * await inject_packages_to_dep_manager(appData);
+ * ```
+ */
 import fs from "fs";
 import { immLibDep } from "@/utils/imm_libs";
 import path from "path";

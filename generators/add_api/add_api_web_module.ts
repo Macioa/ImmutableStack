@@ -1,3 +1,13 @@
+/**
+ * Writes the API app's web module with the controller, router and channel macros.
+ *
+ * @module generators/add_api/add_api_web_module
+ * @example
+ * ```ts
+ * import { add_api_web_module } from "@/generators/add_api/add_api_web_module";
+ * add_api_web_module(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "./add_api_endpoint";

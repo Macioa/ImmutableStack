@@ -1,3 +1,13 @@
+/**
+ * Docker names and helpers shared by the docker generators: base images, the container port, dockerfile paths, database stages and env prefixes, and component filters.
+ *
+ * @module generators/init_docker/docker_names
+ * @example
+ * ```ts
+ * import { componentFile } from "@/generators/init_docker/docker_names";
+ * const file = componentFile(component);
+ * ```
+ */
 import { AppData } from "@/readers/get_app_data";
 import { DB_ASPECTS, type DbAspect } from "@/utils/db_names";
 import type { Component } from "@/readers/get_components";

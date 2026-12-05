@@ -1,4 +1,13 @@
-// The repair command's operations: repairing the file's targets, then showing the diff
+/**
+ * The repair command's operations: repairing the file's targets, then showing the diff.
+ *
+ * @module composite/repair/command
+ * @example
+ * ```ts
+ * import { run_repair } from "@/composite/repair/command";
+ * await run_repair(argv);
+ * ```
+ */
 import { spawn } from "child_process";
 import repair, { marked, TARGET_ROUTES, TARGETS } from "@/repair";
 import { log } from "@/utils/logger";

@@ -1,13 +1,16 @@
 /**
- * immutable -add_queue <queue_name> [-queue | -pubsub | -logstream] [-quick]
- *
  * Adds a queue app to the umbrella project: a work queue (the default), a pub/sub topic or a log
  * stream. Runs mix deps.get afterwards; add a worker to it with -add_worker. Run from the
  * umbrella root.
  *
- * Examples:
- *   immutable -add_queue emails
- *   immutable -add_queue user_created -pubsub
+ * Usage: immutable -add_queue <queue_name> [-queue | -pubsub | -logstream] [-quick]
+ *
+ * @module commands/immutable_add_queue
+ * @example
+ * ```sh
+ * immutable -add_queue emails
+ * immutable -add_queue user_created -pubsub
+ * ```
  */
 import { exitOnError } from "@/utils/exit";
 import { QueueType } from "@/generators/add_queue";

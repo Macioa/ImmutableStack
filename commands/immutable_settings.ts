@@ -1,13 +1,16 @@
 /**
- * immutable -settings my_key: my_value [...]
- * immutable -settings -clear | -print | -get <key> [...]
- *
  * Saves key: value pairs to the local Immutable settings, or clears, prints or reads them.
  * Run from any directory.
  *
- * Examples:
- *   immutable -settings gitDom: github.com/my_org
- *   immutable -settings -get gitDom
+ * Usage: immutable -settings my_key: my_value [...]
+ * Usage: immutable -settings -clear | -print | -get <key> [...]
+ *
+ * @module commands/immutable_settings
+ * @example
+ * ```sh
+ * immutable -settings gitDom: github.com/my_org
+ * immutable -settings -get gitDom
+ * ```
  */
 import { exitOnError } from "@/utils/exit";
 import { setLogLevel } from "@/utils/logger";

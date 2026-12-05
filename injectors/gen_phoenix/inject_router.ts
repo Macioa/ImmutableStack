@@ -1,3 +1,13 @@
+/**
+ * Adds a generated resource's routes to the web router.
+ *
+ * @module injectors/gen_phoenix/inject_router
+ * @example
+ * ```ts
+ * import { inject_router } from "@/injectors/gen_phoenix/inject_router";
+ * inject_router(generator);
+ * ```
+ */
 import path from "path";
 import { inject_file, InjectType, Injection } from "../index";
 import { ImmutableGenerator } from "@/commands/immutable_gen";

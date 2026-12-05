@@ -1,3 +1,13 @@
+/**
+ * Writes the payments context and controller tests.
+ *
+ * @module generators/add_payments/gen_payments_tests
+ * @example
+ * ```ts
+ * import { gen_payments_tests } from "@/generators/add_payments/gen_payments_tests";
+ * gen_payments_tests(paymentsAppData(appData));
+ * ```
+ */
 import { generateFile } from "..";
 import type { PaymentsAppData } from "./payments_app_data";
 

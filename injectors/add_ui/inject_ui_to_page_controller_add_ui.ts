@@ -1,3 +1,13 @@
+/**
+ * Adds a UI action to the page controller for add_ui, reusing the shared page controller injection.
+ *
+ * @module injectors/add_ui/inject_ui_to_page_controller_add_ui
+ * @example
+ * ```ts
+ * import { inject_ui_to_page_controller_add_ui } from "@/injectors/add_ui/inject_ui_to_page_controller_add_ui";
+ * inject_ui_to_page_controller_add_ui(appData, "admin");
+ * ```
+ */
 import path from "path";
 import { inject_file, Injection } from "../index";
 import { AppData } from "../../readers/get_app_data";

@@ -1,3 +1,13 @@
+/**
+ * Runs the React generators selected in a genfile for one entity, writing into lib/typescript/state.
+ *
+ * @module composite/gen_react/index
+ * @example
+ * ```ts
+ * import { gen_react } from "@/composite/gen_react";
+ * await gen_react(generator, genTypes);
+ * ```
+ */
 import { ImmutableGenerator, GenTypes } from "@/commands/immutable_gen";
 import { gen_entity_store } from "@/generators/gen_react/state";
 import { addReducerToGlobal } from "@/injectors/gen_react/add_reducer_to_global";

@@ -1,3 +1,13 @@
+/**
+ * Writes the ChannelCase test helper used by channel tests.
+ *
+ * @module generators/gen_channel/gen_phx_channel_case
+ * @example
+ * ```ts
+ * import { gen_phx_channel_case } from "@/generators/gen_channel/gen_phx_channel_case";
+ * gen_phx_channel_case(appData);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { AppData } from "@/readers/get_app_data";
 import { generateFile } from "@/generators/index";

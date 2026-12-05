@@ -1,8 +1,12 @@
-// Builds docs/GENERATOR_INDEX.md: one section per generator/injector file listing
-// what it writes or edits and the terms inside its template strings (Elixir modules,
-// config keys, deps, routes). graphify's AST pass cannot see inside template literals,
-// so this index is how `graphify section "<file or term>"` finds generated code.
-//   node scripts/generator_index.mjs
+/**
+ * Builds docs/GENERATOR_INDEX.md: one section per generator/injector file listing what it writes or edits and the terms inside its template strings (Elixir modules, config keys, deps, routes). graphify's AST pass cannot see inside template literals, so this index is how `graphify section "<file or term>"` finds generated code.
+ *
+ * @module scripts/generator_index
+ * @example
+ * ```sh
+ * node scripts/generator_index.mjs
+ * ```
+ */
 import { readFileSync, readdirSync, statSync, writeFileSync, mkdirSync } from "fs";
 import { join, relative } from "path";
 

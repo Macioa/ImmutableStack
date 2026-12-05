@@ -1,3 +1,13 @@
+/**
+ * Writes the CSS for the evolution animation in a UI.
+ *
+ * @module generators/init_react/evolution/gen_evolution_css
+ * @example
+ * ```ts
+ * import { gen_evolution_css } from "@/generators/init_react/evolution/gen_evolution_css";
+ * gen_evolution_css(appData, "ui");
+ * ```
+ */
 import path from "path";
 import { join } from "@/utils/path";
 import { generateFile } from "@/generators/index";

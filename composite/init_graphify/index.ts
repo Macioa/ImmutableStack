@@ -1,3 +1,13 @@
+/**
+ * Sets up graphify for a new project; each step may fail without stopping init.
+ *
+ * @module composite/init_graphify/index
+ * @example
+ * ```ts
+ * import { init_graphify } from "@/composite/init_graphify";
+ * await init_graphify(appData, { background: true, agents: ["claude"] });
+ * ```
+ */
 import { spawn } from "child_process";
 import { AppData } from "../../readers/get_app_data";
 import { execute } from "../../runners/index";

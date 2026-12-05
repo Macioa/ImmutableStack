@@ -1,10 +1,17 @@
-/*
-** Quick Mode **
-    -quick streams a command's logs to a file and skips the terminal reading delay
-      - logs go to ~/.immutable_dep_cache/logs/<app>_<command>.log
-      - step timings print to the terminal either way
-    run_command wraps a command: deferred formatting with one pass at the end, and a total time
-*/
+/**
+ * Quick Mode: -quick streams a command's logs to a file and skips the terminal reading delay
+ * - logs go to ~/.immutable_dep_cache/logs/<app>_<command>.log
+ * - step timings print to the terminal either way
+ * run_command wraps a command: deferred formatting with one pass at the end, and a total time
+ *
+ * @module utils/quick
+ * @example
+ * ```ts
+ * import { start_quick_mode, run_command } from "@/utils/quick";
+ * start_quick_mode("my_app", "add_api", { quick: true });
+ * await run_command(main);
+ * ```
+ */
 import { join } from "path";
 import { DEFAULT_CACHE_DIR } from "./dep_cache";
 import { flushFormat, setDeferredFormat } from "./format";

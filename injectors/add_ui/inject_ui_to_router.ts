@@ -1,3 +1,13 @@
+/**
+ * Adds a UI's route to the web router.
+ *
+ * @module injectors/add_ui/inject_ui_to_router
+ * @example
+ * ```ts
+ * import { inject_ui_to_router } from "@/injectors/add_ui/inject_ui_to_router";
+ * inject_ui_to_router(appData, "admin");
+ * ```
+ */
 import path from "path";
 import { inject_file, Injection, InjectType } from "../index";
 import { AppData } from "../../readers/get_app_data";

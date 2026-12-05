@@ -1,3 +1,13 @@
+/**
+ * Writes the Redux store of a UI with its typed state.
+ *
+ * @module generators/init_react/gen_store
+ * @example
+ * ```ts
+ * import { gen_store } from "@/generators/init_react/gen_store";
+ * gen_store(appData, "ui");
+ * ```
+ */
 import path from "path";
 import { join } from "../../utils/path";
 import { generateFile } from "../index";

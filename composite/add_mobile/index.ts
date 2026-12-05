@@ -1,3 +1,13 @@
+/**
+ * Adds an Expo mobile app to the umbrella from the create-expo-app template, dropping template files the project keeps elsewhere.
+ *
+ * @module composite/add_mobile/index
+ * @example
+ * ```ts
+ * import { add_mobile } from "@/composite/add_mobile";
+ * await add_mobile(appData, "driver", { offline: false });
+ * ```
+ */
 import { readFileSync, rmSync } from "fs";
 import { join } from "@/utils/path";
 import { AppData } from "@/readers/get_app_data";

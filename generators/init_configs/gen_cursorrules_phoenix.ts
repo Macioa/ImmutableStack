@@ -1,3 +1,13 @@
+/**
+ * Writes .cursorrules files for the Phoenix lib and web apps.
+ *
+ * @module generators/init_configs/gen_cursorrules_phoenix
+ * @example
+ * ```ts
+ * import { gen_cursorrules_phoenix } from "@/generators/init_configs/gen_cursorrules_phoenix";
+ * await gen_cursorrules_phoenix(appData);
+ * ```
+ */
 import { AppData } from "../../readers/get_app_data";
 import { generateFile } from "../index";
 

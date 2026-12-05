@@ -1,3 +1,13 @@
+/**
+ * Writes the API app's Phoenix endpoint module and defines the ApiAppData type shared by the add_api generators.
+ *
+ * @module generators/add_api/add_api_endpoint
+ * @example
+ * ```ts
+ * import { add_api_endpoint } from "@/generators/add_api/add_api_endpoint";
+ * add_api_endpoint(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { AppData } from "../../readers/get_app_data";

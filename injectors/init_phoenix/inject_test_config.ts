@@ -1,3 +1,13 @@
+/**
+ * Rewrites config/test/config.exs with the database's localhost defaults; the test host comes from DATABASE_HOST through config/runtime.exs.
+ *
+ * @module injectors/init_phoenix/inject_test_config
+ * @example
+ * ```ts
+ * import { inject_test_config } from "@/injectors/init_phoenix/inject_test_config";
+ * await inject_test_config(appData);
+ * ```
+ */
 import { envConfigFile } from "@/utils/config_paths";
 import { inject_file, Injection, InjectType } from "..";
 import { AppData } from "../../readers/get_app_data";

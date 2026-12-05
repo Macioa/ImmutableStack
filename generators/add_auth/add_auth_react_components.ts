@@ -1,3 +1,13 @@
+/**
+ * Writes the auth React components: user menu, login and register modals, and the auth index.
+ *
+ * @module generators/add_auth/add_auth_react_components
+ * @example
+ * ```ts
+ * import { add_auth_login_modal } from "@/generators/add_auth/add_auth_react_components";
+ * add_auth_login_modal(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";

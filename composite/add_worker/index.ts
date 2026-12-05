@@ -1,3 +1,13 @@
+/**
+ * Generates a worker app; without a queue option the worker gets a queue of its own, named after it.
+ *
+ * @module composite/add_worker/index
+ * @example
+ * ```ts
+ * import { add_worker } from "@/composite/add_worker";
+ * await add_worker(appData, { name: "mailer", queue: "jobs" });
+ * ```
+ */
 import { baseName, findQueueType } from "@/generators/add_queue";
 import { gen_worker, workerApp, workerComponent, workerModule } from "@/generators/add_worker";
 import { inject_lib_app_to_umbrella } from "@/injectors/add_queue";

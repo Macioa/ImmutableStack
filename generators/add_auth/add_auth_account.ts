@@ -1,3 +1,13 @@
+/**
+ * Account page, two-factor (authenticator app, email codes), password reset and change.
+ *
+ * @module generators/add_auth/add_auth_account
+ * @example
+ * ```ts
+ * import { add_auth_email_panel } from "@/generators/add_auth/add_auth_account";
+ * add_auth_email_panel(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";

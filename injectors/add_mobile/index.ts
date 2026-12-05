@@ -1,3 +1,13 @@
+/**
+ * Injectors for add_mobile: Expo packages and scripts in package.json, the dockerignore and dev CORS for the Expo port.
+ *
+ * @module injectors/add_mobile/index
+ * @example
+ * ```ts
+ * import { inject_mobile_packages } from "@/injectors/add_mobile";
+ * inject_mobile_packages(appData, names, scaffold);
+ * ```
+ */
 import { existsSync, readFileSync } from "fs";
 import { join } from "@/utils/path";
 import { inject_file, Injection, InjectType as T } from "..";

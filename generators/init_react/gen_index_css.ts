@@ -1,3 +1,13 @@
+/**
+ * Writes index.css, the base styles of a UI.
+ *
+ * @module generators/init_react/gen_index_css
+ * @example
+ * ```ts
+ * import { gen_index_css } from "@/generators/init_react/gen_index_css";
+ * gen_index_css(appData, "ui");
+ * ```
+ */
 import path from "path";
 import { join } from "../../utils/path";
 import { generateFile } from "..";

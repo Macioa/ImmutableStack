@@ -1,3 +1,13 @@
+/**
+ * Writes the React demo component that combines list, show and create for an entity.
+ *
+ * @module generators/gen_react/demo_components/gen_full_demo_component
+ * @example
+ * ```ts
+ * import { gen_full_demo_component } from "@/generators/gen_react/demo_components/gen_full_demo_component";
+ * await gen_full_demo_component(generator, genTypes);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { ImmutableGenerator, GenTypes } from "@/commands/immutable_gen";
 import { generateFile } from "@/generators/gen_react";

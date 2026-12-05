@@ -1,3 +1,13 @@
+/**
+ * Writes a minimal package.json for a new UI added with add_ui.
+ *
+ * @module injectors/add_ui/inject_ui_package_minimal_for_add_ui
+ * @example
+ * ```ts
+ * import { inject_ui_package_minimal_for_add_ui } from "@/injectors/add_ui/inject_ui_package_minimal_for_add_ui";
+ * inject_ui_package_minimal_for_add_ui(appData, "admin");
+ * ```
+ */
 import path from "path";
 import { writeFile } from "fs/promises";
 import { AppData } from "../../readers/get_app_data";

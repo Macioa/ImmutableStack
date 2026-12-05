@@ -1,3 +1,13 @@
+/**
+ * Full file repair: queries the LLM with the targets and context, then writes the repaired code back to the file.
+ *
+ * @module repair/types/full
+ * @example
+ * ```ts
+ * import fullFileRepair from "@/repair/types/full";
+ * await fullFileRepair(await repairFn, params);
+ * ```
+ */
 import { readFile, writeFile } from "fs/promises";
 import { resolve } from "@/utils/path";
 import { getContext, getTarget, repairFn, RepairI } from "../";

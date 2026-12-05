@@ -1,3 +1,13 @@
+/**
+ * Writes the DynamicQueryUtil Elixir module, which builds Ecto queries from filter params.
+ *
+ * @module generators/init_phoenix/phx_utils/gen_dynamic_query_util
+ * @example
+ * ```ts
+ * import { gen_dynamic_query_util } from "@/generators/init_phoenix/phx_utils/gen_dynamic_query_util";
+ * gen_dynamic_query_util(appData);
+ * ```
+ */
 import { join } from "../../../utils/path";
 import { generateFile } from "../../index";
 import { AppData } from "../../../readers/get_app_data";

@@ -1,3 +1,13 @@
+/**
+ * Adds the static plug that serves a UI's build output to the web endpoint.
+ *
+ * @module injectors/add_ui/inject_ui_static_serving
+ * @example
+ * ```ts
+ * import { inject_ui_static_serving } from "@/injectors/add_ui/inject_ui_static_serving";
+ * inject_ui_static_serving(appData, "admin");
+ * ```
+ */
 import path from "path";
 import { inject_file, Injection } from "../index";
 import { uiStaticPlug } from "../init_phoenix/inject_static_ouput_to_endpoint";

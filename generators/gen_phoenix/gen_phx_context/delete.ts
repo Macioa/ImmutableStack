@@ -1,3 +1,13 @@
+/**
+ * Builds the delete functions (single, by id and many) for a generated Phoenix context.
+ *
+ * @module generators/gen_phoenix/gen_phx_context/delete
+ * @example
+ * ```ts
+ * import { gen_delete_apis } from "@/generators/gen_phoenix/gen_phx_context/delete";
+ * const code = gen_delete_apis(apis, dict);
+ * ```
+ */
 import { StringOnlyMap, validate } from "@/utils/map";
 import { compute_header } from "@/utils/gen_header";
 import { ImmAPI, ApiIdMap, ApiGenFunction } from ".";

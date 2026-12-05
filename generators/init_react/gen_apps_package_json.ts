@@ -1,3 +1,13 @@
+/**
+ * Writes the package.json shared by every app under apps/.
+ *
+ * @module generators/init_react/gen_apps_package_json
+ * @example
+ * ```ts
+ * import { gen_apps_package_json } from "@/generators/init_react/gen_apps_package_json";
+ * gen_apps_package_json(appData);
+ * ```
+ */
 import path from "path";
 import { writeFile } from "fs/promises";
 import { AppData } from "../../readers/get_app_data";

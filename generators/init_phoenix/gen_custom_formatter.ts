@@ -1,12 +1,19 @@
-/*
-** mix format and mix lint **
-    Alias functions in the umbrella mix.exs, so they run without compiling the project:
-      - mix format: Elixir (mix format) and TypeScript (one oxfmt run) at the same time
-      - mix lint: one oxlint run
-    One TypeScript rule set (apps/.oxfmtrc.json, apps/.oxlintrc.json) covers every JS app (a
-    package.json in apps/<app>: UIs, mobile) and each app's shared lib/typescript, found on disk,
-    so add_ui and add_mobile need no wiring.
-*/
+/**
+ * mix format and mix lint: alias functions in the umbrella mix.exs, so they run without compiling the project.
+ * - mix format: Elixir (mix format) and TypeScript (one oxfmt run) at the same time
+ * - mix lint: one oxlint run
+ *
+ * One TypeScript rule set (apps/.oxfmtrc.json, apps/.oxlintrc.json) covers every JS app (a
+ * package.json in apps/<app>: UIs, mobile) and each app's shared lib/typescript, found on disk,
+ * so add_ui and add_mobile need no wiring.
+ *
+ * @module generators/init_phoenix/gen_custom_formatter
+ * @example
+ * ```ts
+ * import { MIX_FORMAT_AND_LINT } from "@/generators/init_phoenix/gen_custom_formatter";
+ * const mixExs = `${aliases}${MIX_FORMAT_AND_LINT}`;
+ * ```
+ */
 import { elixirRunCmd } from "./elixir_os_helpers";
 
 const MIX_FORMAT_AND_LINT = `

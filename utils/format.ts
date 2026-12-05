@@ -1,10 +1,16 @@
-/*
-** Format **
-    Formats generated Elixir (mix format) and TypeScript (oxfmt, Prettier compatible)
-      - per file by default, since injectors match against formatted code
-      - deferred mode (init) queues files and formats them in one pass with flushFormat;
-        injectors that need formatted input pass formatFirst to inject_file
-*/
+/**
+ * Format: Formats generated Elixir (mix format) and TypeScript (oxfmt, Prettier compatible)
+ * - per file by default, since injectors match against formatted code
+ * - deferred mode (init) queues files and formats them in one pass with flushFormat;
+ * injectors that need formatted input pass formatFirst to inject_file
+ *
+ * @module utils/format
+ * @example
+ * ```ts
+ * import { format } from "@/utils/format";
+ * await format("apps/my_app/lib/my_app/posts.ex");
+ * ```
+ */
 import { exec, execFileSync } from "child_process";
 import { existsSync } from "fs";
 import { basename, dirname, join, resolve as resolvePath } from "path";

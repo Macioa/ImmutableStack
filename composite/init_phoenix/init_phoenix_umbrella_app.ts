@@ -1,3 +1,13 @@
+/**
+ * Scaffolds the Phoenix umbrella project and sets up its apps.
+ *
+ * @module composite/init_phoenix/init_phoenix_umbrella_app
+ * @example
+ * ```ts
+ * import { init_phoenix_umbrella_app } from "@/composite/init_phoenix/init_phoenix_umbrella_app";
+ * await init_phoenix_umbrella_app(appData, "ui", "web");
+ * ```
+ */
 import { gen_dev_config_env } from "../../generators/init_configs/gen_devcfgenv";
 import { gen_docker_config_env } from "../../generators/init_configs/gen_dockercfgenv";
 import { gen_cluster_monitor } from "../../generators/init_phoenix/gen_cluster_monitor";

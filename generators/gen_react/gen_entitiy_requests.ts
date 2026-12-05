@@ -1,3 +1,13 @@
+/**
+ * Writes the TypeScript request functions (show, list, create, update, delete) for an entity.
+ *
+ * @module generators/gen_react/gen_entitiy_requests
+ * @example
+ * ```ts
+ * import { gen_entity_requests } from "@/generators/gen_react/gen_entitiy_requests";
+ * await gen_entity_requests(generator, typeDict);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { ImmutableGenerator, GenTypes } from "@/commands/immutable_gen";
 import { generateFile } from "@/generators/gen_react";

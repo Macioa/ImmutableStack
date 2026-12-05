@@ -1,3 +1,13 @@
+/**
+ * Builds the list functions (standard and dynamic) for a generated Phoenix context.
+ *
+ * @module generators/gen_phoenix/gen_phx_context/list
+ * @example
+ * ```ts
+ * import { gen_list_apis } from "@/generators/gen_phoenix/gen_phx_context/list";
+ * const code = gen_list_apis(apis, dict);
+ * ```
+ */
 import { StringOnlyMap, validate } from "@/utils/map";
 import { compute_header } from "@/utils/gen_header";
 import { ImmAPI, ApiIdMap, ApiGenFunction } from ".";

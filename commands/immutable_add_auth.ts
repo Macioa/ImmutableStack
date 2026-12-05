@@ -1,14 +1,17 @@
 /**
- * immutable -add_auth [ui ...] [port] [-quick]
- *
  * Adds the auth API app <app>_auth to the umbrella project and wires sign in into the named
  * UIs and mobile apps, or into every one when none are named. A number sets the auth API port
  * (1024-65535). Run from the umbrella root.
  *
- * Examples:
- *   immutable -add_auth
- *   immutable -add_auth admin
- *   immutable -add_auth admin web 5001
+ * Usage: immutable -add_auth [ui ...] [port] [-quick]
+ *
+ * @module commands/immutable_add_auth
+ * @example
+ * ```sh
+ * immutable -add_auth
+ * immutable -add_auth admin
+ * immutable -add_auth admin web 5001
+ * ```
  */
 import { exitOnError } from "@/utils/exit";
 import { setLogLevel } from "@/utils/logger";

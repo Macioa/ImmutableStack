@@ -1,3 +1,13 @@
+/**
+ * Writes a Phoenix context module by combining the requested create, get, list, update, delete and custom APIs.
+ *
+ * @module generators/gen_phoenix/gen_phx_context/index
+ * @example
+ * ```ts
+ * import { gen_phx_context } from "@/generators/gen_phoenix/gen_phx_context/index";
+ * await gen_phx_context(generator, typeDict);
+ * ```
+ */
 import { generateFile } from "@/generators/index";
 import { ImmutableContext, ImmutableGenerator } from "@/commands/immutable_gen";
 import { CommentType, mark } from "@/repair";

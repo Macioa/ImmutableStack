@@ -1,3 +1,13 @@
+/**
+ * Removes the create-vite demo files a new UI does not use.
+ *
+ * @module generators/init_react/remove_vite_template_assets
+ * @example
+ * ```ts
+ * import { remove_vite_template_assets } from "@/generators/init_react/remove_vite_template_assets";
+ * remove_vite_template_assets(appData, "ui");
+ * ```
+ */
 import path from "path";
 import fs from "fs";
 import { AppData } from "../../readers/get_app_data";

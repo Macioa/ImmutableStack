@@ -1,3 +1,13 @@
+/**
+ * Adds an agents script to the umbrella package.json; `pnpm run agents` relinks .agents/AGENTS.md after a clone, since the links are gitignored.
+ *
+ * @module injectors/init_agents/inject_agents_script_package
+ * @example
+ * ```ts
+ * import { inject_agents_script_package } from "@/injectors/init_agents/inject_agents_script_package";
+ * inject_agents_script_package(appData, { version: "1.0.0" });
+ * ```
+ */
 import { join } from "../../utils/path";
 import { inject_file, Injection, InjectType } from "../../injectors/index";
 import { AppData } from "../../readers/get_app_data";

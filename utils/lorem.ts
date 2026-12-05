@@ -1,3 +1,13 @@
+/**
+ * Lorem ipsum value expressions for generated test data, by type.
+ *
+ * @module utils/lorem
+ * @example
+ * ```ts
+ * import { loremFunctions } from "@/utils/lorem";
+ * const expression = loremFunctions("string");
+ * ```
+ */
 import { LoremIpsum } from "lorem-ipsum";
 
 const lorem = new LoremIpsum();

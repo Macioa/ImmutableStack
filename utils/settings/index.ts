@@ -1,3 +1,14 @@
+/**
+ * Local Immutable settings: an encrypted key/value file in the install dir, cached in memory, with the detected OS and shell kept in sync.
+ *
+ * @module utils/settings/index
+ * @example
+ * ```ts
+ * import { getSetting, updateSetting } from "@/utils/settings";
+ * await updateSetting({ gitDom: "github.com/my_org" });
+ * const gitDom = await getSetting("gitDom");
+ * ```
+ */
 import { createCipheriv, createDecipheriv, createHash } from "crypto";
 import { createReadStream, existsSync, readFileSync, unlinkSync, writeFileSync } from "fs";
 import { homedir } from "os";

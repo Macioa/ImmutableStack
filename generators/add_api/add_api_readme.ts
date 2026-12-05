@@ -1,3 +1,13 @@
+/**
+ * Writes the API app's README.
+ *
+ * @module generators/add_api/add_api_readme
+ * @example
+ * ```ts
+ * import { add_api_readme } from "@/generators/add_api/add_api_readme";
+ * add_api_readme(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "./add_api_endpoint";

@@ -1,3 +1,13 @@
+/**
+ * Writes a React demo component that joins a Phoenix channel and shows its messages.
+ *
+ * @module generators/gen_channel/gen_demo_component
+ * @example
+ * ```ts
+ * import { gen_channel_demo_component } from "@/generators/gen_channel/gen_demo_component";
+ * gen_channel_demo_component(names, appData);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { AppData } from "@/readers/get_app_data";
 import { generateFile } from "@/generators/index";

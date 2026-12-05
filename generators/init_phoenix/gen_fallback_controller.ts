@@ -1,3 +1,13 @@
+/**
+ * Writes the web app's FallbackController, which turns error tuples into HTTP responses.
+ *
+ * @module generators/init_phoenix/gen_fallback_controller
+ * @example
+ * ```ts
+ * import { gen_fallback_controller } from "@/generators/init_phoenix/gen_fallback_controller";
+ * await gen_fallback_controller(appData, "web");
+ * ```
+ */
 import { join } from "../../utils/path";
 import { AppData } from "../../readers/get_app_data";
 import { CommentType, mark } from "../../repair";

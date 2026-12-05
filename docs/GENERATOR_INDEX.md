@@ -703,6 +703,7 @@ dep or route.
 ## generators/index.ts
 
 - **Exports:** `generateFile`, `generateFileOnce`
+- **Writes:** `.gitignore`
 
 ## generators/init_configs/gen_agents_md.ts
 
@@ -1269,6 +1270,7 @@ dep or route.
 
 - **Exports:** `inject_worker_to_queue`
 - **Edits:** `config/config.exs`
+- **Elixir modules:** `MyApp.EmailWorker`
 
 ## injectors/gen_channel/inject_channel_to_socket.ts
 
@@ -1289,6 +1291,7 @@ dep or route.
 ## injectors/index.ts
 
 - **Exports:** `inject_file`, `inject_once`, `InjectType`
+- **Elixir modules:** `InjectType.AFTER`
 
 ## injectors/init_agents/inject_agents_script_package.ts
 

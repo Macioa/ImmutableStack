@@ -1,3 +1,13 @@
+/**
+ * Builds the get functions (single, by id and many) for a generated Phoenix context.
+ *
+ * @module generators/gen_phoenix/gen_phx_context/get
+ * @example
+ * ```ts
+ * import { gen_get_apis } from "@/generators/gen_phoenix/gen_phx_context/get";
+ * const code = gen_get_apis(apis, dict);
+ * ```
+ */
 import { StringOnlyMap, validate } from "@/utils/map";
 import { compute_header } from "@/utils/gen_header";
 import { ImmAPI, ApiIdMap, ApiGenFunction } from ".";

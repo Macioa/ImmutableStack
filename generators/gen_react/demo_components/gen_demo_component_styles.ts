@@ -1,3 +1,13 @@
+/**
+ * Writes the shared styles.css used by the demo components.
+ *
+ * @module generators/gen_react/demo_components/gen_demo_component_styles
+ * @example
+ * ```ts
+ * import { gen_demo_component_styles } from "@/generators/gen_react/demo_components/gen_demo_component_styles";
+ * gen_demo_component_styles(appData);
+ * ```
+ */
 import { generateFile } from "@/generators/gen_react";
 import { join } from "@/utils/path";
 import { AppData } from "@/readers/get_app_data";

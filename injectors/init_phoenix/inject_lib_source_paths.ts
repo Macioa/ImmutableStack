@@ -1,3 +1,13 @@
+/**
+ * Replaces the core app's elixirc_paths so Mix compiles every lib folder except lib/typescript, which links to node_modules.
+ *
+ * @module injectors/init_phoenix/inject_lib_source_paths
+ * @example
+ * ```ts
+ * import { inject_lib_source_paths } from "@/injectors/init_phoenix/inject_lib_source_paths";
+ * await inject_lib_source_paths(appData);
+ * ```
+ */
 import path from "path";
 import { inject_file, Injection, InjectType as T } from "../index";
 import { AppData } from "../../readers/get_app_data";

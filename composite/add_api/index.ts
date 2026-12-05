@@ -1,3 +1,13 @@
+/**
+ * Adds a Phoenix API app to the umbrella: runs the add_api generators and injects it into the umbrella mix and config files.
+ *
+ * @module composite/add_api/index
+ * @example
+ * ```ts
+ * import { add_api } from "@/composite/add_api";
+ * await add_api(apiAppData, { movePackages: true });
+ * ```
+ */
 import {
   add_api_endpoint,
   add_api_router,

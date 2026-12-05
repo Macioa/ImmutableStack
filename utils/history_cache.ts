@@ -1,3 +1,14 @@
+/**
+ * Records the commands and files of a generation run in a log, and writes the log to the umbrella project.
+ *
+ * @module utils/history_cache
+ * @example
+ * ```ts
+ * import { cacheLogByPath, writeLog } from "@/utils/history_cache";
+ * cacheLogByPath(filePath, "gen_reducer");
+ * writeLog(appData.UmbrellaDir, "post");
+ * ```
+ */
 import { writeFileSync } from "fs";
 import { resolve } from "./path";
 

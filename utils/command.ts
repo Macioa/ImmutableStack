@@ -1,4 +1,14 @@
-// Shared steps for the commands in commands/: argument guards and finding the umbrella project
+/**
+ * Shared steps for the commands in commands/: argument guards, usage exits, name cleanup and finding the umbrella project.
+ *
+ * @module utils/command
+ * @example
+ * ```ts
+ * import { requireArg, requireUmbrella } from "@/utils/command";
+ * const name = requireArg(args[0], USAGE),
+ *   appData = await requireUmbrella();
+ * ```
+ */
 import { getAppData, AppData } from "@/readers/get_app_data";
 
 const UMBRELLA_MISSING =

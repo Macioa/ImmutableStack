@@ -1,3 +1,13 @@
+/**
+ * Adds API auth to the web app: a plug in the api pipeline and a required token in the socket connect.
+ *
+ * @module injectors/add_auth/add_auth_web_api_auth
+ * @example
+ * ```ts
+ * import { add_auth_web_api_auth } from "@/injectors/add_auth/add_auth_web_api_auth";
+ * add_auth_web_api_auth(apiAppData);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { inject_file, Injection, InjectType } from "..";
 import { ApiAppData } from "@/generators/add_api";

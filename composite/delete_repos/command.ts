@@ -1,4 +1,13 @@
-// The delete_repos command's operations: find the git domain, then delete the app's repositories
+/**
+ * The delete_repos command's operations: find the git domain, then delete the app's repositories.
+ *
+ * @module composite/delete_repos/command
+ * @example
+ * ```ts
+ * import { requireGitDomain, run_delete_repos } from "@/composite/delete_repos/command";
+ * await run_delete_repos("my_app", await requireGitDomain());
+ * ```
+ */
 import { log } from "@/utils/logger";
 import { getSetting } from "@/utils/settings";
 import { deleteAppRepositories } from "@/utils/git";

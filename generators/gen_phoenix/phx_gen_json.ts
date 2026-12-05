@@ -1,3 +1,13 @@
+/**
+ * Runs mix phx.gen.json for a generator and injects its routes into the router.
+ *
+ * @module generators/gen_phoenix/phx_gen_json
+ * @example
+ * ```ts
+ * import { gen_json } from "@/generators/gen_phoenix/phx_gen_json";
+ * await gen_json(generator, source);
+ * ```
+ */
 import { execute } from "@/runners";
 import { log } from "@/utils/logger";
 import { mainMigrationDirFlag } from "@/utils/db_names";

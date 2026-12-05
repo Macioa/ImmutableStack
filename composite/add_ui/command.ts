@@ -1,4 +1,14 @@
-// The add_ui command's operations: project lookup, name check, quick mode, the UI build and its log
+/**
+ * The add_ui command's operations: project lookup, name check, quick mode, the UI build and its log.
+ *
+ * @module composite/add_ui/command
+ * @example
+ * ```ts
+ * import { requireUiProject, run_add_ui, toUiName } from "@/composite/add_ui/command";
+ * const appData = await requireUiProject();
+ * await run_add_ui(appData, toUiName("admin"), { quick: true });
+ * ```
+ */
 import { exit_if_name_in_use } from "@/utils/name_in_use";
 import { inject_component_to_config } from "@/injectors/release";
 import { sync_docker } from "@/composite/init_docker";

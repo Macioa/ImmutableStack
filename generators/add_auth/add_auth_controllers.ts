@@ -1,3 +1,13 @@
+/**
+ * Writes the auth JSON controllers: confirmation, registration, reset password, session and settings, plus the user JSON view.
+ *
+ * @module generators/add_auth/add_auth_controllers
+ * @example
+ * ```ts
+ * import { add_auth_user_session_controller } from "@/generators/add_auth/add_auth_controllers";
+ * add_auth_user_session_controller(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";

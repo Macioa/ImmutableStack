@@ -1,11 +1,14 @@
 /**
- * immutable -repair <file> [entity] [-p prompt] [-t targets..] [-c context..] [-f contexttargets..] [-o options..]
- *
  * Repairs code in a file with AI: rewrites the targets (REDUCER, SELECTOR, ...) or the whole
  * file, with the given context entities, then shows the git diff and how to revert it.
  *
- * Examples:
- *   immutable -repair apps/my_app/lib/my_app/posts.ex
+ * Usage: immutable -repair <file> [entity] [-p prompt] [-t targets..] [-c context..] [-f contexttargets..] [-o options..]
+ *
+ * @module commands/immutable_repair
+ * @example
+ * ```sh
+ * immutable -repair apps/my_app/lib/my_app/posts.ex
+ * ```
  */
 import { exitOnError } from "@/utils/exit";
 import { existsSync } from "fs";

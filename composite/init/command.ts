@@ -1,4 +1,13 @@
-// The init command's operations: project name, logs, generation, installs and git
+/**
+ * The init command's operations: project name, logs, generation, installs and git.
+ *
+ * @module composite/init/command
+ * @example
+ * ```ts
+ * import { run_init } from "@/composite/init/command";
+ * await run_init(appData, { projectName: "sample_proj", ...options });
+ * ```
+ */
 import { write_assets } from "@/assets";
 import { install_all_deps } from "@/composite/init_deps";
 import { init_agents } from "@/composite/init_agents";

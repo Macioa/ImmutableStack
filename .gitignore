@@ -144,3 +144,6 @@ graphify-out/
 
 # Claude Code hook scripts
 !.claude/hooks/*.js
+
+# TypeDoc output (npm run docs)
+docs/api

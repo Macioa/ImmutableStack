@@ -1,3 +1,13 @@
+/**
+ * Shared YAML pieces for the docker compose files: the header, env blocks, shared build contexts, the Mailpit service and health checks.
+ *
+ * @module generators/init_docker/compose_parts
+ * @example
+ * ```ts
+ * import { HEADER } from "@/generators/init_docker/compose_parts";
+ * const yaml = `${HEADER("Compose for every component")}services:`;
+ * ```
+ */
 import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
 import { CONTAINER_PORT, portEnvs } from "./docker_names";

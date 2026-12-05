@@ -1,3 +1,13 @@
+/**
+ * Writes the payments gateway behaviour, its MishkaPay and Fake gateways, keys and webhook listener.
+ *
+ * @module generators/add_payments/gen_payments_gateway
+ * @example
+ * ```ts
+ * import { gen_payments_gateway } from "@/generators/add_payments/gen_payments_gateway";
+ * gen_payments_gateway(paymentsAppData(appData));
+ * ```
+ */
 import { join } from "@/utils/path";
 import { generateFile } from "..";
 import type { PaymentsAppData } from "./payments_app_data";

@@ -1,3 +1,13 @@
+/**
+ * Writes the release files for an environment and the named components, in declaration order.
+ *
+ * @module composite/release/release
+ * @example
+ * ```ts
+ * import { release } from "@/composite/release/release";
+ * const { files, notes } = await release(appData, "prod", { names: ["web"], cloud: "gcp" });
+ * ```
+ */
 import { AppData } from "@/readers/get_app_data";
 import { get_components, type Component } from "@/readers/get_components";
 import { gen_release_dockerfile } from "@/generators/release/gen_release_dockerfile";

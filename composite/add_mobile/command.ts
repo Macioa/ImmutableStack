@@ -1,4 +1,13 @@
-// The add_mobile command's operations: name check, quick mode, generation, auth wiring and its log
+/**
+ * The add_mobile command's operations: name check, quick mode, generation, auth wiring and its log.
+ *
+ * @module composite/add_mobile/command
+ * @example
+ * ```ts
+ * import { run_add_mobile } from "@/composite/add_mobile/command";
+ * await run_add_mobile(appData, "driver", { quick: true });
+ * ```
+ */
 import { add_mobile } from "@/composite/add_mobile";
 import { AppData } from "@/readers/get_app_data";
 import { setUmbrellaDirCache, writeLog } from "@/utils/history_cache";

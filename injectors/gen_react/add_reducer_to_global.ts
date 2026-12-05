@@ -1,3 +1,13 @@
+/**
+ * Adds a generated resource's reducer to the UI's global app state.
+ *
+ * @module injectors/gen_react/add_reducer_to_global
+ * @example
+ * ```ts
+ * import { addReducerToGlobal } from "@/injectors/gen_react/add_reducer_to_global";
+ * addReducerToGlobal(generator);
+ * ```
+ */
 import path from "path";
 import { inject_file, Injection, InjectType } from "../index";
 import { ImmutableGenerator } from "@/commands/immutable_gen";

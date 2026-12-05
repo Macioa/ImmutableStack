@@ -1,3 +1,13 @@
+/**
+ * Wraps a UI's App.tsx in the PhoenixSocketProvider.
+ *
+ * @module injectors/init_react/inject_socket_provider
+ * @example
+ * ```ts
+ * import { inject_socket_provider } from "@/injectors/init_react/inject_socket_provider";
+ * await inject_socket_provider(appData, "ui");
+ * ```
+ */
 import path from "path";
 import { inject_file, Injection, InjectType } from "../index";
 import { AppData } from "../../readers/get_app_data";

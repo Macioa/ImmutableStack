@@ -1,12 +1,18 @@
-/*
-** Dependency Cache **
-    Shares one dependency cache across initialized projects
-      - Phoenix: deps and _build are linked into the cache, existing ones are reused
-      - _build is keyed by Elixir/OTP version so toolchains never share binaries
-      - React: pnpm keeps one store in the cache and links packages into node_modules,
-        apps/pnpm-workspace.yaml points the store at the cache with preferOffline
-      - covers sqlite: ecto_sqlite3/exqlite (and its NIF) are cached like any dep
-*/
+/**
+ * Dependency Cache: Shares one dependency cache across initialized projects
+ * - Phoenix: deps and _build are linked into the cache, existing ones are reused
+ * - _build is keyed by Elixir/OTP version so toolchains never share binaries
+ * - React: pnpm keeps one store in the cache and links packages into node_modules,
+ * apps/pnpm-workspace.yaml points the store at the cache with preferOffline
+ * - covers sqlite: ecto_sqlite3/exqlite (and its NIF) are cached like any dep
+ *
+ * @module utils/dep_cache
+ * @example
+ * ```ts
+ * import { link_dep_cache } from "@/utils/dep_cache";
+ * link_dep_cache(appData, { cacheDir: "~/.immutable_dep_cache" });
+ * ```
+ */
 import { execSync } from "child_process";
 import { appendFileSync, existsSync, lstatSync, mkdirSync, rmSync, symlinkSync } from "fs";
 import { homedir } from "os";

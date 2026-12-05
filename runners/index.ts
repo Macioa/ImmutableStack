@@ -1,5 +1,5 @@
 /**
- * @fileoverview Command execution runner with prereq support
+ * Command execution runner with prereq support
  *
  * Provides utilities for executing shell commands with support for:
  * - Prerequisite commands that must succeed before main execution
@@ -7,28 +7,24 @@
  * - Batch execution with chunking and synchronization options
  * - Interactive prompts and timeout handling
  *
- * @example Basic execution:
- * ```typescript
+ * Note: caller should be filename (minus extension) that called the execution
+ *
+ * @module runners/index
+ * @example
+ * ```ts
+ * import { execute } from "@/runners";
+ * // Basic execution
  * execute({ command: "echo hello", dir: "/tmp", caller: "filename" })
- * ```
- *
- * @example Multiple commands:
- * ```typescript
+ * // Multiple commands
  * execute({ command: ["cmd1", "cmd2"], dir: "/tmp", caller: "filename" })
- * ```
- *
- * @example With prerequisites:
- * ```typescript
+ * // With prerequisites
  * execute({
  *   command: "main",
  *   dir: "/tmp",
  *   prereq: { command: "check", recover: "fix" },
  *   caller: "filename"
  * })
- * ```
- *
- * @example With options:
- * ```typescript
+ * // With options
  * execute({
  *   command: "cmd",
  *   dir: "/tmp",
@@ -36,8 +32,6 @@
  *   caller: "filename"
  * })
  * ```
- *
- * @note caller should be filename (minus extension) that called the execution
  */
 
 import { spawn } from "child_process";

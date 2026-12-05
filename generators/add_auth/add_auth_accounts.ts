@@ -1,3 +1,13 @@
+/**
+ * Writes the auth Elixir context and its schemas: accounts, users, tokens, notifier, email templates, email change, OAuth accounts and recovery.
+ *
+ * @module generators/add_auth/add_auth_accounts
+ * @example
+ * ```ts
+ * import { add_auth_accounts_context } from "@/generators/add_auth/add_auth_accounts";
+ * add_auth_accounts_context(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";

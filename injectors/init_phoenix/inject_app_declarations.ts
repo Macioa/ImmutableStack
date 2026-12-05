@@ -1,3 +1,13 @@
+/**
+ * Adds app declarations to the umbrella mix.exs.
+ *
+ * @module injectors/init_phoenix/inject_app_declarations
+ * @example
+ * ```ts
+ * import { inject_app_declarations } from "@/injectors/init_phoenix/inject_app_declarations";
+ * inject_app_declarations(appData);
+ * ```
+ */
 import path from "path";
 import { inject_file, Injection, InjectType } from "../index";
 import { AppData } from "@/readers/get_app_data";

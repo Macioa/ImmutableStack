@@ -1,13 +1,16 @@
 /**
- * immutable -add_worker <worker_name> [-queue <queue_name>] [-quick]
- *
  * Adds a worker app to the umbrella project. With -queue it works that existing queue; without it
  * the worker gets its own queue named after it. Runs mix deps.get afterwards. Run from the
  * umbrella root.
  *
- * Examples:
- *   immutable -add_worker send_email -queue emails
- *   immutable -add_worker resize_image
+ * Usage: immutable -add_worker <worker_name> [-queue <queue_name>] [-quick]
+ *
+ * @module commands/immutable_add_worker
+ * @example
+ * ```sh
+ * immutable -add_worker send_email -queue emails
+ * immutable -add_worker resize_image
+ * ```
  */
 import { exitOnError } from "@/utils/exit";
 import { setLogLevel } from "@/utils/logger";

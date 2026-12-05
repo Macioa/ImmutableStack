@@ -1,3 +1,13 @@
+/**
+ * Wraps a UI's App.tsx in the react-redux Provider with the app's store.
+ *
+ * @module injectors/init_react/inject_redux_provider
+ * @example
+ * ```ts
+ * import { inject_redux_provider } from "@/injectors/init_react/inject_redux_provider";
+ * await inject_redux_provider(appData, "ui");
+ * ```
+ */
 import path from "path";
 import { inject_file, Injection, InjectType } from "../index";
 import { AppData } from "../../readers/get_app_data";

@@ -1,3 +1,14 @@
+/**
+ * OS and shell detection and cross-platform shell helpers: Git Bash on Windows, package installs, temp dirs, paths and command wrappers.
+ *
+ * @module utils/os_adapter
+ * @example
+ * ```ts
+ * import { detectOS, ignoreErrors } from "@/utils/os_adapter";
+ * const os = detectOS(),
+ *   command = ignoreErrors("docker compose down");
+ * ```
+ */
 import { exec, execSync } from "child_process";
 import { existsSync, mkdirSync, rmSync } from "fs";
 import { release, tmpdir, userInfo } from "os";

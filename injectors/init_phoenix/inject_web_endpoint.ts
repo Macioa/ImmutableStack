@@ -1,3 +1,13 @@
+/**
+ * Adds CORSPlug to the web endpoint, with a cors_origins function that reads the origins at runtime.
+ *
+ * @module injectors/init_phoenix/inject_web_endpoint
+ * @example
+ * ```ts
+ * import { inject_web_endpoint } from "@/injectors/init_phoenix/inject_web_endpoint";
+ * await inject_web_endpoint(appData, "web");
+ * ```
+ */
 import path from "path";
 import { inject_file, Injection, InjectType } from "../index";
 import { AppData } from "../../readers/get_app_data";

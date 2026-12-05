@@ -1,3 +1,13 @@
+/**
+ * Writes the OAuth adapter module listing every provider, and the provider behaviour.
+ *
+ * @module generators/add_auth/add_auth_oauth_adapter
+ * @example
+ * ```ts
+ * import { add_auth_oauth_adapter } from "@/generators/add_auth/add_auth_oauth_adapter";
+ * add_auth_oauth_adapter(apiAppData);
+ * ```
+ */
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 import { OAUTH_PROVIDERS } from "./oauth_providers";

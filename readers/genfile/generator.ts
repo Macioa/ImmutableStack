@@ -1,3 +1,13 @@
+/**
+ * Extracts the `Immutable` generator config object from a genfile's source text and parses it into an object.
+ *
+ * @module readers/genfile/generator
+ * @example
+ * ```ts
+ * import { getGenerator } from "@/readers/genfile/generator";
+ * const generator = getGenerator(readFileSync(".genfile_post.ts", "utf8"));
+ * ```
+ */
 const getGenerator = (file: string): object => {
   const gen_reg =
       /(?<=const\s+Immutable:\s+ImmutableGenerator\s+=\s+)[\s\S]*?(?=[\s\n\*;]+PRIMITIVES)/,

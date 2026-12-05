@@ -1,5 +1,13 @@
-// The Immutable Elixir libraries generated projects use, each pinned to a released tag.
-// Release a library: tag it vX.Y.Z (its mix.exs version), push the tag, then bump it here.
+/**
+ * The Immutable Elixir libraries generated projects use, each pinned to a released tag. Release a library: tag it vX.Y.Z (its mix.exs version), push the tag, then bump it here.
+ *
+ * @module utils/imm_libs
+ * @example
+ * ```ts
+ * import { immLibDep } from "@/utils/imm_libs";
+ * const dep = immLibDep("imm_queue");
+ * ```
+ */
 const IMM_LIBS = {
   imm_dep_manager: "v0.0.1",
   imm_queue: "v0.0.1",

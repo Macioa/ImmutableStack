@@ -1,3 +1,13 @@
+/**
+ * Builds the update functions (single and many) for a generated Phoenix context.
+ *
+ * @module generators/gen_phoenix/gen_phx_context/update
+ * @example
+ * ```ts
+ * import { gen_update_apis } from "@/generators/gen_phoenix/gen_phx_context/update";
+ * const code = gen_update_apis(apis, dict);
+ * ```
+ */
 import { StringOnlyMap, validate } from "@/utils/map";
 import { compute_header } from "@/utils/gen_header";
 import { ImmAPI, ApiIdMap, ApiGenFunction } from ".";

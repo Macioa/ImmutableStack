@@ -1,4 +1,13 @@
-// The start command's operations: store the environment, then install the dev tools
+/**
+ * The start command's operations: store the environment, then install the dev tools.
+ *
+ * @module composite/start/command
+ * @example
+ * ```ts
+ * import { run_start } from "@/composite/start/command";
+ * await run_start(__dirname);
+ * ```
+ */
 import * as path from "path";
 import * as os from "os";
 import { log } from "@/utils/logger";

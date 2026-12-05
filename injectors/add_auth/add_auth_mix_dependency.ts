@@ -1,3 +1,13 @@
+/**
+ * Adds the auth, email and browser test deps to the core and web mix files, then formats them.
+ *
+ * @module injectors/add_auth/add_auth_mix_dependency
+ * @example
+ * ```ts
+ * import { add_auth_mix_dependency } from "@/injectors/add_auth/add_auth_mix_dependency";
+ * add_auth_mix_dependency(apiAppData);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { ApiAppData } from "@/generators/add_api";
 import { readFileSync, writeFileSync } from "fs";

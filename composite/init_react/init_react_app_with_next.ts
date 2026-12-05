@@ -1,3 +1,13 @@
+/**
+ * Creates the React UI app with create-next-app, answering its prompts. Unused and not exported.
+ *
+ * @module composite/init_react/init_react_app_with_next
+ * @example
+ * ```ts
+ * // Not exported; kept for reference
+ * await _init_react_app_with_next("my_app", appData.AppDir, uiDir);
+ * ```
+ */
 import { execute as exec, Arrow } from "../../runners";
 import { log } from "../../utils/logger";
 

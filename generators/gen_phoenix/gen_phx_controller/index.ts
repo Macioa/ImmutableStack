@@ -1,3 +1,13 @@
+/**
+ * Writes a Phoenix controller by combining the requested index, show, create, update, delete and custom routes.
+ *
+ * @module generators/gen_phoenix/gen_phx_controller/index
+ * @example
+ * ```ts
+ * import { gen_phx_controller } from "@/generators/gen_phoenix/gen_phx_controller/index";
+ * await gen_phx_controller(generator, typeDict);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { generateFile } from "@/generators/index";
 import {

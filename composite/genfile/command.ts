@@ -1,4 +1,13 @@
-// The genfile command's operations: quick mode, then a new genfile or an update of the existing one
+/**
+ * The genfile command's operations: quick mode, then a new genfile or an update of the existing one.
+ *
+ * @module composite/genfile/command
+ * @example
+ * ```ts
+ * import { run_genfile } from "@/composite/genfile/command";
+ * await run_genfile("animal", { quick: true });
+ * ```
+ */
 import fs from "fs";
 import { join } from "@/utils/path";
 import { getNamesFromSingularSnakeCase as getNames } from "@/utils/string";

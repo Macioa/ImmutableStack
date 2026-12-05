@@ -1,3 +1,13 @@
+/**
+ * Generates an entity's Redux store slice file from its genfile, combining the reducers and selectors it asks for, and its state tests.
+ *
+ * @module generators/gen_react/state/index
+ * @example
+ * ```ts
+ * import { gen_entity_store } from "@/generators/gen_react/state";
+ * await gen_entity_store(generator, typeDict);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { GenTypes, ImmutableGenerator } from "@/commands/immutable_gen";
 import { mark } from "@/repair/index";

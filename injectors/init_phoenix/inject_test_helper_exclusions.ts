@@ -1,3 +1,13 @@
+/**
+ * Makes every umbrella app's test_helper.exs exclude :cluster tests from ExUnit.
+ *
+ * @module injectors/init_phoenix/inject_test_helper_exclusions
+ * @example
+ * ```ts
+ * import { inject_test_helper_exclusions } from "@/injectors/init_phoenix/inject_test_helper_exclusions";
+ * await inject_test_helper_exclusions(appData);
+ * ```
+ */
 import fs from "fs";
 import path from "path";
 import { inject_file, Injection, InjectType } from "..";

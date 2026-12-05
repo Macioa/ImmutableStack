@@ -1,4 +1,14 @@
-// The add_auth command's operations: arg parsing, UI lookup, quick mode, generation and its log
+/**
+ * The add_auth command's operations: arg parsing, UI lookup, quick mode, generation and its log.
+ *
+ * @module composite/add_auth/command
+ * @example
+ * ```ts
+ * import { parse_auth_args, run_add_auth } from "@/composite/add_auth/command";
+ * const parsed = parse_auth_args(["ui", "4001"], usage);
+ * await run_add_auth(appData, ["ui"], options);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { basename } from "path";
 import { add_auth } from "@/composite/add_auth";

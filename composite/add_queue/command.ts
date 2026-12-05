@@ -1,4 +1,13 @@
-// The add_queue command's operations: checks, quick mode, generation, deps and its log
+/**
+ * The add_queue command's operations: checks, quick mode, generation, deps and its log.
+ *
+ * @module composite/add_queue/command
+ * @example
+ * ```ts
+ * import { run_add_queue } from "@/composite/add_queue/command";
+ * await run_add_queue(appData, { name: "jobs", type, quick: true });
+ * ```
+ */
 import { exit_if_name_in_use } from "@/utils/name_in_use";
 import { join } from "@/utils/path";
 import { findQueueType, baseName, queueApp, QueueType } from "@/generators/add_queue";

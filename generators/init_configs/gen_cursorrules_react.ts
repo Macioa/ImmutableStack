@@ -1,3 +1,13 @@
+/**
+ * Writes the .cursorrules file for a React UI app.
+ *
+ * @module generators/init_configs/gen_cursorrules_react
+ * @example
+ * ```ts
+ * import { gen_cursorrules_react } from "@/generators/init_configs/gen_cursorrules_react";
+ * await gen_cursorrules_react(appData, "ui");
+ * ```
+ */
 import path from "path";
 import { AppData } from "../../readers/get_app_data";
 import { generateFile } from "../index";
