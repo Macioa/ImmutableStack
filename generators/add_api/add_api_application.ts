@@ -22,7 +22,14 @@ const add_api_application = async ({
     apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
     dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`),
     content = `defmodule ${ApiNameCamel}.Application do
-  @moduledoc false
+  @moduledoc """
+  Starts the API app: its telemetry and endpoint.
+
+  ## Examples
+
+      # Started by OTP from the API app's mix.exs (mod: {${ApiNameCamel}.Application, []})
+      Supervisor.which_children(${ApiNameCamel}.Supervisor)
+  """
 
   use Application
 

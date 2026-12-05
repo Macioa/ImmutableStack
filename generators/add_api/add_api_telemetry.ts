@@ -22,6 +22,13 @@ const add_api_telemetry = async ({
     apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
     dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`),
     content = `defmodule ${ApiNameCamel}.Telemetry do
+  @moduledoc """
+  Supervises the telemetry poller and lists the Phoenix and VM metrics for the API app.
+
+  ## Examples
+
+      ${ApiNameCamel}.Telemetry.metrics()
+  """
   use Supervisor
   import Telemetry.Metrics
 

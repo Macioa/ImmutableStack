@@ -18,6 +18,17 @@ const add_api_router = async ({ AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel
     apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
     dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`),
     routerContent = `defmodule ${ApiNameCamel}.Router do
+  @moduledoc """
+  Routes the API app's requests: cluster status at /nodes, the UI at / and JSON under /api.
+  Generated routes are added below the IMMUTABLE ROUTER marker.
+
+  ## Examples
+
+      scope "/api", ${ApiNameCamel} do
+        pipe_through(:api)
+        get("/notes", NoteController, :index)
+      end
+  """
   use ${ApiNameCamel}, :router
 
   scope "/", ${ApiNameCamel} do

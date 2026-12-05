@@ -22,6 +22,14 @@ const add_api_error_json = async ({
     apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
     dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`),
     content = `defmodule ${ApiNameCamel}.ErrorJSON do
+  @moduledoc """
+  Renders the API app's JSON error bodies, invoked by its endpoint on errors.
+
+  ## Examples
+
+      ${ApiNameCamel}.ErrorJSON.render("404.json", %{})
+      # => %{errors: %{detail: "Not Found"}}
+  """
   def render(template, _assigns) do
     %{errors: %{detail: Phoenix.Controller.status_message_from_template(template)}}
   end
@@ -40,6 +48,13 @@ const add_api_fallback_controller = async ({
     apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
     dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`),
     content = `defmodule ${ApiNameCamel}.FallbackController do
+  @moduledoc """
+  Translates controller action results into valid Plug.Conn responses.
+
+  ## Examples
+
+      action_fallback(${ApiNameCamel}.FallbackController)
+  """
   use ${ApiNameCamel}, :controller
 
   def call(conn, {:error, %Ecto.Changeset{} = changeset}) do
@@ -70,6 +85,14 @@ const add_api_page_controller = async ({
     apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
     dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`),
     content = `defmodule ${ApiNameCamel}.PageController do
+  @moduledoc """
+  Serves a UI's built index.html from priv/static, or redirects to the UI's own server when it
+  runs apart from this release.
+
+  ## Examples
+
+      get("/", ${ApiNameCamel}.PageController, :index)
+  """
   use ${ApiNameCamel}, :controller
   
   # API apps have no UI, so the root reports the app and its status
@@ -91,6 +114,13 @@ const add_api_status_controller = async ({
     apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
     dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`),
     content = `defmodule ${ApiNameCamel}.StatusController do
+  @moduledoc """
+  Reports the cluster: this node, the connected nodes and their count, as JSON.
+
+  ## Examples
+
+      get("/nodes", ${ApiNameCamel}.StatusController, :index)
+  """
   use ${ApiNameCamel}, :controller
 
   def index(conn, _params) do

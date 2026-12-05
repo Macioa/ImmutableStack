@@ -22,6 +22,14 @@ const add_api_user_socket = async ({
     apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
     dir = join(AppDir || "", `${apiAppName}/lib/channels`),
     content = `defmodule ${ApiNameCamel}.UserSocket do
+  @moduledoc """
+  The API app's Phoenix socket at /socket: accepts every connection; channels are added with
+  channel/3.
+
+  ## Examples
+
+      channel("chat:*", ${ApiNameCamel}.ChatChannel)
+  """
   use Phoenix.Socket
 
   def connect(_params, socket, _connect_info) do

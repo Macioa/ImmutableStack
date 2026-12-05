@@ -193,7 +193,8 @@ dep or route.
 
 - **Exports:** `add_api_error_json`, `add_api_fallback_controller`, `add_api_page_controller`, `add_api_status_controller`
 - **Writes:** `error_json.ex`, `fallback_controller.ex`, `page_controller.ex`, `status_controller.ex`
-- **Elixir modules:** `Ecto.Changeset`, `Phoenix.Controller`
+- **Elixir modules:** `Ecto.Changeset`, `Phoenix.Controller`, `Plug.Conn`
+- **Routes:** `/`, `/nodes`
 
 ## generators/add_api/add_api_endpoint.ts
 
@@ -224,7 +225,7 @@ dep or route.
 - **Exports:** `add_api_router`
 - **Writes:** `router.ex`
 - **Elixir modules:** `Phoenix.LiveDashboard.Router`
-- **Routes:** `/`, `/nodes`
+- **Routes:** `/`, `/nodes`, `/notes`
 
 ## generators/add_api/add_api_telemetry.ts
 

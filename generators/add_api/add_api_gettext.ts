@@ -42,6 +42,11 @@ const add_api_gettext = async ({
       dgettext("errors", "Here is the error message to translate")
 
   See the [Gettext Docs](https://hexdocs.pm/gettext) for detailed usage.
+
+  ## Examples
+
+      use Gettext, backend: ${ApiNameCamel}.Gettext
+      gettext("Here is the string to translate")
   """
   use Gettext.Backend, otp_app: :${apiAppName}
 end`;

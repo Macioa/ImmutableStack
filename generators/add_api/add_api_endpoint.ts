@@ -32,6 +32,15 @@ const add_api_endpoint = async ({
     dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`),
     signingKey = crypto.randomBytes(8).toString("hex"),
     content = `defmodule ${ApiNameCamel}.Endpoint do
+  @moduledoc """
+  The API app's HTTP endpoint: static files, the /socket channels and the router, with the
+  session and request plugs in front.
+
+  ## Examples
+
+      ${ApiNameCamel}.Endpoint.url()
+      ${ApiNameCamel}.Endpoint.broadcast("room:lobby", "new_msg", %{body: "hi"})
+  """
   use Phoenix.Endpoint, otp_app: :${apiAppName}
 
   socket("/socket", ${ApiNameCamel}.UserSocket,

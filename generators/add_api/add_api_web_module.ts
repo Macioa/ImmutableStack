@@ -38,6 +38,14 @@ const add_api_web_module = async ({
   Do NOT define functions inside the quoted expressions
   below. Instead, define additional modules and import
   those modules here.
+
+  ## Examples
+
+      defmodule ${ApiNameCamel}.NoteController do
+        use ${ApiNameCamel}, :controller
+
+        def index(conn, _params), do: json(conn, %{notes: []})
+      end
   """
 
   def static_paths, do: ~w(assets fonts images favicon.ico robots.txt)
