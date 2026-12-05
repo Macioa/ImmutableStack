@@ -99,10 +99,9 @@ const main = async () => {
 
   log({ level: 1, color: "GREEN" }, `\n\n Reading genfile...\n\n`);
   const { generator, genTypes } = await timed("read genfile", () => readGenFile(filePath));
-  const {
-    name: { pluralUpperCamel, singleSnake },
-    AppData: { AppNameCaps, UmbrellaDir },
-  } = generator;
+  const { name, AppData } = generator;
+  const { pluralUpperCamel, singleSnake } = name;
+  const { AppNameCaps, UmbrellaDir } = AppData;
   setUmbrellaDirCache(UmbrellaDir);
 
   await run_command(async () => {

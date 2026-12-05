@@ -11,11 +11,10 @@ import { generate_entity_state_tests } from "./test";
 const gen_entity_store = async (generator: ImmutableGenerator, typeDict: GenTypes) => {
   log({ level: 7 }, "GEN ENTITY STORE", generator);
   log({ level: 7 }, "TYPE DICT", typeDict);
-  const {
-    name: { singleUpperCamel },
-    generate: { tstype, appstate, factory, stateSlice },
-    AppData: { LibDir },
-  } = generator;
+  const { name, generate, AppData } = generator;
+  const { singleUpperCamel } = name;
+  const { tstype, appstate, factory, stateSlice } = generate;
+  const { LibDir } = AppData;
   const sliceName = stateSlice?.name;
   const filedir = join(LibDir as string, "lib/typescript/state/");
 

@@ -7,10 +7,9 @@ const createProperty = (name: string, singleLowerCamel: string) => {
 };
 
 const gen_show_demo_component = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
-  const {
-    name: { singleUpperCamel, singleLowerCamel },
-    AppData: { LibDir },
-  } = generator;
+  const { name, AppData } = generator;
+  const { singleUpperCamel, singleLowerCamel } = name;
+  const { LibDir } = AppData;
   const sourceType = genTypes.TsType || genTypes.ImmutableGlobal;
   const source = sourceType?.ts || {};
 

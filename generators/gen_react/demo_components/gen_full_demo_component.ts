@@ -3,10 +3,9 @@ import { ImmutableGenerator, GenTypes } from "@/commands/immutable_gen";
 import { generateFile } from "@/generators/gen_react";
 
 const gen_full_demo_component = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
-  const {
-    name: { singleUpperCamel, singleLowerCamel, pluralLowerCamel, pluralUpperCamel },
-    AppData: { LibDir },
-  } = generator;
+  const { name, AppData } = generator;
+  const { singleUpperCamel, singleLowerCamel, pluralLowerCamel, pluralUpperCamel } = name;
+  const { LibDir } = AppData;
 
   const filedir = join(LibDir || "", `lib/typescript/components/${singleLowerCamel}/`);
 

@@ -11,11 +11,10 @@ const generate_entity_state_tests = async (
   reducers: string[],
   selectors: string[],
 ) => {
-  const {
-    name: { singleUpperCamel },
-    generate: { stateSlice, factory, test },
-    AppData: { LibDir },
-  } = generator;
+  const { name, generate, AppData } = generator;
+  const { singleUpperCamel } = name;
+  const { stateSlice, factory, test } = generate;
+  const { LibDir } = AppData;
   if (test) {
     const reducerTests = await get_reducer_tests(generator);
     const selectorTests = await get_selector_tests(generator);

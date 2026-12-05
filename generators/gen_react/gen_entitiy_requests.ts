@@ -5,11 +5,10 @@ import { StringOnlyMap } from "@/utils/map";
 import { CommentType, mark } from "@/repair/index";
 
 const gen_entity_requests = async (generator: ImmutableGenerator, _typeDict: GenTypes) => {
-  const {
-    name: { singleUpperCamel, singleLowerCamel, pluralUpperCamel, singleSnake },
-    generate: { requests },
-    AppData: { AppNameCamel, LibDir },
-  } = generator;
+  const { name, generate, AppData } = generator;
+  const { singleUpperCamel, singleLowerCamel, pluralUpperCamel, singleSnake } = name;
+  const { requests } = generate;
+  const { AppNameCamel, LibDir } = AppData;
   const filedir = join(LibDir || "", "lib/typescript/requests/");
 
   const APIS = [

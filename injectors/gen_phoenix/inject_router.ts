@@ -3,11 +3,8 @@ import { inject_file, InjectType, Injection } from "../index";
 import { ImmutableGenerator } from "@/commands/immutable_gen";
 
 const inject_router = async (generator: ImmutableGenerator) => {
-  const {
-    generate,
-    name,
-    AppData: { AppNameSnake, WebDir },
-  } = generator || {};
+  const { generate, name, AppData } = generator || {};
+  const { AppNameSnake, WebDir } = AppData;
   const { singleSnake: resource } = name || {};
   const { http_controller } = generate || {};
   const { name: controller } = http_controller || {};

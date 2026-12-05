@@ -12,14 +12,15 @@ const underscore = (schema: string) => schema.replace(/([a-z0-9])([A-Z])/g, "$1_
 const schema_file = (schema: string, { LibDir, AppNameSnake }: ImmutableGenerator["AppData"]) =>
   join(LibDir, `lib/${AppNameSnake}/${underscore(schema)}.ex`);
 
-const schema_exists = ({ generate: { schema }, AppData }: ImmutableGenerator) =>
-  existsSync(schema_file(schema || "", AppData));
+const schema_exists = ({ generate, AppData }: ImmutableGenerator) => {
+  const { schema } = generate;
+  return existsSync(schema_file(schema || "", AppData));
+};
 
 const gen_schema = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
-  const {
-    generate: { schema, databaseTable },
-    AppData: { WebDir, UmbrellaDir },
-  } = generator;
+  const { generate, AppData } = generator;
+  const { schema, databaseTable } = generate;
+  const { WebDir, UmbrellaDir } = AppData;
 
   // Regenerating an entity keeps its schema and migration: phx.gen.schema would stop at an
   // overwrite prompt, and a second create-table migration would break ecto.migrate

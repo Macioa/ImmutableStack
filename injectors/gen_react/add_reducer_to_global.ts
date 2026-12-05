@@ -3,11 +3,9 @@ import { inject_file, Injection, InjectType } from "../index";
 import { ImmutableGenerator } from "@/commands/immutable_gen";
 
 const addReducerToGlobal = async (generator: ImmutableGenerator) => {
-  const {
-    name: { singleUpperCamel },
-    generate: { appstate },
-    ui_path,
-  } = generator;
+  const { name, generate, ui_path } = generator;
+  const { singleUpperCamel } = name;
+  const { appstate } = generate;
   const file = path.join(ui_path, "src/store/index.tsx");
 
   const additions: [RegExp, string][] = [

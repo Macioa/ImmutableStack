@@ -4,11 +4,8 @@ import { generateFile } from "@/generators/index";
 import { CommentType, mark } from "@/repair";
 
 const gen_json_handler = async (generator: ImmutableGenerator, typeDict: GenTypes) => {
-  const {
-    AppData: { WebDir, AppNameCamel, AppNameSnake },
-    generate,
-    name,
-  } = generator;
+  const { AppData, generate, name } = generator;
+  const { WebDir, AppNameCamel, AppNameSnake } = AppData;
   const { http_controller } = generate;
   const { singleUpperCamel, pluralSnake, singleSnake } = name;
   const { ImmutableGlobal, Schema } = typeDict;

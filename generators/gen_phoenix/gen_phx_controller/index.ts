@@ -40,11 +40,10 @@ const gen_routes = (
 };
 
 const gen_phx_controller = async (generator: ImmutableGenerator, _typeDict: any) => {
-  const {
-    AppData: { AppNameSnake, AppNameCamel, WebDir },
-    generate: { http_controller, context },
-    name: { singleSnake: genName, singleUpperCamel: camelName, pluralSnake },
-  } = generator;
+  const { AppData, generate, name: genNames } = generator;
+  const { AppNameSnake, AppNameCamel, WebDir } = AppData;
+  const { http_controller, context } = generate;
+  const { singleSnake: genName, singleUpperCamel: camelName, pluralSnake } = genNames;
 
   const { name, routes } = http_controller as ImmutableController;
   const { name: contextName } = context as ImmutableContext;

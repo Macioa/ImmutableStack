@@ -4,10 +4,9 @@ import { GenTypes, ImmutableGenerator } from "@/commands/immutable_gen";
 import { mark } from "../../repair";
 
 const gen_entity_api_response = async (generator: ImmutableGenerator, _typeDict: GenTypes) => {
-  const {
-    name: { singleUpperCamel },
-    AppData: { LibDir },
-  } = generator;
+  const { name, AppData } = generator;
+  const { singleUpperCamel } = name;
+  const { LibDir } = AppData;
   const dir = join(LibDir || "", "lib/typescript/requests");
   const filename = `${singleUpperCamel}Response.tsx`;
 

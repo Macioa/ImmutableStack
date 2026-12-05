@@ -58,12 +58,10 @@ const RATING_LABELS: Record<PrivacyRating, string> = { good: "Good", warn: "Caut
 
 const TABLE_HEADER = ["Provider", "Privacy", "Shares with this app", "Main concern"];
 
-const privacyRow = ({ label, privacy: { rating, shares, concerns } }: OAuthProvider) => [
-  label,
-  RATING_LABELS[rating],
-  shares,
-  concerns[0],
-];
+const privacyRow = ({ label, privacy }: OAuthProvider) => {
+  const { rating, shares, concerns } = privacy;
+  return [label, RATING_LABELS[rating], shares, concerns[0]];
+};
 
 const padRow = (widths: number[]) => (cells: string[]) =>
   `# | ${cells.map((cell, i) => cell.padEnd(widths[i])).join(" | ")} |`;

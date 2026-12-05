@@ -25,10 +25,9 @@ const createPropertyField = (name: string, type: string, singleLowerCamel: strin
 };
 
 const gen_create_demo_component = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
-  const {
-    name: { singleUpperCamel, singleLowerCamel },
-    AppData: { LibDir },
-  } = generator;
+  const { name, AppData } = generator;
+  const { singleUpperCamel, singleLowerCamel } = name;
+  const { LibDir } = AppData;
   const sourceType = genTypes.TsType || genTypes.ImmutableGlobal;
   const source = sourceType?.ts || {};
   const filedir = join(LibDir || "", `lib/typescript/components/${singleLowerCamel}/`);

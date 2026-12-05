@@ -52,11 +52,8 @@ const gen_apis = (requested_apis: string[], gen_ref_data: StringOnlyMap) => {
 };
 
 const gen_phx_context = async (generator: ImmutableGenerator, _typeDict: any) => {
-  const {
-    AppData: { AppNameCamel, LibDir },
-    generate,
-    name,
-  } = generator;
+  const { AppData, generate, name } = generator;
+  const { AppNameCamel, LibDir } = AppData;
   const {
     singleSnake: genName,
     singleUpperCamel: genCamelName,
