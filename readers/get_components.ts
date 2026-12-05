@@ -4,8 +4,9 @@ import { AppData } from "@/readers/get_app_data";
 import type { DbAspect } from "@/utils/db_names";
 import { closing } from "@/injectors/release/inject_components_config";
 
-// db: a Postgres instance; ui: a Node SSR release; elixir: a mix release (web, api, auth, queue, worker)
-type ComponentKind = "db" | "ui" | "elixir";
+// db: a Postgres instance; ui: a Node SSR release; elixir: a mix release (web, api, auth, queue, worker);
+// mobile: a React Native app compiled for Android or iOS, never by mix and never in compose
+type ComponentKind = "db" | "ui" | "elixir" | "mobile";
 
 type Component = {
   name: string; // the key in config :imm_release_manager, components: (web, auth_db, admin)
@@ -14,8 +15,8 @@ type Component = {
   aspects: DbAspect[];
 };
 
-// web: :my_app_web, or auth_db: {:my_app_auth_db, db: [:vector]}
-const ENTRY = /(\w+):\s*(?::(\w+)|\{:(\w+),\s*db:\s*\[([^\]]*)\]\s*\})/g;
+// web: :my_app_web, auth_db: {:my_app_auth_db, db: [:vector]}, or mobile: {:my_app_mobile, mobile: [:android, :ios]}
+const ENTRY = /(\w+):\s*(?::(\w+)|\{:(\w+),\s*db:\s*\[([^\]]*)\]\s*\}|\{:(\w+),\s*mobile:\s*\[[^\]]*\]\s*\})/g;
 
 // The list may be on one line or, once formatted, on many: it ends at its own closing bracket
 const componentsList = (config: string) => {
@@ -30,10 +31,11 @@ const aspectsOf = (list: string = "") => list.split(",").map((a) => a.trim().rep
 const isUi = (AppDir: string, app: string) =>
   ["vite.config.ts", "vite.config.js", "vite.config.mts"].some((file) => existsSync(join(AppDir, app, file)));
 
-const toComponent = (AppDir: string) => ([, name, app, dbApp, aspects]: RegExpMatchArray): Component =>
-  dbApp
-    ? { name, app: dbApp, kind: "db", aspects: aspectsOf(aspects) }
-    : { name, app, kind: isUi(AppDir, app) ? "ui" : "elixir", aspects: [] };
+const toComponent = (AppDir: string) => ([, name, app, dbApp, aspects, mobileApp]: RegExpMatchArray): Component => {
+  if (mobileApp) return { name, app: mobileApp, kind: "mobile", aspects: [] };
+  if (dbApp) return { name, app: dbApp, kind: "db", aspects: aspectsOf(aspects) };
+  return { name, app, kind: isUi(AppDir, app) ? "ui" : "elixir", aspects: [] };
+};
 
 // Every component the project declares, in declaration order
 const get_components = ({ UmbrellaDir, AppDir }: AppData): Component[] => {

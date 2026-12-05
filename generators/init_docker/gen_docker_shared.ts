@@ -1,4 +1,4 @@
-import { generateFile } from "@/generators/index";
+import { generateFile, generateFileOnce } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { MAILPIT_VERSION } from "@/generators/add_auth/add_auth_mailpit";
 import { IMAGES, CONTAINER_PORT, SYNTAX, sharedDir } from "./docker_names";
@@ -98,6 +98,27 @@ const mailpitShared = () => `${SYNTAX}
 FROM axllent/mailpit:v${MAILPIT_VERSION} AS mailpit
 `;
 
+// Written when the first mobile app is added, never by init: Android needs a large Ubuntu image
+const mobileShared = () => `${SYNTAX}
+# Shared mobile stages (${IMAGES.android}: Ubuntu, JDK, Android SDK, Node).
+# Mobile components build FROM mobile_deps; a release dockerfile inlines them.
+# Android only: iOS builds need macOS and Xcode.
+#   mobile_toolchain: the Android image with pnpm
+#   mobile_deps:      the apps/ workspace's packages, cached until a manifest changes
+
+FROM ${IMAGES.android} AS mobile_toolchain
+RUN npm install -g pnpm
+WORKDIR /app
+
+FROM mobile_toolchain AS mobile_deps
+COPY apps/package.json apps/pnpm-lock.yaml apps/pnpm-workspace.yaml apps/
+# The workspace's storeDir is the host's: the build keeps its own store in a cache mount
+RUN --mount=type=cache,target=/pnpm/store cd apps && \\
+    pnpm install --frozen-lockfile --store-dir /pnpm/store --config.package-import-method=copy
+`;
+
+const MOBILE_SHARED: [string, () => string] = ["mobile.dockerfile", mobileShared];
+
 const SHARED: [string, () => string][] = [
   ["elixir.dockerfile", elixirShared],
   ["node.dockerfile", nodeShared],
@@ -110,4 +131,8 @@ const gen_docker_shared = (appData: AppData) =>
     SHARED.map(([filename, content]) => generateFile({ dir: sharedDir(appData), filename, content: content() }, "gen_docker_shared"))
   ).then((files) => files.flat());
 
-export { gen_docker_shared, SHARED };
+// Once: a project's copy may hold changes
+const gen_docker_shared_mobile = (appData: AppData) =>
+  generateFileOnce({ dir: sharedDir(appData), filename: MOBILE_SHARED[0], content: MOBILE_SHARED[1]() }, "gen_docker_shared_mobile");
+
+export { gen_docker_shared, gen_docker_shared_mobile, SHARED, MOBILE_SHARED };
