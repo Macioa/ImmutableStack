@@ -10,7 +10,6 @@ const gen_request_lib = async ({ LibDir }: AppData) => {
 import type { Dispatch } from "redux";
 import { createSlice } from "@reduxjs/toolkit";
 import type { PayloadAction } from "@reduxjs/toolkit";
-import merge from "deepmerge";
 
 const env = (import.meta as any).env || {};
 
@@ -49,10 +48,7 @@ const requestSlice = createSlice({
       state: RequestsStoreState,
       { payload }: PayloadAction<AppRequest>,
     ) {
-      state.activeRequests = {
-        ...state.activeRequests,
-        [payload.name]: payload.request,
-      };
+      state.activeRequests[payload.name] = payload.request;
     },
     completeRequest(
       state: RequestsStoreState,
@@ -112,14 +108,16 @@ const defaultOptions = {
   },
 };
 
-const requestOptions = (options: RequestInit = {}): RequestInit =>
-  merge(
-    {
-      ...defaultOptions,
-      headers: { ...defaultOptions.headers, ...authHeaders() },
-    },
-    options,
-  );
+// A shallow merge: only headers nest, and a deep merge would copy every request body
+const requestOptions = (options: RequestInit = {}): RequestInit => ({
+  ...defaultOptions,
+  ...options,
+  headers: {
+    ...defaultOptions.headers,
+    ...authHeaders(),
+    ...(options.headers as Record<string, string>),
+  },
+});
 
 // Validation errors arrive as { field: [messages] }; show the first as "field message"
 const fieldError = (errors?: Record<string, string[]>) =>
