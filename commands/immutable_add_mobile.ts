@@ -8,6 +8,8 @@ import { parseFlags, positionalArgs } from "@/utils/flags";
 import { run_command, start_quick_mode } from "@/utils/quick";
 import { uses_dep_cache } from "@/utils/dep_cache";
 import { mobileNames } from "@/utils/mobile_names";
+import { exit_if_name_in_use } from "@/utils/name_in_use";
+import { add_auth_to_ui, has_auth_ui } from "@/injectors/add_auth";
 
 setLogLevel(3);
 applyPinnedVersions(__dirname);
@@ -31,7 +33,8 @@ const main = async () => {
   }
 
   const { AppNameSnake, UmbrellaDir } = appData;
-  const { app, name } = mobileNames(appData, nameArg);
+  const { app, name, dir } = mobileNames(appData, nameArg);
+  exit_if_name_in_use([dir], { label: "Mobile app", name });
   start_quick_mode(AppNameSnake, "add_mobile", { quick });
   setUmbrellaDirCache(UmbrellaDir);
 
@@ -39,6 +42,8 @@ const main = async () => {
 
   await run_command(async () => {
     await add_mobile(appData, nameArg, { offline: uses_dep_cache(appData) });
+    // Projects that already ran add_auth get the sign in panel in the new app too
+    has_auth_ui(appData) && (await add_auth_to_ui(dir, appData));
     writeLog(UmbrellaDir, `add_mobile_${name}`);
   });
 
