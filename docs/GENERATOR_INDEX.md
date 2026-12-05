@@ -269,7 +269,7 @@ dep or route.
 
 ## generators/add_auth/add_auth_react_components.ts
 
-- **Exports:** `add_auth_user_menu`, `add_auth_login_modal`, `add_auth_register_modal`, `add_auth_index`, `AccountModal`, `LoginModal`, `OAuthButtons`, `RegisterModal`, `ResetPasswordModal`, `UserMenu`, `showRecoveryCodes`
+- **Exports:** `AccountModal`, `LoginModal`, `OAuthButtons`, `RegisterModal`, `ResetPasswordModal`, `UserMenu`, `add_auth_user_menu`, `add_auth_login_modal`, `add_auth_register_modal`, `add_auth_index`, `showRecoveryCodes`
 - **Writes:** `LoginModal.tsx`, `RegisterModal.tsx`, `UserMenu.tsx`, `index.tsx`
 - **Elixir modules:** `Form.Item`, `Input.Password`, `React.CSSProperties`, `React.FC`
 
@@ -298,7 +298,7 @@ dep or route.
 
 ## generators/add_auth/index.ts
 
-- **Exports:** `add_auth_accounts_context`, `add_auth_user_schema`, `add_auth_user_token`, `add_auth_user_notifier`, `add_auth_email_template`, `add_auth_email_change`, `add_auth_recovery`, `add_auth_oauth_accounts`, `add_auth_oauth_state`, `add_auth_oauth_token`, `add_auth_account_schema`, `add_auth_access_group`, `add_auth_access_tag`, `add_auth_account_access`, `add_auth_user_access`, `add_auth_group_tag`, `add_auth_migration`, `add_auth_oauth_tokens_migration`, `add_auth_oauth_states_migration`, `add_auth_accounts_migration`, `add_auth_access_control_migration`, `add_auth_ithibati_migration`, `add_auth_invitations_migration`, `add_auth_two_factor_migration`, `add_auth_passkey_handler`, `add_auth_invitation_schema`, `add_auth_passkey_json_controller`, `add_auth_recovery_code_json_controller`, `add_auth_invitation_json_controller`, `add_auth_setup_json_controller`, `add_auth_setup_code_task`, `add_auth_credo`, `add_auth_ithibati_helpers`, `add_auth_sessions_test`, `add_auth_ceremony_test`, `add_auth_passkey_management_test`, `add_auth_recovery_codes_test`, `add_auth_invitations_test`, `add_auth_operator_guard_test`, `add_auth_browser_test`, `add_auth_web_test_helper`, `add_auth_passkey_requests`, `add_auth_ithibati_types`, `add_auth_recovery_codes`, `add_auth_user_confirmation_controller`, `add_auth_user_registration_controller`, `add_auth_user_reset_password_controller`, `add_auth_user_session_controller`, `add_auth_user_settings_controller`, `add_auth_user_json`, `add_auth_user_registration_json_controller`, `add_auth_user_confirmation_json_controller`, `add_auth_ui_url`, `add_auth_account_email_json_controller`, `add_auth_oauth_account_json_controller`, `add_auth_user_session_json_controller`, `add_auth_user_settings_json_controller`, `add_auth_changeset_json`, `add_auth_user_menu`, `add_auth_login_modal`, `add_auth_register_modal`, `add_auth_index`, `add_auth_user_requests`, `add_auth_user_response`, `add_auth_user_state`, `add_auth_user_state_test`, `add_auth_api_auth_plug`, `add_auth_api_token`, `add_auth_modal`, `add_auth_styles`, `add_auth_oauth_adapter`, `add_auth_oauth_provider_behaviour`, `add_auth_oauth_buttons`, `add_auth_oauth_controller`, `add_auth_oauth_providers`, `add_auth_plug`, `add_auth_router`, `add_auth_user_auth`
+- **Exports:** `add_auth_accounts_context`, `add_auth_user_schema`, `add_auth_user_token`, `add_auth_user_notifier`, `add_auth_email_template`, `add_auth_email_change`, `add_auth_recovery`, `add_auth_oauth_accounts`, `add_auth_oauth_state`, `add_auth_oauth_token`, `add_auth_account_schema`, `add_auth_access_group`, `add_auth_access_tag`, `add_auth_account_access`, `add_auth_user_access`, `add_auth_group_tag`, `add_auth_migration`, `add_auth_oauth_tokens_migration`, `add_auth_oauth_states_migration`, `add_auth_accounts_migration`, `add_auth_access_control_migration`, `add_auth_ithibati_migration`, `add_auth_invitations_migration`, `add_auth_two_factor_migration`, `add_auth_oauth_adapter`, `add_auth_oauth_provider_behaviour`, `add_auth_passkey_handler`, `add_auth_invitation_schema`, `add_auth_passkey_json_controller`, `add_auth_recovery_code_json_controller`, `add_auth_invitation_json_controller`, `add_auth_setup_json_controller`, `add_auth_setup_code_task`, `add_auth_credo`, `add_auth_ithibati_helpers`, `add_auth_sessions_test`, `add_auth_ceremony_test`, `add_auth_passkey_management_test`, `add_auth_recovery_codes_test`, `add_auth_invitations_test`, `add_auth_operator_guard_test`, `add_auth_browser_test`, `add_auth_web_test_helper`, `add_auth_passkey_requests`, `add_auth_ithibati_types`, `add_auth_recovery_codes`, `add_auth_user_confirmation_controller`, `add_auth_user_registration_controller`, `add_auth_user_reset_password_controller`, `add_auth_user_session_controller`, `add_auth_user_settings_controller`, `add_auth_user_json`, `add_auth_user_registration_json_controller`, `add_auth_user_confirmation_json_controller`, `add_auth_ui_url`, `add_auth_account_email_json_controller`, `add_auth_oauth_account_json_controller`, `add_auth_user_session_json_controller`, `add_auth_user_settings_json_controller`, `add_auth_changeset_json`, `add_auth_user_menu`, `add_auth_login_modal`, `add_auth_register_modal`, `add_auth_index`, `add_auth_user_requests`, `add_auth_user_response`, `add_auth_user_state`, `add_auth_user_state_test`, `add_auth_api_auth_plug`, `add_auth_api_token`, `add_auth_modal`, `add_auth_styles`, `add_auth_oauth_buttons`, `add_auth_oauth_controller`, `add_auth_oauth_providers`, `add_auth_plug`, `add_auth_router`, `add_auth_user_auth`
 
 ## generators/add_auth/oauth_providers.ts
 
@@ -1067,7 +1067,7 @@ dep or route.
 
 ## injectors/add_auth/add_auth_mobile_wiring.ts
 
-- **Exports:** `SignIn`, `find_mobile_dirs`, `is_mobile_dir`, `add_auth_mobile_sign_in`, `add_auth_mobile_app`, `add_auth_mobile_env`
+- **Exports:** `find_mobile_dirs`, `is_mobile_dir`, `add_auth_mobile_sign_in`, `add_auth_mobile_app`, `add_auth_mobile_env`, `SignIn`
 - **Writes:** `SignIn.tsx`
 
 ## injectors/add_auth/add_auth_require_2fa.ts
@@ -1092,7 +1092,7 @@ dep or route.
 
 ## injectors/add_auth/index.ts
 
-- **Exports:** `add_auth_config_root`, `add_auth_custom_compiler`, `add_auth_docker_config`, `add_auth_email`, `add_auth_keys`, `add_auth_mix_dependency`, `add_auth_require_2fa`, `add_auth_test_config`, `add_auth_ui_dependencies`, `add_auth_to_ui`, `add_auth_to_all_uis`, `has_auth_ui`, `ui_has_auth`, `add_auth_web_api_auth`, `find_mobile_dirs`
+- **Exports:** `add_auth_ui_dependencies`, `add_auth_to_ui`, `add_auth_to_all_uis`, `has_auth_ui`, `ui_has_auth`, `add_auth_config_root`, `add_auth_custom_compiler`, `add_auth_docker_config`, `add_auth_email`, `add_auth_keys`, `add_auth_mix_dependency`, `add_auth_require_2fa`, `add_auth_test_config`, `add_auth_web_api_auth`, `find_mobile_dirs`
 
 ## injectors/add_db/index.ts
 

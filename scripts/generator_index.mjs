@@ -12,7 +12,8 @@ const OUT = join("docs", "GENERATOR_INDEX.md");
 const walk = (dir) =>
   readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
-    return statSync(path).isDirectory() ? walk(path) : path.endsWith(".ts") ? [path] : [];
+    if (statSync(path).isDirectory()) return walk(path);
+    return path.endsWith(".ts") ? [path] : [];
   });
 
 const uniq = (items) => [...new Set(items)].sort();

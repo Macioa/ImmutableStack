@@ -29,12 +29,15 @@ const inject_components_config = ({ UmbrellaDir, AppNameSnake }: AppData) => {
   );
 };
 
+// How far each bracket moves the depth
+const BRACKET_STEP: Record<string, number> = { "[": 1, "]": -1 };
+
 // The index of the bracket that closes the one at `open`
 const closing = (text: string, open: number) =>
   [...text.slice(open)].reduce<{ depth: number; at: number }>(
     (acc, char, i) => {
       if (acc.at >= 0) return acc;
-      const depth = acc.depth + (char === "[" ? 1 : char === "]" ? -1 : 0);
+      const depth = acc.depth + (BRACKET_STEP[char] ?? 0);
       return { depth, at: depth === 0 ? open + i : -1 };
     },
     { depth: 0, at: -1 },
