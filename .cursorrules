@@ -13,6 +13,7 @@ This rule takes priority over every other project rule.
 - Use functional programming techniques.
 - Avoid references, avoid classes, avoid in-memory state outside of single functions.
 - Use const as much as possible.
+- One `const` per scope, at the top, with its declarations comma-separated (`const a = 1, b = 2;`), then the statements. oxlint enforces this (`one-var`).
 - Unused names follow Elixir conventions: `_` or a `_` prefix (`_uiName`, `const _operations = await ...`, `[_, value]`). Keep the name instead of deleting it, so the code stays easy to extend. oxlint (`.oxlintrc.json`) ignores these.
 - An `await` that isn't strictly needed (e.g. inside `Promise.all([...])`) is fine: it declares intent.
 - Don't rewrite regexes or escapes in strings just to satisfy a linter.
