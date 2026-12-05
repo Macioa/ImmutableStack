@@ -108,35 +108,34 @@ const main = async () => {
   log({ level: 4, color: "BLUE" }, `           git checkout -- ${file}`);
 };
 
-const contextsFromArgs = async (args: ARGS) => {
-  const { context = [], contexttargets = [] } = args;
-  const result: any[] = [];
-
-  for (const entity of context) {
-    if (contexttargets.length) {
-      for (const t of contexttargets) {
-        const dir = (await TARGET_ROUTES(entity))[t] as string;
-        result.push({
-          name: `${entity} ${t}`,
-          filename: "",
-          dir,
-          targets: [marked({ type: t })],
-          desc: `${entity} ${t} Context`,
-        });
-      }
-    } else {
-      const dirs = await TARGET_ROUTES(entity);
-      result.push({
+// The contexts for one entity: one per context target, or its whole state when none are given
+const entityContexts = async (entity: string, contexttargets: string[]): Promise<any[]> => {
+  const dirs = await TARGET_ROUTES(entity);
+  if (!contexttargets.length)
+    return [
+      {
         name: entity,
         filename: "",
         dir: Object.values(dirs)[0],
         targets: [/.*/gms],
         desc: `${entity} State Context`,
-      });
-    }
-  }
+      },
+    ];
+  return contexttargets.map((t) => ({
+    name: `${entity} ${t}`,
+    filename: "",
+    dir: dirs[t as keyof typeof dirs] as string,
+    targets: [marked({ type: t })],
+    desc: `${entity} ${t} Context`,
+  }));
+};
 
-  return result;
+const contextsFromArgs = async (args: ARGS) => {
+  const { context = [], contexttargets = [] } = args;
+  const contexts = await Promise.all(
+    context.map((entity) => entityContexts(entity, contexttargets)),
+  );
+  return contexts.flat();
 };
 
 const targetsFromArgs = async (args: ARGS) => {

@@ -84,6 +84,78 @@ enum Arrow {
   YES = "\x1b[C",
 }
 
+type SpawnOptions = { shell: ReturnType<typeof resolveShell>; env?: NodeJS.ProcessEnv };
+
+// Runs a prereq command and resolves with its exit code
+const spawnPrereq = (command: string, dir: string, { shell, env }: SpawnOptions) =>
+  new Promise<number>((resolve, reject) => {
+    const executedDir = pathResolve(dir);
+    mkdirSync(executedDir, { recursive: true });
+    const [cmd, ...args] = command.split(" ");
+    const child = spawn(cmd, args, { cwd: executedDir, shell, env });
+
+    child.on("close", (exitcode) => resolve(exitcode || 0));
+    child.on("error", (error) => {
+      console.error(`Prereq spawn failed: ${command}`, error);
+      reject(error);
+    });
+    child.stderr.on("error", (error) => {
+      console.error(`Prereq stderr error: ${command}`, error);
+      reject(error);
+    });
+  });
+
+// Runs one recover command; rejects on a non-zero exit code
+const spawnRecover = (command: string, dir: string, { shell, env }: SpawnOptions) =>
+  new Promise<void>((resolve, reject) => {
+    const executedDir = pathResolve(dir);
+    const [cmd, ...args] = command.split(" ");
+    const child = spawn(cmd, args, { cwd: executedDir, shell, env });
+
+    child.on("close", (exitcode) => {
+      if (!exitcode) return resolve();
+      console.error(`Recover command failed with exit code ${exitcode}: ${command}`);
+      reject(new Error(`Recover command failed with exit code ${exitcode}`));
+    });
+    child.on("error", (error) => {
+      console.error(`Recover spawn failed: ${command}`, error);
+      reject(error);
+    });
+    child.stderr.on("error", (error) => {
+      console.error(`Recover stderr error: ${command}`, error);
+      reject(error);
+    });
+  });
+
+// Runs the recover commands one after another
+const runRecover = (recover: string | string[], dir: string, spawnOptions: SpawnOptions) =>
+  (Array.isArray(recover) ? recover : [recover]).reduce<Promise<void>>(
+    async (previous, recoverCmd) => {
+      await previous;
+      const recoverCommand = await mixOrDocker(
+        recoverCmd,
+        (await getAppData())?.AppNameSnake || "",
+      );
+      return spawnRecover(recoverCommand, dir, spawnOptions);
+    },
+    Promise.resolve(),
+  );
+
+// Runs the prereq; when it fails, runs its recover commands or throws
+const runPrereq = async (
+  prereq: NonNullable<Execution["prereq"]>,
+  dir: string,
+  spawnOptions: SpawnOptions,
+) => {
+  const prereqDir = prereq.dir || dir;
+  const prereqCommand = await mixOrDocker(prereq.command, (await getAppData())?.AppNameSnake || "");
+  const prereqResult = await spawnPrereq(prereqCommand, prereqDir, spawnOptions);
+
+  if (prereqResult === 0) return;
+  if (!prereq.recover) throw new Error(`Prereq failed: ${prereq.command}`);
+  await runRecover(prereq.recover, prereqDir, spawnOptions);
+};
+
 const execute = async (execution: Execution, caller: string | null = null) => {
   const { dir, command: cInit, env, options, prereq } = { ...ExecutionDefaults, ...execution };
   const { timeoutResolve, timeoutReject, forceReturnOnPrompt, resolveOnErrorCode } = {
@@ -92,68 +164,7 @@ const execute = async (execution: Execution, caller: string | null = null) => {
   };
   const shell = resolveShell(await getSetting("shell"));
 
-  if (prereq) {
-    const prereqDir = prereq.dir || dir;
-    const prereqCommand = await mixOrDocker(
-      prereq.command,
-      (await getAppData())?.AppNameSnake || "",
-    );
-
-    const prereqResult = await new Promise<number>((resolve, reject) => {
-      const executedDir = pathResolve(prereqDir);
-      mkdirSync(executedDir, { recursive: true });
-      const [cmd, ...args] = prereqCommand.split(" ");
-      const child = spawn(cmd, args, { cwd: executedDir, shell, env });
-
-      child.on("close", (exitcode) => resolve(exitcode || 0));
-      child.on("error", (error) => {
-        console.error(`Prereq spawn failed: ${prereqCommand}`, error);
-        reject(error);
-      });
-      child.stderr.on("error", (error) => {
-        console.error(`Prereq stderr error: ${prereqCommand}`, error);
-        reject(error);
-      });
-    });
-
-    if (prereqResult !== 0) {
-      if (prereq.recover) {
-        const recoverCommands = Array.isArray(prereq.recover) ? prereq.recover : [prereq.recover];
-        for (const recoverCmd of recoverCommands) {
-          const recoverCommand = await mixOrDocker(
-            recoverCmd,
-            (await getAppData())?.AppNameSnake || "",
-          );
-          await new Promise<void>((resolve, reject) => {
-            const executedDir = pathResolve(prereqDir);
-            const [cmd, ...args] = recoverCommand.split(" ");
-            const child = spawn(cmd, args, { cwd: executedDir, shell, env });
-
-            child.on("close", (exitcode) => {
-              if (exitcode && exitcode !== 0) {
-                console.error(
-                  `Recover command failed with exit code ${exitcode}: ${recoverCommand}`,
-                );
-                reject(new Error(`Recover command failed with exit code ${exitcode}`));
-              } else {
-                resolve();
-              }
-            });
-            child.on("error", (error) => {
-              console.error(`Recover spawn failed: ${recoverCommand}`, error);
-              reject(error);
-            });
-            child.stderr.on("error", (error) => {
-              console.error(`Recover stderr error: ${recoverCommand}`, error);
-              reject(error);
-            });
-          });
-        }
-      } else {
-        throw new Error(`Prereq failed: ${prereq.command}`);
-      }
-    }
-  }
+  if (prereq) await runPrereq(prereq, dir, { shell, env });
 
   const commands = Array.isArray(cInit) ? cInit : [cInit];
 
