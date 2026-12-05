@@ -23,17 +23,11 @@ const TEMPLATE_EXTRAS = [".claude", "AGENTS.md", "CLAUDE.md", "LICENSE", "App.ts
 // create-expo-app writes the assets and the SDK's package versions; everything else is regenerated
 const scaffold = async ({ AppDir }: AppData, { app, dir }: MobileNames, { offline = false } = {}) => {
   const npx = offline ? "npx --prefer-offline --yes" : "npx --yes";
-  const run = existsSync(dir)
-    ? []
-    : await exec({ command: `${npx} ${CREATE_EXPO_APP} ${app} --template ${EXPO_TEMPLATE} --no-install`, dir: AppDir }, "add_mobile");
+  const run = await exec({ command: `${npx} ${CREATE_EXPO_APP} ${app} --template ${EXPO_TEMPLATE} --no-install`, dir: AppDir }, "add_mobile");
   const scaffoldDeps = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")).dependencies || {};
   TEMPLATE_EXTRAS.forEach((file) => rmSync(join(dir, file), { recursive: true, force: true }));
   return { run, scaffoldDeps };
 };
-
-// The same store as a UI's (gen_store), written once: entity generators wire their reducers into it
-const mobileStore = (appData: AppData, { name, dir }: MobileNames) =>
-  existsSync(join(dir, "src", "store", "index.tsx")) ? [] : gen_store(appData, name);
 
 const pnpmInstall =({ AppDir }: AppData) => exec({ command: "pnpm install", dir: AppDir }, "add_mobile");
 
@@ -47,7 +41,7 @@ const add_mobile = async (appData: AppData, raw?: string, { offline = false }: {
 
   const { run, scaffoldDeps } = await timed("create-expo-app", () => scaffold(appData, names, { offline }));
   const files = await timed("mobile files", () =>
-    Promise.all([gen_mobile_app(appData, names), mobileStore(appData, names), gen_mobile_keys(appData, names)])
+    Promise.all([gen_mobile_app(appData, names), gen_store(appData, names.name), gen_mobile_keys(appData, names)])
   );
 
   // Expo's packages join apps/package.json; a second pass pins react-native-web to the installed SDK

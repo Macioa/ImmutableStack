@@ -1,4 +1,4 @@
-import { generateFileOnce } from "@/generators/index";
+import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { join } from "@/utils/path";
 import type { MobileNames } from "@/utils/mobile_names";
@@ -237,10 +237,10 @@ const mobileFiles = (appData: AppData, names: MobileNames): MobileFile[] => {
 };
 
 // Every file of the app but its store (gen_store, as for a UI) and its assets (create-expo-app).
-// Written once: a re-run keeps what the user and the entity generators changed
+// They replace the template's own (index.ts, tsconfig.json, package.json, app.json): the name is new, so nothing else is lost
 const gen_mobile_app = (appData: AppData, names: MobileNames) =>
   Promise.all(
-    mobileFiles(appData, names).map(([dir, filename, content]) => generateFileOnce({ dir, filename, content }, "gen_mobile_app"))
+    mobileFiles(appData, names).map(([dir, filename, content]) => generateFile({ dir, filename, content }, "gen_mobile_app"))
   ).then((files) => files.flat());
 
 export { gen_mobile_app };
