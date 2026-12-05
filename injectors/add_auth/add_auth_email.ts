@@ -80,7 +80,10 @@ const add_runtime_email = ({ UmbrellaDir, AppNameSnake, AppNameCamel }: ApiAppDa
         InjectType.REPLACE,
         /[\s\S]*/,
         (content: string) =>
-          content.replace(/(_ = \{key, keys\}\n)/, `$1${runtimeEmail(AppNameSnake, AppNameCamel)}`),
+          content.replace(
+            /(_ = \{key, keys[^}]*\}\n)/,
+            `$1${runtimeEmail(AppNameSnake, AppNameCamel)}`,
+          ),
       ],
     ],
     "add_auth_email",

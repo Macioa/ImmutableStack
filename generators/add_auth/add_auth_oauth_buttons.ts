@@ -53,23 +53,26 @@ const hasHover = () =>
   typeof window !== "undefined" && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 
 const PrivacyNotes: React.FC<{ privacy: ProviderPrivacy; touch: boolean }> = ({
-  privacy: { rating, shares, concerns },
+  privacy,
   touch,
-}) => (
-  <div className={\`oauth-privacy oauth-privacy--\${rating}\`}>
-    <div className="oauth-privacy__rating">
-      {RATINGS[rating].icon}
-      <span>{RATINGS[rating].label}</span>
+}) => {
+  const { rating, shares, concerns } = privacy;
+  return (
+    <div className={\`oauth-privacy oauth-privacy--\${rating}\`}>
+      <div className="oauth-privacy__rating">
+        {RATINGS[rating].icon}
+        <span>{RATINGS[rating].label}</span>
+      </div>
+      <div className="oauth-privacy__shares">Shares: {shares}</div>
+      <ul className="oauth-privacy__concerns">
+        {concerns.map((concern) => (
+          <li key={concern}>{concern}</li>
+        ))}
+      </ul>
+      {touch && <div className="oauth-privacy__hint">Tap again to continue</div>}
     </div>
-    <div className="oauth-privacy__shares">Shares: {shares}</div>
-    <ul className="oauth-privacy__concerns">
-      {concerns.map((concern) => (
-        <li key={concern}>{concern}</li>
-      ))}
-    </ul>
-    {touch && <div className="oauth-privacy__hint">Tap again to continue</div>}
-  </div>
-);
+  );
+};
 
 const GoogleIcon = () => (
   <svg width="18" height="18" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg">
@@ -122,33 +125,31 @@ interface OAuthButtonsProps {
 
 // Renders one button per provider whose keys are configured on the server, and nothing when none are
 export const OAuthButtons: React.FC<OAuthButtonsProps> = ({ onSelect, showPrivacy = false }) => {
-  const [providers, setProviders] = useState<OAuthProvider[]>([]);
-  const [touch] = useState(() => !hasHover());
-  const [shown, setShown] = useState<string | null>(null);
+  const [providers, setProviders] = useState<OAuthProvider[]>([]),
+    [touch] = useState(() => !hasHover()),
+    [shown, setShown] = useState<string | null>(null),
+    privacyFor = (name: string) => (showPrivacy ? PROVIDER_PRIVACY[name] : undefined),
+    // On touch screens the first tap only opens the notes
+    select = (name: string) =>
+      touch && privacyFor(name) && shown !== name ? setShown(name) : onSelect(name),
+    touchProps = (name: string) =>
+      touch
+        ? { open: shown === name, onOpenChange: (open: boolean) => !open && setShown(null) }
+        : {},
+    button = (name: string, label: string) => (
+      <Button
+        className="oauth-button"
+        aria-label={\`Continue with \${label}\`}
+        icon={PROVIDER_ICONS[name] ?? label[0]}
+        onClick={() => select(name)}
+      />
+    );
 
   useEffect(() => {
     requestOAuthProviders().then(setProviders);
   }, []);
 
   if (!providers.length) return null;
-
-  const privacyFor = (name: string) => (showPrivacy ? PROVIDER_PRIVACY[name] : undefined);
-
-  // On touch screens the first tap only opens the notes
-  const select = (name: string) =>
-    touch && privacyFor(name) && shown !== name ? setShown(name) : onSelect(name);
-
-  const touchProps = (name: string) =>
-    touch ? { open: shown === name, onOpenChange: (open: boolean) => !open && setShown(null) } : {};
-
-  const button = (name: string, label: string) => (
-    <Button
-      className="oauth-button"
-      aria-label={\`Continue with \${label}\`}
-      icon={PROVIDER_ICONS[name] ?? label[0]}
-      onClick={() => select(name)}
-    />
-  );
 
   return (
     <>

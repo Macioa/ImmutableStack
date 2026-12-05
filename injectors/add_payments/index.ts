@@ -204,7 +204,7 @@ const add_payments_runtime_keys = ({ UmbrellaDir, BillingApp }: PaymentsAppData)
     edit_once(
       join(UmbrellaDir, "config", "runtime.exs"),
       RUNTIME_MARKER,
-      /(_ = \{key, keys\}\n)/,
+      /(_ = \{key, keys[^}]*\}\n)/,
       (m) =>
         `${m}\n${RUNTIME_MARKER}: a provider takes payments once its secret resolves\nconfig :${BillingApp}, payments: keys.(:payments)\n`,
       "add_payments_runtime_keys",

@@ -124,7 +124,7 @@ const add_auth_runtime_keys = ({ UmbrellaDir, AuthApp }: ApiAppData) =>
           (content: string) =>
             content.includes(RUNTIME_MARKER)
               ? content
-              : content.replace(/(_ = \{key, keys\}\n)/, `$1${runtimeKeys(AuthApp)}`),
+              : content.replace(/(_ = \{key, keys[^}]*\}\n)/, `$1${runtimeKeys(AuthApp)}`),
         ],
       ],
     },
@@ -185,7 +185,7 @@ const add_auth_runtime_api_token = (apiAppData: ApiAppData) =>
           (content: string) =>
             content.includes(API_TOKEN_MARKER)
               ? content
-              : content.replace(/(_ = \{key, keys\}\n)/, `$1${runtimeApiToken(apiAppData)}`),
+              : content.replace(/(_ = \{key, keys[^}]*\}\n)/, `$1${runtimeApiToken(apiAppData)}`),
         ],
       ],
     },

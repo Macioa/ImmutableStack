@@ -1319,13 +1319,11 @@ import { CopyOutlined, DownloadOutlined } from "@ant-design/icons";
 import { AuthModal } from "./AuthModal";
 
 const download = (codes: string[]) => {
-  const url = URL.createObjectURL(
-    new Blob([codes.join("\\n") + "\\n"], { type: "text/plain" }),
-  );
-  const link = Object.assign(document.createElement("a"), {
-    href: url,
-    download: "recovery-codes.txt",
-  });
+  const url = URL.createObjectURL(new Blob([codes.join("\\n") + "\\n"], { type: "text/plain" })),
+    link = Object.assign(document.createElement("a"), {
+      href: url,
+      download: "recovery-codes.txt",
+    });
   link.click();
   URL.revokeObjectURL(url);
 };
@@ -1371,11 +1369,11 @@ const RecoveryCodesModal = ({
   codes: string[];
   onClose: () => void;
 }) => {
-  const [open, setOpen] = useState(true);
-  const close = () => {
-    setOpen(false);
-    onClose();
-  };
+  const [open, setOpen] = useState(true),
+    close = () => {
+      setOpen(false);
+      onClose();
+    };
 
   return (
     <AuthModal title="Recovery codes" visible={open} onCancel={close}>
@@ -1401,14 +1399,14 @@ const RecoveryCodesModal = ({
 // so callers can show it from a request callback, with the same theme as the auth modals.
 export const showRecoveryCodes = (codes?: string[]) => {
   if (!codes?.length) return;
-  const host = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(host);
-  // Unmount after the close animation
-  const onClose = () =>
-    setTimeout(() => {
-      root.unmount();
-      host.remove();
-    }, 300);
+  const host = document.body.appendChild(document.createElement("div")),
+    root = createRoot(host),
+    // Unmount after the close animation
+    onClose = () =>
+      setTimeout(() => {
+        root.unmount();
+        host.remove();
+      }, 300);
   root.render(<RecoveryCodesModal codes={codes} onClose={onClose} />);
 };
 `,

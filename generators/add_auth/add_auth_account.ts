@@ -43,14 +43,14 @@ const signIn = async () => {
 
 test("a required second factor asks for a code before signing in", async () => {
   const server = fakeAuthServer({
-    "POST /users/log_in": () => ({
-      two_factor: { challenge: "c1", methods: ["totp", "email"] },
+      "POST /users/log_in": () => ({
+        two_factor: { challenge: "c1", methods: ["totp", "email"] },
+      }),
+      "POST /users/log_in/two_factor/email": () => ({ status: "sent" }),
+      "POST /users/log_in/two_factor": () => ({ data: user, token: "t1" }),
+      "GET /users/settings": () => ({ data: user }),
     }),
-    "POST /users/log_in/two_factor/email": () => ({ status: "sent" }),
-    "POST /users/log_in/two_factor": () => ({ data: user, token: "t1" }),
-    "GET /users/settings": () => ({ data: user }),
-  });
-  const onCancel = vi.fn();
+    onCancel = vi.fn();
   renderWithStore(<LoginModal visible onCancel={onCancel} />);
   await userEvent.type(screen.getByPlaceholderText("Email"), "me@example.com");
   await userEvent.type(
@@ -108,9 +108,9 @@ test("forgot password emails a reset link", async () => {
 
 test("recover account signs in with a recovery code", async () => {
   const server = fakeAuthServer({
-    "POST /auth/recovery": () => ({ data: user, token: "t1" }),
-  });
-  const onCancel = vi.fn();
+      "POST /auth/recovery": () => ({ data: user, token: "t1" }),
+    }),
+    onCancel = vi.fn();
   renderWithStore(<LoginModal visible onCancel={onCancel} />);
 
   await userEvent.click(screen.getByText("Recover account"));
@@ -297,14 +297,14 @@ test("toggling two-factor saves the requirement", async () => {
       security({ methods: ["totp"], totp_enabled: true }),
     "PUT /users/security": ({ two_factor_enabled }) =>
       security({ methods: ["totp"], totp_enabled: true, two_factor_enabled }),
-  });
+    }),
+    toggle = () => screen.getByTestId("two-factor-toggle");
   await open("Two-factor");
 
-  const toggle = screen.getByTestId("two-factor-toggle");
-  await waitFor(() => expect(toggle).toBeEnabled());
-  await userEvent.click(toggle);
+  await waitFor(() => expect(toggle()).toBeEnabled());
+  await userEvent.click(toggle());
 
-  await waitFor(() => expect(toggle).toBeChecked());
+  await waitFor(() => expect(toggle()).toBeChecked());
   expect(server.called("PUT /users/security")[0].body).toEqual({
     two_factor_enabled: true,
   });
@@ -569,19 +569,18 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   visible,
   onCancel,
 }) => {
-  const userdata = useSelector(selectUserdata);
-  const [section, setSection] = useState<Section>("overview");
-  const [security, setSecurity] = useState<Security | null>(null);
-  const refresh = () =>
-    getSecurity()
-      .then(setSecurity)
-      .catch((e) => message.error(e.message));
+  const userdata = useSelector(selectUserdata),
+    [section, setSection] = useState<Section>("overview"),
+    [security, setSecurity] = useState<Security | null>(null),
+    refresh = () =>
+      getSecurity()
+        .then(setSecurity)
+        .catch((e) => message.error(e.message)),
+    Panel = panels[section];
 
   useEffect(() => {
     if (visible) refresh();
   }, [visible]);
-
-  const Panel = panels[section];
 
   return (
     <ConfigProvider theme={authTheme}>
@@ -639,18 +638,17 @@ import { PanelHeader, attempt, type PanelProps } from "./panel";
 type Pending = { secret: string; uri: string };
 
 export const AuthenticatorPanel: React.FC<PanelProps> = ({ security, setSecurity }) => {
-  const [pending, setPending] = useState<Pending | null>(null);
-  const [code, setCode] = useState("");
-
-  const start = () => attempt(newTotpSecret()).then(setPending);
-  const verify = () =>
-    pending &&
-    attempt(enableTotp(pending.secret, code)).then((next) => {
-      setSecurity(next);
-      setPending(null);
-      setCode("");
-      message.success("Authenticator app added");
-    });
+  const [pending, setPending] = useState<Pending | null>(null),
+    [code, setCode] = useState(""),
+    start = () => attempt(newTotpSecret()).then(setPending),
+    verify = () =>
+      pending &&
+      attempt(enableTotp(pending.secret, code)).then((next) => {
+        setSecurity(next);
+        setPending(null);
+        setCode("");
+        message.success("Authenticator app added");
+      });
 
   if (security?.totp_enabled)
     return (
@@ -725,22 +723,20 @@ export const EmailCodesPanel: React.FC<PanelProps> = ({
   security,
   setSecurity,
 }) => {
-  const [sent, setSent] = useState(false);
-  const [code, setCode] = useState("");
-
-  const send = () =>
-    attempt(sendEmailSetupCode()).then(() => {
-      setSent(true);
-      message.success(\`Code sent to \${email}\`);
-    });
-
-  const verify = () =>
-    attempt(enableEmailCodes(code)).then((next) => {
-      setSecurity(next);
-      setSent(false);
-      setCode("");
-      message.success("Email codes turned on");
-    });
+  const [sent, setSent] = useState(false),
+    [code, setCode] = useState(""),
+    send = () =>
+      attempt(sendEmailSetupCode()).then(() => {
+        setSent(true);
+        message.success(\`Code sent to \${email}\`);
+      }),
+    verify = () =>
+      attempt(enableEmailCodes(code)).then((next) => {
+        setSecurity(next);
+        setSent(false);
+        setCode("");
+        message.success("Email codes turned on");
+      });
 
   // require_2fa on the server: email codes are on for every account and cannot be turned off
   if (security?.required_by_server)
@@ -824,22 +820,23 @@ import { PanelHeader, attempt, type PanelProps } from "./panel";
 
 // Requires the "invitations" access tag; the server answers 403 otherwise.
 export const InvitationsPanel: React.FC<PanelProps> = () => {
-  const [form] = Form.useForm();
-  const [pending, setPending] = useState<Invitation[]>([]);
-  const [link, setLink] = useState<string>("");
-  const refresh = () => attempt(listInvitations()).then(setPending);
+  const [form] = Form.useForm(),
+    [pending, setPending] = useState<Invitation[]>([]),
+    [link, setLink] = useState<string>(""),
+    refresh = () => attempt(listInvitations()).then(setPending),
+    // Leave email empty for an open invitation: the invitee picks their own.
+    invite = ({ email, note }: { email?: string; note?: string }) =>
+      attempt(createInvitation({ ...(email ? { email } : {}), ...(note ? { note } : {}) })).then(
+        (invitation) => {
+          setLink(inviteLink(invitation.token!));
+          form.resetFields();
+          return refresh();
+        },
+      );
 
   useEffect(() => {
     refresh();
   }, []);
-
-  // Leave email empty for an open invitation: the invitee picks their own.
-  const invite = ({ email, note }: { email?: string; note?: string }) =>
-    attempt(createInvitation({ ...(email ? { email } : {}), ...(note ? { note } : {}) })).then((invitation) => {
-      setLink(inviteLink(invitation.token!));
-      form.resetFields();
-      return refresh();
-    });
 
   return (
     <>
@@ -947,9 +944,9 @@ import { PanelHeader, attempt, type PanelProps } from "./panel";
 
 // Lists the signed-in user's passkeys; add, rename and revoke them.
 export const PasskeysPanel: React.FC<PanelProps> = () => {
-  const [keys, setKeys] = useState<Passkey[]>([]);
-  const refresh = () => attempt(listPasskeys()).then(setKeys);
-  const run = (action: Promise<unknown>) => attempt(action).then(refresh);
+  const [keys, setKeys] = useState<Passkey[]>([]),
+    refresh = () => attempt(listPasskeys()).then(setKeys),
+    run = (action: Promise<unknown>) => attempt(action).then(refresh);
 
   useEffect(() => {
     refresh();
@@ -1000,18 +997,16 @@ type PasswordForm = { current_password?: string; password: string; password_conf
 
 // Passkey-only accounts have no password yet, so they set one without the current password.
 export const PasswordPanel: React.FC<PanelProps> = ({ email, security, refresh }) => {
-  const [form] = Form.useForm<PasswordForm>();
-  const hasPassword = !!security?.has_password;
-
-  const save = (values: PasswordForm) =>
-    attempt(changePassword(values)).then(() => {
-      message.success(hasPassword ? "Password changed" : "Password set");
-      form.resetFields();
-      return refresh();
-    });
-
-  const sendReset = () =>
-    attempt(requestPasswordReset(email)).then(() => message.success(\`Reset link sent to \${email}\`));
+  const [form] = Form.useForm<PasswordForm>(),
+    hasPassword = !!security?.has_password,
+    save = (values: PasswordForm) =>
+      attempt(changePassword(values)).then(() => {
+        message.success(hasPassword ? "Password changed" : "Password set");
+        form.resetFields();
+        return refresh();
+      }),
+    sendReset = () =>
+      attempt(requestPasswordReset(email)).then(() => message.success(\`Reset link sent to \${email}\`));
 
   return (
     <>
@@ -1076,13 +1071,12 @@ export const RecoveryCodesPanel: React.FC<PanelProps> = ({
   security,
   refresh,
 }) => {
-  const [codes, setCodes] = useState<string[]>([]);
-
-  const regenerate = () =>
-    attempt(regenerateRecoveryCodes()).then((fresh) => {
-      setCodes(fresh);
-      return refresh();
-    });
+  const [codes, setCodes] = useState<string[]>([]),
+    regenerate = () =>
+      attempt(regenerateRecoveryCodes()).then((fresh) => {
+        setCodes(fresh);
+        return refresh();
+      });
 
   return (
     <>
@@ -1131,8 +1125,9 @@ import { logoutUser } from "../../../requests/User";
 import { PanelHeader, attempt, type PanelProps } from "./panel";
 
 export const SessionsPanel: React.FC<PanelProps> = () => {
-  const dispatch = useDispatch<Dispatch>();
-  const signOutAll = () => attempt(signOutEverywhere()).then(() => logoutUser(dispatch).catch(() => null));
+  const dispatch = useDispatch<Dispatch>(),
+    signOutAll = () =>
+      attempt(signOutEverywhere()).then(() => logoutUser(dispatch).catch(() => null));
 
   return (
     <>
@@ -1183,8 +1178,8 @@ export const TwoFactorPanel: React.FC<PanelProps> = ({
   setSecurity,
   go,
 }) => {
-  const noMethods = !security?.methods.length;
-  const locked = !!security?.required_by_server;
+  const noMethods = !security?.methods.length,
+    locked = !!security?.required_by_server;
 
   return (
     <>
@@ -1379,9 +1374,9 @@ import { requestPasswordReset } from "../../../requests/Account";
 
 // The server answers the same for unknown emails, so the UI always confirms.
 export const ForgotPasswordForm: React.FC<{ onBack: () => void }> = ({ onBack }) => {
-  const [sentTo, setSentTo] = useState("");
-
-  const send = ({ email }: { email: string }) => requestPasswordReset(email).finally(() => setSentTo(email));
+  const [sentTo, setSentTo] = useState(""),
+    send = ({ email }: { email: string }) =>
+      requestPasswordReset(email).finally(() => setSentTo(email));
 
   return sentTo ? (
     <>
@@ -1445,26 +1440,20 @@ export const RecoverAccountForm: React.FC<RecoverAccountFormProps> = ({
   onForgotPassword,
   onBack,
 }) => {
-  const dispatch = useDispatch<Dispatch>();
-
-  // Codes are lower case letters and digits; take the first if a whole list was pasted
-  const normalize = (text: string) =>
-    (text.trim().split(/\\s+/)[0] || "").replace(/-/g, "").toLowerCase();
-
-  const recover = ({ code }: { code: string }) =>
-    recoverWithCode(normalize(code), dispatch)
-      .then((res) => {
-        showRecoveryCodes(res.recovery_codes);
-        message.success(
-          "Signed in. Add a new passkey or password under Account → Security.",
+  const dispatch = useDispatch<Dispatch>(),
+    // Codes are lower case letters and digits; take the first if a whole list was pasted
+    normalize = (text: string) =>
+      (text.trim().split(/\\s+/)[0] || "").replace(/-/g, "").toLowerCase(),
+    recover = ({ code }: { code: string }) =>
+      recoverWithCode(normalize(code), dispatch)
+        .then((res) => {
+          showRecoveryCodes(res.recovery_codes);
+          message.success("Signed in. Add a new passkey or password under Account → Security.");
+          onSignedIn();
+        })
+        .catch((e) =>
+          message.error(e.message === "invalid_code" ? "That code is not valid" : e.message),
         );
-        onSignedIn();
-      })
-      .catch((e) =>
-        message.error(
-          e.message === "invalid_code" ? "That code is not valid" : e.message,
-        ),
-      );
 
   return (
     <>
@@ -1541,31 +1530,27 @@ export const TwoFactorForm: React.FC<TwoFactorFormProps> = ({
   onSignedIn,
   onBack,
 }) => {
-  const dispatch = useDispatch<Dispatch>();
-  const [method, setMethod] = useState<TwoFactorMethod>(pending.methods[0]);
-  const [loading, setLoading] = useState(false);
-
-  const sendCode = () =>
-    sendSignInEmailCode(pending.challenge)
-      .then(() => message.success("Code sent"))
-      .catch((e) => message.error(e.message));
-
-  const verify = ({ code }: { code: string }) => {
-    setLoading(true);
-    completeTwoFactor(pending.challenge, method, code.trim(), dispatch)
-      .then((res: { recovery_codes?: string[] }) => {
-        showRecoveryCodes(res?.recovery_codes);
-        onSignedIn();
-      })
-      .catch((e) =>
-        message.error(
-          e.message === "invalid_challenge"
-            ? "Sign-in expired, start again"
-            : "Invalid code",
-        ),
-      )
-      .finally(() => setLoading(false));
-  };
+  const dispatch = useDispatch<Dispatch>(),
+    [method, setMethod] = useState<TwoFactorMethod>(pending.methods[0]),
+    [loading, setLoading] = useState(false),
+    sendCode = () =>
+      sendSignInEmailCode(pending.challenge)
+        .then(() => message.success("Code sent"))
+        .catch((e) => message.error(e.message)),
+    verify = ({ code }: { code: string }) => {
+      setLoading(true);
+      completeTwoFactor(pending.challenge, method, code.trim(), dispatch)
+        .then((res: { recovery_codes?: string[] }) => {
+          showRecoveryCodes(res?.recovery_codes);
+          onSignedIn();
+        })
+        .catch((e) =>
+          message.error(
+            e.message === "invalid_challenge" ? "Sign-in expired, start again" : "Invalid code",
+          ),
+        )
+        .finally(() => setLoading(false));
+    };
 
   return (
     <Form layout="vertical" onFinish={verify} autoComplete="off">
@@ -2408,15 +2393,18 @@ type Routes = Record<string, Handler>;
 // Fakes the auth app: routes are "METHOD /path" (/api is dropped, /auth kept), answering JSON. Email is never sent;
 // tests assert on the requests the UI made instead.
 export const fakeAuthServer = (routes: Routes) => {
-  const calls: { route: string; body: any }[] = [];
-  const fetchMock = vi.fn(async (url: string | URL, init: RequestInit = {}) => {
-    const route = \`\${init.method || "GET"} \${new URL(String(url)).pathname.replace(/^\\/api/, "")}\`;
-    const body = init.body ? JSON.parse(String(init.body)) : undefined;
-    calls.push({ route, body });
-    const answer = routes[route]?.(body) ?? [404, { error: "not_found" }];
-    const [status, json] = Array.isArray(answer) ? answer : [200, answer];
-    return new Response(JSON.stringify(json), { status, headers: { "content-type": "application/json" } });
-  });
+  const calls: { route: string; body: any }[] = [],
+    fetchMock = vi.fn(async (url: string | URL, init: RequestInit = {}) => {
+      const route = \`\${init.method || "GET"} \${new URL(String(url)).pathname.replace(/^\\/api/, "")}\`,
+        body = init.body ? JSON.parse(String(init.body)) : undefined,
+        answer = routes[route]?.(body) ?? [404, { error: "not_found" }],
+        [status, json] = Array.isArray(answer) ? answer : [200, answer];
+      calls.push({ route, body });
+      return new Response(JSON.stringify(json), {
+        status,
+        headers: { "content-type": "application/json" },
+      });
+    });
   vi.stubGlobal("fetch", fetchMock);
   return { calls, called: (route: string) => calls.filter((call) => call.route === route) };
 };
@@ -2500,31 +2488,25 @@ import { PanelHeader, attempt, type PanelProps } from "./panel";
 
 // Every account has an email. With require_2fa on the server, a new one is verified first.
 export const EmailPanel: React.FC<PanelProps> = ({ email, security }) => {
-  const dispatch = useDispatch<Dispatch>();
-  const [form] = Form.useForm();
-  const [pending, setPending] = useState<string | null>(null);
-  const [code, setCode] = useState("");
-
-  const changed = (next: string) => {
-    message.success(\`Your email is now \${next}\`);
-    setPending(null);
-    setCode("");
-    form.resetFields();
-    return requestCurrentUser(dispatch);
-  };
-
-  const request = ({ email: next }: { email: string }) =>
-    attempt(requestEmailChange(next)).then((res): unknown => {
-      if (res.status !== "verify") return changed(res.email);
-      setPending(res.email);
-      return message.success(\`Code sent to \${res.email}\`);
-    });
-
-  const confirm = () =>
-    pending &&
-    attempt(confirmEmailChange(pending, code)).then((res) =>
-      changed(res.email),
-    );
+  const dispatch = useDispatch<Dispatch>(),
+    [form] = Form.useForm(),
+    [pending, setPending] = useState<string | null>(null),
+    [code, setCode] = useState(""),
+    changed = (next: string) => {
+      message.success(\`Your email is now \${next}\`);
+      setPending(null);
+      setCode("");
+      form.resetFields();
+      return requestCurrentUser(dispatch);
+    },
+    request = ({ email: next }: { email: string }) =>
+      attempt(requestEmailChange(next)).then((res): unknown => {
+        if (res.status !== "verify") return changed(res.email);
+        setPending(res.email);
+        return message.success(\`Code sent to \${res.email}\`);
+      }),
+    confirm = () =>
+      pending && attempt(confirmEmailChange(pending, code)).then((res) => changed(res.email));
 
   return (
     <>
@@ -2615,13 +2597,17 @@ const AUTH_ORIGIN = new URL(AUTH_URL).origin;
 
 // OAuth accounts linked to this user: several are allowed, even from one provider.
 export const ConnectedAccountsPanel: React.FC<PanelProps> = () => {
-  const [accounts, setAccounts] = useState<OAuthAccount[]>([]);
-  const [providers, setProviders] = useState<OAuthProvider[]>([]);
-
-  const load = useCallback(
-    () => attempt(listOAuthAccounts()).then(setAccounts),
-    [],
-  );
+  const [accounts, setAccounts] = useState<OAuthAccount[]>([]),
+    [providers, setProviders] = useState<OAuthProvider[]>([]),
+    load = useCallback(() => attempt(listOAuthAccounts()).then(setAccounts), []),
+    connect = (provider: string) =>
+      attempt(oauthLinkToken()).then((token) => initiateOAuth(provider, undefined, token)),
+    remove = (id: string) =>
+      attempt(unlinkOAuthAccount(id)).then(() => {
+        message.success("Account removed");
+        return load();
+      }),
+    label = (name: string) => providers.find((p) => p.name === name)?.label || name;
 
   useEffect(() => {
     load();
@@ -2641,20 +2627,6 @@ export const ConnectedAccountsPanel: React.FC<PanelProps> = () => {
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, [load]);
-
-  const connect = (provider: string) =>
-    attempt(oauthLinkToken()).then((token) =>
-      initiateOAuth(provider, undefined, token),
-    );
-
-  const remove = (id: string) =>
-    attempt(unlinkOAuthAccount(id)).then(() => {
-      message.success("Account removed");
-      return load();
-    });
-
-  const label = (name: string) =>
-    providers.find((p) => p.name === name)?.label || name;
 
   return (
     <>
@@ -2753,9 +2725,31 @@ export const OAuthSignupModal: React.FC<OAuthSignupModalProps> = ({
   signup,
   onCancel,
 }) => {
-  const dispatch = useDispatch<Dispatch>();
-  const [form] = Form.useForm();
-  const [sentTo, setSentTo] = useState<string | null>(null);
+  const dispatch = useDispatch<Dispatch>(),
+    [form] = Form.useForm(),
+    [sentTo, setSentTo] = useState<string | null>(null),
+    fail = (e: Error) => message.error(e.message),
+    sendCode = (email: string) =>
+      sendOAuthSignupCode(signup!.pending, email)
+        .then(() => {
+          setSentTo(email);
+          message.success(\`Code sent to \${email}\`);
+        })
+        .catch(fail),
+    create = ({ email, code }: { email: string; code?: string }) =>
+      signup!.verify && sentTo !== email
+        ? sendCode(email)
+        : completeOAuthSignup(
+            signup!.pending,
+            email,
+            code,
+          )(dispatch)
+            .then((res) => {
+              message.success("Account created");
+              onCancel();
+              showRecoveryCodes(res.recovery_codes);
+            })
+            .catch(fail);
 
   useEffect(() => {
     form.setFieldsValue({ email: signup?.email || "", code: "" });
@@ -2763,27 +2757,6 @@ export const OAuthSignupModal: React.FC<OAuthSignupModalProps> = ({
   }, [signup, form]);
 
   if (!signup) return null;
-
-  const fail = (e: Error) => message.error(e.message);
-
-  const sendCode = (email: string) =>
-    sendOAuthSignupCode(signup.pending, email)
-      .then(() => {
-        setSentTo(email);
-        message.success(\`Code sent to \${email}\`);
-      })
-      .catch(fail);
-
-  const create = ({ email, code }: { email: string; code?: string }) =>
-    signup.verify && sentTo !== email
-      ? sendCode(email)
-      : completeOAuthSignup(signup.pending, email, code)(dispatch)
-          .then((res) => {
-            message.success("Account created");
-            onCancel();
-            showRecoveryCodes(res.recovery_codes);
-          })
-          .catch(fail);
 
   return (
     <AuthModal title="Choose your email" visible onCancel={onCancel}>
