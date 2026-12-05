@@ -16,6 +16,7 @@ import {
   add_auth_user_session_controller,
   add_auth_user_settings_controller,
   add_auth_user_json,
+  add_auth_api_token,
   add_auth_user_registration_json_controller,
   add_auth_user_confirmation_json_controller,
   add_auth_ui_url,
@@ -249,6 +250,7 @@ const add_auth_system = async (apiAppData: ApiAppData) => {
     add_auth_connected_accounts_panel(apiAppData),
     add_auth_oauth_signup_modal(apiAppData),
     add_auth_two_factor_migration(apiAppData),
+    add_auth_api_token(apiAppData),
   ]));
 
   log({ level: 2, color: "BLUE" }, "\nApplying authentication configuration updates...");

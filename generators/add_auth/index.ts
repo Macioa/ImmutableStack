@@ -1,3 +1,5 @@
+export { add_auth_api_token } from "./add_auth_api_token";
+
 export {
   add_auth_accounts_context,
   add_auth_user_schema,

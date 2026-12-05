@@ -120,10 +120,62 @@ const add_auth_runtime_keys = ({ UmbrellaDir, AppNameSnake, ApiNameSnake }: ApiA
     "add_auth_keys"
   );
 
-const add_auth_keys = (apiAppData: ApiAppData) =>
-  Promise.all([
-    ...CONFIG_ENVS.map((env) => add_auth_oauth_keys(apiAppData, env)),
-    add_auth_runtime_keys(apiAppData),
-  ]);
+const API_TOKEN_MARKER = "# API access tokens (external_service_keys/api_token.exs)";
+
+const apiTokenGroup = (env: ConfigEnv): KeyGroup => ({
+  group: "api_token",
+  comment: [
+    "Signs the short-lived PASETO access tokens API nodes accept.",
+    "32 random bytes in url-safe base64, for example:",
+    "  elixir -e 'IO.puts(Base.url_encode64(:crypto.strong_rand_bytes(32), padding: false))'",
+    "Changing it signs everyone out of API nodes until they refresh their access token.",
+    env === "prod" ? "Required in prod: the release will not start without it." : "Left blank, a fixed development seed is used.",
+  ],
+  keys: [["signing_seed", ""]],
+});
+
+// Never overwrite a keys file: it may already hold pasted secrets
+const add_auth_api_token_keys = ({ UmbrellaDir, AppNameSnake }: ApiAppData, env: ConfigEnv) =>
+  existsSync(envKeyFile(UmbrellaDir, env, "api_token"))
+    ? [envKeyFile(UmbrellaDir, env, "api_token")]
+    : generateFile(
+        { dir: envKeysDir(UmbrellaDir, env), filename: "api_token.exs", content: keysFile(AppNameSnake, env, "api_token", "API access token", [apiTokenGroup(env)]) },
+        "add_auth_keys"
+      );
+
+// runtime.exs: the signing seed for ApiToken; outside prod a blank seed falls back to a fixed one
+const runtimeApiToken = ({ AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) => `
+${API_TOKEN_MARKER}: prod needs its own signing seed
+api_token_seed =
+  key.(:api_token, :api_token, :signing_seed) ||
+    (config_env() != :prod &&
+       Base.url_encode64(:crypto.hash(:sha256, "${AppNameSnake} development api token seed"), padding: false)) ||
+    raise("API_TOKEN_SIGNING_SEED is missing: set it in Infisical or config/prod/external_service_keys/api_token.exs")
+
+config :${AppNameSnake}_${ApiNameSnake}, ${ApiNameCamel}.Accounts.ApiToken, seed: api_token_seed, ttl: 900
+`;
+
+const add_auth_runtime_api_token = (apiAppData: ApiAppData) =>
+  inject_file(
+    {
+      file: join(apiAppData.UmbrellaDir, "config", "runtime.exs"),
+      injections: [
+        [
+          InjectType.REPLACE,
+          /[\s\S]*/,
+          (content: string) =>
+            content.includes(API_TOKEN_MARKER) ? content : content.replace(/(_ = \{key, keys\}\n)/, `$1${runtimeApiToken(apiAppData)}`),
+        ],
+      ],
+    },
+    "add_auth_keys"
+  );
+
+// Sequential: both runtime.exs injections rewrite the whole file
+const add_auth_keys = async (apiAppData: ApiAppData) => [
+  ...(await Promise.all(CONFIG_ENVS.flatMap((env) => [add_auth_oauth_keys(apiAppData, env), add_auth_api_token_keys(apiAppData, env)]))),
+  await add_auth_runtime_keys(apiAppData),
+  await add_auth_runtime_api_token(apiAppData),
+];
 
 export { add_auth_keys };
