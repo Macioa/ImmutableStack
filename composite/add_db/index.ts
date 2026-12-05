@@ -35,13 +35,13 @@ type AddDbOptions = {
 const ADAPTERS = { time_series: add_db_time_series_adapter, vector: add_db_vector_adapter };
 
 const checkAspects = ({ Database }: AppData, aspects: DbAspect[]) => {
-  const unknown = aspects.filter((a) => !DB_ASPECTS.includes(a));
+  const unknown = aspects.filter((a) => !DB_ASPECTS.includes(a)),
+    sqliteOnlyServesStandardDbs = Database === "sqlite";
   if (unknown.length)
     throw new Error(
       `Unknown database aspect: ${unknown.join(", ")}. Known: ${DB_ASPECTS.join(", ")}`,
     );
-  // SQLite serves standard databases only
-  if (aspects.length && Database === "sqlite")
+  if (aspects.length && sqliteOnlyServesStandardDbs)
     throw new Error(
       `-${aspects.join(" -")} needs Postgres; SQLite projects support standard databases only`,
     );
@@ -72,9 +72,11 @@ const add_db = async (
         ...aspects.map((aspect) => ADAPTERS[aspect](dbData)),
       ]),
     ),
-    // config.exs takes several injections in turn; the others are separate files
-    config = [await inject_db_config_root(dbData), await inject_db_component(dbData)],
-    injectors = await timed("db injectors", () =>
+    configExsInjectedSequentially = [
+      await inject_db_config_root(dbData),
+      await inject_db_component(dbData),
+    ],
+    separateFileInjectors = await timed("db injectors", () =>
       Promise.all([
         inject_db_to_umbrella_mix(dbData),
         inject_db_env_configs(dbData),
@@ -83,13 +85,20 @@ const add_db = async (
       ]),
     ),
     extras = Main ? await inject_main_db_extras(dbData) : [],
-    // The new app's packages (and phoenix_ecto for the web app) join config :imm_dep_manager
-    packages = movePackages ? await inject_packages_to_dep_manager(appData) : [],
-    // Its Postgres dockerfile, and every compose file with it
-    docker = await sync_docker(appData);
+    appAndPhoenixEctoPackagesToDepManager = movePackages
+      ? await inject_packages_to_dep_manager(appData)
+      : [],
+    postgresDockerfileAndComposeFiles = await sync_docker(appData);
 
   log({ level: 2, color: "GREEN" }, `\nDatabase ${OtpApp} added.`);
-  return [...generators, ...config, ...injectors, ...extras, ...packages, ...docker].flat(3);
+  return [
+    ...generators,
+    ...configExsInjectedSequentially,
+    ...separateFileInjectors,
+    ...extras,
+    ...appAndPhoenixEctoPackagesToDepManager,
+    ...postgresDockerfileAndComposeFiles,
+  ].flat(3);
 };
 
 export { add_db };

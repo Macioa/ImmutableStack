@@ -2,13 +2,14 @@ import { join } from "@/utils/path";
 import { inject_file, Injection, InjectType } from "..";
 import { ApiAppData } from "@/generators/add_api";
 
+const BUILD_UIS_OR_PRE_PRIV_PRUNING_RUN_HEAD = /(defp build_uis|def run)\(_args\) do/;
+
 const add_auth_custom_compiler = async ({ AppDir, AppNameSnake }: ApiAppData) => {
   const file = join(AppDir || "", `${AppNameSnake}/lib/mix/tasks/custom_compiler.ex`),
     injections: Injection[] = [
       [
         InjectType.REPLACE,
-        // build_uis holds the UI build; projects made before priv pruning build in run itself
-        /(defp build_uis|def run)\(_args\) do/,
+        BUILD_UIS_OR_PRE_PRIV_PRUNING_RUN_HEAD,
         (content: string) => {
           if (content.includes("Mix.env() == :test")) return content;
 

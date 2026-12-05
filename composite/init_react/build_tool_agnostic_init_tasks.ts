@@ -20,9 +20,7 @@ import { inject_ui_package_minimal } from "../../injectors/init_react/inject_ui_
 import { AppData } from "../../readers/get_app_data";
 
 const build_tool_agnostic_init_tasks = async (appdata: AppData, uiName: string = "ui") => {
-  // Formatter config first, so formatting during the tasks below can read it
-  const // Formatter config first, so formatting during the tasks below can read it
-    config = await gen_apps_oxfmt_config(appdata),
+  const formatterConfigBeforeFormattingTasks = await gen_apps_oxfmt_config(appdata),
     tasks = await Promise.all([
       gen_apps_package_json(appdata),
       gen_apps_pnpm_workspace(appdata),
@@ -42,7 +40,7 @@ const build_tool_agnostic_init_tasks = async (appdata: AppData, uiName: string =
       gen_demo_component_styles(appdata),
     ]).catch(console.error);
 
-  return [config, tasks].flat();
+  return [formatterConfigBeforeFormattingTasks, tasks].flat();
 };
 
 export { build_tool_agnostic_init_tasks };

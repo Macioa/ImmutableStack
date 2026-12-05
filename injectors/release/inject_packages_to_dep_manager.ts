@@ -101,12 +101,14 @@ const keepInApp = (
 ) => {
   const list = entries(match[2]),
     _moved = moved.push({ app, list: list.filter((e) => !staysInApp(e)) }),
-    // imm_dep_manager last, so the lines other injectors anchor on keep their trailing comma
-    kept = [
+    keptWithDepManagerLastSoAnchorLinesKeepTrailingComma = [
       ...list.filter((e) => staysInApp(e) && name(e) !== "imm_dep_manager"),
       { comments: [], dep: DEP_MANAGER },
     ];
-  return content.replace(DEPS_BLOCK, `$1\n${render(kept, "      ")}$3`);
+  return content.replace(
+    DEPS_BLOCK,
+    `$1\n${render(keptWithDepManagerLastSoAnchorLinesKeepTrailingComma, "      ")}$3`,
+  );
 };
 
 // Each app keeps only what stays in the app, plus imm_dep_manager; its packages go to its group
@@ -149,9 +151,7 @@ const moveIn = (moved: Group[]) => (content: string) => {
 const inject_packages_to_dep_manager = async ({ UmbrellaDir }: AppData) => {
   const moved: Group[] = [],
     files = umbrellaApps(UmbrellaDir || ""),
-    // Format every mix.exs before any moves: formatting compiles the umbrella, which fails
-    // while one app's packages are out of its mix.exs and not yet in config
-    _formatted = await files
+    _formatBeforeMovesSinceFormattingCompilesUmbrella = await files
       .filter(isPendingFormat)
       .reduce(
         (done, file) => done.then(() => format(file, { force: true })),

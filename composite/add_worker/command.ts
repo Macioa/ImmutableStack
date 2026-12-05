@@ -18,11 +18,15 @@ const exit_if_worker_taken = (appData: AppData, name: string, queue?: string) =>
       label: "Worker",
       name,
     }),
-    // Without -queue the worker makes a queue named after it, so that name must be free too
-    ownQueue = queue ? undefined : findQueueType(appData, baseName(name));
+    ownQueueNamedAfterWorkerMustBeFree = queue ? undefined : findQueueType(appData, baseName(name));
   return exit_if_name_in_use(
-    ownQueue
-      ? [join(appData.AppDir, queueApp(appData, { name: baseName(name), type: ownQueue }))]
+    ownQueueNamedAfterWorkerMustBeFree
+      ? [
+          join(
+            appData.AppDir,
+            queueApp(appData, { name: baseName(name), type: ownQueueNamedAfterWorkerMustBeFree }),
+          ),
+        ]
       : [],
     { label: "Queue (pass -queue to work an existing one)", name },
   );

@@ -24,7 +24,6 @@ const run_add_mobile = async (
 
   await run_command(async () => {
     await add_mobile(appData, nameArg, { offline: uses_dep_cache(appData) });
-    // Projects that already ran add_auth get the sign in panel in the new app too
     has_auth_ui(appData) && (await add_auth_to_ui(dir, appData));
     writeLog(UmbrellaDir, `add_mobile_${name}`);
   });

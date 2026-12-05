@@ -139,10 +139,9 @@ const add_auth_modules = async (apiAppData: ApiAppData) => {
       `\nGenerating base API for ${AppNameSnake}_${ApiNameSnake}...`,
     ),
     base = await timed("base api", () => add_api(apiAppData, { movePackages: false })),
-    // User data in its own database: <app>_auth_db holding AuthRepo, which only the auth app uses
-    authApp = join(apiAppData.AppDir, `${AppNameSnake}_${ApiNameSnake}`),
+    authAppOnlyUserOfAuthDb = join(apiAppData.AppDir, `${AppNameSnake}_${ApiNameSnake}`),
     authDb = await timed("auth database (add_db)", () =>
-      add_db(apiAppData, "auth", { usedBy: [authApp], movePackages: false }),
+      add_db(apiAppData, "auth", { usedBy: [authAppOnlyUserOfAuthDb], movePackages: false }),
     ),
     _modules = log({ level: 2, color: "BLUE" }, "\nAdding authentication modules..."),
     authGenerators = await timed("auth generators", () =>
@@ -199,7 +198,6 @@ const add_auth_modules = async (apiAppData: ApiAppData) => {
         add_auth_user_response(apiAppData),
         add_auth_user_state(apiAppData),
         add_auth_user_state_test(apiAppData),
-        // Passkeys, recovery codes, invitations and the first-account claim (ithibati)
         add_auth_passkey_handler(apiAppData),
         add_auth_invitation_schema(apiAppData),
         add_auth_passkey_json_controller(apiAppData),
@@ -222,7 +220,6 @@ const add_auth_modules = async (apiAppData: ApiAppData) => {
         add_auth_recovery_codes(apiAppData),
         add_auth_ithibati_migration(apiAppData),
         add_auth_invitations_migration(apiAppData),
-        // Account page, two-factor, password reset and change
         add_auth_login_modal_test(apiAppData),
         add_auth_reset_password_modal(apiAppData),
         add_auth_account_modal_test(apiAppData),
@@ -265,14 +262,13 @@ const add_auth_config = async (apiAppData: ApiAppData) => {
       { level: 2, color: "BLUE" },
       "\nApplying authentication configuration updates...",
     ),
-    // Config injectors format files that load the new deps, so fetch them first
-    uiDependencies = await timed("auth ui deps install", () =>
+    uiDepsBeforeFormattingConfigInjectors = await timed("auth ui deps install", () =>
       add_auth_ui_dependencies(apiAppData),
     ),
     mixDependency = await timed("auth mix deps install", () => add_auth_mix_dependency(apiAppData)),
     authInjectors = await timed("auth config injectors", () =>
       Promise.all([
-        uiDependencies,
+        uiDepsBeforeFormattingConfigInjectors,
         mixDependency,
         add_auth_test_config(apiAppData),
         add_auth_config_root(apiAppData),
@@ -294,8 +290,9 @@ const add_auth_config = async (apiAppData: ApiAppData) => {
       [await add_auth_api_auth_plug(apiAppData), await add_auth_web_api_auth(apiAppData)].flat(2),
     ),
     _applied = log({ level: 2, color: "GREEN" }, "\nAuth enhancements applied successfully."),
-    // Packages add_auth added to any app go to imm_dep_manager
-    packages = await timed("auth packages", () => inject_packages_to_dep_manager(apiAppData));
+    authPackagesToDepManager = await timed("auth packages", () =>
+      inject_packages_to_dep_manager(apiAppData),
+    );
 
   return [
     ...authInjectors.flat(),
@@ -303,7 +300,7 @@ const add_auth_config = async (apiAppData: ApiAppData) => {
     ...require2fa.flat(),
     ...authPlug,
     ...webApiAuth,
-    ...packages,
+    ...authPackagesToDepManager,
   ];
 };
 

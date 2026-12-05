@@ -3,6 +3,11 @@ import { readFile, writeFile } from "fs/promises";
 import { AppData } from "../../readers/get_app_data";
 import { log } from "../../utils/logger";
 
+const MAIN_TSX_DISPLAY_FONT_FALLBACK_AND_RIVE_HERO_DEPS = {
+  "@fontsource/cinzel": "^5.3.0",
+  "@rive-app/canvas-advanced-lite": "2.26.4",
+};
+
 const gen_update_apps_package_json = async (appdata: AppData, uiName: string) => {
   const { AppNameSnake, AppDir } = appdata,
     file = path.join(AppDir, "package.json");
@@ -39,10 +44,8 @@ const gen_update_apps_package_json = async (appdata: AppData, uiName: string) =>
       updatedPackageJson = {
         ...existingPackageJson,
         scripts: updatedScripts,
-        // Every UI's main.tsx imports the display font fallback, and its hero runs on Rive
         dependencies: {
-          "@fontsource/cinzel": "^5.3.0",
-          "@rive-app/canvas-advanced-lite": "2.26.4",
+          ...MAIN_TSX_DISPLAY_FONT_FALLBACK_AND_RIVE_HERO_DEPS,
           ...existingPackageJson.dependencies,
         },
       };

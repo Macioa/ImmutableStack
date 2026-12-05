@@ -37,8 +37,7 @@ ${logger}`,
               ),
       ],
     ],
-    // Only prod makes the first account prove it is the operator; other envs let the first sign-up claim
-    prodInjections: Injection[] = [
+    prodOnlyOperatorMustProveFirstAccountInjections: Injection[] = [
       [
         InjectType.REPLACE,
         /[\s\S]*/,
@@ -57,7 +56,10 @@ config :ithibati, initial_claim: :operator_code
   return Promise.all([
     inject_file({ file, injections }, "add_auth_config_root"),
     inject_file(
-      { file: envConfigFile(UmbrellaDir, "prod"), injections: prodInjections },
+      {
+        file: envConfigFile(UmbrellaDir, "prod"),
+        injections: prodOnlyOperatorMustProveFirstAccountInjections,
+      },
       "add_auth_config_root",
     ),
   ]).then((files) => files.flat());

@@ -15,16 +15,16 @@ const addReducerToGlobal = async (generator: ImmutableGenerator) => {
       [/reducer\:\scombineReducers\(\{/, `\n${singleUpperCamel}Store: ${singleUpperCamel}Reducer,`],
       [/type\s+[A-Za-z0-9_]+State\s+\=\s+\{/, `\n  ${singleUpperCamel}Store: ${appstate};`],
     ],
-    // Regenerating an entity must not wire its reducer into the store twice, so the file is
-    // checked once and either gets all three additions or none
-    wire = (content: string) =>
+    wireAllThreeOnceAcrossRegenerations = (content: string) =>
       new RegExp(`\\b${singleUpperCamel}Store:`).test(content)
         ? content
         : additions.reduce(
             (acc, [pattern, addition]) => acc.replace(pattern, (match) => `${match}${addition}`),
             content,
           ),
-    injections: Injection[] = [[InjectType.REPLACE, /[\s\S]*/, wire]];
+    injections: Injection[] = [
+      [InjectType.REPLACE, /[\s\S]*/, wireAllThreeOnceAcrossRegenerations],
+    ];
 
   return inject_file({ file, injections }, "addReducerToGlobal");
 };

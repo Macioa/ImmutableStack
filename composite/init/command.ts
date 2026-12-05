@@ -35,19 +35,20 @@ type RunInitOptions = {
   agents: string[];
 };
 
+const deferFormatToOnePassAtEndInjectorsUseFormatFirst = () => setDeferredFormat(true);
+
 // Sets the project's AppData, log file and deferred format, then asks for the git domain
 const startInit = async (AppData: AppDataType, { cache, quick }: RunInitOptions) => {
   const { AppNameSnake } = AppData,
     _set = setAppData(AppData),
-    // -cache and -quick stream logs to a file, skipping the terminal reading delay
-    logFile =
+    logFileSkippingTerminalDelay =
       cache || quick
         ? setLogFile(join(DEFAULT_CACHE_DIR, "logs", `${AppNameSnake}_init.log`))
         : null;
-  if (logFile) process.stdout.write(`Logging to ${logFile}\n`);
+  if (logFileSkippingTerminalDelay)
+    process.stdout.write(`Logging to ${logFileSkippingTerminalDelay}\n`);
 
-  // Files are formatted in one pass at the end; injectors needing formatted input use formatFirst
-  setDeferredFormat(true);
+  deferFormatToOnePassAtEndInjectorsUseFormatFirst();
 
   return promptGitDomain();
 };
@@ -61,8 +62,7 @@ const generateProject = async (AppData: AppDataType, { cache }: RunInitOptions) 
     ),
     _cache = setUmbrellaDirCache(UmbrellaDir),
     _dir = await exec({ command: `mkdir -p .`, dir: UmbrellaDir }, "init_proj"),
-    // Phoenix and Vite scaffold into separate folders, so they run together
-    _scaffold = await timed("scaffold (phx.new + vite)", () =>
+    _scaffoldSeparateFoldersInParallel = await timed("scaffold (phx.new + vite)", () =>
       Promise.all([
         init_docker(AppData),
         scaffold_phoenix_umbrella(AppData),
@@ -85,9 +85,9 @@ const generateProject = async (AppData: AppDataType, { cache }: RunInitOptions) 
       await gen_all_configs(AppData),
       await init_release(AppData),
     ]),
-    // phx.new ran without Ecto: the main database (AppName.Repo) is its own app and component,
-    // added like any other once the components list exists
-    _db = await timed("main database (add_db)", () => add_db(AppData, AppNameSnake));
+    _mainRepoAsOwnComponentAfterComponentsList = await timed("main database (add_db)", () =>
+      add_db(AppData, AppNameSnake),
+    );
 
   return timed("format (one pass)", async () => {
     setDeferredFormat(false);
@@ -103,8 +103,9 @@ const installProject = async (
   const { AppNameSnake, UmbrellaDir } = AppData,
     _linked = cache && link_dep_cache(AppData),
     _written = writeLog(UmbrellaDir, `init_project_${projectName}`),
-    // Compiling is left to the first mix phx.server
-    _deps = await timed("deps (mix + pnpm)", () => install_all_deps(AppData, { offline: cache })),
+    _depsUncompiledUntilFirstPhxServer = await timed("deps (mix + pnpm)", () =>
+      install_all_deps(AppData, { offline: cache }),
+    ),
     _cleanup = await exec(
       {
         command: `rm -rf ${AppNameSnake} ${AppNameSnake}_umbrella`,
@@ -112,8 +113,9 @@ const installProject = async (
       },
       "init_proj",
     ),
-    // Links agent rules before graphify writes its sections through those links
-    _agents = await timed("agents (agentsync)", () => init_agents(AppData, { agents, version }));
+    _agentRuleLinksBeforeGraphifyWritesThroughThem = await timed("agents (agentsync)", () =>
+      init_agents(AppData, { agents, version }),
+    );
 
   return timed("graphify (background)", () => init_graphify(AppData, { background: true, agents }));
 };

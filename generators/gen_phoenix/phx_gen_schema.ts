@@ -37,11 +37,10 @@ const run_phx_gen_schema = async (generator: ImmutableGenerator, genTypes: GenTy
 
 const gen_schema = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
   const { generate } = generator,
-    { schema } = generate;
+    { schema } = generate,
+    keepSchemaToAvoidOverwritePromptAndDuplicateMigration = schema_exists(generator);
 
-  // Regenerating an entity keeps its schema and migration: phx.gen.schema would stop at an
-  // overwrite prompt, and a second create-table migration would break ecto.migrate
-  if (schema_exists(generator)) {
+  if (keepSchemaToAvoidOverwritePromptAndDuplicateMigration) {
     log(
       { level: 2, color: "YELLOW" },
       `Schema ${schema} already exists, keeping it and its migration. Add a migration for any field changes.`,

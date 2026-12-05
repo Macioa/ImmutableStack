@@ -36,10 +36,8 @@ config :phoenix_test,
 `;
 
 const add_auth_test_config = async (apiAppData: ApiAppData) => {
-  // The auth database's test config comes from add_db auth
-  const // The auth database's test config comes from add_db auth
-    { UmbrellaDir } = apiAppData,
-    file = envConfigFile(UmbrellaDir, "test"),
+  const { UmbrellaDir } = apiAppData,
+    testConfigWhoseAuthDbPartAddDbWrites = envConfigFile(UmbrellaDir, "test"),
     marker = "config :pbkdf2_elixir, :rounds, 1",
     injections: Injection[] = [
       [
@@ -64,7 +62,10 @@ const add_auth_test_config = async (apiAppData: ApiAppData) => {
       ],
     ];
 
-  return inject_file({ file, injections }, "add_auth_test_config");
+  return inject_file(
+    { file: testConfigWhoseAuthDbPartAddDbWrites, injections },
+    "add_auth_test_config",
+  );
 };
 
 export { add_auth_test_config };

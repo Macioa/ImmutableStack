@@ -12,6 +12,8 @@ const readJson = (file: string) => (existsSync(file) ? JSON.parse(readFileSync(f
 const known = (deps: Record<string, string | undefined>) =>
   Object.fromEntries(Object.entries(deps).filter(([, version]) => version)) as Deps;
 
+const exactReactForNativeRendererSharedByEveryUi = (scaffold: Deps) => scaffold.react;
+
 // The Expo SDK's versions: the packages create-expo-app chose, then react-native-web and the web runtime
 // at the versions that SDK bundles (expo/bundledNativeModules.json, once expo is installed)
 const expoDeps = (scaffold: Deps, bundled: Deps = {}, current: Deps = {}): Deps =>
@@ -21,8 +23,7 @@ const expoDeps = (scaffold: Deps, bundled: Deps = {}, current: Deps = {}): Deps 
     "react-native": scaffold["react-native"],
     "react-native-web": bundled["react-native-web"] || current["react-native-web"] || "*",
     "@expo/metro-runtime": bundled["@expo/metro-runtime"] || current["@expo/metro-runtime"] || "*",
-    // React Native's renderer needs its exact React: every UI shares that one React
-    react: scaffold.react,
+    react: exactReactForNativeRendererSharedByEveryUi(scaffold),
     "react-dom": bundled["react-dom"] || scaffold.react,
   });
 

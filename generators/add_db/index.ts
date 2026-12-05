@@ -132,10 +132,8 @@ const EXTENSIONS: Record<DbAspect, { extension: string; module: string; version:
 
 // Writes the migration that enables the aspect's Postgres extension
 const write_aspect_migration = ({ Repo, EnvPrefix }: DbAppData, aspect: DbAspect, dir: string) => {
-  // TimescaleDB is optional: the adapter falls back to plain Postgres (date_bin) without it.
-  // pgvector is required: a server without it stops the migration with what to install.
   const { extension, module, version } = EXTENSIONS[aspect],
-    missing =
+    raiseUnlessOptionalTimescaleFallsBackToDateBin =
       aspect === "time_series"
         ? ""
         : `
@@ -145,7 +143,7 @@ const write_aspect_migration = ({ Repo, EnvPrefix }: DbAppData, aspect: DbAspect
     DO $$
     BEGIN
       IF EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = '${extension}') THEN
-        CREATE EXTENSION IF NOT EXISTS ${extension};${missing}
+        CREATE EXTENSION IF NOT EXISTS ${extension};${raiseUnlessOptionalTimescaleFallsBackToDateBin}
       END IF;
     END
     $$;

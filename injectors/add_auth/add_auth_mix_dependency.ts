@@ -10,15 +10,20 @@ const BROWSER_TEST_DEPS = `{:phoenix_test_playwright, "~> 0.19.0", only: :test, 
       {:ithibati, "~> 0.11"},
       {:websockex, "~> 0.4", only: :test}`;
 
+const DEPS_LIST_TOP_KEPT_AFTER_DEP_MANAGER_MOVES_PACKAGES = /(defp deps do\s*\n\s*\[)/;
+
+const SETUP_WITH_ITHIBATI_INSTALL_STATE_AND_RULES_CHECK = `setup: ["deps.get"],\n      "ithibati.check": ["compile", "ithibati.doctor", "credo --checks Ithibati"],`;
+
 // Adds the web app's browser-test deps so the one deps.get below fetches them too
 const add_web_test_deps = (webMix: string) => {
   const content = readFileSync(webMix, "utf8");
   if (content.includes(":phoenix_test_playwright")) return [];
-  // At the top of the deps list: once imm_dep_manager holds the packages, bandit is no longer in mix.exs,
-  // while only: :test deps stay there
   writeFileSync(
     webMix,
-    content.replace(/(defp deps do\s*\n\s*\[)/, `$1\n      ${BROWSER_TEST_DEPS},`),
+    content.replace(
+      DEPS_LIST_TOP_KEPT_AFTER_DEP_MANAGER_MOVES_PACKAGES,
+      `$1\n      ${BROWSER_TEST_DEPS},`,
+    ),
     "utf8",
   );
   return [webMix];
@@ -81,11 +86,7 @@ const add_auth_mix_dependency = async ({
       `{:pbkdf2_elixir, "~> 3.0"},\n      {:ithibati, "~> 0.11"},
       {:nimble_totp, "~> 1.0"},\n      {:credo, "~> 1.7", only: [:dev, :test], runtime: false},\n      {:cors_plug, "~> 3.0"},`,
     )
-    .replace(
-      /setup: \["deps.get"\],/,
-      // Ithibati install state plus its integration rules
-      `setup: ["deps.get"],\n      "ithibati.check": ["compile", "ithibati.doctor", "credo --checks Ithibati"],`,
-    );
+    .replace(/setup: \["deps.get"\],/, SETUP_WITH_ITHIBATI_INSTALL_STATE_AND_RULES_CHECK);
 
   return write_auth_deps(file, content, { LibDir, WebDir, UmbrellaDir });
 };

@@ -20,12 +20,22 @@ const add_queue = async (appData: AppData, { name: given, type }: QueueOpts) => 
     core = await inject_queue_to_core(appData),
     umbrella = await inject_lib_app_to_umbrella(appData, { app }),
     gitignore = await inject_queue_gitignore(appData),
-    // Both write config.exs: one after the other
-    component = await inject_component_to_config(appData, { name: queueComponent(opts), app }),
+    componentConfigAfterCoreWritesConfigExs = await inject_component_to_config(appData, {
+      name: queueComponent(opts),
+      app,
+    }),
     entry = await inject_queue_entry(appData, opts),
     docker = await sync_docker(appData);
 
-  return [generated, core, umbrella, gitignore, component, entry, docker].flat(2);
+  return [
+    generated,
+    core,
+    umbrella,
+    gitignore,
+    componentConfigAfterCoreWritesConfigExs,
+    entry,
+    docker,
+  ].flat(2);
 };
 
 export { add_queue };

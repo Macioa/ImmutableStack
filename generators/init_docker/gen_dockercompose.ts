@@ -19,15 +19,17 @@ const endpointPorts = (components: Component[]) =>
     .filter(({ kind }) => kind === "elixir")
     .map((component, i) => ({ component, port: CONTAINER_PORT + i }));
 
-const serverEnv = (db: string, components: Component[]): [string, string][] => [
-  ...APP_ENV,
-  ["DATABASE_HOST", db],
-  // Every name the endpoint reads but PORT (the one server holds them all): <NAME>_PORT, PORT<n> for a numbered API
-  ...endpointPorts(components).flatMap(({ component, port }) =>
+const endpointPortEnvsButPortSinceOneServerHoldsAll = (components: Component[]) =>
+  endpointPorts(components).flatMap(({ component, port }) =>
     portEnvs(component)
       .filter((env) => env !== "PORT")
       .map((env): [string, string] => [env, `${port}`]),
-  ),
+  );
+
+const serverEnv = (db: string, components: Component[]): [string, string][] => [
+  ...APP_ENV,
+  ["DATABASE_HOST", db],
+  ...endpointPortEnvsButPortSinceOneServerHoldsAll(components),
 ];
 
 const serverService = (app: string, db: string, components: Component[]) => `${app}_server:

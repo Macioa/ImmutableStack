@@ -80,14 +80,12 @@ const add_api = async (
   const { AppNameSnake, ApiNameSnake, UmbrellaDir: _UmbrellaDir } = apiAppData,
     generators = await generateApi(apiAppData),
     injectors = await injectApi(apiAppData),
-    // After inject_api_to_config, which writes config.exs too
-    release = [
+    releaseAfterApiConfigWritesConfigExs = [
       await inject_component_to_config(apiAppData, {
         name: ApiNameSnake,
         app: `${AppNameSnake}_${ApiNameSnake}`,
       }),
       ...(movePackages ? [await inject_packages_to_dep_manager(apiAppData)] : []),
-      // Its dockerfile, and every compose file with it
       await sync_docker(apiAppData),
     ];
 
@@ -96,7 +94,7 @@ const add_api = async (
     `\nWeb API ${AppNameSnake}_${ApiNameSnake} generated successfully!`,
   );
 
-  return [...generators, ...injectors, ...release].flat();
+  return [...generators, ...injectors, ...releaseAfterApiConfigWritesConfigExs].flat();
 };
 
 export { add_api };

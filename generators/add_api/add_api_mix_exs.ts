@@ -5,8 +5,7 @@ import { dbNames } from "@/utils/db_names";
 
 const add_api_mix_exs = async (apiAppData: ApiAppData) => {
   const { AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel } = apiAppData,
-    // The API uses the main database: its test alias names that repo (only the database app lists it in ecto_repos)
-    { Repo } = dbNames(apiAppData, AppNameSnake),
+    { Repo: mainDbRepoForTestAliasSinceOnlyDbAppListsIt } = dbNames(apiAppData, AppNameSnake),
     filename = "mix.exs",
     apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
     dir = join(AppDir || "", `${apiAppName}`),
@@ -58,7 +57,7 @@ const add_api_mix_exs = async (apiAppData: ApiAppData) => {
   defp aliases do
     [
       setup: ["deps.get"],
-      test: ["ecto.create --quiet -r ${Repo}", "ecto.migrate --quiet -r ${Repo}", "test"]
+      test: ["ecto.create --quiet -r ${mainDbRepoForTestAliasSinceOnlyDbAppListsIt}", "ecto.migrate --quiet -r ${mainDbRepoForTestAliasSinceOnlyDbAppListsIt}", "test"]
     ]
   end
 end`;

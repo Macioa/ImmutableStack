@@ -10,8 +10,9 @@ const inject_router = async (generator: ImmutableGenerator) => {
     { name: controller } = http_controller || {},
     file = path.join(WebDir || ".", `lib/${AppNameSnake}_web/router.ex`),
     apiPipe = /pipe_through[\s\(]{1,3}:api\){0,1}/,
-    // Regenerating an entity must not route it twice; the formatter may have added parentheses
-    routed = new RegExp(`resources[\\s(]+"/${resource}",\\s*${controller}\\b`),
+    alreadyRoutedEvenIfFormatterAddedParens = new RegExp(
+      `resources[\\s(]+"/${resource}",\\s*${controller}\\b`,
+    ),
     routes =
       `\nresources "/${resource}", ${controller}` +
       `\nput "/${resource}", ${controller}, :update` +
@@ -21,7 +22,9 @@ const inject_router = async (generator: ImmutableGenerator) => {
         InjectType.REPLACE,
         apiPipe,
         (content: string) =>
-          routed.test(content) ? content : content.replace(apiPipe, (match) => `${match}${routes}`),
+          alreadyRoutedEvenIfFormatterAddedParens.test(content)
+            ? content
+            : content.replace(apiPipe, (match) => `${match}${routes}`),
       ],
     ];
 

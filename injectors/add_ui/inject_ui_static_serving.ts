@@ -7,7 +7,8 @@ import { log } from "../../utils/logger";
 const inject_ui_static_serving = async (appdata: AppData, uiName: string) => {
   const { AppNameSnake, AppDir } = appdata,
     file = path.join(AppDir, `${AppNameSnake}_web/lib/${AppNameSnake}_web/endpoint.ex`),
-    injections: Injection[] = [uiStaticPlug(AppNameSnake, uiName)];
+    injections: Injection[] = [uiStaticPlug(AppNameSnake, uiName)],
+    formatFirstSoPlugStaticHasFormatterParens = true;
 
   log(
     { level: 2, color: "BLUE" },
@@ -15,8 +16,7 @@ const inject_ui_static_serving = async (appdata: AppData, uiName: string) => {
   );
 
   return inject_file(
-    // Matches plug(Plug.Static, ...), parens the formatter adds
-    { file, injections, formatFirst: true },
+    { file, injections, formatFirst: formatFirstSoPlugStaticHasFormatterParens },
     "inject_ui_static_serving",
   );
 };

@@ -3,8 +3,7 @@ import { generateFile } from "../index";
 
 const gen_cursorrules_phoenix = async ({ LibDir, WebDir }: AppData) => {
   const filename = ".cursorrules",
-    // Phoenix lib app cursor rules
-    libContent = `# Phoenix Application Rules
+    libAppCursorRules = `# Phoenix Application Rules
 
 ## Project Type
 Elixir/Phoenix application with shared functionality and data layer.
@@ -36,8 +35,7 @@ Elixir/Phoenix application with shared functionality and data layer.
 - Test files in \`test/\` directory
 - Use \`mix test\` to run tests
 - Mock external dependencies appropriately`,
-    // Phoenix web app cursor rules
-    webContent = `# Phoenix Web Interface Rules
+    webAppCursorRules = `# Phoenix Web Interface Rules
 
 ## Project Type
 Phoenix web interface handling HTTP requests, WebSocket connections, and static assets.
@@ -70,8 +68,14 @@ Phoenix web interface handling HTTP requests, WebSocket connections, and static 
 - Test both success and error scenarios`;
 
   return Promise.all([
-    generateFile({ filename, dir: LibDir, content: libContent }, "gen_cursorrules_phoenix_lib"),
-    generateFile({ filename, dir: WebDir, content: webContent }, "gen_cursorrules_phoenix_web"),
+    generateFile(
+      { filename, dir: LibDir, content: libAppCursorRules },
+      "gen_cursorrules_phoenix_lib",
+    ),
+    generateFile(
+      { filename, dir: WebDir, content: webAppCursorRules },
+      "gen_cursorrules_phoenix_web",
+    ),
   ]);
 };
 

@@ -67,15 +67,13 @@ const buildUi = async (AppData: UiAppData, uiName: string, { cached }: { cached:
       build_tool_agnostic_init_tasks_for_add_ui(AppData, uiName),
     ),
     _gitignore = await gen_gitignore_react(AppData, uiName),
-    // The UI is a component like the rest: mix release <uiName>, or with web
-    _component = await inject_component_to_config(AppData, {
+    _uiReleasableLikeAnyComponent = await inject_component_to_config(AppData, {
       name: uiName,
       app: `${AppNameSnake}_${uiName}`,
     }),
     _docker = await sync_docker(AppData),
     _deps = await installUiDeps(UmbrellaDir),
-    // Projects that already ran add_auth get the sign in menu in the new UI too
-    _auth = await timed("auth ui wiring", async () =>
+    _signInMenuIfProjectHasAuth = await timed("auth ui wiring", async () =>
       has_auth_ui(AppData)
         ? await add_auth_to_ui(join(AppData.AppDir, `${AppNameSnake}_${uiName}`), AppData)
         : [],
@@ -90,10 +88,11 @@ const run_add_ui = async (AppData: UiAppData, uiName: string, { quick }: { quick
       name: uiName,
     }),
     _quick = start_quick_mode(AppNameSnake, "add_ui", { quick }),
-    // Projects initialized with -cache reuse the cache for assets and create-vite
-    cached = uses_dep_cache(AppData),
+    reuseDepCacheForAssetsAndVite = uses_dep_cache(AppData),
     _start = log({ level: 1, color: "GREEN" }, `\n\n Adding new UI: ${AppNameSnake}_${uiName}\n\n`),
-    _run = await run_command(() => buildUi(AppData, uiName, { cached }));
+    _run = await run_command(() =>
+      buildUi(AppData, uiName, { cached: reuseDepCacheForAssetsAndVite }),
+    );
 
   log({ level: 2, color: "GREEN" }, `\n\nNew UI added: ${AppNameSnake}_${uiName}\n\n`);
 };

@@ -285,16 +285,16 @@ const inject_main_db_extras = ({
 }: DbAppData) => {
   const web = `${AppNameSnake}_web`,
     gettext = join(WebDir, "priv/gettext"),
-    // phx.new's AGENTS.md, until init_agents merges it into .agents/AGENTS.md
-    agents =
+    phxNewAgentsMdOrInitAgentsMerged =
       [join(UmbrellaDir, "AGENTS.md"), join(UmbrellaDir, ".agents/AGENTS.md")].find((f) =>
         existsSync(f),
-      ) || "";
+      ) || "",
+    webUsesMainDbViaPhoenixEctoAndTestAliasNotAppDep = (content: string) =>
+      withTestRepo(Repo)(withPhoenixEcto(content));
   return Promise.all([
-    // Web uses the main database without depending on its app directly: phoenix_ecto plus the test alias
     injectIf(
       join(WebDir, "mix.exs"),
-      (content) => withTestRepo(Repo)(withPhoenixEcto(content)),
+      webUsesMainDbViaPhoenixEctoAndTestAliasNotAppDep,
       "inject_db_web_mix",
     ),
     injectIf(join(gettext, "errors.pot"), withEctoErrors(ECTO_ERRORS_POT), "inject_db_gettext"),
@@ -308,7 +308,7 @@ const inject_main_db_extras = ({
       withRepoMetrics(AppNameSnake),
       "inject_db_telemetry",
     ),
-    injectIf(agents, withEctoRules, "inject_db_agents_rules"),
+    injectIf(phxNewAgentsMdOrInitAgentsMerged, withEctoRules, "inject_db_agents_rules"),
     injectIf(join(LibDir, "test/test_helper.exs"), withSandbox(Repo), "inject_db_sandbox"),
     injectIf(join(WebDir, "test/test_helper.exs"), withSandbox(Repo), "inject_db_sandbox"),
     injectIf(

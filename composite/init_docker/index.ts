@@ -39,9 +39,8 @@ const init_docker = async (appData: AppData) => {
       init_package_json(appData),
     ]),
     scripts = await inject_docker_scripts_package(appData),
-    // compose.yaml is there from the start: mix runs through its dev service when mix is not installed
-    compose = await sync_docker(appData);
-  return init.flat().concat(scripts as string[], compose);
+    composeFromStartForMixlessDevService = await sync_docker(appData);
+  return init.flat().concat(scripts as string[], composeFromStartForMixlessDevService);
 };
 
 export { init_docker, sync_docker };

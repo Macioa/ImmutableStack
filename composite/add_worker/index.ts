@@ -27,15 +27,24 @@ const add_worker = async (
     _logged = log({ level: 2, color: "BLUE" }, `\nGenerating worker: ${app} for queue ${queue}...`),
     generated = await gen_worker(appData, { name, queue }),
     umbrella = await inject_lib_app_to_umbrella(appData, { app }),
-    // Both write config.exs: one after the other
-    component = await inject_component_to_config(appData, { name: workerComponent(name), app }),
+    componentConfigBeforeQueueEntryWritesConfigExs = await inject_component_to_config(appData, {
+      name: workerComponent(name),
+      app,
+    }),
     entry = await inject_worker_to_queue(appData, {
       queue,
       module: workerModule(appData, name),
     }),
     docker = await sync_docker(appData);
 
-  return [created, generated, umbrella, component, entry, docker].flat(2);
+  return [
+    created,
+    generated,
+    umbrella,
+    componentConfigBeforeQueueEntryWritesConfigExs,
+    entry,
+    docker,
+  ].flat(2);
 };
 
 export { add_worker };

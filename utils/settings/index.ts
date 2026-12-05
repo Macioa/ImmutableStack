@@ -101,9 +101,9 @@ const readSettings = async (): Promise<StringOnlyMap> => {
   if (Object.keys(SETTINGS_CACHE).length) return SETTINGS_CACHE;
   if (!existsSync(join(homedir(), SETTINGS))) return resyncOS();
 
-  const saved = await loadSettings();
-  // Unreadable settings use detected values for this run and are never overwritten
-  if (!saved) return (SETTINGS_CACHE = detectEnvironment());
+  const saved = await loadSettings(),
+    unreadableSoDetectForThisRunWithoutOverwriting = !saved;
+  if (unreadableSoDetectForThisRunWithoutOverwriting) return (SETTINGS_CACHE = detectEnvironment());
   return environmentIsStale(saved) ? resyncOS(saved) : (SETTINGS_CACHE = saved);
 };
 

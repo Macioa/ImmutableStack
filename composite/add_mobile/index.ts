@@ -67,10 +67,11 @@ const add_mobile = async (
         gen_mobile_keys(appData, names),
       ]),
     ),
-    // Expo's packages join apps/package.json; a second pass pins react-native-web to the installed SDK
-    packages = [await inject_mobile_packages(appData, names, scaffoldDeps)],
+    expoPackagesToAppsPackageJson = [await inject_mobile_packages(appData, names, scaffoldDeps)],
     install = await timed("pnpm install", () => pnpmInstall(appData)),
-    pinned = [await inject_mobile_packages(appData, names, scaffoldDeps)],
+    reactNativeWebPinnedToInstalledSdk = [
+      await inject_mobile_packages(appData, names, scaffoldDeps),
+    ],
     reinstall = await timed("pnpm install (pinned)", () => pnpmInstall(appData)),
     component = await inject_component_to_config(appData, {
       name: names.name,
@@ -84,7 +85,17 @@ const add_mobile = async (
       await sync_docker(appData),
     ];
 
-  return [run, files, packages, install, pinned, reinstall, component, cors, docker].flat(3);
+  return [
+    run,
+    files,
+    expoPackagesToAppsPackageJson,
+    install,
+    reactNativeWebPinnedToInstalledSdk,
+    reinstall,
+    component,
+    cors,
+    docker,
+  ].flat(3);
 };
 
 export { add_mobile, CREATE_EXPO_APP, EXPO_TEMPLATE };

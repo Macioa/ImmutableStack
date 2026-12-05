@@ -8,8 +8,7 @@ const gen_readme_phoenix = async ({
   AppNameSnake: _AppNameSnake,
 }: AppData) => {
   const filename = "README.md",
-    // Phoenix lib app README
-    libContent = `# ${AppNameCamel}
+    libAppReadme = `# ${AppNameCamel}
 
 Phoenix application with shared functionality and data layer.
 
@@ -48,8 +47,7 @@ Part of [${AppNameCamel}.Umbrella](../..)
 ---
 
 *Generated with [ImmutableStack](https://www.immutablestack.com)*`,
-    // Phoenix web app README
-    webContent = `# ${AppNameCamel}API
+    webAppReadme = `# ${AppNameCamel}API
 
 Phoenix API interface with controllers, channels, and views.
 
@@ -92,8 +90,8 @@ Part of [${AppNameCamel}.Umbrella](../..)
 *Generated with [ImmutableStack](https://www.immutablestack.com)*`;
 
   return Promise.all([
-    generateFile({ filename, dir: LibDir, content: libContent }, "gen_readme_phoenix_lib"),
-    generateFile({ filename, dir: WebDir, content: webContent }, "gen_readme_phoenix_web"),
+    generateFile({ filename, dir: LibDir, content: libAppReadme }, "gen_readme_phoenix_lib"),
+    generateFile({ filename, dir: WebDir, content: webAppReadme }, "gen_readme_phoenix_web"),
   ]);
 };
 

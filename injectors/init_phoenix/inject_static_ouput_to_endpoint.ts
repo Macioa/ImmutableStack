@@ -29,10 +29,13 @@ const inject_static_output_to_endpoint = async (
         `~w(assets fonts images js css vite.svg index.html)`,
       ],
       uiStaticPlug(AppNameSnake, uiName),
-    ];
+    ],
+    formatFirstSoPlugStaticHasFormatterParens = true;
 
-  // Matches plug(Plug.Static, ...), parens the formatter adds
-  return inject_file({ file, injections, formatFirst: true }, "inject_static_output_to_endpoint");
+  return inject_file(
+    { file, injections, formatFirst: formatFirstSoPlugStaticHasFormatterParens },
+    "inject_static_output_to_endpoint",
+  );
 };
 
 export { inject_static_output_to_endpoint, uiStaticPlug };

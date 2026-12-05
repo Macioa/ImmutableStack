@@ -43,13 +43,14 @@ const parse_auth_args = (args: string[], usage: string[]) => {
 // Resolves the named UIs to their dirs, exiting on an unknown one
 const resolve_ui_dirs = (appData: AppData, uiNames: string[]) => {
   const { AppNameSnake, AppDir } = appData,
-    // Web UIs and mobile apps both take the sign in
-    UiDirs = [...appData.UiDirs, ...find_mobile_dirs(appData)],
-    uiDirs = uiNames.length ? uiNames.map((ui) => join(AppDir, `${AppNameSnake}_${ui}`)) : UiDirs,
-    missing = uiDirs.filter((dir) => !UiDirs.includes(dir));
+    webAndMobileUiDirsTakingSignIn = [...appData.UiDirs, ...find_mobile_dirs(appData)],
+    uiDirs = uiNames.length
+      ? uiNames.map((ui) => join(AppDir, `${AppNameSnake}_${ui}`))
+      : webAndMobileUiDirsTakingSignIn,
+    missing = uiDirs.filter((dir) => !webAndMobileUiDirsTakingSignIn.includes(dir));
   if (missing.length) {
     console.error(
-      `Unknown UI: ${missing.join(", ")}\nUIs in this project: ${UiDirs.map((dir) => basename(dir)).join(", ") || "none"}`,
+      `Unknown UI: ${missing.join(", ")}\nUIs in this project: ${webAndMobileUiDirsTakingSignIn.map((dir) => basename(dir)).join(", ") || "none"}`,
     );
     process.exit(1);
   }
