@@ -1,7 +1,7 @@
 import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
 import { CONTAINER_PORT, runnable, databases } from "@/generators/init_docker/docker_names";
-import { COMMON_VARIABLES, cloudName, appEnv, header, timeSeriesComment } from "./tf_common";
+import { COMMON_VARIABLES, INGRESS_VARIABLE, cloudName, appEnv, header, timeSeriesComment } from "./tf_common";
 import type { Release } from "../gen_release_dockerfile";
 
 const dbHost = (db: Component) => `aws_db_instance.${db.app}.address`;
@@ -57,7 +57,7 @@ resource "aws_ecs_service" "${component.name}" {
   network_configuration {
     subnets          = var.subnet_ids
     security_groups  = [aws_security_group.app.id]
-    assign_public_ip = true
+    assign_public_ip = var.assign_public_ip
   }
 }`;
 
@@ -83,6 +83,14 @@ variable "vpc_id" {
 variable "subnet_ids" {
   type = list(string)
 }
+
+# Public IPs only when the subnets have no NAT and the tasks must pull images themselves
+variable "assign_public_ip" {
+  type    = bool
+  default = false
+}
+
+${INGRESS_VARIABLE}
 
 ${COMMON_VARIABLES}
 
@@ -121,7 +129,7 @@ resource "aws_security_group" "app" {
     from_port   = ${CONTAINER_PORT}
     to_port     = ${CONTAINER_PORT}
     protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
+    cidr_blocks = var.ingress_cidrs
   }
   egress {
     from_port   = 0

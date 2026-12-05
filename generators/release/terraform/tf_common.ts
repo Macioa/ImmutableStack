@@ -21,6 +21,12 @@ variable "secret_key_base" {
   sensitive = true
 }`;
 
+// Who may reach the apps: no default, so a release never opens them to the whole internet by accident
+const INGRESS_VARIABLE = `variable "ingress_cidrs" {
+  type        = list(string)
+  description = "CIDR blocks allowed to reach the app containers, e.g. a load balancer's subnet"
+}`;
+
 // prod-my-app-auth-db: cloud names take dashes
 const cloudName = (...parts: string[]) => parts.join("-").replace(/_/g, "-");
 
@@ -51,5 +57,5 @@ const header = (cloud: Cloud, release: string) => `# ${release} on ${cloud.toUpp
 # Each database component is its own managed Postgres server, as in compose.isolated.yaml.
 `;
 
-export { CLOUDS, COMMON_VARIABLES, cloudName, appEnv, header, timeSeriesUnsupported, timeSeriesWarning, timeSeriesComment };
+export { CLOUDS, COMMON_VARIABLES, INGRESS_VARIABLE, cloudName, appEnv, header, timeSeriesUnsupported, timeSeriesWarning, timeSeriesComment };
 export type { Cloud };

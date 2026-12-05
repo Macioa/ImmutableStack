@@ -1,7 +1,7 @@
 import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { get_components, type Component } from "@/readers/get_components";
-import { CONTAINER_PORT, dockerDir, pgStage, databases } from "./docker_names";
+import { CONTAINER_PORT, dockerDir, pgStage, databases, portEnvs } from "./docker_names";
 import { HEADER, indent, yamlEnv, sharedBuild, MIX_ENV_ARG, APP_ENV, POSTGRES_ENV, mailpitService } from "./compose_parts";
 
 // One server holds every endpoint: each Elixir component gets its own port in the one container
@@ -11,7 +11,10 @@ const endpointPorts = (components: Component[]) =>
 const serverEnv = (db: string, components: Component[]): [string, string][] => [
   ...APP_ENV,
   ["DATABASE_HOST", db],
-  ...endpointPorts(components).map(({ component: { name }, port }): [string, string] => [`${name.toUpperCase()}_PORT`, `${port}`]),
+  // Every name the endpoint reads but PORT (the one server holds them all): <NAME>_PORT, PORT<n> for a numbered API
+  ...endpointPorts(components).flatMap(({ component, port }) =>
+    portEnvs(component).filter((env) => env !== "PORT").map((env): [string, string] => [env, `${port}`])
+  ),
 ];
 
 const serverService = (app: string, db: string, components: Component[]) => `${app}_server:
