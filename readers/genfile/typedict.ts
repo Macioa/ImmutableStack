@@ -38,12 +38,13 @@ const getInitialAppState = (fileContent: string): GenTypes => {
   return interfaces;
 };
 
+const COMMENTS = /\/\/.*|\/\*[\s\S]*?\*\//g;
+const TRAILING_SEPARATORS = /[;,]\s*(?=$)/gm;
+const KEY_VALUE_LINE = /^\s*\"?(\w+)\"?\s*:\s*(.*?)\s*$/gm;
+
 const interperetType = (name: string, definition: string, dict: Dict = {}): TypeDict => {
   const definitionList: { key: string; value: string }[] = [],
-    sanitized = definition
-      .replace(/\/\/.*|\/\*[\s\S]*?\*\//g, "") // Remove comments
-      .replace(/[;,]\s*(?=$)/gm, "") // Remove trailing semicolons and commas
-      .trim(),
+    sanitized = definition.replace(COMMENTS, "").replace(TRAILING_SEPARATORS, "").trim(),
     type: TypeDict = definitionList.reduce(
       (acc, { key, value }) =>
         Object.assign(acc, {
@@ -52,8 +53,7 @@ const interperetType = (name: string, definition: string, dict: Dict = {}): Type
         }),
       { name, ts: {}, ex: {} },
     );
-  // extract key value pairs
-  sanitized.replace(/^\s*\"?(\w+)\"?\s*:\s*(.*?)\s*$/gm, (_, key, value) => {
+  sanitized.replace(KEY_VALUE_LINE, (_, key, value) => {
     value = value.trim();
     log({ level: 8 }, { key, value });
     definitionList.push({ key, value });

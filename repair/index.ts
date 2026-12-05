@@ -101,9 +101,7 @@ const TARGET_ROUTES = async function (entity: string): Promise<TARGET_DICT> {
     TYPEDEF: `apps/${AppNameSnake}/lib/typescript/state/${singleUpperCamel}.tsx`,
     FACTORY: `apps/${AppNameSnake}/lib/typescript/state/${singleUpperCamel}.tsx`,
     REQUEST_API: `apps/${AppNameSnake}/lib/typescript/requests/${singleUpperCamel}.tsx`,
-    //
     API_RESPONSE: `apps/${AppNameSnake}/lib/typescript/requests/${singleUpperCamel}Response.tsx`,
-    //
     SCHEMA: `apps/${AppNameSnake}/lib/${AppNameSnake}/${singleSnake}.ex`,
     CONTEXT: `apps/${AppNameSnake}/lib/${singleSnake}_context.ex`,
     CONTEXT_TEST: `apps/${AppNameSnake}/test/${singleSnake}_context_test.exs`,
@@ -254,17 +252,7 @@ const marked = (
     ),
     suffix = new RegExp(`[\\s\\/]{3}\\*\\*\\s+IMMUTABLE\\s${e}\\s${t}\\s\\3\\s\\*\\*`, "gsm"),
     pattern = new RegExp(`(?<=${prefix.source})(.*)(?=${suffix.source})`, "gsm");
-  return (str: string) => {
-    // // High computational debugging
-    // console.log({ prefix, suffix, pattern });
-    // console.log({
-    //   id: str.match(id),
-    //   prefix: str.match(prefix),
-    //   suffix: str.match(suffix),
-    //   pattern: str.match(pattern),
-    // });
-    return str.match(pattern)?.[0];
-  };
+  return (str: string) => str.match(pattern)?.[0];
 };
 
 export default repair;

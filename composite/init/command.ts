@@ -49,7 +49,6 @@ const startInit = async (AppData: AppDataType, { cache, quick }: RunInitOptions)
   // Files are formatted in one pass at the end; injectors needing formatted input use formatFirst
   setDeferredFormat(true);
 
-  // Prompt for git domain
   return promptGitDomain();
 };
 
@@ -138,7 +137,6 @@ const finishInit = async (
   );
   process.stdout.write(`  [time] ${"total".padEnd(28)} ${formatSeconds(Date.now() - initStart)}\n`);
 
-  // Initialize git repository and submodules only if git domain is provided
   if (gitDomain) {
     await initGitRepository(UmbrellaDir, gitDomain);
     await addGitSubmodules(UmbrellaDir, join(UmbrellaDir, "apps"), gitDomain);

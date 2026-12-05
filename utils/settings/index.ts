@@ -50,7 +50,6 @@ async function fromSeed(
 }
 
 async function salt(files: StringOnlyMap) {
-  // log({ level: 38 }, "Salting files", files);
   Object.keys(files).forEach(
     //@ts-ignore
     async (file) => (files[file] = SHA(files[file])),

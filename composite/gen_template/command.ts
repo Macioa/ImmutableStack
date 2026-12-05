@@ -37,7 +37,6 @@ const createTemplate = (
   file: string,
 ): string => {
   const appData: AppNames = { AppNameCamel, AppNameSnake, AppNameCaps },
-    // Generate operations for replacing enitity and app names
     entityNameOperations: [string, (str: string) => string][] = Object.keys(entityNames)
       .reverse()
       .map((key) => {
@@ -50,7 +49,6 @@ const createTemplate = (
         (str: string) => str?.replaceAll(AppNameCamel, `\$\{${key}\}`),
       ];
     }),
-    // Concat operations
     operationResults: { [key: string]: string | object } = {},
     operations: [string, (str: string) => string][] = [
       ["escape_chars", (str) => str?.replace(/\\/g, "\\\\")],
@@ -59,9 +57,8 @@ const createTemplate = (
       ["result", (str) => str],
     ];
 
-  // Apply operations to file content
   try {
-    const _parsedFile = operations.reduce((acc, [name, fn]) => {
+    const _templated = operations.reduce((acc, [name, fn]) => {
       const newContent = fn(acc as unknown as string);
       operationResults[name] = newContent;
       return newContent;
