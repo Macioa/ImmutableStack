@@ -1,0 +1,245 @@
+import { generateFile } from "@/generators/index";
+import { AppData } from "@/readers/get_app_data";
+import { join } from "@/utils/path";
+import type { MobileNames } from "@/utils/mobile_names";
+
+type MobileFile = [dir: string, filename: string, content: string];
+
+// Scripts only, like a UI's: every package is in the centralized apps/package.json
+const packageJson = ({ app }: MobileNames) =>
+  JSON.stringify(
+    {
+      name: app,
+      private: true,
+      version: "1.0.0",
+      main: "index.ts",
+      scripts: {
+        start: "expo start",
+        android: "expo start --android",
+        ios: "expo start --ios",
+        web: "expo start --web",
+        "export:web": "expo export --platform web",
+        typecheck: "tsc --noEmit",
+      },
+    },
+    null,
+    2
+  ) + "\n";
+
+const indexTs = () => `import { registerRootComponent } from "expo";
+import App from "./src/App";
+
+// AppRegistry.registerComponent('main', () => App), the same in a native build and on the web
+registerRootComponent(App);
+`;
+
+const appJson = ({ app, appId }: MobileNames) =>
+  JSON.stringify(
+    {
+      expo: {
+        name: app,
+        slug: app,
+        version: "1.0.0",
+        orientation: "portrait",
+        icon: "./assets/icon.png",
+        userInterfaceStyle: "light",
+        ios: { supportsTablet: true, bundleIdentifier: appId },
+        android: {
+          package: appId,
+          adaptiveIcon: {
+            backgroundColor: "#E6F4FE",
+            foregroundImage: "./assets/android-icon-foreground.png",
+            backgroundImage: "./assets/android-icon-background.png",
+            monochromeImage: "./assets/android-icon-monochrome.png",
+          },
+          predictiveBackGestureEnabled: false,
+        },
+        web: { bundler: "metro", favicon: "./assets/favicon.png" },
+      },
+    },
+    null,
+    2
+  ) + "\n";
+
+const metroConfig = ({ AppNameSnake }: AppData) => `// Metro sees the whole apps/ workspace: the shared lib/typescript code and the hoisted node_modules
+const path = require("path");
+const { getDefaultConfig } = require("expo/metro-config");
+
+const appsDir = path.resolve(__dirname, "..");
+const config = getDefaultConfig(__dirname);
+
+config.watchFolders = [path.join(appsDir, "${AppNameSnake}", "lib", "typescript"), path.join(appsDir, "node_modules")];
+config.resolver.nodeModulesPaths = [path.join(__dirname, "node_modules"), path.join(appsDir, "node_modules")];
+// One React for the app and the shared code, wherever a file sits
+config.resolver.disableHierarchicalLookup = true;
+
+module.exports = config;
+`;
+
+const babelConfig = () => `// The shared lib/typescript code reads import.meta.env (Vite). Here it reads the EXPO_PUBLIC_ variables.
+module.exports = (api) => {
+  api.cache(true);
+  return { presets: ["babel-preset-expo"], plugins: ["./babel_import_meta_env"] };
+};
+`;
+
+// The Vite names the shared code reads (requests, PhoenixSocketContext), from EXPO_PUBLIC_ variables
+const babelImportMetaEnv = () => `// import.meta.env -> the Vite names the shared code reads, from EXPO_PUBLIC_ variables Metro inlines.
+// Runs on Program enter, before babel-preset-expo rewrites import.meta.
+const ENV = \`({
+  VITE_UI_API_URL: process.env.EXPO_PUBLIC_API_URL,
+  VITE_UI_SOCKET_URL: process.env.EXPO_PUBLIC_SOCKET_URL,
+})\`;
+
+// (import.meta as any).env: the cast and parentheses wrap import.meta
+const unwrap = (node) => (["TSAsExpression", "TSNonNullExpression", "ParenthesizedExpression", "TypeCastExpression"].includes(node.type) ? unwrap(node.expression) : node);
+
+const isImportMeta = (node) => node.type === "MetaProperty" && node.meta.name === "import" && node.property.name === "meta";
+const isImportMetaEnv = ({ object, property }) => isImportMeta(unwrap(object)) && (property.name === "env" || property.value === "env");
+
+module.exports = ({ template }) => ({
+  visitor: {
+    Program(program) {
+      program.traverse({
+        MemberExpression(path) {
+          if (isImportMetaEnv(path.node)) path.replaceWith(template.expression.ast(ENV));
+        },
+      });
+    },
+  },
+});
+`;
+
+const dotEnv = () => `# Read at bundle time. An Android emulator reaches the host at 10.0.2.2, a device at the host's LAN address.
+EXPO_PUBLIC_API_URL=http://10.0.2.2:4000/api/
+EXPO_PUBLIC_SOCKET_URL=ws://10.0.2.2:4000/socket
+`;
+
+// The same aliases as a UI's tsconfig.app.json, to the same shared lib/typescript folders
+const tsconfig = ({ AppNameSnake }: AppData) =>
+  JSON.stringify(
+    {
+      extends: "expo/tsconfig.base",
+      compilerOptions: {
+        strict: true,
+        skipLibCheck: true,
+        paths: Object.fromEntries(
+          ["utils", "state", "requests", "components"].map((dir) => [`@${dir}/*`, [`../${AppNameSnake}/lib/typescript/${dir}/*`]])
+        ),
+      },
+      include: ["**/*.ts", "**/*.tsx", "expo-env.d.ts"],
+    },
+    null,
+    2
+  ) + "\n";
+
+const gitignore = () => `node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native folders: expo prebuild (or docker/components) writes them
+/android
+/ios
+
+# Signing
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem
+
+.metro-health-check*
+.env*.local
+*.tsbuildinfo
+`;
+
+const panelTsx = () => `import type { ReactNode } from "react";
+import { StyleSheet, Text, View } from "react-native";
+
+// A feature panel: React Native primitives, so it renders on Android, iOS and (react-native-web) the web
+const Panel = ({ title, children }: { title: string; children?: ReactNode }) => (
+  <View style={styles.panel}>
+    <Text style={styles.title}>{title}</Text>
+    {children}
+  </View>
+);
+
+const styles = StyleSheet.create({
+  panel: { width: "100%", padding: 16, borderRadius: 12, backgroundColor: "#ffffff", gap: 8 },
+  title: { fontSize: 18, fontWeight: "700", color: "#1b1b1f" },
+});
+
+export { Panel };
+`;
+
+// The same providers as a UI's App.tsx: the shared socket and the app's Redux store
+const appTsx = ({ AppNameSnake, AppNameCamel }: AppData) => `import { StatusBar } from "expo-status-bar";
+import { SafeAreaView, ScrollView, StyleSheet, Text } from "react-native";
+import { Provider } from "react-redux";
+// Shared with every UI: the socket and the request store live in apps/${AppNameSnake}/lib/typescript
+import { PhoenixSocketProvider, usePhoenixSocket } from "@utils/PhoenixSocketContext";
+import { ${AppNameCamel}Store } from "./store";
+import { Panel } from "./components/Panel";
+
+const Connection = () => {
+  const { connected } = usePhoenixSocket();
+  return <Text style={styles.text}>Socket: {connected ? "connected" : "offline"}</Text>;
+};
+
+// Feature panels go in the ScrollView
+const App = () => (
+  <PhoenixSocketProvider>
+    <Provider store={${AppNameCamel}Store}>
+      <SafeAreaView style={styles.screen}>
+        <ScrollView contentContainerStyle={styles.content}>
+          <Text style={styles.heading}>Immutable Stack</Text>
+          <Panel title="Status">
+            <Connection />
+          </Panel>
+        </ScrollView>
+        <StatusBar style="auto" />
+      </SafeAreaView>
+    </Provider>
+  </PhoenixSocketProvider>
+);
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: "#f2f1ee" },
+  content: { padding: 24, gap: 16, alignItems: "center" },
+  heading: { fontSize: 28, fontWeight: "800", color: "#1b1b1f" },
+  text: { fontSize: 16, color: "#3a3a40" },
+});
+
+export default App;
+`;
+
+const mobileFiles = (appData: AppData, names: MobileNames): MobileFile[] => {
+  const { dir } = names;
+  return [
+    [dir, "package.json", packageJson(names)],
+    [dir, "index.ts", indexTs()],
+    [dir, "app.json", appJson(names)],
+    [dir, "metro.config.js", metroConfig(appData)],
+    [dir, "babel.config.js", babelConfig()],
+    [dir, "babel_import_meta_env.js", babelImportMetaEnv()],
+    [dir, ".env", dotEnv()],
+    [dir, "tsconfig.json", tsconfig(appData)],
+    [dir, ".gitignore", gitignore()],
+    [join(dir, "src"), "App.tsx", appTsx(appData)],
+    [join(dir, "src", "components"), "Panel.tsx", panelTsx()],
+  ];
+};
+
+// Every file of the app but its store (gen_store, as for a UI) and its assets (create-expo-app)
+const gen_mobile_app = (appData: AppData, names: MobileNames) =>
+  Promise.all(
+    mobileFiles(appData, names).map(([dir, filename, content]) => generateFile({ dir, filename, content }, "gen_mobile_app"))
+  ).then((files) => files.flat());
+
+export { gen_mobile_app };
