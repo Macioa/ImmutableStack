@@ -48,11 +48,11 @@ const gen_gitignore_phoenix = async ({ LibDir, WebDir, AppNameSnake }: AppData) 
   Promise.all([
     generateFile(
       { filename: FILENAME, dir: LibDir, content: libIgnore(AppNameSnake) },
-      "gen_gitignore_phoenix_lib"
+      "gen_gitignore_phoenix_lib",
     ),
     generateFile(
       { filename: FILENAME, dir: WebDir, content: endpointIgnore(`${AppNameSnake}_web`) },
-      "gen_gitignore_phoenix_web"
+      "gen_gitignore_phoenix_web",
     ),
   ]);
 
@@ -60,7 +60,7 @@ const gen_gitignore_api = async ({ AppDir, AppNameSnake, ApiNameSnake }: ApiAppD
   const appName = `${AppNameSnake}_${ApiNameSnake}`;
   return generateFile(
     { filename: FILENAME, dir: join(AppDir || "", appName), content: endpointIgnore(appName) },
-    "gen_gitignore_api"
+    "gen_gitignore_api",
   );
 };
 

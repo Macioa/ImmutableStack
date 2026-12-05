@@ -161,7 +161,10 @@ end
 `;
 
 // Tests and dev without keys: answers every call locally
-const fake_gateway = ({ Web, BillingApp }: PaymentsAppData) => `defmodule ${Web}.Payments.Gateway.Fake do
+const fake_gateway = ({
+  Web,
+  BillingApp,
+}: PaymentsAppData) => `defmodule ${Web}.Payments.Gateway.Fake do
   @moduledoc """
   A gateway that charges nothing: checkouts open at a local URL and complete when \`complete/1\`
   marks them paid. Set it in config/test.exs, or in dev before keys exist:
@@ -343,10 +346,19 @@ const gen_payments_gateway = async (data: PaymentsAppData) => {
   const gatewayDir = join(dir, "gateway");
   return Promise.all([
     generateFile({ dir, filename: "gateway.ex", content: gateway(data) }, "gen_payments_gateway"),
-    generateFile({ dir: gatewayDir, filename: "mishka_pay.ex", content: mishka_gateway(data) }, "gen_payments_gateway"),
-    generateFile({ dir: gatewayDir, filename: "fake.ex", content: fake_gateway(data) }, "gen_payments_gateway"),
+    generateFile(
+      { dir: gatewayDir, filename: "mishka_pay.ex", content: mishka_gateway(data) },
+      "gen_payments_gateway",
+    ),
+    generateFile(
+      { dir: gatewayDir, filename: "fake.ex", content: fake_gateway(data) },
+      "gen_payments_gateway",
+    ),
     generateFile({ dir, filename: "keys.ex", content: keys(data) }, "gen_payments_gateway"),
-    generateFile({ dir, filename: "webhook_listener.ex", content: listener(data) }, "gen_payments_gateway"),
+    generateFile(
+      { dir, filename: "webhook_listener.ex", content: listener(data) },
+      "gen_payments_gateway",
+    ),
   ]).then((files) => files.flat());
 };
 

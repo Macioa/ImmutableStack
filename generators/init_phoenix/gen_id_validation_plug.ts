@@ -50,7 +50,7 @@ end
       filename: "validate_uuid.ex",
       content,
     },
-    "gen_id_validation_plug"
+    "gen_id_validation_plug",
   );
 };
 

@@ -17,11 +17,16 @@ ${PACKAGES},
 `;
 
 const withDeclarations = (app: string) => (content: string) =>
-  content.includes(COMPONENTS) ? content : content.replace(/import Config\n/, `import Config\n${declarations(app)}`);
+  content.includes(COMPONENTS)
+    ? content
+    : content.replace(/import Config\n/, `import Config\n${declarations(app)}`);
 
 const inject_components_config = ({ UmbrellaDir, AppNameSnake }: AppData) => {
   const injections: Injection[] = [[T.REPLACE, /[\s\S]*/, withDeclarations(AppNameSnake)]];
-  return inject_file({ file: join(UmbrellaDir || "", "config/config.exs"), injections }, "inject_components_config");
+  return inject_file(
+    { file: join(UmbrellaDir || "", "config/config.exs"), injections },
+    "inject_components_config",
+  );
 };
 
 // The index of the bracket that closes the one at `open`
@@ -32,29 +37,39 @@ const closing = (text: string, open: number) =>
       const depth = acc.depth + (char === "[" ? 1 : char === "]" ? -1 : 0);
       return { depth, at: depth === 0 ? open + i : -1 };
     },
-    { depth: 0, at: -1 }
+    { depth: 0, at: -1 },
   ).at;
 
 // add_api / add_auth: `components: [web: :app_web]` becomes `components: [web: :app_web, api: :app_api]`;
 // add_db passes `value`: `auth_db: {:app_auth_db, db: []}`. Entries may hold lists, so the list end is matched.
-const withComponent = (name: string, app: string, value: string = `:${app}`) => (content: string) => {
-  const at = content.indexOf("components:", content.indexOf(COMPONENTS));
-  if (content.indexOf(COMPONENTS) < 0 || at < 0) return content;
-  const open = content.indexOf("[", at);
-  const close = closing(content, open);
-  const list = content.slice(open + 1, close);
-  if (new RegExp(`(^|[\\s,\\[])${name}:\\s`).test(list) || list.includes(`:${app},`) || list.includes(`:${app}]`) || new RegExp(`:${app}\\s*$`).test(list))
-    return content;
-  const separator = list.trim() ? ", " : "";
-  return `${content.slice(0, close).trimEnd()}${separator}${name}: ${value}${content.slice(close)}`;
-};
+const withComponent =
+  (name: string, app: string, value: string = `:${app}`) =>
+  (content: string) => {
+    const at = content.indexOf("components:", content.indexOf(COMPONENTS));
+    if (content.indexOf(COMPONENTS) < 0 || at < 0) return content;
+    const open = content.indexOf("[", at);
+    const close = closing(content, open);
+    const list = content.slice(open + 1, close);
+    if (
+      new RegExp(`(^|[\\s,\\[])${name}:\\s`).test(list) ||
+      list.includes(`:${app},`) ||
+      list.includes(`:${app}]`) ||
+      new RegExp(`:${app}\\s*$`).test(list)
+    )
+      return content;
+    const separator = list.trim() ? ", " : "";
+    return `${content.slice(0, close).trimEnd()}${separator}${name}: ${value}${content.slice(close)}`;
+  };
 
 const inject_component_to_config = (
   { UmbrellaDir }: AppData,
-  { name, app, value }: { name: string; app: string; value?: string }
+  { name, app, value }: { name: string; app: string; value?: string },
 ) => {
   const injections: Injection[] = [[T.REPLACE, /[\s\S]*/, withComponent(name, app, value)]];
-  return inject_file({ file: join(UmbrellaDir || "", "config/config.exs"), injections }, "inject_component_to_config");
+  return inject_file(
+    { file: join(UmbrellaDir || "", "config/config.exs"), injections },
+    "inject_component_to_config",
+  );
 };
 
 export { inject_component_to_config, inject_components_config, PACKAGES, closing };

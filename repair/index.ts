@@ -89,8 +89,7 @@ type TARGET_DICT = {
 
 const TARGET_ROUTES = async function (entity: string): Promise<TARGET_DICT> {
   const { AppNameSnake } = (await APP_DATA) || {};
-  const { singleUpperCamel, singleSnake } =
-    getNamesFromSingularSnakeCase(entity) || {};
+  const { singleUpperCamel, singleSnake } = getNamesFromSingularSnakeCase(entity) || {};
   return {
     APPSTATE: `apps/${AppNameSnake}/lib/typescript/state/${singleUpperCamel}.tsx`,
     INITIAL_APPSTATE: `apps/${AppNameSnake}/lib/typescript/state/${singleUpperCamel}.tsx`,
@@ -180,9 +179,9 @@ const getContext = async ({
 const getTarget = async ({
   filename = "",
   dir = "",
-  target = [/.+/gsm],
+  target = [/.+/gms],
 }: RepairI): Promise<string[]> => {
-  target = target.length ? target : [/.+/gsm]
+  target = target.length ? target : [/.+/gms];
   const filePath = join(dir, filename);
   const fileContent = await readFile(filePath, "utf8");
   log({ level: 7 }, "getting target", { filename, dir, target, fileContent });
@@ -203,7 +202,7 @@ const mark = (
     type: string;
     entity?: string;
   },
-  lang = CommentType.TS
+  lang = CommentType.TS,
 ) => {
   const id = crypto.randomUUID();
   const tag = `${COMMENT_TYPES[lang]} ** IMMUTABLE ${entity} ${type} ${id} **`;
@@ -212,7 +211,7 @@ const mark = (
 
 const marked = (
   { entity, type, regX }: { [key: string]: RegExp | string },
-  lang = CommentType.TS
+  lang = CommentType.TS,
 ) => {
   let {
     entity: e,
@@ -241,20 +240,13 @@ const marked = (
     // Recapture
     .map((v) => `(${v})`);
   const id = new RegExp("([a-z\\d\\-]{36})", "g").source;
-  const commentType = new RegExp(`[\\s\\${COMMENT_TYPES[lang]}]{3}`, "g")
-    .source;
+  const commentType = new RegExp(`[\\s\\${COMMENT_TYPES[lang]}]{3}`, "g").source;
   const prefix = new RegExp(
     `${commentType}\\*\\*\\sIMMUTABLE\\s${e}\\s${t}\\s${id}\\s\\*\\*\\n`,
-    "gsm"
+    "gsm",
   );
-  const suffix = new RegExp(
-    `[\\s\\/]{3}\\*\\*\\s+IMMUTABLE\\s${e}\\s${t}\\s\\3\\s\\*\\*`,
-    "gsm"
-  );
-  const pattern = new RegExp(
-    `(?<=${prefix.source})(.*)(?=${suffix.source})`,
-    "gsm"
-  );
+  const suffix = new RegExp(`[\\s\\/]{3}\\*\\*\\s+IMMUTABLE\\s${e}\\s${t}\\s\\3\\s\\*\\*`, "gsm");
+  const pattern = new RegExp(`(?<=${prefix.source})(.*)(?=${suffix.source})`, "gsm");
   return (str: string) => {
     // // High computational debugging
     // console.log({ prefix, suffix, pattern });
@@ -269,15 +261,7 @@ const marked = (
 };
 
 export default repair;
-export {
-  get_target_routes,
-  getContext,
-  getTarget,
-  mark,
-  marked,
-  repairFn,
-  TARGET_ROUTES,
-};
+export { get_target_routes, getContext, getTarget, mark, marked, repairFn, TARGET_ROUTES };
 export type {
   API_Fn,
   CommentType,

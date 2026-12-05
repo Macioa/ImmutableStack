@@ -138,7 +138,7 @@ end
       filename: "dynamic_query.ex",
       content,
     },
-    "gen_dynamic_query_util"
+    "gen_dynamic_query_util",
   );
 };
 

@@ -2,15 +2,8 @@ import { StringOnlyMap, validate } from "@/utils/map";
 import { compute_header } from "@/utils/gen_header";
 import { ImmAPI, ApiIdMap, ApiGenFunction } from ".";
 
-const delete_many_test = ({
-  camelName,
-  genLowerSnakePlural,
-  genLowerSnake,
-}: StringOnlyMap) => {
-  validate(
-    { camelName, genLowerSnakePlural, genLowerSnake },
-    "delete_many_test"
-  );
+const delete_many_test = ({ camelName, genLowerSnakePlural, genLowerSnake }: StringOnlyMap) => {
+  validate({ camelName, genLowerSnakePlural, genLowerSnake }, "delete_many_test");
   return `
   test "delete_${genLowerSnake}/1 deletes multiple ${genLowerSnakePlural}" do
     {:ok, ${genLowerSnakePlural}, []} = ${camelName}.create_${genLowerSnake}([@valid_attrs, @valid_attrs])
@@ -34,10 +27,7 @@ const delete_single_test = ({ camelName, genLowerSnake }: StringOnlyMap) => {
 `;
 };
 
-const delete_single_by_id_test = ({
-  camelName,
-  genLowerSnake,
-}: StringOnlyMap) => {
+const delete_single_by_id_test = ({ camelName, genLowerSnake }: StringOnlyMap) => {
   validate({ camelName, genLowerSnake }, "delete_single_by_id_test");
   return `
   test "delete_${genLowerSnake}/1 deletes a single ${genLowerSnake} by id" do
@@ -66,8 +56,7 @@ const delete_api_tests: ImmAPI[] = [
   {
     id: "delete_single_by_id_test",
     fn: delete_single_by_id_test,
-    header: ({ genLowerSnake }: StringOnlyMap) =>
-      `delete_${genLowerSnake}(id) when is_binary(id)`,
+    header: ({ genLowerSnake }: StringOnlyMap) => `delete_${genLowerSnake}(id) when is_binary(id)`,
   },
 ];
 
@@ -82,15 +71,11 @@ const gen_delete_api_tests: ApiGenFunction = (apis, dict) => {
     .map(({ id, fn, header }) => ({ id, def: fn(dict), header: header(dict) }))
     .filter(({ header }) => apis.includes(header));
   const requested_ids = computed_apis.map(({ id }) => id || "");
-  const definitions = requested_ids
-    .map((id) => definition_map[id](dict))
-    .join("\n");
+  const definitions = requested_ids.map((id) => definition_map[id](dict)).join("\n");
 
   return {
     result: definitions,
-    remaining_apis: apis.filter(
-      (api) => !computed_apis.map(({ header }) => header).includes(api)
-    ),
+    remaining_apis: apis.filter((api) => !computed_apis.map(({ header }) => header).includes(api)),
   };
 };
 

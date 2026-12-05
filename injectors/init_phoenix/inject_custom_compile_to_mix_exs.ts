@@ -2,7 +2,10 @@ import path from "path";
 import { inject_file, Injection, InjectType } from "../index";
 import { AppData } from "@/readers/get_app_data";
 
-const inject_custom_compile_to_web_mix_exs = async ({ AppDir, AppNameSnake }: AppData, webName: string = 'web') => {
+const inject_custom_compile_to_web_mix_exs = async (
+  { AppDir, AppNameSnake }: AppData,
+  webName: string = "web",
+) => {
   const WebDir = path.join(AppDir, `${AppNameSnake}_${webName}`);
   const file = path.join(WebDir, `mix.exs`);
   const injections: Injection[] = [
@@ -13,15 +16,10 @@ const inject_custom_compile_to_web_mix_exs = async ({ AppDir, AppNameSnake }: Ap
     ],
   ];
 
-  return inject_file(
-    { file, injections },
-    "inject_custom_compile_to_web_mix_exs"
-  );
+  return inject_file({ file, injections }, "inject_custom_compile_to_web_mix_exs");
 };
 
-const inject_custom_compile_to_app_mix_exs = async ({
-  UmbrellaDir,
-}: AppData) => {
+const inject_custom_compile_to_app_mix_exs = async ({ UmbrellaDir }: AppData) => {
   const file = path.join(UmbrellaDir, `mix.exs`);
   const injections: Injection[] = [
     [
@@ -33,7 +31,7 @@ const inject_custom_compile_to_app_mix_exs = async ({
 
   return inject_file({ file, injections }, "inject_custom_compile_to_mix_exs");
 };
-const inject_custom_compile_to_mix_exs = async (appdata: AppData, webName: string = 'web') =>
+const inject_custom_compile_to_mix_exs = async (appdata: AppData, webName: string = "web") =>
   Promise.all([
     inject_custom_compile_to_app_mix_exs(appdata),
     inject_custom_compile_to_web_mix_exs(appdata, webName),

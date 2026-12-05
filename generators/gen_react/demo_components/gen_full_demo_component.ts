@@ -2,24 +2,13 @@ import { join } from "@/utils/path";
 import { ImmutableGenerator, GenTypes } from "@/commands/immutable_gen";
 import { generateFile } from "@/generators/gen_react";
 
-const gen_full_demo_component = async (
-  generator: ImmutableGenerator,
-  genTypes: GenTypes
-) => {
+const gen_full_demo_component = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
   const {
-    name: {
-      singleUpperCamel,
-      singleLowerCamel,
-      pluralLowerCamel,
-      pluralUpperCamel,
-    },
+    name: { singleUpperCamel, singleLowerCamel, pluralLowerCamel, pluralUpperCamel },
     AppData: { LibDir },
   } = generator;
 
-  const filedir = join(
-    LibDir || "",
-    `lib/typescript/components/${singleLowerCamel}/`
-  );
+  const filedir = join(LibDir || "", `lib/typescript/components/${singleLowerCamel}/`);
 
   const content = `import React, { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
@@ -99,10 +88,7 @@ export const ${singleUpperCamel}Demo = () => {
 };
 `;
 
-  return generateFile(
-    { dir: filedir, filename: `index.tsx`, content },
-    "gen_full_demo_component"
-  );
+  return generateFile({ dir: filedir, filename: `index.tsx`, content }, "gen_full_demo_component");
 };
 
 export { gen_full_demo_component };

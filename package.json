@@ -29,7 +29,9 @@
     "index:generators": "node scripts/generator_index.mjs && graphify update .",
     "b_add_mobile": "esbuild commands/immutable_add_mobile.ts --minify --bundle --outfile=.build/add_mobile.js --platform=node",
     "b_add_payments": "esbuild commands/immutable_add_payments.ts --minify --bundle --outfile=.build/add_payments.js --platform=node",
-    "lint": "oxlint"
+    "lint": "oxlint",
+    "format": "oxfmt \"**/*.{ts,js,mjs,cjs}\"",
+    "format:check": "oxfmt --check \"**/*.{ts,js,mjs,cjs}\""
   },
   "keywords": [],
   "author": "macioa",
@@ -41,6 +43,7 @@
     "@types/yargs": "^17.0.33",
     "esbuild": "^0.23.1",
     "lorem-ipsum": "^2.0.8",
+    "oxfmt": "^0.81.0",
     "oxlint": "^1.96.0",
     "typescript": "^5.7.2"
   },

@@ -20,7 +20,8 @@ const VERSION_PATTERN = /Elixir ([\d.]+) \(compiled with Erlang\/OTP (\d+)\)/;
 
 const toolchainKey = () => {
   try {
-    const [, elixir, otp] = execSync("elixir --version", { encoding: "utf8" }).match(VERSION_PATTERN) || [];
+    const [, elixir, otp] =
+      execSync("elixir --version", { encoding: "utf8" }).match(VERSION_PATTERN) || [];
     return elixir ? `elixir-${elixir}-otp${otp}` : "elixir-unknown";
   } catch {
     return "elixir-unknown";
@@ -46,7 +47,10 @@ const linkDir = (target: string, link: string) => {
 const pnpmSettings = (cacheDir: string) =>
   `storeDir: ${join(cacheDir, "pnpm_store").replace(/\\/g, "/")}\npreferOffline: true\n`;
 
-const link_dep_cache = (appData: AppData, { cacheDir = DEFAULT_CACHE_DIR }: { cacheDir?: string } = {}) => {
+const link_dep_cache = (
+  appData: AppData,
+  { cacheDir = DEFAULT_CACHE_DIR }: { cacheDir?: string } = {},
+) => {
   log({ level: 1, color: "BLUE" }, `\n Linking dependencies to cache: ${cacheDir}\n`);
   mixLinks(appData).forEach(({ link, target }) => linkDir(join(cacheDir, target), link));
   appendFileSync(join(appData.AppDir, "pnpm-workspace.yaml"), pnpmSettings(cacheDir));

@@ -8,7 +8,8 @@ const version = () => new Date().toISOString().replace(/\D/g, "").slice(0, 14);
 
 // A rerun keeps the migration's first version, so Ecto never sees it twice
 const migrationFilename = (dir: string) =>
-  (existsSync(dir) && readdirSync(dir).find((name) => name.endsWith(BASE_NAME))) || `${version()}_${BASE_NAME}`;
+  (existsSync(dir) && readdirSync(dir).find((name) => name.endsWith(BASE_NAME))) ||
+  `${version()}_${BASE_NAME}`;
 
 const PLAN_COLUMNS = `      add :name, :string, null: false
       add :description, :text
@@ -22,7 +23,9 @@ const PLAN_COLUMNS = `      add :name, :string, null: false
 
 // Plans go with their billing account; subscriptions, purchases and payments are billing records
 // and block deleting it
-const migration = ({ AppNameCamel }: PaymentsAppData) => `defmodule ${AppNameCamel}.BillingRepo.Migrations.CreateBillingTables do
+const migration = ({
+  AppNameCamel,
+}: PaymentsAppData) => `defmodule ${AppNameCamel}.BillingRepo.Migrations.CreateBillingTables do
   use Ecto.Migration
 
   def change do
@@ -128,13 +131,22 @@ end
 
 const gen_payments_migration = async (data: PaymentsAppData) =>
   generateFile(
-    { dir: data.MigrationsDir, filename: migrationFilename(data.MigrationsDir), content: migration(data) },
-    "gen_payments_migration"
+    {
+      dir: data.MigrationsDir,
+      filename: migrationFilename(data.MigrationsDir),
+      content: migration(data),
+    },
+    "gen_payments_migration",
   );
 
 // Every scenario at $0.01: plans for each coverage, a demo tree (Acme > East, West), an individual
 // and an account subscription, an individual and an account purchase, each with its payments
-const seeds = ({ Web, Repo, AuthWeb, AuthRepo }: PaymentsAppData) => `defmodule ${Web}.Payments.Seeds do
+const seeds = ({
+  Web,
+  Repo,
+  AuthWeb,
+  AuthRepo,
+}: PaymentsAppData) => `defmodule ${Web}.Payments.Seeds do
   @moduledoc """
   Example billing data, every price $0.01. Plans are offered to every account. The demo user
   demo@example.com owns Acme, which has two subaccounts, East and West:
@@ -267,6 +279,9 @@ end
 `;
 
 const gen_payments_seeds = async (data: PaymentsAppData) =>
-  generateFile({ dir: data.PaymentsDir, filename: "seeds.ex", content: seeds(data) }, "gen_payments_seeds");
+  generateFile(
+    { dir: data.PaymentsDir, filename: "seeds.ex", content: seeds(data) },
+    "gen_payments_seeds",
+  );
 
 export { gen_payments_migration, gen_payments_seeds };

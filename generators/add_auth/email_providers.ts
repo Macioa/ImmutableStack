@@ -10,8 +10,14 @@ const EMAIL_PROVIDERS: [string, string, [string, string][]][] = [
     "Postmark (api_key only)",
     [
       ["Create an account:", "https://account.postmarkapp.com/sign_up"],
-      ["Add and verify the domain or sender address you send from (from_address):", "https://account.postmarkapp.com/signature_domains"],
-      ["Open your server's API Tokens tab and copy the Server API token (api_key):", "https://account.postmarkapp.com/servers"],
+      [
+        "Add and verify the domain or sender address you send from (from_address):",
+        "https://account.postmarkapp.com/signature_domains",
+      ],
+      [
+        "Open your server's API Tokens tab and copy the Server API token (api_key):",
+        "https://account.postmarkapp.com/servers",
+      ],
     ],
   ],
   [
@@ -28,7 +34,10 @@ const EMAIL_PROVIDERS: [string, string, [string, string][]][] = [
     "Mailgun (api_key and domain)",
     [
       ["Create an account:", "https://signup.mailgun.com/new/signup"],
-      ["Add and verify your sending domain, then copy it (domain):", "https://app.mailgun.com/mg/sending/domains"],
+      [
+        "Add and verify your sending domain, then copy it (domain):",
+        "https://app.mailgun.com/mg/sending/domains",
+      ],
       ["Create a sending API key (api_key):", "https://app.mailgun.com/settings/api_security"],
     ],
   ],
@@ -37,8 +46,14 @@ const EMAIL_PROVIDERS: [string, string, [string, string][]][] = [
     "SendGrid (api_key only)",
     [
       ["Create an account:", "https://signup.sendgrid.com/"],
-      ["Authenticate your domain or verify a single sender (from_address):", "https://app.sendgrid.com/settings/sender_auth"],
-      ["Create an API key with Mail Send access (api_key):", "https://app.sendgrid.com/settings/api_keys"],
+      [
+        "Authenticate your domain or verify a single sender (from_address):",
+        "https://app.sendgrid.com/settings/sender_auth",
+      ],
+      [
+        "Create an API key with Mail Send access (api_key):",
+        "https://app.sendgrid.com/settings/api_keys",
+      ],
     ],
   ],
   [
@@ -47,7 +62,10 @@ const EMAIL_PROVIDERS: [string, string, [string, string][]][] = [
     [
       ["Create an account:", "https://onboarding.brevo.com/account/register"],
       ["Add and verify a sender or domain (from_address):", "https://app.brevo.com/senders/list"],
-      ["Generate an API key (api_key, not an SMTP key):", "https://app.brevo.com/settings/keys/api"],
+      [
+        "Generate an API key (api_key, not an SMTP key):",
+        "https://app.brevo.com/settings/keys/api",
+      ],
     ],
   ],
 ];

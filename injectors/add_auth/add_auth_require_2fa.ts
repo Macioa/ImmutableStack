@@ -23,13 +23,16 @@ const add_auth_require_2fa = ({ UmbrellaDir, AppNameSnake }: ApiAppData) =>
             [
               InjectType.REPLACE,
               /[\s\S]*/,
-              (content: string) => (content.includes(MARKER) ? content : `${content.trimEnd()}\n${require2fa(AppNameSnake)}`),
+              (content: string) =>
+                content.includes(MARKER)
+                  ? content
+                  : `${content.trimEnd()}\n${require2fa(AppNameSnake)}`,
             ],
           ],
         },
-        "add_auth_require_2fa"
-      )
-    )
+        "add_auth_require_2fa",
+      ),
+    ),
   );
 
 export { add_auth_require_2fa };

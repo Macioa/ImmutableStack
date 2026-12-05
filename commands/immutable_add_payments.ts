@@ -16,10 +16,17 @@ const USAGE = "Usage: immutable -add_payments [-quick]";
 const main = async () => {
   const argv = process.argv.slice(2);
   const { quick } = parseFlags(argv);
-  if (positionalArgs(argv).length) return console.error(`${USAGE}\nExample: immutable -add_payments`), process.exit(1);
+  if (positionalArgs(argv).length)
+    return (console.error(`${USAGE}\nExample: immutable -add_payments`), process.exit(1));
 
   const appData = (await getAppData()) as AppData | null;
-  if (!appData) return console.error("Could not find umbrella project. Please run this command from the umbrella root directory."), process.exit(1);
+  if (!appData)
+    return (
+      console.error(
+        "Could not find umbrella project. Please run this command from the umbrella root directory.",
+      ),
+      process.exit(1)
+    );
 
   const { AppNameSnake, UmbrellaDir } = appData;
   start_quick_mode(AppNameSnake, "add_payments", { quick });
@@ -32,7 +39,10 @@ const main = async () => {
     writeLog(UmbrellaDir, "add_payments");
   });
 
-  log({ level: 1, color: "GREEN" }, `\n\nPayments added: subscription_plans, purchase_plans and payments in ${AppNameSnake}_auth.\nAdd keys in config/<env>/external_service_keys/payments.exs or Infisical.\n`);
+  log(
+    { level: 1, color: "GREEN" },
+    `\n\nPayments added: subscription_plans, purchase_plans and payments in ${AppNameSnake}_auth.\nAdd keys in config/<env>/external_service_keys/payments.exs or Infisical.\n`,
+  );
 };
 
 main().catch(exitOnError);

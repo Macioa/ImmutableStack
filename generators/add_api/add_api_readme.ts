@@ -17,4 +17,3 @@ This is a Phoenix web application that provides an additional API endpoint.
 };
 
 export { add_api_readme };
-

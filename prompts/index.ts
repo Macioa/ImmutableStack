@@ -1,9 +1,6 @@
 import { createInterface } from "readline";
 
-export const promptUser = async (
-  question: string,
-  defaultValue?: string
-): Promise<string> => {
+export const promptUser = async (question: string, defaultValue?: string): Promise<string> => {
   const rl = createInterface({
     input: process.stdin,
     output: process.stdout,

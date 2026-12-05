@@ -5,7 +5,14 @@ import { db } from "@/utils/database";
 import crypto from "crypto";
 
 // Opt-in servers and Playwright for the passkey browser tests, plus the auth endpoint's secret
-const browserTestConfig = ({ AppNameSnake, AppNameCamel, ApiNameSnake, ApiNameCamel, ApiPort, ApiPortEnv }: ApiAppData) => `
+const browserTestConfig = ({
+  AppNameSnake,
+  AppNameCamel,
+  ApiNameSnake,
+  ApiNameCamel,
+  ApiPort,
+  ApiPortEnv,
+}: ApiAppData) => `
 # BROWSER_TESTS=1 runs both servers for the Playwright passkey tests. The dev build of the
 # UI calls the auth app on ${ApiPortEnv || "AUTH_PORT"}, so the auth server takes that port then.
 browser_tests? = System.get_env("BROWSER_TESTS") == "1"
@@ -43,7 +50,7 @@ const add_auth_test_config = async (apiAppData: ApiAppData) => {
 
         return content.replace(
           /import Config\n/,
-          `import Config\n\n# Only in tests, remove the complexity from the password hashing algorithm\nconfig :pbkdf2_elixir, :rounds, 1\n\n`
+          `import Config\n\n# Only in tests, remove the complexity from the password hashing algorithm\nconfig :pbkdf2_elixir, :rounds, 1\n\n`,
         );
       },
     ],
@@ -61,5 +68,3 @@ const add_auth_test_config = async (apiAppData: ApiAppData) => {
 };
 
 export { add_auth_test_config };
-
-

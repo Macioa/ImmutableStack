@@ -1,42 +1,42 @@
 /**
  * @fileoverview Command execution runner with prereq support
- * 
+ *
  * Provides utilities for executing shell commands with support for:
  * - Prerequisite commands that must succeed before main execution
  * - Recovery commands for failed prerequisites
  * - Batch execution with chunking and synchronization options
  * - Interactive prompts and timeout handling
- * 
+ *
  * @example Basic execution:
  * ```typescript
  * execute({ command: "echo hello", dir: "/tmp", caller: "filename" })
  * ```
- * 
+ *
  * @example Multiple commands:
  * ```typescript
  * execute({ command: ["cmd1", "cmd2"], dir: "/tmp", caller: "filename" })
  * ```
- * 
+ *
  * @example With prerequisites:
  * ```typescript
- * execute({ 
- *   command: "main", 
- *   dir: "/tmp", 
- *   prereq: { command: "check", recover: "fix" }, 
- *   caller: "filename" 
+ * execute({
+ *   command: "main",
+ *   dir: "/tmp",
+ *   prereq: { command: "check", recover: "fix" },
+ *   caller: "filename"
  * })
  * ```
- * 
+ *
  * @example With options:
  * ```typescript
- * execute({ 
- *   command: "cmd", 
- *   dir: "/tmp", 
- *   options: { resolveOnErrorCode: true }, 
- *   caller: "filename" 
+ * execute({
+ *   command: "cmd",
+ *   dir: "/tmp",
+ *   options: { resolveOnErrorCode: true },
+ *   caller: "filename"
  * })
  * ```
- * 
+ *
  * @note caller should be filename (minus extension) that called the execution
  */
 
@@ -96,15 +96,15 @@ const execute = async (execution: Execution, caller: string | null = null) => {
     const prereqDir = prereq.dir || dir;
     const prereqCommand = await mixOrDocker(
       prereq.command,
-      (await getAppData())?.AppNameSnake || ""
+      (await getAppData())?.AppNameSnake || "",
     );
-    
+
     const prereqResult = await new Promise<number>((resolve, reject) => {
       const executedDir = pathResolve(prereqDir);
       mkdirSync(executedDir, { recursive: true });
       const [cmd, ...args] = prereqCommand.split(" ");
       const child = spawn(cmd, args, { cwd: executedDir, shell, env });
-      
+
       child.on("close", (exitcode) => resolve(exitcode || 0));
       child.on("error", (error) => {
         console.error(`Prereq spawn failed: ${prereqCommand}`, error);
@@ -122,16 +122,18 @@ const execute = async (execution: Execution, caller: string | null = null) => {
         for (const recoverCmd of recoverCommands) {
           const recoverCommand = await mixOrDocker(
             recoverCmd,
-            (await getAppData())?.AppNameSnake || ""
+            (await getAppData())?.AppNameSnake || "",
           );
           await new Promise<void>((resolve, reject) => {
             const executedDir = pathResolve(prereqDir);
             const [cmd, ...args] = recoverCommand.split(" ");
             const child = spawn(cmd, args, { cwd: executedDir, shell, env });
-            
+
             child.on("close", (exitcode) => {
               if (exitcode && exitcode !== 0) {
-                console.error(`Recover command failed with exit code ${exitcode}: ${recoverCommand}`);
+                console.error(
+                  `Recover command failed with exit code ${exitcode}: ${recoverCommand}`,
+                );
                 reject(new Error(`Recover command failed with exit code ${exitcode}`));
               } else {
                 resolve();
@@ -154,23 +156,19 @@ const execute = async (execution: Execution, caller: string | null = null) => {
   }
 
   const commands = Array.isArray(cInit) ? cInit : [cInit];
-  
+
   const processedCommands = [];
   for (const cmdInit of commands) {
-    const command = await mixOrDocker(
-      cmdInit,
-      (await getAppData())?.AppNameSnake || ""
-    );
+    const command = await mixOrDocker(cmdInit, (await getAppData())?.AppNameSnake || "");
     processedCommands.push(command);
     cacheLogCommand({ command, dir }, caller);
   }
 
-  const commandList = processedCommands.map(cmd => `      ${cmd}`).join('\n');
+  const commandList = processedCommands.map((cmd) => `      ${cmd}`).join("\n");
   log({ level: 1, color: "PURPLE" }, `Executing:\n${commandList}`);
   log({ level: 1, color: "TEAL" }, `      in ${dir}...\n\n`);
-  
-  for (const command of processedCommands) {
 
+  for (const command of processedCommands) {
     await new Promise((resolve, reject) => {
       const executedDir = pathResolve(dir);
       mkdirSync(executedDir, { recursive: true });
@@ -196,37 +194,25 @@ const execute = async (execution: Execution, caller: string | null = null) => {
 
       child.on("close", (exitcode) => {
         if (!resolveOnErrorCode && exitcode) {
-          console.error(
-            `Process exited with exit code ${exitcode}:\n       ${command}`
-          );
+          console.error(`Process exited with exit code ${exitcode}:\n       ${command}`);
           reject(`Process exited with ${exitcode}`);
         } else resolve(dir);
       });
 
       if (timeoutResolve) setTimeout(() => resolve(dir), timeoutResolve);
-      if (timeoutReject)
-        setTimeout(() => reject(new Error("Time out")), timeoutReject);
+      if (timeoutReject) setTimeout(() => reject(new Error("Time out")), timeoutReject);
     });
   }
-  
+
   return dir;
 };
 
-const executeChunk = async (
-  executions: Execution[],
-  caller: string | null = null
-) => {
-  const promises = executions.map((execution) =>
-    execute(execution, caller).catch(console.error)
-  );
+const executeChunk = async (executions: Execution[], caller: string | null = null) => {
+  const promises = executions.map((execution) => execute(execution, caller).catch(console.error));
   return Promise.all(promises);
 };
 
-const executeAll = async (
-  executions: Execution[],
-  chunkSize = 5,
-  caller: string | null = null
-) => {
+const executeAll = async (executions: Execution[], chunkSize = 5, caller: string | null = null) => {
   const queue = chunkArray(executions, chunkSize);
   let res: any[] = [];
   for (const chunk of queue) {
@@ -235,10 +221,7 @@ const executeAll = async (
   return res;
 };
 
-const executeAllSync = async (
-  executions: Execution[],
-  caller: string | null = null
-) => {
+const executeAllSync = async (executions: Execution[], caller: string | null = null) => {
   let res: any[] = [];
   for (const exec of executions) {
     try {
@@ -253,4 +236,3 @@ const executeAllSync = async (
 
 export { Arrow, execute, executeAll, executeAllSync };
 export type { Execution };
-

@@ -33,11 +33,10 @@ const add_api_router = async ({ AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel
     end
   end
 end`;
-  
+
   const content = mark({ str: routerContent, type: "ROUTER" }, "EX" as CommentType);
 
   return generateFile({ filename, dir, content }, "add_api_router");
 };
 
 export { add_api_router };
-

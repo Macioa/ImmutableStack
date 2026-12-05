@@ -8,10 +8,7 @@ import { get_reducer_exports, get_reducers } from "./reducers";
 import { get_selector_exports, get_selectors } from "./selectors";
 import { generate_entity_state_tests } from "./test";
 
-const gen_entity_store = async (
-  generator: ImmutableGenerator,
-  typeDict: GenTypes
-) => {
+const gen_entity_store = async (generator: ImmutableGenerator, typeDict: GenTypes) => {
   log({ level: 7 }, "GEN ENTITY STORE", generator);
   log({ level: 7 }, "TYPE DICT", typeDict);
   const {
@@ -82,18 +79,14 @@ const ${sliceName} = createSlice({
       initialState: initial${appstate}State,
       reducers: {
         ${get_reducers(generator)
-          .map((rdcr) =>
-            mark({ str: rdcr, type: "REDUCER", entity: singleUpperCamel })
-          )
+          .map((rdcr) => mark({ str: rdcr, type: "REDUCER", entity: singleUpperCamel }))
           .join(",\n")}
       },
     });
 const ${singleUpperCamel}Reducer = ${sliceName}.reducer;
 
 ${get_selectors(generator)
-  ?.map((sel) =>
-    mark({ str: sel, type: "SELECTOR", entity: singleUpperCamel })
-  )
+  ?.map((sel) => mark({ str: sel, type: "SELECTOR", entity: singleUpperCamel }))
   .join("\n")}
 `;
 
@@ -109,7 +102,7 @@ ${get_selectors(generator)
   const exports = [
     sliceName
       ? `const { ${reducerExports.join(
-          ", "
+          ", ",
         )} } = ${sliceName}.actions\nexport { ${reducerExports.join(", ")} }`
       : null,
     tstype || appstate
@@ -150,7 +143,7 @@ ${exports}
   return Promise.all([
     generateFile(
       { dir: filedir, filename: `${singleUpperCamel}.tsx`, content },
-      "gen_entity_store"
+      "gen_entity_store",
     ),
     generate_entity_state_tests(generator, reducers, selectors || []),
   ]);

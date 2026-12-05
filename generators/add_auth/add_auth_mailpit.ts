@@ -107,8 +107,12 @@ end
 
 const add_auth_mailpit = async (apiAppData: ApiAppData) =>
   generateFile(
-    { dir: join(apiAppData.LibDir, "lib/mix/processes"), filename: "mailpit.ex", content: mailpitModule(apiAppData) },
-    "add_auth_mailpit"
+    {
+      dir: join(apiAppData.LibDir, "lib/mix/processes"),
+      filename: "mailpit.ex",
+      content: mailpitModule(apiAppData),
+    },
+    "add_auth_mailpit",
   );
 
 export { add_auth_mailpit, MAILPIT_UI_PORT, MAILPIT_VERSION };

@@ -23,7 +23,7 @@ const write_assets = async ({ AppDir, AppNameSnake }: AppData, uiName: string = 
       await fs.promises.mkdir(outDir, { recursive: true });
       await fs.promises.writeFile(join(outDir, name), content);
       return name;
-    })
+    }),
   );
 };
 

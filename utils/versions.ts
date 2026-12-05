@@ -28,7 +28,9 @@ const pinnedEnv = ({ ERLANG_VERSION, ELIXIR_VERSION, NODE_VERSION }: Versions) =
 });
 
 const miseShims = ({ LOCALAPPDATA, HOME, USERPROFILE }: NodeJS.ProcessEnv) =>
-  isWindows ? LOCALAPPDATA && join(LOCALAPPDATA, "mise", "shims") : join(HOME || USERPROFILE || "", ".local", "share", "mise", "shims");
+  isWindows
+    ? LOCALAPPDATA && join(LOCALAPPDATA, "mise", "shims")
+    : join(HOME || USERPROFILE || "", ".local", "share", "mise", "shims");
 
 // Run commands through the mise shims so pinned versions apply
 const miseShimEnv = (env: NodeJS.ProcessEnv) => {

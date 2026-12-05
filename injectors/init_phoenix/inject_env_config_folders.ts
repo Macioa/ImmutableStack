@@ -31,7 +31,7 @@ for keys <- "#{config_env()}/external_service_keys/*.exs" |> Path.expand(__DIR__
         ],
       ],
     },
-    "inject_env_config_folders"
+    "inject_env_config_folders",
   );
 
 const inject_allow_env_keys = ({ UmbrellaDir, AppNameSnake }: AppData, env: ConfigEnv) =>
@@ -43,12 +43,14 @@ const inject_allow_env_keys = ({ UmbrellaDir, AppNameSnake }: AppData, env: Conf
           InjectType.REPLACE,
           /[\s\S]*/,
           (content: string) =>
-            content.includes("allow_env_keys") ? content : `${content.trimEnd()}
+            content.includes("allow_env_keys")
+              ? content
+              : `${content.trimEnd()}
 ${allowEnvKeys(AppNameSnake, env)}`,
         ],
       ],
     },
-    "inject_env_config_folders"
+    "inject_env_config_folders",
   );
 
 const inject_env_config_folders = async (appdata: AppData) => {
@@ -56,7 +58,9 @@ const inject_env_config_folders = async (appdata: AppData) => {
   const imports = await import_env_folders(appdata.UmbrellaDir);
   // dev and docker config.exs are generated later with the line already in them
   const allow = await Promise.all(
-    CONFIG_ENVS.filter((env) => existsSync(envConfigFile(appdata.UmbrellaDir, env))).map((env) => inject_allow_env_keys(appdata, env))
+    CONFIG_ENVS.filter((env) => existsSync(envConfigFile(appdata.UmbrellaDir, env))).map((env) =>
+      inject_allow_env_keys(appdata, env),
+    ),
   );
   const keys = await gen_all_env_keys(appdata);
   return [moved, imports, allow, keys].flat(3);

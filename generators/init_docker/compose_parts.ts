@@ -12,9 +12,13 @@ const HEADER = (what: string) => `# ${what}
 `;
 
 const indent = (spaces: number) => (text: string) =>
-  text.split("\n").map((line) => (line ? `${" ".repeat(spaces)}${line}` : line)).join("\n");
+  text
+    .split("\n")
+    .map((line) => (line ? `${" ".repeat(spaces)}${line}` : line))
+    .join("\n");
 
-const yamlEnv = (pairs: [string, string][]) => pairs.map(([key, value]) => `${key}: "${value}"`).join("\n");
+const yamlEnv = (pairs: [string, string][]) =>
+  pairs.map(([key, value]) => `${key}: "${value}"`).join("\n");
 
 // The build of one shared stage, from the umbrella root
 const sharedBuild = (file: string, target: string, args: string = "") => `build:
@@ -34,7 +38,8 @@ const APP_ENV: [string, string][] = [
   ["DATABASE_PASSWORD", "postgres"],
 ];
 
-const portEnv = (component: Component): [string, string][] => portEnvs(component).map((env) => [env, `${CONTAINER_PORT}`]);
+const portEnv = (component: Component): [string, string][] =>
+  portEnvs(component).map((env) => [env, `${CONTAINER_PORT}`]);
 
 const POSTGRES_ENV: [string, string][] = [
   ["POSTGRES_USER", "postgres"],
@@ -50,7 +55,9 @@ const mailpitService = ({ AppNameSnake }: AppData) => `${AppNameSnake}_mailpit:
     - "${MAILPIT_SMTP_PORT}:${MAILPIT_SMTP_PORT}"`;
 
 const healthy = (services: string[]) =>
-  services.length ? `depends_on:\n${services.map((s) => `  ${s}:\n    condition: service_healthy`).join("\n")}` : "";
+  services.length
+    ? `depends_on:\n${services.map((s) => `  ${s}:\n    condition: service_healthy`).join("\n")}`
+    : "";
 
 export {
   HEADER,

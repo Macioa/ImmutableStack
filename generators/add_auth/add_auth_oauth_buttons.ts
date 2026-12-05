@@ -183,7 +183,10 @@ export const OAuthButtons: React.FC<OAuthButtonsProps> = ({ onSelect, showPrivac
 
   return Promise.all([
     generateFile({ dir, filename, content }, "add_auth_oauth_buttons"),
-    generateFile({ dir, filename: "oauth_privacy.css", content: PRIVACY_CSS }, "add_auth_oauth_buttons"),
+    generateFile(
+      { dir, filename: "oauth_privacy.css", content: PRIVACY_CSS },
+      "add_auth_oauth_buttons",
+    ),
   ]);
 };
 

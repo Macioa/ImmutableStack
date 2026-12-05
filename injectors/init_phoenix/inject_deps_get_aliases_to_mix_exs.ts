@@ -2,12 +2,12 @@ import path from "path";
 import { inject_file, Injection, InjectType } from "../index";
 import { AppData } from "../../readers/get_app_data";
 
-const inject_deps_get_aliases_to_mix_exs = async ({
-  AppNameSnake,
-  UmbrellaDir,
-}: AppData, uiName: string = 'ui') => {
+const inject_deps_get_aliases_to_mix_exs = async (
+  { AppNameSnake, UmbrellaDir }: AppData,
+  uiName: string = "ui",
+) => {
   const file = path.join(UmbrellaDir, `mix.exs`);
-  
+
   const injections: Injection[] = [
     [
       InjectType.BEFORE,
@@ -25,10 +25,7 @@ const inject_deps_get_aliases_to_mix_exs = async ({
     ],
   ];
 
-  return inject_file(
-    { file, injections },
-    "inject_deps_get_aliases_to_mix_exs"
-  );
+  return inject_file({ file, injections }, "inject_deps_get_aliases_to_mix_exs");
 };
 
 export { inject_deps_get_aliases_to_mix_exs };

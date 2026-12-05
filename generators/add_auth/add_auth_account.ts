@@ -6,7 +6,11 @@ import { ApiAppData } from "../add_api";
 // Templates mirror a verified sample app; app names are interpolated.
 
 const add_auth_login_modal_test = async ({ LibDir }: ApiAppData) =>
-  generateFile({ dir: join(LibDir || "", "lib/typescript/components/auth"), filename: "LoginModal.test.tsx", content: `import { screen, waitFor } from "@testing-library/react";
+  generateFile(
+    {
+      dir: join(LibDir || "", "lib/typescript/components/auth"),
+      filename: "LoginModal.test.tsx",
+      content: `import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   fakeAuthServer,
@@ -148,10 +152,17 @@ test("password registration shows the recovery codes", async () => {
     "cccc-dddd",
   );
 });
-` }, "add_auth_login_modal_test");
+`,
+    },
+    "add_auth_login_modal_test",
+  );
 
 const add_auth_reset_password_modal = async ({ LibDir }: ApiAppData) =>
-  generateFile({ dir: join(LibDir || "", "lib/typescript/components/auth"), filename: "ResetPasswordModal.tsx", content: `import React from "react";
+  generateFile(
+    {
+      dir: join(LibDir || "", "lib/typescript/components/auth"),
+      filename: "ResetPasswordModal.tsx",
+      content: `import React from "react";
 import { Button, Form, Input, message } from "antd";
 import { LockOutlined } from "@ant-design/icons";
 import { resetPassword } from "../../requests/Account";
@@ -202,10 +213,17 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({ token, o
     </AuthModal>
   );
 };
-` }, "add_auth_reset_password_modal");
+`,
+    },
+    "add_auth_reset_password_modal",
+  );
 
 const add_auth_account_modal_test = async ({ AppNameCamel, LibDir }: ApiAppData) =>
-  generateFile({ dir: join(LibDir || "", "lib/typescript/components/auth/account"), filename: "AccountModal.test.tsx", content: `import { screen, waitFor, within } from "@testing-library/react";
+  generateFile(
+    {
+      dir: join(LibDir || "", "lib/typescript/components/auth/account"),
+      filename: "AccountModal.test.tsx",
+      content: `import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   fakeAuthServer,
@@ -447,10 +465,17 @@ test("connected accounts lists each linked account, two from one provider too", 
   await userEvent.click(button("OK"));
   await waitFor(() => expect(server.called("DELETE /users/oauth/a")).toHaveLength(1));
 });
-` }, "add_auth_account_modal_test");
+`,
+    },
+    "add_auth_account_modal_test",
+  );
 
 const add_auth_account_modal = async ({ LibDir }: ApiAppData) =>
-  generateFile({ dir: join(LibDir || "", "lib/typescript/components/auth/account"), filename: "AccountModal.tsx", content: `import React, { useEffect, useState } from "react";
+  generateFile(
+    {
+      dir: join(LibDir || "", "lib/typescript/components/auth/account"),
+      filename: "AccountModal.tsx",
+      content: `import React, { useEffect, useState } from "react";
 import { ConfigProvider, Menu, Modal, message, type MenuProps } from "antd";
 import {
   ApiOutlined,
@@ -596,10 +621,17 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     </ConfigProvider>
   );
 };
-` }, "add_auth_account_modal");
+`,
+    },
+    "add_auth_account_modal",
+  );
 
 const add_auth_authenticator_panel = async ({ LibDir }: ApiAppData) =>
-  generateFile({ dir: join(LibDir || "", "lib/typescript/components/auth/account"), filename: "AuthenticatorPanel.tsx", content: `import React, { useState } from "react";
+  generateFile(
+    {
+      dir: join(LibDir || "", "lib/typescript/components/auth/account"),
+      filename: "AuthenticatorPanel.tsx",
+      content: `import React, { useState } from "react";
 import { Button, Input, Popconfirm, QRCode, Space, Tag, Typography, message } from "antd";
 import { disableTotp, enableTotp, newTotpSecret } from "../../../requests/Account";
 import { PanelHeader, attempt, type PanelProps } from "./panel";
@@ -669,10 +701,17 @@ export const AuthenticatorPanel: React.FC<PanelProps> = ({ security, setSecurity
     </>
   );
 };
-` }, "add_auth_authenticator_panel");
+`,
+    },
+    "add_auth_authenticator_panel",
+  );
 
 const add_auth_email_codes_panel = async ({ LibDir }: ApiAppData) =>
-  generateFile({ dir: join(LibDir || "", "lib/typescript/components/auth/account"), filename: "EmailCodesPanel.tsx", content: `import React, { useState } from "react";
+  generateFile(
+    {
+      dir: join(LibDir || "", "lib/typescript/components/auth/account"),
+      filename: "EmailCodesPanel.tsx",
+      content: `import React, { useState } from "react";
 import { Button, Input, Popconfirm, Space, Tag, message } from "antd";
 import {
   disableEmailCodes,
@@ -762,10 +801,17 @@ export const EmailCodesPanel: React.FC<PanelProps> = ({
     </>
   );
 };
-` }, "add_auth_email_codes_panel");
+`,
+    },
+    "add_auth_email_codes_panel",
+  );
 
 const add_auth_invitations_panel = async ({ LibDir }: ApiAppData) =>
-  generateFile({ dir: join(LibDir || "", "lib/typescript/components/auth/account"), filename: "InvitationsPanel.tsx", content: `import React, { useEffect, useState } from "react";
+  generateFile(
+    {
+      dir: join(LibDir || "", "lib/typescript/components/auth/account"),
+      filename: "InvitationsPanel.tsx",
+      content: `import React, { useEffect, useState } from "react";
 import { Button, Form, Input, List, Typography } from "antd";
 import {
   listInvitations,
@@ -832,10 +878,17 @@ export const InvitationsPanel: React.FC<PanelProps> = () => {
     </>
   );
 };
-` }, "add_auth_invitations_panel");
+`,
+    },
+    "add_auth_invitations_panel",
+  );
 
 const add_auth_overview_panel = async ({ LibDir }: ApiAppData) =>
-  generateFile({ dir: join(LibDir || "", "lib/typescript/components/auth/account"), filename: "OverviewPanel.tsx", content: `import React from "react";
+  generateFile(
+    {
+      dir: join(LibDir || "", "lib/typescript/components/auth/account"),
+      filename: "OverviewPanel.tsx",
+      content: `import React from "react";
 import { Descriptions, Tag } from "antd";
 import { PanelHeader, type PanelProps } from "./panel";
 
@@ -877,10 +930,17 @@ export const OverviewPanel: React.FC<PanelProps> = ({
     </Descriptions>
   </>
 );
-` }, "add_auth_overview_panel");
+`,
+    },
+    "add_auth_overview_panel",
+  );
 
 const add_auth_passkeys_panel = async ({ LibDir }: ApiAppData) =>
-  generateFile({ dir: join(LibDir || "", "lib/typescript/components/auth/account"), filename: "PasskeysPanel.tsx", content: `import React, { useEffect, useState } from "react";
+  generateFile(
+    {
+      dir: join(LibDir || "", "lib/typescript/components/auth/account"),
+      filename: "PasskeysPanel.tsx",
+      content: `import React, { useEffect, useState } from "react";
 import { Button, List, Typography } from "antd";
 import { addPasskey, deletePasskey, listPasskeys, renamePasskey, type Passkey } from "../../../requests/Passkeys";
 import { PanelHeader, attempt, type PanelProps } from "./panel";
@@ -921,10 +981,17 @@ export const PasskeysPanel: React.FC<PanelProps> = () => {
     </>
   );
 };
-` }, "add_auth_passkeys_panel");
+`,
+    },
+    "add_auth_passkeys_panel",
+  );
 
 const add_auth_password_panel = async ({ LibDir }: ApiAppData) =>
-  generateFile({ dir: join(LibDir || "", "lib/typescript/components/auth/account"), filename: "PasswordPanel.tsx", content: `import React from "react";
+  generateFile(
+    {
+      dir: join(LibDir || "", "lib/typescript/components/auth/account"),
+      filename: "PasswordPanel.tsx",
+      content: `import React from "react";
 import { Button, Divider, Form, Input, message } from "antd";
 import { changePassword, requestPasswordReset } from "../../../requests/Account";
 import { PanelHeader, attempt, type PanelProps } from "./panel";
@@ -988,10 +1055,17 @@ export const PasswordPanel: React.FC<PanelProps> = ({ email, security, refresh }
     </>
   );
 };
-` }, "add_auth_password_panel");
+`,
+    },
+    "add_auth_password_panel",
+  );
 
 const add_auth_recovery_codes_panel = async ({ LibDir }: ApiAppData) =>
-  generateFile({ dir: join(LibDir || "", "lib/typescript/components/auth/account"), filename: "RecoveryCodesPanel.tsx", content: `import React, { useState } from "react";
+  generateFile(
+    {
+      dir: join(LibDir || "", "lib/typescript/components/auth/account"),
+      filename: "RecoveryCodesPanel.tsx",
+      content: `import React, { useState } from "react";
 import { Button, Popconfirm, Statistic, Typography } from "antd";
 import { regenerateRecoveryCodes } from "../../../requests/Passkeys";
 import { RecoveryCodeList } from "../RecoveryCodes";
@@ -1038,10 +1112,17 @@ export const RecoveryCodesPanel: React.FC<PanelProps> = ({
     </>
   );
 };
-` }, "add_auth_recovery_codes_panel");
+`,
+    },
+    "add_auth_recovery_codes_panel",
+  );
 
 const add_auth_sessions_panel = async ({ LibDir }: ApiAppData) =>
-  generateFile({ dir: join(LibDir || "", "lib/typescript/components/auth/account"), filename: "SessionsPanel.tsx", content: `import React from "react";
+  generateFile(
+    {
+      dir: join(LibDir || "", "lib/typescript/components/auth/account"),
+      filename: "SessionsPanel.tsx",
+      content: `import React from "react";
 import { Button, Popconfirm } from "antd";
 import { useDispatch } from "react-redux";
 import type { Dispatch } from "redux";
@@ -1064,10 +1145,17 @@ export const SessionsPanel: React.FC<PanelProps> = () => {
     </>
   );
 };
-` }, "add_auth_sessions_panel");
+`,
+    },
+    "add_auth_sessions_panel",
+  );
 
 const add_auth_two_factor_panel = async ({ LibDir }: ApiAppData) =>
-  generateFile({ dir: join(LibDir || "", "lib/typescript/components/auth/account"), filename: "TwoFactorPanel.tsx", content: `import React from "react";
+  generateFile(
+    {
+      dir: join(LibDir || "", "lib/typescript/components/auth/account"),
+      filename: "TwoFactorPanel.tsx",
+      content: `import React from "react";
 import { Alert, Button, List, Switch, Tag, Typography } from "antd";
 import { setTwoFactorRequired } from "../../../requests/Account";
 import { PanelHeader, attempt, type PanelProps } from "./panel";
@@ -1163,10 +1251,17 @@ export const TwoFactorPanel: React.FC<PanelProps> = ({
     </>
   );
 };
-` }, "add_auth_two_factor_panel");
+`,
+    },
+    "add_auth_two_factor_panel",
+  );
 
 const add_auth_account_styles = async ({ LibDir }: ApiAppData) =>
-  generateFile({ dir: join(LibDir || "", "lib/typescript/components/auth/account"), filename: "account.css", content: `.account-modal .ant-modal-body {
+  generateFile(
+    {
+      dir: join(LibDir || "", "lib/typescript/components/auth/account"),
+      filename: "account.css",
+      content: `.account-modal .ant-modal-body {
   padding: 0;
 }
 
@@ -1231,10 +1326,17 @@ const add_auth_account_styles = async ({ LibDir }: ApiAppData) =>
     padding: 16px 0 0;
   }
 }
-` }, "add_auth_account_styles");
+`,
+    },
+    "add_auth_account_styles",
+  );
 
 const add_auth_panel = async ({ LibDir }: ApiAppData) =>
-  generateFile({ dir: join(LibDir || "", "lib/typescript/components/auth/account"), filename: "panel.tsx", content: `import React from "react";
+  generateFile(
+    {
+      dir: join(LibDir || "", "lib/typescript/components/auth/account"),
+      filename: "panel.tsx",
+      content: `import React from "react";
 import { Typography, message } from "antd";
 import type { Security } from "../../../requests/Account";
 
@@ -1260,10 +1362,17 @@ export const attempt = <T,>(request: Promise<T>) =>
     message.error(e.message);
     throw e;
   });
-` }, "add_auth_panel");
+`,
+    },
+    "add_auth_panel",
+  );
 
 const add_auth_forgot_password_form = async ({ LibDir }: ApiAppData) =>
-  generateFile({ dir: join(LibDir || "", "lib/typescript/components/auth/login"), filename: "ForgotPasswordForm.tsx", content: `import React, { useState } from "react";
+  generateFile(
+    {
+      dir: join(LibDir || "", "lib/typescript/components/auth/login"),
+      filename: "ForgotPasswordForm.tsx",
+      content: `import React, { useState } from "react";
 import { Alert, Button, Form, Input } from "antd";
 import { MailOutlined } from "@ant-design/icons";
 import { requestPasswordReset } from "../../../requests/Account";
@@ -1306,10 +1415,17 @@ export const ForgotPasswordForm: React.FC<{ onBack: () => void }> = ({ onBack })
     </Form>
   );
 };
-` }, "add_auth_forgot_password_form");
+`,
+    },
+    "add_auth_forgot_password_form",
+  );
 
 const add_auth_recover_account_form = async ({ LibDir }: ApiAppData) =>
-  generateFile({ dir: join(LibDir || "", "lib/typescript/components/auth/login"), filename: "RecoverAccountForm.tsx", content: `import React from "react";
+  generateFile(
+    {
+      dir: join(LibDir || "", "lib/typescript/components/auth/login"),
+      filename: "RecoverAccountForm.tsx",
+      content: `import React from "react";
 import { Button, Divider, Form, Input, Typography, message } from "antd";
 import { KeyOutlined } from "@ant-design/icons";
 import { useDispatch } from "react-redux";
@@ -1382,10 +1498,17 @@ export const RecoverAccountForm: React.FC<RecoverAccountFormProps> = ({
     </>
   );
 };
-` }, "add_auth_recover_account_form");
+`,
+    },
+    "add_auth_recover_account_form",
+  );
 
 const add_auth_two_factor_form = async ({ LibDir }: ApiAppData) =>
-  generateFile({ dir: join(LibDir || "", "lib/typescript/components/auth/login"), filename: "TwoFactorForm.tsx", content: `import React, { useState } from "react";
+  generateFile(
+    {
+      dir: join(LibDir || "", "lib/typescript/components/auth/login"),
+      filename: "TwoFactorForm.tsx",
+      content: `import React, { useState } from "react";
 import { Button, Form, Input, Segmented, Typography, message } from "antd";
 import { useDispatch } from "react-redux";
 import type { Dispatch } from "redux";
@@ -1498,10 +1621,17 @@ export const TwoFactorForm: React.FC<TwoFactorFormProps> = ({
     </Form>
   );
 };
-` }, "add_auth_two_factor_form");
+`,
+    },
+    "add_auth_two_factor_form",
+  );
 
 const add_auth_account_requests = async ({ LibDir }: ApiAppData) =>
-  generateFile({ dir: join(LibDir || "", "lib/typescript/requests"), filename: "Account.tsx", content: `import type { Dispatch } from "redux";
+  generateFile(
+    {
+      dir: join(LibDir || "", "lib/typescript/requests"),
+      filename: "Account.tsx",
+      content: `import type { Dispatch } from "redux";
 import { api, signedIn } from "./Passkeys";
 
 type TwoFactorMethod = "totp" | "email";
@@ -1655,10 +1785,26 @@ export type {
   TwoFactorMethod,
   TwoFactorChallenge,
 };
-` }, "add_auth_account_requests");
+`,
+    },
+    "add_auth_account_requests",
+  );
 
-const add_auth_two_factor = async ({ ApiNameCamel, ApiNameSnake, AppDir, AppNameCamel, AppNameSnake }: ApiAppData) =>
-  generateFile({ dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`), filename: "two_factor.ex", content: `defmodule ${ApiNameCamel}.Accounts.TwoFactor do
+const add_auth_two_factor = async ({
+  ApiNameCamel,
+  ApiNameSnake,
+  AppDir,
+  AppNameCamel,
+  AppNameSnake,
+}: ApiAppData) =>
+  generateFile(
+    {
+      dir: join(
+        AppDir || "",
+        `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`,
+      ),
+      filename: "two_factor.ex",
+      content: `defmodule ${ApiNameCamel}.Accounts.TwoFactor do
   @moduledoc """
   Second factors for password sign-in: an authenticator app (TOTP) and codes sent by email.
 
@@ -1889,10 +2035,25 @@ const add_auth_two_factor = async ({ ApiNameCamel, ApiNameSnake, AppDir, AppName
 
   defp now, do: DateTime.utc_now() |> DateTime.truncate(:second)
 end
-` }, "add_auth_two_factor");
+`,
+    },
+    "add_auth_two_factor",
+  );
 
-const add_auth_password_json_controller = async ({ ApiNameCamel, ApiNameSnake, AppDir, AppNameSnake }: ApiAppData) =>
-  generateFile({ dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`), filename: "password_json_controller.ex", content: `defmodule ${ApiNameCamel}.PasswordJSONController do
+const add_auth_password_json_controller = async ({
+  ApiNameCamel,
+  ApiNameSnake,
+  AppDir,
+  AppNameSnake,
+}: ApiAppData) =>
+  generateFile(
+    {
+      dir: join(
+        AppDir || "",
+        `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`,
+      ),
+      filename: "password_json_controller.ex",
+      content: `defmodule ${ApiNameCamel}.PasswordJSONController do
   @moduledoc "Changing, setting and resetting passwords for the UI."
   use ${ApiNameCamel}, :controller
 
@@ -1930,10 +2091,25 @@ const add_auth_password_json_controller = async ({ ApiNameCamel, ApiNameSnake, A
       |> put_status(:unprocessable_entity)
       |> json(%{errors: Ecto.Changeset.traverse_errors(changeset, fn {message, _opts} -> message end)})
 end
-` }, "add_auth_password_json_controller");
+`,
+    },
+    "add_auth_password_json_controller",
+  );
 
-const add_auth_security_json_controller = async ({ ApiNameCamel, ApiNameSnake, AppDir, AppNameSnake }: ApiAppData) =>
-  generateFile({ dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`), filename: "security_json_controller.ex", content: `defmodule ${ApiNameCamel}.SecurityJSONController do
+const add_auth_security_json_controller = async ({
+  ApiNameCamel,
+  ApiNameSnake,
+  AppDir,
+  AppNameSnake,
+}: ApiAppData) =>
+  generateFile(
+    {
+      dir: join(
+        AppDir || "",
+        `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`,
+      ),
+      filename: "security_json_controller.ex",
+      content: `defmodule ${ApiNameCamel}.SecurityJSONController do
   @moduledoc "Account security for the signed-in user: two-factor methods and the requirement toggle."
   use ${ApiNameCamel}, :controller
 
@@ -1977,10 +2153,25 @@ const add_auth_security_json_controller = async ({ ApiNameCamel, ApiNameSnake, A
   defp render_status(conn, user),
     do: json(conn, %{data: Map.put(TwoFactor.status(user), :recovery_codes_remaining, RecoveryCodes.remaining(user))})
 end
-` }, "add_auth_security_json_controller");
+`,
+    },
+    "add_auth_security_json_controller",
+  );
 
-const add_auth_two_factor_json_controller = async ({ ApiNameCamel, ApiNameSnake, AppDir, AppNameSnake }: ApiAppData) =>
-  generateFile({ dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`), filename: "two_factor_json_controller.ex", content: `defmodule ${ApiNameCamel}.TwoFactorJSONController do
+const add_auth_two_factor_json_controller = async ({
+  ApiNameCamel,
+  ApiNameSnake,
+  AppDir,
+  AppNameSnake,
+}: ApiAppData) =>
+  generateFile(
+    {
+      dir: join(
+        AppDir || "",
+        `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`,
+      ),
+      filename: "two_factor_json_controller.ex",
+      content: `defmodule ${ApiNameCamel}.TwoFactorJSONController do
   @moduledoc "Finishes a password sign-in that needs a second factor."
   use ${ApiNameCamel}, :controller
 
@@ -2016,10 +2207,26 @@ const add_auth_two_factor_json_controller = async ({ ApiNameCamel, ApiNameSnake,
   defp error(conn, reason),
     do: conn |> put_status(:unauthorized) |> json(%{error: to_string(reason)})
 end
-` }, "add_auth_two_factor_json_controller");
+`,
+    },
+    "add_auth_two_factor_json_controller",
+  );
 
-const add_auth_account_security_test = async ({ ApiNameCamel, ApiNameSnake, AppDir, AppNameCamel, AppNameSnake }: ApiAppData) =>
-  generateFile({ dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/test/${AppNameSnake}_${ApiNameSnake}`), filename: "account_security_test.exs", content: `defmodule ${ApiNameCamel}.AccountSecurityTest do
+const add_auth_account_security_test = async ({
+  ApiNameCamel,
+  ApiNameSnake,
+  AppDir,
+  AppNameCamel,
+  AppNameSnake,
+}: ApiAppData) =>
+  generateFile(
+    {
+      dir: join(
+        AppDir || "",
+        `${AppNameSnake}_${ApiNameSnake}/test/${AppNameSnake}_${ApiNameSnake}`,
+      ),
+      filename: "account_security_test.exs",
+      content: `defmodule ${ApiNameCamel}.AccountSecurityTest do
   use ${ApiNameCamel}.ConnCase, async: false
 
   alias Ithibati.Identity.{RecoveryCodes, Sessions}
@@ -2181,9 +2388,14 @@ const add_auth_account_security_test = async ({ ApiNameCamel, ApiNameSnake, AppD
     end
   end
 end
-` }, "add_auth_account_security_test");
+`,
+    },
+    "add_auth_account_security_test",
+  );
 
-const add_auth_fake_auth_server_content = ({ AppNameCamel }: Partial<ApiAppData>) => `import "@ant-design/v5-patch-for-react-19";
+const add_auth_fake_auth_server_content = ({
+  AppNameCamel,
+}: Partial<ApiAppData>) => `import "@ant-design/v5-patch-for-react-19";
 import React from "react";
 import { Provider } from "react-redux";
 import { render } from "@testing-library/react";
@@ -2251,15 +2463,26 @@ export const security = (overrides = {}) => ({
 `;
 
 // One UI's fake auth app for its vitest run; add_auth_to_ui calls this for every UI, including ones added later.
-const add_auth_fake_auth_server = async (uiDir: string, { AppNameCamel }: Pick<ApiAppData, "AppNameCamel">) =>
+const add_auth_fake_auth_server = async (
+  uiDir: string,
+  { AppNameCamel }: Pick<ApiAppData, "AppNameCamel">,
+) =>
   generateFile(
-    { dir: join(uiDir, "src/test"), filename: "fakeAuthServer.tsx", content: add_auth_fake_auth_server_content({ AppNameCamel }) },
-    "add_auth_fake_auth_server"
+    {
+      dir: join(uiDir, "src/test"),
+      filename: "fakeAuthServer.tsx",
+      content: add_auth_fake_auth_server_content({ AppNameCamel }),
+    },
+    "add_auth_fake_auth_server",
   );
 
 // Account page: change email, verified first while require_2fa is on
 const add_auth_email_panel = async ({ LibDir, AppNameCamel, AppNameSnake }: ApiAppData) =>
-  generateFile({ dir: join(LibDir || "", "lib/typescript/components/auth/account"), filename: "EmailPanel.tsx", content: `import React, { useState } from "react";
+  generateFile(
+    {
+      dir: join(LibDir || "", "lib/typescript/components/auth/account"),
+      filename: "EmailPanel.tsx",
+      content: `import React, { useState } from "react";
 import { Button, Form, Input, Space, message } from "antd";
 import { MailOutlined } from "@ant-design/icons";
 import { useDispatch } from "react-redux";
@@ -2352,11 +2575,22 @@ export const EmailPanel: React.FC<PanelProps> = ({ email, security }) => {
     </>
   );
 };
-` }, "add_auth_email_panel");
+`,
+    },
+    "add_auth_email_panel",
+  );
 
 // Account page: linked OAuth accounts, several per provider
-const add_auth_connected_accounts_panel = async ({ LibDir, AppNameCamel, AppNameSnake }: ApiAppData) =>
-  generateFile({ dir: join(LibDir || "", "lib/typescript/components/auth/account"), filename: "ConnectedAccountsPanel.tsx", content: `import React, { useCallback, useEffect, useState } from "react";
+const add_auth_connected_accounts_panel = async ({
+  LibDir,
+  AppNameCamel,
+  AppNameSnake,
+}: ApiAppData) =>
+  generateFile(
+    {
+      dir: join(LibDir || "", "lib/typescript/components/auth/account"),
+      filename: "ConnectedAccountsPanel.tsx",
+      content: `import React, { useCallback, useEffect, useState } from "react";
 import { Button, List, Popconfirm, Typography, message } from "antd";
 import {
   listOAuthAccounts,
@@ -2469,11 +2703,18 @@ export const ConnectedAccountsPanel: React.FC<PanelProps> = () => {
     </>
   );
 };
-` }, "add_auth_connected_accounts_panel");
+`,
+    },
+    "add_auth_connected_accounts_panel",
+  );
 
 // OAuth sign-up chooses the account email before it is created
 const add_auth_oauth_signup_modal = async ({ LibDir, AppNameCamel, AppNameSnake }: ApiAppData) =>
-  generateFile({ dir: join(LibDir || "", "lib/typescript/components/auth"), filename: "OAuthSignupModal.tsx", content: `import React, { useEffect, useState } from "react";
+  generateFile(
+    {
+      dir: join(LibDir || "", "lib/typescript/components/auth"),
+      filename: "OAuthSignupModal.tsx",
+      content: `import React, { useEffect, useState } from "react";
 import { Button, Form, Input, Space, Typography, message } from "antd";
 import { MailOutlined, SafetyOutlined } from "@ant-design/icons";
 import { useDispatch } from "react-redux";
@@ -2579,11 +2820,27 @@ export const OAuthSignupModal: React.FC<OAuthSignupModalProps> = ({
     </AuthModal>
   );
 };
-` }, "add_auth_oauth_signup_modal");
+`,
+    },
+    "add_auth_oauth_signup_modal",
+  );
 
 // Tests for require_2fa, email change and OAuth accounts
-const add_auth_account_identity_test = async ({ AppDir, AppNameCamel, AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
-  generateFile({ dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/test/${AppNameSnake}_${ApiNameSnake}`), filename: "account_identity_test.exs", content: `defmodule ${ApiNameCamel}.AccountIdentityTest do
+const add_auth_account_identity_test = async ({
+  AppDir,
+  AppNameCamel,
+  AppNameSnake,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
+  generateFile(
+    {
+      dir: join(
+        AppDir || "",
+        `${AppNameSnake}_${ApiNameSnake}/test/${AppNameSnake}_${ApiNameSnake}`,
+      ),
+      filename: "account_identity_test.exs",
+      content: `defmodule ${ApiNameCamel}.AccountIdentityTest do
   @moduledoc "require_2fa, changing email, and OAuth accounts (sign-up, linking, removing)."
   use ${ApiNameCamel}.ConnCase, async: false
 
@@ -2896,7 +3153,10 @@ const add_auth_account_identity_test = async ({ AppDir, AppNameCamel, AppNameSna
     end
   end
 end
-` }, "add_auth_account_identity_test");
+`,
+    },
+    "add_auth_account_identity_test",
+  );
 
 export {
   add_auth_email_panel,

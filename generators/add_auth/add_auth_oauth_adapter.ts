@@ -3,7 +3,8 @@ import { ApiAppData } from "../add_api";
 import { OAUTH_PROVIDERS } from "./oauth_providers";
 import { oauthDir } from "./add_auth_oauth_providers";
 
-const providerList = () => OAUTH_PROVIDERS.map(({ module }) => `    Providers.${module}`).join(",\n");
+const providerList = () =>
+  OAUTH_PROVIDERS.map(({ module }) => `    Providers.${module}`).join(",\n");
 
 // Runs the OAuth flow for every provider; providers themselves are data-only modules
 const add_auth_oauth_adapter = async (apiAppData: ApiAppData) => {
@@ -187,7 +188,10 @@ ${providerList()}
 end
 `;
 
-  return generateFile({ dir: oauthDir(apiAppData), filename: "adapter.ex", content }, "add_auth_oauth_adapter");
+  return generateFile(
+    { dir: oauthDir(apiAppData), filename: "adapter.ex", content },
+    "add_auth_oauth_adapter",
+  );
 };
 
 // Behaviour each provider module implements through `use ...OAuth.Provider`
@@ -244,7 +248,10 @@ const add_auth_oauth_provider_behaviour = async (apiAppData: ApiAppData) => {
 end
 `;
 
-  return generateFile({ dir: oauthDir(apiAppData), filename: "provider.ex", content }, "add_auth_oauth_provider_behaviour");
+  return generateFile(
+    { dir: oauthDir(apiAppData), filename: "provider.ex", content },
+    "add_auth_oauth_provider_behaviour",
+  );
 };
 
 export { add_auth_oauth_adapter, add_auth_oauth_provider_behaviour };

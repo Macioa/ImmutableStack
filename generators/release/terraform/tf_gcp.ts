@@ -7,7 +7,8 @@ import type { Release } from "../gen_release_dockerfile";
 const dbHost = (db: Component) => `google_sql_database_instance.${db.app}.private_ip_address`;
 
 // Cloud SQL has pgvector; TimescaleDB is not offered, so time series databases need another server
-const database = (env: string) => (db: Component) => `${timeSeriesComment("gcp", db)}resource "google_sql_database_instance" "${db.app}" {
+const database = (env: string) => (db: Component) =>
+  `${timeSeriesComment("gcp", db)}resource "google_sql_database_instance" "${db.app}" {
   name                = "${cloudName(env, db.app)}"
   database_version    = "POSTGRES_17"
   deletion_protection = true
@@ -34,10 +35,18 @@ resource "google_sql_user" "${db.app}" {
 }`;
 
 const envBlocks = (pairs: [string, string][]) =>
-  pairs.map(([name, value]) => `      env {\n        name  = "${name}"\n        value = ${value}\n      }`).join("\n");
+  pairs
+    .map(
+      ([name, value]) =>
+        `      env {\n        name  = "${name}"\n        value = ${value}\n      }`,
+    )
+    .join("\n");
 
 // Workers and queues run without requests, so every service keeps one instance up
-const service = (appData: AppData, { env, components }: Release) => (component: Component) => `resource "google_cloud_run_v2_service" "${component.name}" {
+const service =
+  (appData: AppData, { env, components }: Release) =>
+  (component: Component) =>
+    `resource "google_cloud_run_v2_service" "${component.name}" {
   name     = "${cloudName(env, appData.AppNameSnake, component.name)}"
   location = var.region
   template {

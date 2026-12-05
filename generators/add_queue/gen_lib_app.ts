@@ -43,7 +43,10 @@ const gen_lib_app = ({ AppDir }: AppData, libApp: LibApp) => {
   return Promise.all([
     generateFile({ filename: "mix.exs", dir, content: mixExs(libApp) }, libApp.caller),
     generateFile({ filename: ".formatter.exs", dir, content: FORMATTER }, libApp.caller),
-    generateFile({ filename: "test_helper.exs", dir: join(dir, "test"), content: "ExUnit.start()\n" }, libApp.caller),
+    generateFile(
+      { filename: "test_helper.exs", dir: join(dir, "test"), content: "ExUnit.start()\n" },
+      libApp.caller,
+    ),
   ]);
 };
 

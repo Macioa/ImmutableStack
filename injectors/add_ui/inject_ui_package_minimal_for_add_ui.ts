@@ -8,12 +8,12 @@ const inject_ui_package_minimal_for_add_ui = async (appdata: AppData, uiName: st
   const { AppNameSnake, AppDir } = appdata;
   const UiDir = path.join(AppDir, `${AppNameSnake}_${uiName}`);
   const file = path.join(UiDir, "package.json");
-  
+
   const appsNodeModulesPath = path.join(AppDir, "node_modules");
-  
+
   log(
     { level: 2, color: "BLUE" },
-    `\nCreating minimal package.json for ${AppNameSnake}_${uiName}...`
+    `\nCreating minimal package.json for ${AppNameSnake}_${uiName}...`,
   );
 
   const packageJson = {
@@ -22,23 +22,23 @@ const inject_ui_package_minimal_for_add_ui = async (appdata: AppData, uiName: st
     version: "0.0.0",
     type: "module",
     scripts: {
-      "test": "vitest run",
-      "postinstall": linkNodeModulesScript(`../${AppNameSnake}/lib/typescript`, appsNodeModulesPath),
-      "dev": "vite",
-      "build": "tsc -b && vite build",
+      test: "vitest run",
+      postinstall: linkNodeModulesScript(`../${AppNameSnake}/lib/typescript`, appsNodeModulesPath),
+      dev: "vite",
+      build: "tsc -b && vite build",
       "build:ssr": `node ../${AppNameSnake}/lib/typescript/ssr/build.ts`,
-      "lint": "oxlint",
-      "format": "oxfmt .",
-      "preview": "vite preview"
-    }
+      lint: "oxlint",
+      format: "oxfmt .",
+      preview: "vite preview",
+    },
   };
 
   await writeFile(file, JSON.stringify(packageJson, null, 2));
-  
+
   return {
     type: "file_created",
     path: file,
-    content: `Minimal package.json for ${AppNameSnake}_${uiName} with only scripts and postinstall hook`
+    content: `Minimal package.json for ${AppNameSnake}_${uiName} with only scripts and postinstall hook`,
   };
 };
 

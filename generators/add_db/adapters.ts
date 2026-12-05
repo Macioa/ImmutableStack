@@ -11,7 +11,14 @@ const IDENT = `  # Table names go into the SQL, so only plain identifiers
     if Regex.match?(~r/^[a-z_][a-z0-9_]*$/, table), do: table, else: raise(ArgumentError, "invalid table name: #{inspect(table)}")
   end`;
 
-const facade = (app: string, camel: string, module: string, doc: string, callbacks: string, calls: string) => `defmodule ${camel}.${module} do
+const facade = (
+  app: string,
+  camel: string,
+  module: string,
+  doc: string,
+  callbacks: string,
+  calls: string,
+) => `defmodule ${camel}.${module} do
   @moduledoc """
 ${doc}
 
@@ -50,7 +57,7 @@ const add_db_time_series_adapter = ({ LibDir, AppNameSnake, AppNameCamel }: DbAp
   def insert_all(table, rows, opts \\\\ []), do: adapter(opts).insert_all(repo(opts), table, rows)
 
   @doc "Counts and averages per interval (\\"1 hour\\", \\"15 minutes\\") from \`from\` up to \`to\`."
-  def bucket(table, interval, from, to, opts \\\\ []), do: adapter(opts).bucket(repo(opts), table, interval, from, to)`
+  def bucket(table, interval, from, to, opts \\\\ []), do: adapter(opts).bucket(repo(opts), table, interval, from, to)`,
   );
   const postgres = `defmodule ${AppNameCamel}.TimeSeries.Postgres do
   @moduledoc """
@@ -105,8 +112,14 @@ ${IDENT}
 end
 `;
   return Promise.all([
-    generateFileOnce({ dir, filename: "time_series.ex", content: api }, "add_db_time_series_adapter"),
-    generateFileOnce({ dir: join(dir, "time_series"), filename: "postgres.ex", content: postgres }, "add_db_time_series_adapter"),
+    generateFileOnce(
+      { dir, filename: "time_series.ex", content: api },
+      "add_db_time_series_adapter",
+    ),
+    generateFileOnce(
+      { dir: join(dir, "time_series"), filename: "postgres.ex", content: postgres },
+      "add_db_time_series_adapter",
+    ),
   ]).then((files) => files.flat());
 };
 
@@ -131,7 +144,7 @@ const add_db_vector_adapter = ({ LibDir, AppNameSnake, AppNameCamel }: DbAppData
   @doc "The \`k\` nearest rows; \`filter\` keeps rows whose metadata contains it (%{\\"tenant\\" => \\"a\\"})."
   def search(table, vector, k \\\\ 10, filter \\\\ %{}, opts \\\\ []), do: adapter(opts).search(repo(opts), table, vector, k, filter)
 
-  def delete(table, id, opts \\\\ []), do: adapter(opts).delete(repo(opts), table, id)`
+  def delete(table, id, opts \\\\ []), do: adapter(opts).delete(repo(opts), table, id)`,
   );
   const postgres = `defmodule ${AppNameCamel}.Vector.Postgres do
   @moduledoc """
@@ -185,7 +198,10 @@ end
 `;
   return Promise.all([
     generateFileOnce({ dir, filename: "vector.ex", content: api }, "add_db_vector_adapter"),
-    generateFileOnce({ dir: join(dir, "vector"), filename: "postgres.ex", content: postgres }, "add_db_vector_adapter"),
+    generateFileOnce(
+      { dir: join(dir, "vector"), filename: "postgres.ex", content: postgres },
+      "add_db_vector_adapter",
+    ),
   ]).then((files) => files.flat());
 };
 

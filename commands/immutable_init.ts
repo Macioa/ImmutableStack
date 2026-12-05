@@ -9,9 +9,15 @@ import { install_all_deps } from "@/composite/init_deps";
 import { init_agents } from "@/composite/init_agents";
 import { init_docker } from "@/composite/init_docker";
 import { init_graphify } from "@/composite/init_graphify";
-import { init_phoenix_umbrella_app, scaffold_phoenix_umbrella } from "@/composite/init_phoenix/init_phoenix_umbrella_app";
+import {
+  init_phoenix_umbrella_app,
+  scaffold_phoenix_umbrella,
+} from "@/composite/init_phoenix/init_phoenix_umbrella_app";
 import { build_tool_agnostic_init_tasks } from "@/composite/init_react/build_tool_agnostic_init_tasks";
-import { init_react_app_with_vite, scaffold_react_app_with_vite } from "@/composite/init_react/init_react_app_with_vite";
+import {
+  init_react_app_with_vite,
+  scaffold_react_app_with_vite,
+} from "@/composite/init_react/init_react_app_with_vite";
 import { gen_all_configs } from "@/generators/init_configs";
 import { init_release } from "@/composite/release";
 import { add_db } from "@/composite/add_db";
@@ -37,7 +43,7 @@ const [projectArg] = positionalArgs(args);
 async function main() {
   if (!projectArg) {
     console.error(
-      "Usage: node init_proj.js <project_name> [-sqlite] [-cache] [-quick] [-agents claude,cursor,...]\n   Or: immutable -init <project_name> [-sqlite] [-cache] [-quick] [-agents claude,cursor,...]"
+      "Usage: node init_proj.js <project_name> [-sqlite] [-cache] [-quick] [-agents claude,cursor,...]\n   Or: immutable -init <project_name> [-sqlite] [-cache] [-quick] [-agents claude,cursor,...]",
     );
     process.exit(1);
   }
@@ -55,7 +61,8 @@ async function main() {
   const initStart = Date.now();
 
   // -cache and -quick stream logs to a file, skipping the terminal reading delay
-  const logFile = cache || quick ? setLogFile(join(DEFAULT_CACHE_DIR, "logs", `${AppNameSnake}_init.log`)) : null;
+  const logFile =
+    cache || quick ? setLogFile(join(DEFAULT_CACHE_DIR, "logs", `${AppNameSnake}_init.log`)) : null;
   if (logFile) process.stdout.write(`Logging to ${logFile}\n`);
 
   // Files are formatted in one pass at the end; injectors needing formatted input use formatFirst
@@ -64,35 +71,31 @@ async function main() {
   // Prompt for git domain
   const gitDomain = await promptGitDomain();
 
-  log(
-    { level: 1, color: "GREEN" },
-    `\n\n Generating ${AppNameSnake} App with Immutable Stack\n\n`
-  );
+  log({ level: 1, color: "GREEN" }, `\n\n Generating ${AppNameSnake} App with Immutable Stack\n\n`);
   setUmbrellaDirCache(UmbrellaDir);
 
-  const _dir = await exec(
-    { command: `mkdir -p .`, dir: UmbrellaDir },
-    "init_proj"
-  );
+  const _dir = await exec({ command: `mkdir -p .`, dir: UmbrellaDir }, "init_proj");
 
   // Phoenix and Vite scaffold into separate folders, so they run together
   const _scaffold = await timed("scaffold (phx.new + vite)", () =>
     Promise.all([
       init_docker(AppData),
       scaffold_phoenix_umbrella(AppData),
-      scaffold_react_app_with_vite(AppData, 'ui', { offline: cache }),
-    ])
+      scaffold_react_app_with_vite(AppData, "ui", { offline: cache }),
+    ]),
   );
   const _init = await timed("configure phoenix + assets", () =>
     Promise.all([
-      init_phoenix_umbrella_app(AppData, 'ui', 'web', { scaffold: false }),
+      init_phoenix_umbrella_app(AppData, "ui", "web", { scaffold: false }),
       write_assets(AppData, "ui"),
-    ])
+    ]),
   );
   const _react = await timed("configure react", () =>
-    init_react_app_with_vite(AppData, 'ui', { scaffold: false })
+    init_react_app_with_vite(AppData, "ui", { scaffold: false }),
   );
-  const _build_tools = await timed("ui build tools", () => build_tool_agnostic_init_tasks(AppData, 'ui'));
+  const _build_tools = await timed("ui build tools", () =>
+    build_tool_agnostic_init_tasks(AppData, "ui"),
+  );
   const _configs = await timed("configs + release", async () => [
     await gen_all_configs(AppData),
     await init_release(AppData),
@@ -110,23 +113,29 @@ async function main() {
 
   writeLog(UmbrellaDir, `init_project_${projectName}`);
   // Compiling is left to the first mix phx.server
-  const _deps = await timed("deps (mix + pnpm)", () => install_all_deps(AppData, { offline: cache }));
+  const _deps = await timed("deps (mix + pnpm)", () =>
+    install_all_deps(AppData, { offline: cache }),
+  );
 
   const _cleanup = await exec(
     {
       command: `rm -rf ${AppNameSnake} ${AppNameSnake}_umbrella`,
       dir: UmbrellaDir,
     },
-    "init_proj"
+    "init_proj",
   );
 
   // Links agent rules before graphify writes its sections through those links
-  const _agents = await timed("agents (agentsync)", () => init_agents(AppData, { agents, version: AGENTSYNC_VERSION }));
-  const _graphify = await timed("graphify (background)", () => init_graphify(AppData, { background: true, agents }));
+  const _agents = await timed("agents (agentsync)", () =>
+    init_agents(AppData, { agents, version: AGENTSYNC_VERSION }),
+  );
+  const _graphify = await timed("graphify (background)", () =>
+    init_graphify(AppData, { background: true, agents }),
+  );
 
   log(
     { level: 1, color: "GREEN" },
-    `\n\nInitialization Complete.\n\nGenerated ${projectName}_umbrella`
+    `\n\nInitialization Complete.\n\nGenerated ${projectName}_umbrella`,
   );
   process.stdout.write(`  [time] ${"total".padEnd(28)} ${formatSeconds(Date.now() - initStart)}\n`);
 
@@ -135,10 +144,7 @@ async function main() {
     await initGitRepository(UmbrellaDir, gitDomain);
     await addGitSubmodules(UmbrellaDir, join(UmbrellaDir, "apps"), gitDomain);
 
-    log(
-      { level: 1, color: "GREEN" },
-      `\n\nGit repository initialized with submodules.\n\n`
-    );
+    log({ level: 1, color: "GREEN" }, `\n\nGit repository initialized with submodules.\n\n`);
   }
 }
 

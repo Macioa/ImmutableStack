@@ -3,7 +3,7 @@ import { generateFile } from "../index";
 
 const gen_readme_phoenix = async ({ LibDir, WebDir, AppNameCamel, AppNameSnake }: AppData) => {
   const filename = "README.md";
-  
+
   // Phoenix lib app README
   const libContent = `# ${AppNameCamel}
 
@@ -90,7 +90,7 @@ Part of [${AppNameCamel}.Umbrella](../..)
 
   return Promise.all([
     generateFile({ filename, dir: LibDir, content: libContent }, "gen_readme_phoenix_lib"),
-    generateFile({ filename, dir: WebDir, content: webContent }, "gen_readme_phoenix_web")
+    generateFile({ filename, dir: WebDir, content: webContent }, "gen_readme_phoenix_web"),
   ]);
 };
 

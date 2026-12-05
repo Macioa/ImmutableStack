@@ -7,8 +7,7 @@ import { log } from "@/utils/logger";
 import { join } from "@/utils/path";
 
 // Phoenix's file name for a schema module: OrderItem -> order_item
-const underscore = (schema: string) =>
-  schema.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
+const underscore = (schema: string) => schema.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
 
 const schema_file = (schema: string, { LibDir, AppNameSnake }: ImmutableGenerator["AppData"]) =>
   join(LibDir, `lib/${AppNameSnake}/${underscore(schema)}.ex`);
@@ -16,18 +15,18 @@ const schema_file = (schema: string, { LibDir, AppNameSnake }: ImmutableGenerato
 const schema_exists = ({ generate: { schema }, AppData }: ImmutableGenerator) =>
   existsSync(schema_file(schema || "", AppData));
 
-const gen_schema = async (
-  generator: ImmutableGenerator,
-  genTypes: GenTypes
-) => {
-  const { generate: { schema, databaseTable }, AppData: { WebDir, UmbrellaDir } } = generator;
+const gen_schema = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
+  const {
+    generate: { schema, databaseTable },
+    AppData: { WebDir, UmbrellaDir },
+  } = generator;
 
   // Regenerating an entity keeps its schema and migration: phx.gen.schema would stop at an
   // overwrite prompt, and a second create-table migration would break ecto.migrate
   if (schema_exists(generator)) {
     log(
       { level: 2, color: "YELLOW" },
-      `Schema ${schema} already exists, keeping it and its migration. Add a migration for any field changes.`
+      `Schema ${schema} already exists, keeping it and its migration. Add a migration for any field changes.`,
     );
     return [];
   }
@@ -42,10 +41,7 @@ const gen_schema = async (
     mainMigrationDirFlag(generator.AppData) +
     " --no-prompts";
 
-  log(
-    { level: 2, color: "BLUE" },
-    `Generating Phoenix Schema and Migrations for ${schema}`
-  );
+  log({ level: 2, color: "BLUE" }, `Generating Phoenix Schema and Migrations for ${schema}`);
   return execute({ command, dir: UmbrellaDir }, "gen_schema");
 };
 

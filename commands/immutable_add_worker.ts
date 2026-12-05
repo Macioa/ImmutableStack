@@ -29,24 +29,49 @@ const main = async () => {
   const argv = process.argv.slice(2);
   const { quick } = parseFlags(argv);
   const queue = queueArg(argv);
-  const [name] = positionalArgs(argv).filter((arg, index, args) => arg !== "-queue" && args[index - 1] !== "-queue").map(toName);
-  if (!name) return console.error(`${USAGE}\nExample: immutable -add_worker send_email -queue emails\nExample: immutable -add_worker resize_image`), process.exit(1);
+  const [name] = positionalArgs(argv)
+    .filter((arg, index, args) => arg !== "-queue" && args[index - 1] !== "-queue")
+    .map(toName);
+  if (!name)
+    return (
+      console.error(
+        `${USAGE}\nExample: immutable -add_worker send_email -queue emails\nExample: immutable -add_worker resize_image`,
+      ),
+      process.exit(1)
+    );
 
   const appData = (await getAppData()) as AppData;
-  if (!appData) return console.error("Could not find umbrella project. Please run this command from the umbrella root directory."), process.exit(1);
+  if (!appData)
+    return (
+      console.error(
+        "Could not find umbrella project. Please run this command from the umbrella root directory.",
+      ),
+      process.exit(1)
+    );
 
   exit_if_name_in_use([join(appData.AppDir, workerApp(appData, name))], { label: "Worker", name });
   // Without -queue the worker makes a queue named after it, so that name must be free too
   const ownQueue = queue ? undefined : findQueueType(appData, baseName(name));
-  exit_if_name_in_use(ownQueue ? [join(appData.AppDir, queueApp(appData, { name: baseName(name), type: ownQueue }))] : [], { label: "Queue (pass -queue to work an existing one)", name });
+  exit_if_name_in_use(
+    ownQueue
+      ? [join(appData.AppDir, queueApp(appData, { name: baseName(name), type: ownQueue }))]
+      : [],
+    { label: "Queue (pass -queue to work an existing one)", name },
+  );
   const { AppNameSnake, UmbrellaDir } = appData;
   start_quick_mode(AppNameSnake, "add_worker", { quick });
   setUmbrellaDirCache(UmbrellaDir);
-  log({ level: 1, color: "GREEN" }, `\n\n Generating worker: ${name}${queue ? ` for queue ${queue}` : " with its own queue"}\n\n`);
+  log(
+    { level: 1, color: "GREEN" },
+    `\n\n Generating worker: ${name}${queue ? ` for queue ${queue}` : " with its own queue"}\n\n`,
+  );
 
   await run_command(async () => {
     await add_worker(appData, { name, queue });
-    await exec({ command: "mix deps.get", dir: UmbrellaDir, env: { ...process.env, SKIP_UI_INSTALL: "1" } }, "add_worker");
+    await exec(
+      { command: "mix deps.get", dir: UmbrellaDir, env: { ...process.env, SKIP_UI_INSTALL: "1" } },
+      "add_worker",
+    );
     writeLog(UmbrellaDir, `add_worker_${name}`);
   });
 

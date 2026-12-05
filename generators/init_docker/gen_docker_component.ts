@@ -11,7 +11,9 @@ const header = ({ name, app }: Component, from: string) => `${SYNTAX}
 const releaseStage = ({ name }: Component) => `FROM elixir_build AS ${name}_release
 RUN mix release ${name} && mv _build/*-${name}/rel/${name} /release`;
 
-const elixirComponent = (component: Component) => `${header(component, "elixir_build, elixir_runtime")}
+const elixirComponent = (
+  component: Component,
+) => `${header(component, "elixir_build, elixir_runtime")}
 
 ${releaseStage(component)}
 
@@ -45,9 +47,13 @@ const SIGNING_SECRETS: [string, string][] = [
 ];
 // One to a line, in the build command comment and in the RUN
 const secretFlags = (component: Component) =>
-  SIGNING_SECRETS.map(([id, key]) => `--secret id=${id},env=${signingEnv(component, key)}`).join(" \\\n#     ");
+  SIGNING_SECRETS.map(([id, key]) => `--secret id=${id},env=${signingEnv(component, key)}`).join(
+    " \\\n#     ",
+  );
 
-const secretMounts = SIGNING_SECRETS.map(([id]) => `    --mount=type=secret,id=${id}`).join(" \\\n");
+const secretMounts = SIGNING_SECRETS.map(([id]) => `    --mount=type=secret,id=${id}`).join(
+  " \\\n",
+);
 
 const mobileComponent = (component: Component) => `${SYNTAX}
 # ${component.name}: ${component.app}, compiled for Android. Builds FROM the shared stages in docker/shared
@@ -99,8 +105,12 @@ const componentDockerfile = (component: Component) => {
 // Written once: later runs keep what the user changed
 const gen_docker_component = (appData: AppData, component: Component) =>
   generateFileOnce(
-    { dir: componentsDir(appData), filename: componentFile(component), content: componentDockerfile(component) },
-    "gen_docker_component"
+    {
+      dir: componentsDir(appData),
+      filename: componentFile(component),
+      content: componentDockerfile(component),
+    },
+    "gen_docker_component",
   );
 
 export { gen_docker_component, componentDockerfile, signingEnv, SIGNING_SECRETS };

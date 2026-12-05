@@ -5,7 +5,7 @@ import { Names } from "@/commands/immutable_gen";
 
 const gen_channel_demo_component = (
   { singleUpperCamel, singleSnake }: Names,
-  { LibDir }: AppData
+  { LibDir }: AppData,
 ) => {
   const filename = `${singleUpperCamel}Channel.tsx`;
   const dir = join(LibDir, "lib/typescript/components");

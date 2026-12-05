@@ -35,7 +35,8 @@ import {
 import { log } from "@/utils/logger";
 import { timed } from "@/utils/profile";
 
-const apiData = (appData: AppData, api: typeof AUTH_API): ApiAppData => resolve_api_port({ ...(appData as ApiAppData), ...api });
+const apiData = (appData: AppData, api: typeof AUTH_API): ApiAppData =>
+  resolve_api_port({ ...(appData as ApiAppData), ...api });
 
 // Payments need accounts and signed-in users: run add_auth first when the project has none
 const ensure_auth = async (appData: AppData) => {
@@ -51,7 +52,9 @@ const ensure_billing = async (appData: AppData) => {
   if (existsSync(BillingDir)) return [];
   log({ level: 2, color: "BLUE" }, "\nAdding the billing API and database...");
   const api = await timed("billing api (add_api)", () => add_api(billing, { movePackages: false }));
-  const db = await timed("billing database (add_db)", () => add_db(appData, "billing", { usedBy: [BillingDir], movePackages: false }));
+  const db = await timed("billing database (add_db)", () =>
+    add_db(appData, "billing", { usedBy: [BillingDir], movePackages: false }),
+  );
   return [...api, ...db];
 };
 
@@ -77,7 +80,7 @@ const add_payments = async (appData: AppData) => {
       gen_payments_seeds(data),
       gen_payments_tests(data),
       gen_payments_typescript(data),
-    ])
+    ]),
   );
 
   log({ level: 2, color: "BLUE" }, "\nWiring payments into config, the endpoint and the router...");
@@ -98,7 +101,10 @@ const add_payments = async (appData: AppData) => {
   // imm_dep_manager lists its packages as applications when it compiles: rebuild it so mishka_pay
   // (and the mishka_installer registry it needs) start before the billing app
   await timed("dep manager recompile", () =>
-    execute({ command: "mix deps.compile imm_dep_manager --force", dir: data.UmbrellaDir }, "add_payments")
+    execute(
+      { command: "mix deps.compile imm_dep_manager --force", dir: data.UmbrellaDir },
+      "add_payments",
+    ),
   );
 
   log({ level: 2, color: "GREEN" }, "\nPayments added.");

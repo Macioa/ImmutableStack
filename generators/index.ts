@@ -13,7 +13,7 @@ type FileGeneration = {
 
 const generateFile = async (
   { filename, dir, content }: FileGeneration,
-  caller: string | null = null
+  caller: string | null = null,
 ) => {
   try {
     cacheLog({ filename, dir }, caller);

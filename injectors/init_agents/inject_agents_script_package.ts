@@ -5,7 +5,10 @@ import { AppData } from "../../readers/get_app_data";
 // `pnpm run agents` relinks .agents/AGENTS.md after a clone, since the links are gitignored
 const agentsyncCommand = (version: string) => `npx -y @dallay/agentsync@${version} apply`;
 
-const inject_agents_script_package = ({ UmbrellaDir }: AppData, { version }: { version: string }) => {
+const inject_agents_script_package = (
+  { UmbrellaDir }: AppData,
+  { version }: { version: string },
+) => {
   const file = join(UmbrellaDir || "", "package.json");
   const injections: Injection[] = [
     [InjectType.AFTER, /"scripts"\s*:\s\{/g, `\n    "agents": "${agentsyncCommand(version)}",`],

@@ -10,10 +10,7 @@ import fs from "fs/promises";
 import * as path from "path";
 import { AppData, AppNames, getAppData } from "@/readers/get_app_data";
 import { log, setLogLevel } from "@/utils/logger";
-import {
-  getNamesFromSingularSnakeCase as getNames,
-  Names,
-} from "@/utils/string";
+import { getNamesFromSingularSnakeCase as getNames, Names } from "@/utils/string";
 
 setLogLevel(5);
 
@@ -32,10 +29,7 @@ const main = async () => {
   const fileContent = await fs.readFile(filePath, "utf-8");
 
   log({ level: 1, color: "GREEN" }, `Generating from existing code...`);
-  log(
-    { level: 2, color: "BLUE" },
-    `     Entity: ${entityName}. File: ${filePath}`
-  );
+  log({ level: 2, color: "BLUE" }, `     Entity: ${entityName}. File: ${filePath}`);
 
   const result = createTemplate(names, appData, fileContent);
 
@@ -51,25 +45,18 @@ type AppKey = keyof AppNames;
 const createTemplate = (
   entityNames: Names,
   { AppNameCamel, AppNameSnake, AppNameCaps }: AppData,
-  file: string
+  file: string,
 ): string => {
   const appData: AppNames = { AppNameCamel, AppNameSnake, AppNameCaps };
 
   // Generate operations for replacing enitity and app names
-  const entityNameOperations: [string, (str: string) => string][] = Object.keys(
-    entityNames
-  )
+  const entityNameOperations: [string, (str: string) => string][] = Object.keys(entityNames)
     .reverse()
     .map((key) => {
       const value = entityNames[key as NameKey] || "";
-      return [
-        `replace_${value}`,
-        (str: string) => str?.replaceAll(value, `\$\{${key}\}`),
-      ];
+      return [`replace_${value}`, (str: string) => str?.replaceAll(value, `\$\{${key}\}`)];
     });
-  const appNameOperations: [string, (str: string) => string][] = Object.keys(
-    appData
-  ).map((key) => {
+  const appNameOperations: [string, (str: string) => string][] = Object.keys(appData).map((key) => {
     return [
       `replace_${appData[key as AppKey]}`,
       (str: string) => str?.replaceAll(AppNameCamel, `\$\{${key}\}`),

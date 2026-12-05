@@ -27,7 +27,7 @@ const args = positionalArgs(argv);
 async function main() {
   if (args.length < 1) {
     console.error(
-      "Usage: immutable -add_ui <ui_name> [-quick]\n\nExample: immutable -add_ui admin (creates <app>_admin_ui)"
+      "Usage: immutable -add_ui <ui_name> [-quick]\n\nExample: immutable -add_ui admin (creates <app>_admin_ui)",
     );
     process.exit(1);
   }
@@ -44,38 +44,41 @@ async function main() {
   if (!AppData) {
     console.error(
       "Error: Could not find mix.exs in current directory.\n" +
-      "Please run this command from the root of your Phoenix umbrella project."
+        "Please run this command from the root of your Phoenix umbrella project.",
     );
     process.exit(1);
   }
 
   const { AppNameSnake, UmbrellaDir } = AppData;
-  exit_if_name_in_use([join(AppData.AppDir, `${AppNameSnake}_${uiName}`)], { label: "UI", name: uiName });
+  exit_if_name_in_use([join(AppData.AppDir, `${AppNameSnake}_${uiName}`)], {
+    label: "UI",
+    name: uiName,
+  });
   start_quick_mode(AppNameSnake, "add_ui", { quick });
   // Projects initialized with -cache reuse the cache for assets and create-vite
   const cached = uses_dep_cache(AppData);
 
-  log(
-    { level: 1, color: "GREEN" },
-    `\n\n Adding new UI: ${AppNameSnake}_${uiName}\n\n`
-  );
+  log({ level: 1, color: "GREEN" }, `\n\n Adding new UI: ${AppNameSnake}_${uiName}\n\n`);
 
   await run_command(async () => {
     const _react = await timed("scaffold + configure ui", () =>
-      init_react_app_for_add_ui(AppData, uiName, { offline: cached })
+      init_react_app_for_add_ui(AppData, uiName, { offline: cached }),
     );
-    const _assets = await timed("assets", () =>
-      write_assets(AppData, uiName)
+    const _assets = await timed("assets", () => write_assets(AppData, uiName));
+    const _build_tools = await timed("ui build tools", () =>
+      build_tool_agnostic_init_tasks_for_add_ui(AppData, uiName),
     );
-    const _build_tools = await timed("ui build tools", () => build_tool_agnostic_init_tasks_for_add_ui(AppData, uiName));
     const _gitignore = await gen_gitignore_react(AppData, uiName);
     // The UI is a component like the rest: mix release <uiName>, or with web
-    const _component = await inject_component_to_config(AppData, { name: uiName, app: `${AppNameSnake}_${uiName}` });
+    const _component = await inject_component_to_config(AppData, {
+      name: uiName,
+      app: `${AppNameSnake}_${uiName}`,
+    });
     const _docker = await sync_docker(AppData);
 
     log(
       { level: 2, color: "BLUE" },
-      `\n\n Installing React dependencies from centralized apps/package.json...\n\n`
+      `\n\n Installing React dependencies from centralized apps/package.json...\n\n`,
     );
 
     const _deps = await timed("pnpm install", () =>
@@ -84,22 +87,19 @@ async function main() {
           command: `pnpm install`,
           dir: `${UmbrellaDir}/apps`,
         },
-        "add_ui"
-      )
+        "add_ui",
+      ),
     );
 
     // Projects that already ran add_auth get the sign in menu in the new UI too
     const _auth = await timed("auth ui wiring", async () =>
       has_auth_ui(AppData)
         ? await add_auth_to_ui(join(AppData.AppDir, `${AppNameSnake}_${uiName}`), AppData)
-        : []
+        : [],
     );
   });
 
-  log(
-    { level: 2, color: "GREEN" },
-    `\n\nNew UI added: ${AppNameSnake}_${uiName}\n\n`
-  );
+  log({ level: 2, color: "GREEN" }, `\n\nNew UI added: ${AppNameSnake}_${uiName}\n\n`);
 }
 
 main().catch(exitOnError);

@@ -33,7 +33,7 @@ const run = (command: string, runEnv: NodeJS.ProcessEnv = env) =>
 const runInOrder = (commands: string[], runEnv?: NodeJS.ProcessEnv) =>
   commands.reduce<Promise<unknown>>(
     (previous, command) => previous.then(() => run(command, runEnv)),
-    Promise.resolve()
+    Promise.resolve(),
   );
 
 type EnsureOptions = {
@@ -86,11 +86,16 @@ const ensureMiseTool = ([tool, version]: [string, string]) =>
   });
 
 const ensureMiseTools = ({ ERLANG_VERSION, ELIXIR_VERSION, NODE_VERSION }: Versions) =>
-  ([["erlang", ERLANG_VERSION], ["elixir", ELIXIR_VERSION], ["node", NODE_VERSION]] as [string, string][])
-    .reduce<Promise<unknown>>(
-      (previous, tool) => previous.then(() => ensureMiseTool(tool)),
-      Promise.resolve()
-    );
+  (
+    [
+      ["erlang", ERLANG_VERSION],
+      ["elixir", ELIXIR_VERSION],
+      ["node", NODE_VERSION],
+    ] as [string, string][]
+  ).reduce<Promise<unknown>>(
+    (previous, tool) => previous.then(() => ensureMiseTool(tool)),
+    Promise.resolve(),
+  );
 
 const ensureDocker = () =>
   ensureInstalled({
@@ -103,9 +108,11 @@ const ensureDocker = () =>
 
 const installPhoenix = (versions: Versions) => {
   log({ level: 3, color: "GREEN" }, "Installing Hex and Phoenix...");
-  return runInOrder(
-    ["mix local.hex --force", "mix local.rebar --force", `mix archive.install hex phx_new ${versions.PHOENIX_VERSION} --force`]
-  );
+  return runInOrder([
+    "mix local.hex --force",
+    "mix local.rebar --force",
+    `mix archive.install hex phx_new ${versions.PHOENIX_VERSION} --force`,
+  ]);
 };
 
 const ensurePnpm = () =>

@@ -147,8 +147,12 @@ export type { Plan, SubscriptionPlan, Plans, Payment, Subscription, Purchase, En
 
 const gen_payments_typescript = async (data: PaymentsAppData) =>
   generateFile(
-    { dir: join(data.LibDir || "", "lib/typescript/requests"), filename: "Payments.tsx", content: requests(data) },
-    "gen_payments_typescript"
+    {
+      dir: join(data.LibDir || "", "lib/typescript/requests"),
+      filename: "Payments.tsx",
+      content: requests(data),
+    },
+    "gen_payments_typescript",
   );
 
 export { gen_payments_typescript };

@@ -12,11 +12,7 @@ enum JsToInputType {
   password = "password",
 }
 
-const createPropertyField = (
-  name: string,
-  type: string,
-  singleLowerCamel: string
-) => {
+const createPropertyField = (name: string, type: string, singleLowerCamel: string) => {
   return `
       <label htmlFor="${singleLowerCamel}-${name}">${name}</label>
       <input
@@ -28,28 +24,18 @@ const createPropertyField = (
       />`;
 };
 
-const gen_create_demo_component = async (
-  generator: ImmutableGenerator,
-  genTypes: GenTypes
-) => {
+const gen_create_demo_component = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
   const {
     name: { singleUpperCamel, singleLowerCamel },
     AppData: { LibDir },
   } = generator;
   const sourceType = genTypes.TsType || genTypes.ImmutableGlobal;
   const source = sourceType?.ts || {};
-  const filedir = join(
-    LibDir || "",
-    `lib/typescript/components/${singleLowerCamel}/`
-  );
+  const filedir = join(LibDir || "", `lib/typescript/components/${singleLowerCamel}/`);
 
   const propertyFields = Object.keys(source)
     .map((k) => {
-      return createPropertyField(
-        k,
-        (source as StringOnlyMap)[k],
-        singleLowerCamel
-      );
+      return createPropertyField(k, (source as StringOnlyMap)[k], singleLowerCamel);
     })
     .join("\n");
 
@@ -104,7 +90,7 @@ export const Create${singleUpperCamel} = ({ onSubmit }: CreateProps) => (
 
   return generateFile(
     { dir: filedir, filename: `create.tsx`, content },
-    "gen_create_demo_component"
+    "gen_create_demo_component",
   );
 };
 

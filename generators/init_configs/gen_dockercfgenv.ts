@@ -4,11 +4,7 @@ import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { devCorsConfig } from "@/utils/cors";
 
-const gen_docker_config_env = async ({
-  UmbrellaDir,
-  AppNameCamel,
-  AppNameSnake,
-}: AppData) => {
+const gen_docker_config_env = async ({ UmbrellaDir, AppNameCamel, AppNameSnake }: AppData) => {
   const filename = "config.exs";
   const dir = envConfigDir(UmbrellaDir, "docker");
   const content = `import Config
@@ -82,7 +78,7 @@ ${allowEnvKeys(AppNameSnake, "docker")}`;
       dir,
       content,
     },
-    "gen_docker_config_env"
+    "gen_docker_config_env",
   );
 };
 

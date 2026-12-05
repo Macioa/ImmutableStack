@@ -14,6 +14,9 @@ SECRET_KEY_BASE=${crypto.randomBytes(48).toString("hex")}
 `;
 
 const gen_docker_env = (appData: AppData) =>
-  generateFileOnce({ dir: dockerDir(appData), filename: ".env", content: dockerEnv(appData) }, "gen_docker_env");
+  generateFileOnce(
+    { dir: dockerDir(appData), filename: ".env", content: dockerEnv(appData) },
+    "gen_docker_env",
+  );
 
 export { gen_docker_env };

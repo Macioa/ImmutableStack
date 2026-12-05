@@ -3,10 +3,7 @@ import { AppData } from "@/readers/get_app_data";
 import { generateFile } from "@/generators/index";
 import { Names } from "@/commands/immutable_gen";
 
-const gen_react_channel = (
-  { singleUpperCamel }: Names,
-  { LibDir }: AppData
-) => {
+const gen_react_channel = ({ singleUpperCamel }: Names, { LibDir }: AppData) => {
   const filename = `${singleUpperCamel}Channel.ts`;
   const dir = join(LibDir, "lib/typescript/requests");
   const content = `import { useEffect, useRef, useState } from "react";

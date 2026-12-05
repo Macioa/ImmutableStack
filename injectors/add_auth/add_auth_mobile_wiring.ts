@@ -9,14 +9,20 @@ const find_mobile_dirs = ({ AppDir }: Pick<AppData, "AppDir">) =>
   existsSync(AppDir)
     ? readdirSync(AppDir)
         .map((name) => join(AppDir, name))
-        .filter((dir) => existsSync(join(dir, "app.json")) && readFileSync(join(dir, "app.json"), "utf8").includes('"expo"'))
+        .filter(
+          (dir) =>
+            existsSync(join(dir, "app.json")) &&
+            readFileSync(join(dir, "app.json"), "utf8").includes('"expo"'),
+        )
     : [];
 
 const is_mobile_dir = (dir: string) => existsSync(join(dir, "app.json"));
 
 // Applies the injections only once, so wiring an app twice changes nothing
 const inject_once = (file: string, marker: string, injections: Injection[], caller: string) =>
-  readFileSync(file, "utf8").includes(marker) ? Promise.resolve([file]) : inject_file({ file, injections }, caller);
+  readFileSync(file, "utf8").includes(marker)
+    ? Promise.resolve([file])
+    : inject_file({ file, injections }, caller);
 
 // antd's UserMenu is web only: a mobile app signs in through this React Native panel,
 // on the same shared User slice and requests as the UIs
@@ -75,7 +81,10 @@ export { SignIn };
 `;
 
 const add_auth_mobile_sign_in = (dir: string) =>
-  generateFile({ dir: join(dir, "src", "components"), filename: "SignIn.tsx", content: signInTsx() }, "add_auth_mobile_sign_in");
+  generateFile(
+    { dir: join(dir, "src", "components"), filename: "SignIn.tsx", content: signInTsx() },
+    "add_auth_mobile_sign_in",
+  );
 
 // The Account panel under Status on the app's main screen
 const add_auth_mobile_app = (dir: string) =>
@@ -83,10 +92,18 @@ const add_auth_mobile_app = (dir: string) =>
     join(dir, "src/App.tsx"),
     "<SignIn",
     [
-      [InjectType.AFTER, /import \{ Panel \} from "\.\/components\/Panel";/, `\nimport { SignIn } from "./components/SignIn";`],
-      [InjectType.AFTER, /<Connection \/>\s*<\/Panel>/, `\n          <Panel title="Account">\n            <SignIn />\n          </Panel>`],
+      [
+        InjectType.AFTER,
+        /import \{ Panel \} from "\.\/components\/Panel";/,
+        `\nimport { SignIn } from "./components/SignIn";`,
+      ],
+      [
+        InjectType.AFTER,
+        /<Connection \/>\s*<\/Panel>/,
+        `\n          <Panel title="Account">\n            <SignIn />\n          </Panel>`,
+      ],
     ],
-    "add_auth_mobile_app"
+    "add_auth_mobile_app",
   );
 
 // The shared requests read VITE_UI_AUTH_URL; Metro inlines it from EXPO_PUBLIC_AUTH_URL
@@ -95,15 +112,33 @@ const add_auth_mobile_env = (dir: string, { ApiPort = 4001 }: { ApiPort?: number
     inject_once(
       join(dir, "babel_import_meta_env.js"),
       "VITE_UI_AUTH_URL",
-      [[InjectType.AFTER, /VITE_UI_SOCKET_URL: process\.env\.EXPO_PUBLIC_SOCKET_URL,/, `\n  VITE_UI_AUTH_URL: process.env.EXPO_PUBLIC_AUTH_URL,`]],
-      "add_auth_mobile_env"
+      [
+        [
+          InjectType.AFTER,
+          /VITE_UI_SOCKET_URL: process\.env\.EXPO_PUBLIC_SOCKET_URL,/,
+          `\n  VITE_UI_AUTH_URL: process.env.EXPO_PUBLIC_AUTH_URL,`,
+        ],
+      ],
+      "add_auth_mobile_env",
     ),
     inject_once(
       join(dir, ".env"),
       "EXPO_PUBLIC_AUTH_URL",
-      [[InjectType.AFTER, /EXPO_PUBLIC_SOCKET_URL=.*/, `\nEXPO_PUBLIC_AUTH_URL=http://10.0.2.2:${ApiPort}/`]],
-      "add_auth_mobile_env"
+      [
+        [
+          InjectType.AFTER,
+          /EXPO_PUBLIC_SOCKET_URL=.*/,
+          `\nEXPO_PUBLIC_AUTH_URL=http://10.0.2.2:${ApiPort}/`,
+        ],
+      ],
+      "add_auth_mobile_env",
     ),
   ]);
 
-export { find_mobile_dirs, is_mobile_dir, add_auth_mobile_sign_in, add_auth_mobile_app, add_auth_mobile_env };
+export {
+  find_mobile_dirs,
+  is_mobile_dir,
+  add_auth_mobile_sign_in,
+  add_auth_mobile_app,
+  add_auth_mobile_env,
+};

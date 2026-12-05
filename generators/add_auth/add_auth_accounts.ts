@@ -951,12 +951,19 @@ end`;
   return generateFile({ dir, filename, content }, "add_auth_user_token");
 };
 
-
 // Themed HTML and plain-text bodies for every auth email
-const add_auth_email_template = async ({ AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
+const add_auth_email_template = async ({
+  AppDir,
+  AppNameSnake,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
   generateFile(
     {
-      dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`),
+      dir: join(
+        AppDir || "",
+        `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`,
+      ),
       filename: "email_template.ex",
       content: `defmodule ${ApiNameCamel}.Accounts.EmailTemplate do
   @moduledoc """
@@ -1067,13 +1074,25 @@ const add_auth_email_template = async ({ AppDir, AppNameSnake, ApiNameSnake, Api
 end
 `,
     },
-    "add_auth_email_template"
+    "add_auth_email_template",
   );
 
-
 // Changing email, verified with a code while require_2fa is on
-const add_auth_email_change = async ({ AppDir, AppNameCamel, AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
-  generateFile({ dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`), filename: "email_change.ex", content: `defmodule ${ApiNameCamel}.Accounts.EmailChange do
+const add_auth_email_change = async ({
+  AppDir,
+  AppNameCamel,
+  AppNameSnake,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
+  generateFile(
+    {
+      dir: join(
+        AppDir || "",
+        `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`,
+      ),
+      filename: "email_change.ex",
+      content: `defmodule ${ApiNameCamel}.Accounts.EmailChange do
   @moduledoc """
   Changing a signed-in user's email. Every account has one. While the server requires
   two-factor (\`require_2fa\`), a new email is only saved once the code sent to it comes
@@ -1135,11 +1154,27 @@ const add_auth_email_change = async ({ AppDir, AppNameCamel, AppNameSnake, ApiNa
     end
   end
 end
-` }, "add_auth_email_change");
+`,
+    },
+    "add_auth_email_change",
+  );
 
 // OAuth accounts: link many, sign up with a chosen email
-const add_auth_oauth_accounts = async ({ AppDir, AppNameCamel, AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
-  generateFile({ dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`), filename: "oauth_accounts.ex", content: `defmodule ${ApiNameCamel}.Accounts.OAuthAccounts do
+const add_auth_oauth_accounts = async ({
+  AppDir,
+  AppNameCamel,
+  AppNameSnake,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
+  generateFile(
+    {
+      dir: join(
+        AppDir || "",
+        `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`,
+      ),
+      filename: "oauth_accounts.ex",
+      content: `defmodule ${ApiNameCamel}.Accounts.OAuthAccounts do
   @moduledoc """
   OAuth accounts linked to users. A user can link any number of them, several from the
   same provider too; each provider account belongs to one user.
@@ -1299,11 +1334,27 @@ const add_auth_oauth_accounts = async ({ AppDir, AppNameCamel, AppNameSnake, Api
   defp expires_at(seconds),
     do: DateTime.utc_now() |> DateTime.add(seconds, :second) |> DateTime.truncate(:second)
 end
-` }, "add_auth_oauth_accounts");
+`,
+    },
+    "add_auth_oauth_accounts",
+  );
 
 // Recovery codes in the configured batch size (config :app, recovery_code_count)
-const add_auth_recovery = async ({ AppDir, AppNameCamel, AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
-  generateFile({ dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`), filename: "recovery.ex", content: `defmodule ${ApiNameCamel}.Accounts.Recovery do
+const add_auth_recovery = async ({
+  AppDir,
+  AppNameCamel,
+  AppNameSnake,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
+  generateFile(
+    {
+      dir: join(
+        AppDir || "",
+        `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`,
+      ),
+      filename: "recovery.ex",
+      content: `defmodule ${ApiNameCamel}.Accounts.Recovery do
   @moduledoc """
   Issues recovery codes in the configured batch size:
   \`config :${AppNameSnake}, recovery_code_count: 12\` (config/config.exs).
@@ -1315,7 +1366,10 @@ const add_auth_recovery = async ({ AppDir, AppNameCamel, AppNameSnake, ApiNameSn
   @doc "A fresh batch for the user; earlier codes stop working."
   def issue(user), do: RecoveryCodes.regenerate(user, count: count())
 end
-` }, "add_auth_recovery");
+`,
+    },
+    "add_auth_recovery",
+  );
 
 const add_auth_user_notifier = async ({
   AppDir,
@@ -1939,4 +1993,3 @@ export {
   add_auth_user_access,
   add_auth_group_tag,
 };
-

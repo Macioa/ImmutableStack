@@ -15,7 +15,7 @@ const args = process.argv.slice(2);
 async function main() {
   if (args.length < 1) {
     console.error(
-      "Usage: node immutable_delete_repos.ts <app_name>\n   Or: immutable -delete_repos <app_name>"
+      "Usage: node immutable_delete_repos.ts <app_name>\n   Or: immutable -delete_repos <app_name>",
     );
     process.exit(1);
   }
@@ -28,7 +28,9 @@ async function main() {
   // Get git domain from settings
   const gitDomain = await getSetting("gitDom");
   if (!gitDomain) {
-    console.error("Git domain not found in settings. Please set it first with: immutable -settings gitDomain: <your_git_domain>");
+    console.error(
+      "Git domain not found in settings. Please set it first with: immutable -settings gitDomain: <your_git_domain>",
+    );
     process.exit(1);
   }
 
@@ -36,7 +38,7 @@ async function main() {
     await deleteAppRepositories(appName, gitDomain);
     log(
       { level: 1, color: "GREEN" },
-      `\n\nSuccessfully deleted all repositories for ${appName}\n\n`
+      `\n\nSuccessfully deleted all repositories for ${appName}\n\n`,
     );
   } catch (error) {
     log({ level: 1, color: "RED" }, `Failed to delete repositories: ${error}`);

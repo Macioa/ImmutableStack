@@ -26,7 +26,11 @@ const DB_ASPECTS: DbAspect[] = ["time_series", "vector"];
 const camel = (snake: string) => snake.replace(/(^|_)([a-z0-9])/g, (_, __, c) => c.toUpperCase());
 
 // add_db auth -> my_app_auth_db holding MyApp.AuthRepo; add_db my_app (or main) -> my_app_db holding MyApp.Repo
-const dbNames = ({ AppNameSnake, AppNameCamel, AppDir }: AppData, name: string, aspects: DbAspect[] = []): DbNames => {
+const dbNames = (
+  { AppNameSnake, AppNameCamel, AppDir }: AppData,
+  name: string,
+  aspects: DbAspect[] = [],
+): DbNames => {
   const Name = name.replace(/_db$/, "");
   const Main = Name === AppNameSnake || Name === "main";
   const OtpApp = Main ? `${AppNameSnake}_db` : `${AppNameSnake}_${Name}_db`;
@@ -55,7 +59,9 @@ const dbAppData = (appData: AppData, name: string, aspects: DbAspect[] = []): Db
 // Entities go to the main database's migrations once it is its own app (add_db); older projects keep the core app's
 const mainMigrationDirFlag = (appData: AppData) => {
   const { DbDir } = dbNames(appData, appData.AppNameSnake);
-  return existsSync(DbDir) ? ` --migration-dir ../${appData.AppNameSnake}_db/priv/repo/migrations` : "";
+  return existsSync(DbDir)
+    ? ` --migration-dir ../${appData.AppNameSnake}_db/priv/repo/migrations`
+    : "";
 };
 
 export { dbNames, dbAppData, mainMigrationDirFlag, DB_ASPECTS };

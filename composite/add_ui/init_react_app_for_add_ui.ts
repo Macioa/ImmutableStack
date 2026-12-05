@@ -15,15 +15,12 @@ import { log } from "../../utils/logger";
 // offline: create-vite from the local npx cache, for projects using the dep cache
 const init_react_app_for_add_ui = async (
   appdata: AppData,
-  uiName: string = 'ui',
-  { offline = false }: { offline?: boolean } = {}
+  uiName: string = "ui",
+  { offline = false }: { offline?: boolean } = {},
 ) => {
   const init = await scaffold_react_app_with_vite(appdata, uiName, { offline });
 
-  log(
-    { level: 1, color: "BLUE" },
-    "\nConfiguring Vite build output and aliases..."
-  );
+  log({ level: 1, color: "BLUE" }, "\nConfiguring Vite build output and aliases...");
 
   const tasks = [
     await inject_build_aliases(appdata, uiName),

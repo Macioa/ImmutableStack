@@ -188,10 +188,7 @@ export { initialRequestsState, requestReducer, isLoading, Request };
 export default requestSlice;
 `;
 
-  return generateFile(
-    { dir, filename: "index.tsx", content },
-    "gen_request_lib"
-  );
+  return generateFile({ dir, filename: "index.tsx", content }, "gen_request_lib");
 };
 
 export { gen_request_lib };

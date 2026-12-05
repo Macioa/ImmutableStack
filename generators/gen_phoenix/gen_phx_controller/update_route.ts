@@ -2,12 +2,7 @@ import { StringOnlyMap, validate } from "@/utils/map";
 import { ImmRoute } from ".";
 import { compute_header } from "@/utils/gen_header";
 
-const update_list = ({
-  pluralNameSnake,
-  context,
-  genName,
-  AppNameCamel,
-}: StringOnlyMap) => {
+const update_list = ({ pluralNameSnake, context, genName, AppNameCamel }: StringOnlyMap) => {
   validate({ pluralNameSnake, context, genName, AppNameCamel }, "update_list");
   return `
     def update(conn, ${genName}_list) when is_list(${genName}_list) do

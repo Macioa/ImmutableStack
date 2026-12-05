@@ -5,7 +5,9 @@ import { existsSync } from "fs";
 const exit_if_name_in_use = (paths: string[], { label, name }: { label: string; name: string }) => {
   const taken = paths.find((path) => existsSync(path));
   if (!taken) return;
-  console.error(`Error: ${label} name "${name}" is already in use (${taken}). Choose a unique name.`);
+  console.error(
+    `Error: ${label} name "${name}" is already in use (${taken}). Choose a unique name.`,
+  );
   process.exit(1);
 };
 

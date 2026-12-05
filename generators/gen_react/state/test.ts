@@ -9,7 +9,7 @@ import { get_selector_exports, get_selector_tests } from "./selectors";
 const generate_entity_state_tests = async (
   generator: ImmutableGenerator,
   reducers: string[],
-  selectors: string[]
+  selectors: string[],
 ) => {
   const {
     name: { singleUpperCamel },
@@ -33,15 +33,11 @@ const generate_entity_state_tests = async (
     ` +
       "\n\n" +
       reducerTests
-        .map((test) =>
-          mark({ str: test, entity: singleUpperCamel, type: "REDUCER TEST" })
-        )
+        .map((test) => mark({ str: test, entity: singleUpperCamel, type: "REDUCER TEST" }))
         .join("\n") +
       "\n\n" +
       selectorTests
-        ?.map((test) =>
-          mark({ str: test, entity: singleUpperCamel, type: "SELECTOR TEST" })
-        )
+        ?.map((test) => mark({ str: test, entity: singleUpperCamel, type: "SELECTOR TEST" }))
         ?.join("\n");
 
     return generateFile({

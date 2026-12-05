@@ -12,7 +12,9 @@ import { inject_component_to_config } from "@/injectors/release/inject_component
 // already there, so add_db can run again over the same project.
 const replaceAll = (fn: (content: string) => string): Injection[] => [[T.REPLACE, /[\s\S]*/, fn]];
 const injectIf = (file: string, fn: (content: string) => string, caller: string) =>
-  existsSync(file) ? inject_file({ file, injections: replaceAll(fn) }, caller) : Promise.resolve([]);
+  existsSync(file)
+    ? inject_file({ file, injections: replaceAll(fn) }, caller)
+    : Promise.resolve([]);
 
 const repoConfigKey = ({ OtpApp, Repo }: DbAppData) => `config :${OtpApp}, ${Repo},`;
 
@@ -22,20 +24,33 @@ const inject_db_to_umbrella_mix = ({ UmbrellaDir, OtpApp }: DbAppData) =>
     join(UmbrellaDir, "mix.exs"),
     (content) =>
       content.replace(/apps:\s*\[([^\]]*)\]/, (all, apps: string) =>
-        apps.includes(`:${OtpApp}`) ? all : `apps: [${[...apps.split(",").map((a) => a.trim()).filter(Boolean), `:${OtpApp}`].join(", ")}]`
+        apps.includes(`:${OtpApp}`)
+          ? all
+          : `apps: [${[
+              ...apps
+                .split(",")
+                .map((a) => a.trim())
+                .filter(Boolean),
+              `:${OtpApp}`,
+            ].join(", ")}]`,
       ),
-    "inject_db_to_umbrella_mix"
+    "inject_db_to_umbrella_mix",
   );
 
 // An app's test alias creates and migrates each database its tests use, named with -r: only a
 // database's own app lists its repo in ecto_repos, so umbrella ecto tasks run each repo once
 const TEST_ALIAS = `test: ["ecto.create --quiet", "ecto.migrate --quiet", "test"]`;
 const withTestAlias = (content: string) =>
-  /\btest: \["ecto\.create/.test(content) ? content : content.replace(/(\n(\s*)setup: \["deps\.get"[^\]]*\])/, `$1,\n$2${TEST_ALIAS}`);
+  /\btest: \["ecto\.create/.test(content)
+    ? content
+    : content.replace(/(\n(\s*)setup: \["deps\.get"[^\]]*\])/, `$1,\n$2${TEST_ALIAS}`);
 const withTestRepo = (Repo: string) => (content: string) =>
   new RegExp(`-r ${Repo.replace(/\./g, "\\.")}\\b`).test(content)
     ? content
-    : withTestAlias(content).replace(/("ecto\.(?:create|migrate) --quiet[^"]*)"/g, `$1 -r ${Repo}"`);
+    : withTestAlias(content).replace(
+        /("ecto\.(?:create|migrate) --quiet[^"]*)"/g,
+        `$1 -r ${Repo}"`,
+      );
 
 // An app that uses the database depends on it, so the database starts first and joins its releases
 const withDbDep = (OtpApp: string) => (content: string) =>
@@ -44,26 +59,42 @@ const withDbDep = (OtpApp: string) => (content: string) =>
     : content.replace(/(defp deps do\s*\n\s*\[)/, `$1\n      {:${OtpApp}, in_umbrella: true},`);
 
 const inject_db_dep = ({ OtpApp, Repo }: DbAppData, appDir: string) =>
-  injectIf(join(appDir, "mix.exs"), (content) => withTestRepo(Repo)(withDbDep(OtpApp)(content)), "inject_db_dep");
+  injectIf(
+    join(appDir, "mix.exs"),
+    (content) => withTestRepo(Repo)(withDbDep(OtpApp)(content)),
+    "inject_db_dep",
+  );
 
-const withEctoRepos = ({ OtpApp, Repo }: DbAppData) => (content: string) =>
-  new RegExp(`config :${OtpApp},\\s*ecto_repos:`).test(content)
-    ? content
-    : content.replace(/(\n# Configures the endpoint|\nconfig :logger)/, `\nconfig :${OtpApp},\n  ecto_repos: [${Repo}]\n$1`);
+const withEctoRepos =
+  ({ OtpApp, Repo }: DbAppData) =>
+  (content: string) =>
+    new RegExp(`config :${OtpApp},\\s*ecto_repos:`).test(content)
+      ? content
+      : content.replace(
+          /(\n# Configures the endpoint|\nconfig :logger)/,
+          `\nconfig :${OtpApp},\n  ecto_repos: [${Repo}]\n$1`,
+        );
 
 // The first database with an aspect backs that aspect's adapter (MyApp.TimeSeries, MyApp.Vector)
 const ADAPTER_MODULE = { time_series: "TimeSeries", vector: "Vector" };
-const withAdapterRepos = ({ Aspects, AppNameSnake, AppNameCamel, Repo }: DbAppData) => (content: string) =>
-  Aspects.reduce((acc, aspect) => {
-    const key = `config :${AppNameSnake}, ${AppNameCamel}.${ADAPTER_MODULE[aspect]},`;
-    return acc.includes(key) ? acc : acc.replace(/(\nconfig :logger)/, `\n# ${aspect} adapter: another store needs only adapter: <module>\n${key} repo: ${Repo}\n$1`);
-  }, content);
+const withAdapterRepos =
+  ({ Aspects, AppNameSnake, AppNameCamel, Repo }: DbAppData) =>
+  (content: string) =>
+    Aspects.reduce((acc, aspect) => {
+      const key = `config :${AppNameSnake}, ${AppNameCamel}.${ADAPTER_MODULE[aspect]},`;
+      return acc.includes(key)
+        ? acc
+        : acc.replace(
+            /(\nconfig :logger)/,
+            `\n# ${aspect} adapter: another store needs only adapter: <module>\n${key} repo: ${Repo}\n$1`,
+          );
+    }, content);
 
 const inject_db_config_root = (dbData: DbAppData) =>
   injectIf(
     join(dbData.UmbrellaDir, "config/config.exs"),
     (content) => withAdapterRepos(dbData)(withEctoRepos(dbData)(content)),
-    "inject_db_config_root"
+    "inject_db_config_root",
   );
 
 // components: [..., auth_db: {:my_app_auth_db, db: [:vector]}]
@@ -127,10 +158,26 @@ const appendOnce = (dbData: DbAppData, block: string) => (content: string) =>
 
 const inject_db_env_configs = (dbData: DbAppData) =>
   Promise.all([
-    injectIf(envConfigFile(dbData.UmbrellaDir, "dev"), appendOnce(dbData, devBlock(dbData)), "inject_db_dev_config"),
-    injectIf(envConfigFile(dbData.UmbrellaDir, "test"), appendOnce(dbData, testBlock(dbData)), "inject_db_test_config"),
-    injectIf(envConfigFile(dbData.UmbrellaDir, "docker"), appendOnce(dbData, dockerBlock(dbData)), "inject_db_docker_config"),
-    injectIf(envConfigFile(dbData.UmbrellaDir, "prod"), appendOnce(dbData, prodBlock(dbData)), "inject_db_prod_config"),
+    injectIf(
+      envConfigFile(dbData.UmbrellaDir, "dev"),
+      appendOnce(dbData, devBlock(dbData)),
+      "inject_db_dev_config",
+    ),
+    injectIf(
+      envConfigFile(dbData.UmbrellaDir, "test"),
+      appendOnce(dbData, testBlock(dbData)),
+      "inject_db_test_config",
+    ),
+    injectIf(
+      envConfigFile(dbData.UmbrellaDir, "docker"),
+      appendOnce(dbData, dockerBlock(dbData)),
+      "inject_db_docker_config",
+    ),
+    injectIf(
+      envConfigFile(dbData.UmbrellaDir, "prod"),
+      appendOnce(dbData, prodBlock(dbData)),
+      "inject_db_prod_config",
+    ),
   ]).then((files) => files.flat());
 
 // Every env reads each database's connection at boot through ImmReleaseManager.Db: DATABASE_<OPTION>
@@ -153,65 +200,125 @@ const runtimeLine = ({ OtpApp, Repo, EnvPrefix }: DbAppData) =>
 const withRuntimeHelper = (content: string) =>
   content.includes("ImmReleaseManager.Db.config(")
     ? content
-    : content.replace(/\nif config_env\(\) == :prod do\n/, (prod) => `\n${RUNTIME_DB_HELPER}${prod}`);
+    : content.replace(
+        /\nif config_env\(\) == :prod do\n/,
+        (prod) => `\n${RUNTIME_DB_HELPER}${prod}`,
+      );
 
 // Each database's line follows the helper and the lines already there
 const withRuntimeLine = (dbData: DbAppData) => (content: string) =>
   content.includes(`config(:${dbData.OtpApp}, ${dbData.Repo},`)
     ? content
-    : content.replace(/(\ndb = fn prefix ->\n[\s\S]*?\nend\n(?:if Code\.ensure_loaded\?[^\n]*\n)*)/, (block) => `${block}${runtimeLine(dbData)}`);
+    : content.replace(
+        /(\ndb = fn prefix ->\n[\s\S]*?\nend\n(?:if Code\.ensure_loaded\?[^\n]*\n)*)/,
+        (block) => `${block}${runtimeLine(dbData)}`,
+      );
 
 const inject_db_runtime_config = (dbData: DbAppData) =>
-  injectIf(join(dbData.UmbrellaDir, "config/runtime.exs"), (content) => withRuntimeLine(dbData)(withRuntimeHelper(content)), "inject_db_runtime_config");
+  injectIf(
+    join(dbData.UmbrellaDir, "config/runtime.exs"),
+    (content) => withRuntimeLine(dbData)(withRuntimeHelper(content)),
+    "inject_db_runtime_config",
+  );
 
 // The main database also brings what phx.new adds with Ecto: sandboxed tests and the repo check
 const sandboxLine = (Repo: string) => `Ecto.Adapters.SQL.Sandbox.mode(${Repo}, :manual)`;
 const withSandbox = (Repo: string) => (content: string) =>
-  content.includes(sandboxLine(Repo)) ? content : content.replace(/(ExUnit\.start\([^\n]*\)\n)/, `$1${sandboxLine(Repo)}\n`);
+  content.includes(sandboxLine(Repo))
+    ? content
+    : content.replace(/(ExUnit\.start\([^\n]*\)\n)/, `$1${sandboxLine(Repo)}\n`);
 
 const withConnCaseSandbox = (AppNameCamel: string) => (content: string) =>
   content.includes("DataCase.setup_sandbox")
     ? content
-    : content.replace(/setup _tags do\n/, `setup tags do\n    ${AppNameCamel}.DataCase.setup_sandbox(tags)\n`);
+    : content.replace(
+        /setup _tags do\n/,
+        `setup tags do\n    ${AppNameCamel}.DataCase.setup_sandbox(tags)\n`,
+      );
 
 // The database's own app lists its repo, so the pending-migrations check reads that app
 const withRepoStatus = (OtpApp: string) => (content: string) =>
   content.includes("Phoenix.Ecto.CheckRepoStatus")
     ? content
-    : content.replace(/(\n(\s*)plug\(?Phoenix\.CodeReloader\)?\n)/, `$1$2plug Phoenix.Ecto.CheckRepoStatus, otp_app: :${OtpApp}\n`);
+    : content.replace(
+        /(\n(\s*)plug\(?Phoenix\.CodeReloader\)?\n)/,
+        `$1$2plug Phoenix.Ecto.CheckRepoStatus, otp_app: :${OtpApp}\n`,
+      );
 
 const withPhoenixEcto = (content: string) =>
-  content.includes(":phoenix_ecto") ? content : content.replace(/(defp deps do\s*\n\s*\[)/, `$1\n      {:phoenix_ecto, "~> 4.5"},`);
+  content.includes(":phoenix_ecto")
+    ? content
+    : content.replace(/(defp deps do\s*\n\s*\[)/, `$1\n      {:phoenix_ecto, "~> 4.5"},`);
 
 // Ecto's changeset messages, appended to the web app's gettext errors
 // phx.new leaves a blank line before them in errors.po, none in errors.pot
-const withEctoErrors = (messages: string, gap = "") => (content: string) =>
-  content.includes("## From Ecto.") ? content : `${content.replace(/\s*$/, "\n")}${gap}${messages}`;
+const withEctoErrors =
+  (messages: string, gap = "") =>
+  (content: string) =>
+    content.includes("## From Ecto.")
+      ? content
+      : `${content.replace(/\s*$/, "\n")}${gap}${messages}`;
 
 const withRepoMetrics = (app: string) => (content: string) =>
-  content.includes(`"${app}.repo.query.`) ? content : content.replace(/\n( *# VM Metrics\n)/, (_, vm) => `\n${repoMetrics(app)}${vm}`);
+  content.includes(`"${app}.repo.query.`)
+    ? content
+    : content.replace(/\n( *# VM Metrics\n)/, (_, vm) => `\n${repoMetrics(app)}${vm}`);
 
 const withEctoRules = (content: string) =>
   content.includes("<!-- phoenix:ecto-start -->")
     ? content
-    : content.replace(/(<!-- phoenix:phoenix-end -->)(\r?\n)/, (_, end, nl) => `${end}${nl}${nl}${ECTO_AGENTS_RULES.split("\n").join(nl)}${nl}`);
+    : content.replace(
+        /(<!-- phoenix:phoenix-end -->)(\r?\n)/,
+        (_, end, nl) => `${end}${nl}${nl}${ECTO_AGENTS_RULES.split("\n").join(nl)}${nl}`,
+      );
 
-const inject_main_db_extras = ({ LibDir, WebDir, UmbrellaDir, AppNameSnake, AppNameCamel, Repo, OtpApp }: DbAppData) => {
+const inject_main_db_extras = ({
+  LibDir,
+  WebDir,
+  UmbrellaDir,
+  AppNameSnake,
+  AppNameCamel,
+  Repo,
+  OtpApp,
+}: DbAppData) => {
   const web = `${AppNameSnake}_web`;
   const gettext = join(WebDir, "priv/gettext");
   // phx.new's AGENTS.md, until init_agents merges it into .agents/AGENTS.md
-  const agents = [join(UmbrellaDir, "AGENTS.md"), join(UmbrellaDir, ".agents/AGENTS.md")].find((f) => existsSync(f)) || "";
+  const agents =
+    [join(UmbrellaDir, "AGENTS.md"), join(UmbrellaDir, ".agents/AGENTS.md")].find((f) =>
+      existsSync(f),
+    ) || "";
   return Promise.all([
     // Web uses the main database without depending on its app directly: phoenix_ecto plus the test alias
-    injectIf(join(WebDir, "mix.exs"), (content) => withTestRepo(Repo)(withPhoenixEcto(content)), "inject_db_web_mix"),
+    injectIf(
+      join(WebDir, "mix.exs"),
+      (content) => withTestRepo(Repo)(withPhoenixEcto(content)),
+      "inject_db_web_mix",
+    ),
     injectIf(join(gettext, "errors.pot"), withEctoErrors(ECTO_ERRORS_POT), "inject_db_gettext"),
-    injectIf(join(gettext, "en/LC_MESSAGES/errors.po"), withEctoErrors(ECTO_ERRORS_PO, "\n"), "inject_db_gettext"),
-    injectIf(join(WebDir, `lib/${web}/telemetry.ex`), withRepoMetrics(AppNameSnake), "inject_db_telemetry"),
+    injectIf(
+      join(gettext, "en/LC_MESSAGES/errors.po"),
+      withEctoErrors(ECTO_ERRORS_PO, "\n"),
+      "inject_db_gettext",
+    ),
+    injectIf(
+      join(WebDir, `lib/${web}/telemetry.ex`),
+      withRepoMetrics(AppNameSnake),
+      "inject_db_telemetry",
+    ),
     injectIf(agents, withEctoRules, "inject_db_agents_rules"),
     injectIf(join(LibDir, "test/test_helper.exs"), withSandbox(Repo), "inject_db_sandbox"),
     injectIf(join(WebDir, "test/test_helper.exs"), withSandbox(Repo), "inject_db_sandbox"),
-    injectIf(join(WebDir, "test/support/conn_case.ex"), withConnCaseSandbox(AppNameCamel), "inject_db_conn_case"),
-    injectIf(join(WebDir, `lib/${web}/endpoint.ex`), withRepoStatus(OtpApp), "inject_db_repo_status"),
+    injectIf(
+      join(WebDir, "test/support/conn_case.ex"),
+      withConnCaseSandbox(AppNameCamel),
+      "inject_db_conn_case",
+    ),
+    injectIf(
+      join(WebDir, `lib/${web}/endpoint.ex`),
+      withRepoStatus(OtpApp),
+      "inject_db_repo_status",
+    ),
   ]).then((files) => files.flat());
 };
 

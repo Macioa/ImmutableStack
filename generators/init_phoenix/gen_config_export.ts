@@ -2,11 +2,7 @@ import { join } from "../../utils/path";
 import { AppData } from "../../readers/get_app_data";
 import { generateFile } from "../index";
 
-const gen_config_export = async ({
-  AppNameCamel,
-  AppNameSnake,
-  LibDir,
-}: AppData) => {
+const gen_config_export = async ({ AppNameCamel, AppNameSnake, LibDir }: AppData) => {
   const compilerPath = join(LibDir, `/lib/mix/tasks`);
 
   const content = `defmodule ${AppNameCamel}.Tasks.ExportConfig do
@@ -49,7 +45,7 @@ end`;
       filename: "export_config.ex",
       content,
     },
-    "gen_config_export"
+    "gen_config_export",
   );
 };
 

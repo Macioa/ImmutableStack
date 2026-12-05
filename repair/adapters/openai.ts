@@ -17,7 +17,6 @@ const defaults = {
   //   stop: ["\n\n"],
 };
 
-
 const query: API_Fn = async ({
   prompt,
   context,

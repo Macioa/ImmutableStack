@@ -6,10 +6,7 @@ const createProperty = (name: string, singleLowerCamel: string) => {
   return `\${${singleLowerCamel}?.${name}}`;
 };
 
-const gen_show_demo_component = async (
-  generator: ImmutableGenerator,
-  genTypes: GenTypes
-) => {
+const gen_show_demo_component = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
   const {
     name: { singleUpperCamel, singleLowerCamel },
     AppData: { LibDir },
@@ -17,10 +14,7 @@ const gen_show_demo_component = async (
   const sourceType = genTypes.TsType || genTypes.ImmutableGlobal;
   const source = sourceType?.ts || {};
 
-  const filedir = join(
-    LibDir || "",
-    `lib/typescript/components/${singleLowerCamel}/`
-  );
+  const filedir = join(LibDir || "", `lib/typescript/components/${singleLowerCamel}/`);
 
   const properties = Object.keys(source || {})
     .map((k) => {
@@ -70,10 +64,7 @@ export const ${singleUpperCamel} = (props: ${singleUpperCamel}Props) => {
 };
 `;
 
-  return generateFile(
-    { dir: filedir, filename: `show.tsx`, content },
-    "gen_show_demo_component"
-  );
+  return generateFile({ dir: filedir, filename: `show.tsx`, content }, "gen_show_demo_component");
 };
 
 export { gen_show_demo_component };

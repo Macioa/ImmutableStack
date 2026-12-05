@@ -7,11 +7,7 @@ const getOne = ({ singleUpperCamel, singleLowerCamel }: StringOnlyMap) => ({
   definition: `const select${singleUpperCamel} = (state: GenericAppState) => state.${`${singleUpperCamel}Store`}.${singleLowerCamel};`,
 });
 
-const getMany = ({
-  pluralUpperCamel,
-  singleUpperCamel,
-  pluralLowerCamel,
-}: StringOnlyMap) => ({
+const getMany = ({ pluralUpperCamel, singleUpperCamel, pluralLowerCamel }: StringOnlyMap) => ({
   header: `select${pluralUpperCamel} = (state: GenericAppState)`,
   definition: `const select${pluralUpperCamel} = (state: GenericAppState) => state.${singleUpperCamel}Store.${pluralLowerCamel}`,
 });
@@ -23,7 +19,7 @@ const customSelector = (header: string) => `const ${header} => {
 
 const getOneTest = (
   { singleUpperCamel, singleLowerCamel }: StringOnlyMap,
-  header = `select${singleUpperCamel} = (state: GenericAppState)`
+  header = `select${singleUpperCamel} = (state: GenericAppState)`,
 ) => ({
   header,
   definition: `it("${header}", () => {
@@ -36,7 +32,7 @@ const getOneTest = (
 
 const getManyTest = (
   { singleUpperCamel, singleLowerCamel, pluralUpperCamel }: StringOnlyMap,
-  header = `select${pluralUpperCamel} = (state: GenericAppState)`
+  header = `select${pluralUpperCamel} = (state: GenericAppState)`,
 ) => ({
   header,
   definition: `it("select${singleUpperCamel}s", () => {
@@ -57,23 +53,18 @@ const get_selectors = (generator: ImmutableGenerator) => {
   const selectors = generate?.stateSlice?.selectors,
     appstate = generate?.appstate || "";
 
-  const generatedSelectors = [getOne, getMany].map((selector) =>
-    selector({ ...name, appstate })
-  );
+  const generatedSelectors = [getOne, getMany].map((selector) => selector({ ...name, appstate }));
 
   const processedSelectors = selectors?.map(
     (selector) =>
-      generatedSelectors.find((r) => selector === r.header)?.definition ||
-      customSelector(selector)
+      generatedSelectors.find((r) => selector === r.header)?.definition || customSelector(selector),
   );
 
   return processedSelectors;
 };
 
 const get_selector_exports = (selectors: string[]) =>
-  selectors?.map(
-    (r) => typeof r === "string" && r.match(/(?<=\bconst\s)\w+/)?.[0]
-  );
+  selectors?.map((r) => typeof r === "string" && r.match(/(?<=\bconst\s)\w+/)?.[0]);
 
 const get_selector_tests = async (generator: ImmutableGenerator) => {
   const { name, generate } = generator;
@@ -82,14 +73,14 @@ const get_selector_tests = async (generator: ImmutableGenerator) => {
   log({ level: 8 }, { selectors });
 
   const generatedSelectorTests = [getOneTest, getManyTest].map((selector) =>
-    selector({ ...name, appstate })
+    selector({ ...name, appstate }),
   );
 
   log({ level: 8 }, { generatedSelectorTests });
   const processedSelectorTests = selectors?.map(
     (selector) =>
       generatedSelectorTests.find((r) => selector === r.header)?.definition ||
-      customSelectorTest(selector)
+      customSelectorTest(selector),
   );
 
   log({ level: 8 }, { processedSelectorTests });

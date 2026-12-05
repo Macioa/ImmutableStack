@@ -3,7 +3,11 @@ import { AppData } from "../../readers/get_app_data";
 
 // Pins the toolchain the project was generated with (versions.sh, via applyPinnedVersions), so
 // mise and asdf use the same Erlang/Elixir/Node in every shell and the shared dep cache stays valid
-const toolVersions = ({ MISE_ERLANG_VERSION, MISE_ELIXIR_VERSION, MISE_NODE_VERSION }: NodeJS.ProcessEnv) =>
+const toolVersions = ({
+  MISE_ERLANG_VERSION,
+  MISE_ELIXIR_VERSION,
+  MISE_NODE_VERSION,
+}: NodeJS.ProcessEnv) =>
   [
     ["erlang", MISE_ERLANG_VERSION],
     ["elixir", MISE_ELIXIR_VERSION],
@@ -14,6 +18,9 @@ const toolVersions = ({ MISE_ERLANG_VERSION, MISE_ELIXIR_VERSION, MISE_NODE_VERS
     .join("\n") + "\n";
 
 const gen_tool_versions = ({ UmbrellaDir }: AppData) =>
-  generateFile({ dir: UmbrellaDir, filename: ".tool-versions", content: toolVersions(process.env) }, "gen_tool_versions");
+  generateFile(
+    { dir: UmbrellaDir, filename: ".tool-versions", content: toolVersions(process.env) },
+    "gen_tool_versions",
+  );
 
 export { gen_tool_versions };

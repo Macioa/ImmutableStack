@@ -4,12 +4,12 @@ import { ImmutableGenerator } from "@/commands/immutable_gen";
 import { generateFile } from "../index";
 
 const gen_docker_config_env = async (generator: ImmutableGenerator) => {
-    const filename = "docker.exs";
-    let dir = generator.dir?.ProjectDir || "";
-    dir = join(dir, "config");
-    const AppNameSnake = generator.appName.snake;
-    const AppNameCamel = generator.appName.camel;
-    const content = `import Config
+  const filename = "docker.exs";
+  let dir = generator.dir?.ProjectDir || "";
+  dir = join(dir, "config");
+  const AppNameSnake = generator.appName.snake;
+  const AppNameCamel = generator.appName.camel;
+  const content = `import Config
 
 # Configure your database
 config :${AppNameSnake}, ${AppNameCamel}.Repo,
@@ -74,11 +74,16 @@ config :phoenix, :plug_init_mode, :runtime
 # Set a higher stacktrace during development. Avoid configuring such
 # in production as building large stacktraces may be expensive.
 config :phoenix, :stacktrace_depth, 20
-`
+`;
 
-    return generateFile({
-        filename, dir, content
-    }, "gen_docker_config_env");
-}
+  return generateFile(
+    {
+      filename,
+      dir,
+      content,
+    },
+    "gen_docker_config_env",
+  );
+};
 
 export { gen_docker_config_env };

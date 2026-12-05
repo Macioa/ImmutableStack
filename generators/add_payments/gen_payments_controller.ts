@@ -150,8 +150,22 @@ end
 
 const gen_payments_controller = async (data: PaymentsAppData) =>
   Promise.all([
-    generateFile({ dir: data.ControllersDir, filename: "payments_json_controller.ex", content: controller(data) }, "gen_payments_controller"),
-    generateFile({ dir: join(data.ControllersDir, "../plugs"), filename: "api_auth.ex", content: api_auth(data) }, "gen_payments_controller"),
+    generateFile(
+      {
+        dir: data.ControllersDir,
+        filename: "payments_json_controller.ex",
+        content: controller(data),
+      },
+      "gen_payments_controller",
+    ),
+    generateFile(
+      {
+        dir: join(data.ControllersDir, "../plugs"),
+        filename: "api_auth.ex",
+        content: api_auth(data),
+      },
+      "gen_payments_controller",
+    ),
   ]).then((files) => files.flat());
 
 export { gen_payments_controller };

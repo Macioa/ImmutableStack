@@ -12,10 +12,7 @@ const Lorem = new LoremIpsum();
 export default Lorem;
 `;
 
-  return generateFile(
-    { dir: utilsPath, filename: "lorem.ts", content },
-    "gen_lorem_utils"
-  );
+  return generateFile({ dir: utilsPath, filename: "lorem.ts", content }, "gen_lorem_utils");
 };
 
 export { gen_lorem_utils };

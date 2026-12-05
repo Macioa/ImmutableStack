@@ -2,10 +2,7 @@ import { join } from "../../utils/path";
 import { generateFile } from "../index";
 import { AppData } from "../../readers/get_app_data";
 
-const gen_vite_supervisor = async ({
-  AppNameCamel,
-  LibDir,
-}: AppData, uiName: string = 'ui') => {
+const gen_vite_supervisor = async ({ AppNameCamel, LibDir }: AppData, uiName: string = "ui") => {
   const supervisorPath = join(LibDir, `/lib/mix/processes/`);
 
   const content = `
@@ -232,7 +229,7 @@ end
       filename: "vite_dev_supervisor.ex",
       content,
     },
-    "gen_vite_supervisor"
+    "gen_vite_supervisor",
   );
 };
 

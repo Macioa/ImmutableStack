@@ -2,11 +2,7 @@ import { ImmutableGenerator } from "@/commands/immutable_gen";
 import { log } from "@/utils/logger";
 import { StringOnlyMap } from "@/utils/map";
 
-const setOne = ({
-  singleUpperCamel,
-  singleLowerCamel,
-  appstate,
-}: StringOnlyMap) => ({
+const setOne = ({ singleUpperCamel, singleLowerCamel, appstate }: StringOnlyMap) => ({
   header: `set${singleUpperCamel}(state: ${appstate}, action: PayloadAction<${singleUpperCamel}>`,
   definition: `set${singleUpperCamel}(state: ${appstate}, action: PayloadAction<${singleUpperCamel}>) {
           state.${singleLowerCamel} = action.payload;
@@ -34,13 +30,8 @@ const customReducer = (header: string) => {
 };
 
 const setOneTest = (
-  {
-    pluralUpperCamel,
-    singleUpperCamel,
-    singleLowerCamel,
-    appstate,
-  }: StringOnlyMap,
-  header = `set${pluralUpperCamel}(state: ${appstate}, action: PayloadAction<${singleUpperCamel}[]>`
+  { pluralUpperCamel, singleUpperCamel, singleLowerCamel, appstate }: StringOnlyMap,
+  header = `set${pluralUpperCamel}(state: ${appstate}, action: PayloadAction<${singleUpperCamel}[]>`,
 ) => ({
   header,
   definition: `it("${header}", () => {
@@ -58,7 +49,7 @@ const setManyTest = (
     pluralUpperCamel,
     appstate,
   }: StringOnlyMap,
-  header = `set${singleUpperCamel}(state: ${appstate}, action: PayloadAction<${singleUpperCamel}>`
+  header = `set${singleUpperCamel}(state: ${appstate}, action: PayloadAction<${singleUpperCamel}>`,
 ) => ({
   header,
   definition: `it("${header}", () => {
@@ -79,15 +70,12 @@ const get_reducers = (generator: ImmutableGenerator) => {
     appstate = generate?.appstate || "";
   log({ level: 8 }, { reducers });
 
-  const generatedReducers = [setOne, setMany].map((reducer) =>
-    reducer({ ...name, appstate })
-  );
+  const generatedReducers = [setOne, setMany].map((reducer) => reducer({ ...name, appstate }));
   log({ level: 8 }, { generatedReducers });
 
   const processedReducers = reducers?.map(
     (reducer) =>
-      generatedReducers.find((r) => reducer === r.header)?.definition ||
-      customReducer(reducer)
+      generatedReducers.find((r) => reducer === r.header)?.definition || customReducer(reducer),
   ) as string[];
   log({ level: 8 }, { processedReducers });
   return processedReducers;
@@ -102,13 +90,13 @@ const get_reducer_tests = (generator: ImmutableGenerator) => {
     appstate = generate?.appstate || "";
   log({ level: 8 }, { reducers });
   const generatedReducerTests = [setOneTest, setManyTest].map((reducer) =>
-    reducer({ ...name, appstate })
+    reducer({ ...name, appstate }),
   );
   log({ level: 8 }, { generatedReducerTests });
   const processedReducerTests = reducers?.map(
     (reducer) =>
-      generatedReducerTests.find(({ header }) => reducer === header)
-        ?.definition || customReducerTest(reducer)
+      generatedReducerTests.find(({ header }) => reducer === header)?.definition ||
+      customReducerTest(reducer),
   ) as string[];
 
   log({ level: 8 }, { processedReducerTests });

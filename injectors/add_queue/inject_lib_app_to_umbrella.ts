@@ -13,7 +13,10 @@ const withApp = (app: string) => (content: string) =>
 
 const inject_lib_app_to_umbrella = ({ UmbrellaDir }: AppData, { app }: { app: string }) => {
   const injections: Injection[] = [[T.REPLACE, /[\s\S]*/, withApp(app)]];
-  return inject_file({ file: join(UmbrellaDir || "", "mix.exs"), injections }, "inject_lib_app_to_umbrella");
+  return inject_file(
+    { file: join(UmbrellaDir || "", "mix.exs"), injections },
+    "inject_lib_app_to_umbrella",
+  );
 };
 
 // imm_queue keeps config snapshots, one per node (change checks)
@@ -24,7 +27,10 @@ const withIgnore = (content: string) =>
 
 const inject_queue_gitignore = ({ UmbrellaDir }: AppData) => {
   const injections: Injection[] = [[T.REPLACE, /[\s\S]*/, withIgnore]];
-  return inject_file({ file: join(UmbrellaDir || "", ".gitignore"), injections }, "inject_queue_gitignore");
+  return inject_file(
+    { file: join(UmbrellaDir || "", ".gitignore"), injections },
+    "inject_queue_gitignore",
+  );
 };
 
 export { inject_lib_app_to_umbrella, inject_queue_gitignore };

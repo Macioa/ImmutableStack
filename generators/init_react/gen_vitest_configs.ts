@@ -31,7 +31,7 @@ export default mergeConfig(
 
   return generateFile(
     { dir: uiDir(appdata, uiName), filename: "vitest.config.ts", content },
-    "gen_vitest_config"
+    "gen_vitest_config",
   );
 };
 
@@ -42,7 +42,7 @@ const gen_vitest_setup = async (appdata: AppData, uiName: string = "ui") =>
       filename: "vitest.setup.ts",
       content: `import "@testing-library/jest-dom/vitest";\n`,
     },
-    "gen_vitest_setup"
+    "gen_vitest_setup",
   );
 
 const gen_smoke_test = async (appdata: AppData, uiName: string = "ui") =>
@@ -58,7 +58,7 @@ test("renders into the jsdom document", () => {
 });
 `,
     },
-    "gen_smoke_test"
+    "gen_smoke_test",
   );
 
 export { gen_vitest_config, gen_vitest_setup, gen_smoke_test };

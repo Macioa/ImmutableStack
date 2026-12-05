@@ -3,10 +3,7 @@ import { generateFile } from "@/generators/gen_react";
 import { GenTypes, ImmutableGenerator } from "@/commands/immutable_gen";
 import { mark } from "../../repair";
 
-const gen_entity_api_response = async (
-  generator: ImmutableGenerator,
-  _typeDict: GenTypes
-) => {
+const gen_entity_api_response = async (generator: ImmutableGenerator, _typeDict: GenTypes) => {
   const {
     name: { singleUpperCamel },
     AppData: { LibDir },

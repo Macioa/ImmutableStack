@@ -24,8 +24,13 @@ const USAGE = [
 
 // Same naming as add_ui: admin -> admin_ui; mobile apps keep their name: mobile, driver_mobile
 const toUiName = (arg: string) => {
-  const clean = arg.toLowerCase().replace(/[\s-]/g, "_").replace(/[^a-z0-9_]/g, "");
-  return clean.endsWith("_ui") || clean === "mobile" || clean.endsWith("_mobile") ? clean : `${clean}_ui`;
+  const clean = arg
+    .toLowerCase()
+    .replace(/[\s-]/g, "_")
+    .replace(/[^a-z0-9_]/g, "");
+  return clean.endsWith("_ui") || clean === "mobile" || clean.endsWith("_mobile")
+    ? clean
+    : `${clean}_ui`;
 };
 
 const main = async () => {
@@ -52,7 +57,7 @@ const main = async () => {
 
   if (!appData) {
     console.error(
-      "Could not find umbrella project. Please run this command from the umbrella root directory."
+      "Could not find umbrella project. Please run this command from the umbrella root directory.",
     );
     process.exit(1);
   }
@@ -60,20 +65,28 @@ const main = async () => {
   const { AppNameSnake, UmbrellaDir, AppDir } = appData;
   // Web UIs and mobile apps both take the sign in
   const UiDirs = [...appData.UiDirs, ...find_mobile_dirs(appData)];
-  const uiDirs = uiNames.length ? uiNames.map((ui) => join(AppDir, `${AppNameSnake}_${ui}`)) : UiDirs;
+  const uiDirs = uiNames.length
+    ? uiNames.map((ui) => join(AppDir, `${AppNameSnake}_${ui}`))
+    : UiDirs;
   const missing = uiDirs.filter((dir) => !UiDirs.includes(dir));
   if (missing.length) {
-    console.error(`Unknown UI: ${missing.join(", ")}\nUIs in this project: ${UiDirs.map((dir) => basename(dir)).join(", ") || "none"}`);
+    console.error(
+      `Unknown UI: ${missing.join(", ")}\nUIs in this project: ${UiDirs.map((dir) => basename(dir)).join(", ") || "none"}`,
+    );
     process.exit(1);
   }
   start_quick_mode(AppNameSnake, "add_auth", { quick });
   const apiName = "auth";
   const apiAppName = `${AppNameSnake}_${apiName}`;
 
-  log({ level: 1, color: "GREEN" }, `\n\n Generating Auth API: ${apiAppName}${port ? ` on port ${port}` : ""}\n\n`);
+  log(
+    { level: 1, color: "GREEN" },
+    `\n\n Generating Auth API: ${apiAppName}${port ? ` on port ${port}` : ""}\n\n`,
+  );
 
   const apiNameCamel =
-    apiName.replace(/_([a-z])/g, g => g[1].toUpperCase()).replace(/^./, g => g.toUpperCase()) + "Web";
+    apiName.replace(/_([a-z])/g, (g) => g[1].toUpperCase()).replace(/^./, (g) => g.toUpperCase()) +
+    "Web";
 
   const apiAppData = resolve_api_port({
     ...appData,
@@ -89,7 +102,10 @@ const main = async () => {
     writeLog(UmbrellaDir, `add_auth_${apiName}`);
   });
 
-  log({ level: 1, color: "GREEN" }, `\n\nAuth API Generation Complete.\n\nGenerated ${apiAppName}\n`);
+  log(
+    { level: 1, color: "GREEN" },
+    `\n\nAuth API Generation Complete.\n\nGenerated ${apiAppName}\n`,
+  );
 };
 
 main().catch(exitOnError);

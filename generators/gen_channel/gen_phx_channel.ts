@@ -5,7 +5,7 @@ import { Names } from "@/commands/immutable_gen";
 
 const gen_phx_channel = (
   { singleSnake, singleUpperCamel }: Names,
-  { WebDir, AppNameCamel }: AppData
+  { WebDir, AppNameCamel }: AppData,
 ) => {
   const filename = `${singleSnake}_channel.ex`;
   const dir = join(WebDir, "lib/channels");

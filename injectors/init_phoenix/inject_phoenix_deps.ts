@@ -3,15 +3,11 @@ import { inject_file, Injection, InjectType as T } from "../index";
 import { AppData } from "../../readers/get_app_data";
 import { db } from "../../utils/database";
 
-const inject_web_app_deps = async ({ AppDir, AppNameSnake }: AppData, webName: string = 'web') => {
+const inject_web_app_deps = async ({ AppDir, AppNameSnake }: AppData, webName: string = "web") => {
   const WebDir = path.join(AppDir, `${AppNameSnake}_${webName}`);
   const file = path.join(WebDir, "mix.exs");
   const injections: Injection[] = [
-    [
-      T.AFTER,
-      /defp\sdeps\sdo\s*\n{0,5}\s*\[/,
-      `\n      {:cors_plug, "~> 3.0"},\n`,
-    ],
+    [T.AFTER, /defp\sdeps\sdo\s*\n{0,5}\s*\[/, `\n      {:cors_plug, "~> 3.0"},\n`],
     [T.REPLACE, /\{:phoenix_live_dashboard, "[^"]*"\}/, `{:phoenix_live_dashboard, "~> 0.9.1"}`],
   ];
 
@@ -48,7 +44,7 @@ const inject_app_deps = async ({ LibDir, Database }: AppData) => {
   return inject_file({ file, injections }, "inject_app_deps");
 };
 
-const inject_phoenix_deps = async (appdata: AppData, webName: string = 'web') => {
+const inject_phoenix_deps = async (appdata: AppData, webName: string = "web") => {
   return Promise.all([
     inject_web_app_deps(appdata, webName),
     inject_app_deps(appdata),

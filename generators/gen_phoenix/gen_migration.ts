@@ -1,11 +1,7 @@
 import { exec } from "child_process";
 import { readFile, writeFile } from "fs/promises";
 
-const updateMigration = (
-  path: string,
-  generator: any,
-  typeDict: any,
-): Promise<boolean> => {
+const updateMigration = (path: string, generator: any, typeDict: any): Promise<boolean> => {
   const source = (typeDict.DatabaseTable || typeDict.ImmutableGlobal)["ex"];
   const nameStr = generator.generate.databaseTable;
   const addStr = Object.keys(source)
@@ -15,10 +11,8 @@ const updateMigration = (
   if (!path) return Promise.reject(false);
   return readFile(path, "utf-8")
     .then((migrationFile) => {
-      const updatedFile = migrationFile.replace(
-        /def\s+change\s+do\s*\n{0,10}\s*end/g,
-        (_) => {
-          const updatedContent = `
+      const updatedFile = migrationFile.replace(/def\s+change\s+do\s*\n{0,10}\s*end/g, (_) => {
+        const updatedContent = `
   def up do
     create table(:${nameStr}) do
       ${addStr}
@@ -30,9 +24,8 @@ const updateMigration = (
   def down do
     drop table(:${nameStr})
   end`;
-          return updatedContent;
-        },
-      );
+        return updatedContent;
+      });
 
       return writeFile(path, updatedFile, "utf-8");
     })

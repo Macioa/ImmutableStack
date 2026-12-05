@@ -4,9 +4,19 @@ import { AppData } from "../../readers/get_app_data";
 import crypto from "crypto";
 
 // ApiPortEnv: the env var that overrides ApiPort in dev, set with ApiPort by resolve_api_port
-type ApiAppData = AppData & { ApiNameSnake: string; ApiNameCamel: string; ApiPort?: number; ApiPortEnv?: string };
+type ApiAppData = AppData & {
+  ApiNameSnake: string;
+  ApiNameCamel: string;
+  ApiPort?: number;
+  ApiPortEnv?: string;
+};
 
-const add_api_endpoint = async ({ AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) => {
+const add_api_endpoint = async ({
+  AppDir,
+  AppNameSnake,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) => {
   const filename = "endpoint.ex";
   const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
   const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`);
@@ -72,4 +82,3 @@ end`;
 
 export { add_api_endpoint };
 export type { ApiAppData };
-

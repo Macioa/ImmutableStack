@@ -3,12 +3,10 @@ import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { elixirLinkDir, elixirRunCmd } from "@/generators/init_phoenix/elixir_os_helpers";
 
-const gen_custom_compiler = async ({
-  AppNameSnake,
-  AppNameCamel,
-  LibDir,
-  AppDir
-}: AppData, uiName: string = 'ui') => {
+const gen_custom_compiler = async (
+  { AppNameSnake, AppNameCamel, LibDir, AppDir }: AppData,
+  uiName: string = "ui",
+) => {
   const compilerPath = join(LibDir, `/lib/mix/tasks`);
 
   const content = `
@@ -148,7 +146,7 @@ end
       filename: "custom_compiler.ex",
       content,
     },
-    "gen_custom_compiler"
+    "gen_custom_compiler",
   );
 };
 

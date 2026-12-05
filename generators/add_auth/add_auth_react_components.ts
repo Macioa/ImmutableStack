@@ -2,12 +2,7 @@ import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 
-const add_auth_user_menu = async ({
-  AppDir,
-  AppNameSnake,
-  LibDir,
-  ApiNameSnake,
-}: ApiAppData) => {
+const add_auth_user_menu = async ({ AppDir, AppNameSnake, LibDir, ApiNameSnake }: ApiAppData) => {
   const dir = join(LibDir || "", "lib/typescript/components");
   const filename = "UserMenu.tsx";
   const content = `import React, { useState, useEffect, useCallback } from "react";
@@ -369,9 +364,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
   return generateFile({ dir, filename, content }, "add_auth_user_menu");
 };
 
-const add_auth_login_modal = async ({
-  LibDir,
-}: ApiAppData) => {
+const add_auth_login_modal = async ({ LibDir }: ApiAppData) => {
   const dir = join(LibDir || "", "lib/typescript/components/auth");
   const filename = "LoginModal.tsx";
   const content = `import React, { useState, useEffect } from "react";
@@ -597,9 +590,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   return generateFile({ dir, filename, content }, "add_auth_login_modal");
 };
 
-const add_auth_register_modal = async ({
-  LibDir,
-}: ApiAppData) => {
+const add_auth_register_modal = async ({ LibDir }: ApiAppData) => {
   const dir = join(LibDir || "", "lib/typescript/components/auth");
   const filename = "RegisterModal.tsx";
   const content = `import React, { useState, useEffect } from "react";
@@ -852,9 +843,7 @@ export const RegisterModal: React.FC<RegisterModalProps> = ({
   return generateFile({ dir, filename, content }, "add_auth_register_modal");
 };
 
-const add_auth_index = async ({
-  LibDir,
-}: ApiAppData) => {
+const add_auth_index = async ({ LibDir }: ApiAppData) => {
   const dir = join(LibDir || "", "lib/typescript/components/auth");
   const filename = "index.tsx";
   const content = `export { UserMenu } from "../UserMenu";
@@ -869,11 +858,4 @@ export { OAuthButtons } from "./OAuthButtons";
   return generateFile({ dir, filename, content }, "add_auth_index");
 };
 
-export {
-  add_auth_user_menu,
-  add_auth_login_modal,
-  add_auth_register_modal,
-  add_auth_index,
-};
-
-
+export { add_auth_user_menu, add_auth_login_modal, add_auth_register_modal, add_auth_index };

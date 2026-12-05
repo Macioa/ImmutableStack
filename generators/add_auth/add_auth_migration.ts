@@ -30,12 +30,7 @@ const migrationVersion = (baseName: string) => {
   );
 };
 
-const add_auth_migration = async ({
-  AppDir,
-  AppNameSnake,
-  AppNameCamel,
-  Database,
-}: ApiAppData) => {
+const add_auth_migration = async ({ AppDir, AppNameSnake, AppNameCamel, Database }: ApiAppData) => {
   const { citext, uuid } = db(Database);
   const dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`);
   const legacyDir = join(AppDir || "", `${AppNameSnake}/priv/repo/migrations`);
@@ -44,14 +39,14 @@ const add_auth_migration = async ({
   let filename = `${migrationVersion(baseName)}_${baseName}`;
 
   if (existsSync(dir)) {
-    const existing = readdirSync(dir).find(name => name.endsWith(baseName));
+    const existing = readdirSync(dir).find((name) => name.endsWith(baseName));
     if (existing) {
       filename = existing;
     }
   }
 
   if (existsSync(legacyDir)) {
-    const legacyMigration = readdirSync(legacyDir).find(name => name.endsWith(baseName));
+    const legacyMigration = readdirSync(legacyDir).find((name) => name.endsWith(baseName));
     if (legacyMigration) {
       unlinkSync(join(legacyDir, legacyMigration));
     }
@@ -104,7 +99,7 @@ const add_auth_oauth_tokens_migration = async ({
   let filename = `${migrationVersion(baseName)}_${baseName}`;
 
   if (existsSync(dir)) {
-    const existing = readdirSync(dir).find(name => name.endsWith(baseName));
+    const existing = readdirSync(dir).find((name) => name.endsWith(baseName));
     if (existing) {
       filename = existing;
     }
@@ -148,7 +143,7 @@ const add_auth_oauth_states_migration = async ({
   let filename = `${migrationVersion(baseName)}_${baseName}`;
 
   if (existsSync(dir)) {
-    const existing = readdirSync(dir).find(name => name.endsWith(baseName));
+    const existing = readdirSync(dir).find((name) => name.endsWith(baseName));
     if (existing) {
       filename = existing;
     }
@@ -186,7 +181,7 @@ const add_auth_accounts_migration = async ({
   let filename = `${migrationVersion(baseName)}_${baseName}`;
 
   if (existsSync(dir)) {
-    const existing = readdirSync(dir).find(name => name.endsWith(baseName));
+    const existing = readdirSync(dir).find((name) => name.endsWith(baseName));
     if (existing) {
       filename = existing;
     }
@@ -223,7 +218,7 @@ const add_auth_access_control_migration = async ({
   let filename = `${migrationVersion(baseName)}_${baseName}`;
 
   if (existsSync(dir)) {
-    const existing = readdirSync(dir).find(name => name.endsWith(baseName));
+    const existing = readdirSync(dir).find((name) => name.endsWith(baseName));
     if (existing) {
       filename = existing;
     }
@@ -303,11 +298,18 @@ const add_auth_ithibati_migration = async ({ AppDir, AppNameSnake, AppNameCamel 
 end
 `;
 
-  return generateFile({ dir, filename: migrationFilename(dir, "add_ithibati.exs"), content }, "add_auth_ithibati_migration");
+  return generateFile(
+    { dir, filename: migrationFilename(dir, "add_ithibati.exs"), content },
+    "add_auth_ithibati_migration",
+  );
 };
 
 // Invitations plus the access tag that lets a user issue them
-const add_auth_invitations_migration = async ({ AppDir, AppNameSnake, AppNameCamel }: ApiAppData) => {
+const add_auth_invitations_migration = async ({
+  AppDir,
+  AppNameSnake,
+  AppNameCamel,
+}: ApiAppData) => {
   const dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`);
   const content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.CreateInvitations do
   use Ecto.Migration
@@ -330,11 +332,18 @@ const add_auth_invitations_migration = async ({ AppDir, AppNameSnake, AppNameCam
 end
 `;
 
-  return generateFile({ dir, filename: migrationFilename(dir, "create_invitations.exs"), content }, "add_auth_invitations_migration");
+  return generateFile(
+    { dir, filename: migrationFilename(dir, "create_invitations.exs"), content },
+    "add_auth_invitations_migration",
+  );
 };
 
 // Two-factor columns: the requirement switch, the authenticator secret and when each method was enabled
-const add_auth_two_factor_migration = async ({ AppDir, AppNameSnake, AppNameCamel }: ApiAppData) => {
+const add_auth_two_factor_migration = async ({
+  AppDir,
+  AppNameSnake,
+  AppNameCamel,
+}: ApiAppData) => {
   const dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`);
   const content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.AddTwoFactorToUsers do
   use Ecto.Migration
@@ -351,7 +360,10 @@ const add_auth_two_factor_migration = async ({ AppDir, AppNameSnake, AppNameCame
 end
 `;
 
-  return generateFile({ dir, filename: migrationFilename(dir, "add_two_factor_to_users.exs"), content }, "add_auth_two_factor_migration");
+  return generateFile(
+    { dir, filename: migrationFilename(dir, "add_two_factor_to_users.exs"), content },
+    "add_auth_two_factor_migration",
+  );
 };
 
 export {
@@ -364,4 +376,3 @@ export {
   add_auth_invitations_migration,
   add_auth_two_factor_migration,
 };
-

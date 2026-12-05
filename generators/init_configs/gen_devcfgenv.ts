@@ -88,7 +88,7 @@ ${allowEnvKeys(AppNameSnake, "dev")}`;
       dir,
       content,
     },
-    "gen_dev_config_env"
+    "gen_dev_config_env",
   );
 };
 

@@ -5,10 +5,19 @@ import { ApiAppData } from "../add_api";
 // Passkeys, recovery codes, invitations and the first-account claim (ithibati).
 // Templates mirror a verified sample app; app names are interpolated.
 
-const add_auth_passkey_handler = async ({ AppDir, AppNameSnake, AppNameCamel, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
+const add_auth_passkey_handler = async ({
+  AppDir,
+  AppNameSnake,
+  AppNameCamel,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
   generateFile(
     {
-      dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}`),
+      dir: join(
+        AppDir || "",
+        `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}`,
+      ),
       filename: "passkeys.ex",
       content: `defmodule ${ApiNameCamel}.Passkeys do
   @moduledoc """
@@ -135,13 +144,21 @@ const add_auth_passkey_handler = async ({ AppDir, AppNameSnake, AppNameCamel, Ap
 end
 `,
     },
-    "add_auth_passkey_handler"
+    "add_auth_passkey_handler",
   );
 
-const add_auth_invitation_schema = async ({ AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
+const add_auth_invitation_schema = async ({
+  AppDir,
+  AppNameSnake,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
   generateFile(
     {
-      dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`),
+      dir: join(
+        AppDir || "",
+        `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`,
+      ),
       filename: "invitation.ex",
       content: `defmodule ${ApiNameCamel}.Accounts.Invitation do
   use Ecto.Schema
@@ -161,13 +178,21 @@ const add_auth_invitation_schema = async ({ AppDir, AppNameSnake, ApiNameSnake, 
 end
 `,
     },
-    "add_auth_invitation_schema"
+    "add_auth_invitation_schema",
   );
 
-const add_auth_passkey_json_controller = async ({ AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
+const add_auth_passkey_json_controller = async ({
+  AppDir,
+  AppNameSnake,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
   generateFile(
     {
-      dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`),
+      dir: join(
+        AppDir || "",
+        `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`,
+      ),
       filename: "passkey_json_controller.ex",
       content: `defmodule ${ApiNameCamel}.PasskeyJSONController do
   use ${ApiNameCamel}, :controller
@@ -191,13 +216,21 @@ const add_auth_passkey_json_controller = async ({ AppDir, AppNameSnake, ApiNameS
 end
 `,
     },
-    "add_auth_passkey_json_controller"
+    "add_auth_passkey_json_controller",
   );
 
-const add_auth_recovery_code_json_controller = async ({ AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
+const add_auth_recovery_code_json_controller = async ({
+  AppDir,
+  AppNameSnake,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
   generateFile(
     {
-      dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`),
+      dir: join(
+        AppDir || "",
+        `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`,
+      ),
       filename: "recovery_code_json_controller.ex",
       content: `defmodule ${ApiNameCamel}.RecoveryCodeJSONController do
   use ${ApiNameCamel}, :controller
@@ -214,13 +247,22 @@ const add_auth_recovery_code_json_controller = async ({ AppDir, AppNameSnake, Ap
 end
 `,
     },
-    "add_auth_recovery_code_json_controller"
+    "add_auth_recovery_code_json_controller",
   );
 
-const add_auth_invitation_json_controller = async ({ AppDir, AppNameSnake, AppNameCamel, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
+const add_auth_invitation_json_controller = async ({
+  AppDir,
+  AppNameSnake,
+  AppNameCamel,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
   generateFile(
     {
-      dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`),
+      dir: join(
+        AppDir || "",
+        `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`,
+      ),
       filename: "invitation_json_controller.ex",
       content: `defmodule ${ApiNameCamel}.InvitationJSONController do
   use ${ApiNameCamel}, :controller
@@ -269,13 +311,21 @@ const add_auth_invitation_json_controller = async ({ AppDir, AppNameSnake, AppNa
 end
 `,
     },
-    "add_auth_invitation_json_controller"
+    "add_auth_invitation_json_controller",
   );
 
-const add_auth_setup_json_controller = async ({ AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
+const add_auth_setup_json_controller = async ({
+  AppDir,
+  AppNameSnake,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
   generateFile(
     {
-      dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`),
+      dir: join(
+        AppDir || "",
+        `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`,
+      ),
       filename: "setup_json_controller.ex",
       content: `defmodule ${ApiNameCamel}.SetupJSONController do
   use ${ApiNameCamel}, :controller
@@ -294,10 +344,15 @@ const add_auth_setup_json_controller = async ({ AppDir, AppNameSnake, ApiNameSna
 end
 `,
     },
-    "add_auth_setup_json_controller"
+    "add_auth_setup_json_controller",
   );
 
-const add_auth_setup_code_task = async ({ AppDir, AppNameSnake, AppNameCamel, ApiNameSnake }: ApiAppData) =>
+const add_auth_setup_code_task = async ({
+  AppDir,
+  AppNameSnake,
+  AppNameCamel,
+  ApiNameSnake,
+}: ApiAppData) =>
   generateFile(
     {
       dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/lib/mix/tasks`),
@@ -319,7 +374,7 @@ const add_auth_setup_code_task = async ({ AppDir, AppNameSnake, AppNameCamel, Ap
 end
 `,
     },
-    "add_auth_setup_code_task"
+    "add_auth_setup_code_task",
   );
 
 const add_auth_credo = async ({ AppDir, AppNameSnake, ApiNameSnake }: ApiAppData) =>
@@ -345,10 +400,16 @@ const add_auth_credo = async ({ AppDir, AppNameSnake, ApiNameSnake }: ApiAppData
 }
 `,
     },
-    "add_auth_credo"
+    "add_auth_credo",
   );
 
-const add_auth_ithibati_helpers = async ({ AppDir, AppNameSnake, AppNameCamel, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
+const add_auth_ithibati_helpers = async ({
+  AppDir,
+  AppNameSnake,
+  AppNameCamel,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
   generateFile(
     {
       dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/test/support`),
@@ -380,13 +441,22 @@ const add_auth_ithibati_helpers = async ({ AppDir, AppNameSnake, AppNameCamel, A
 end
 `,
     },
-    "add_auth_ithibati_helpers"
+    "add_auth_ithibati_helpers",
   );
 
-const add_auth_sessions_test = async ({ AppDir, AppNameSnake, AppNameCamel, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
+const add_auth_sessions_test = async ({
+  AppDir,
+  AppNameSnake,
+  AppNameCamel,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
   generateFile(
     {
-      dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/test/${AppNameSnake}_${ApiNameSnake}/ithibati`),
+      dir: join(
+        AppDir || "",
+        `${AppNameSnake}_${ApiNameSnake}/test/${AppNameSnake}_${ApiNameSnake}/ithibati`,
+      ),
       filename: "sessions_test.exs",
       content: `defmodule ${ApiNameCamel}.Ithibati.SessionsTest do
   use ${ApiNameCamel}.ConnCase, async: false
@@ -448,13 +518,22 @@ const add_auth_sessions_test = async ({ AppDir, AppNameSnake, AppNameCamel, ApiN
 end
 `,
     },
-    "add_auth_sessions_test"
+    "add_auth_sessions_test",
   );
 
-const add_auth_ceremony_test = async ({ AppDir, AppNameSnake, AppNameCamel, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
+const add_auth_ceremony_test = async ({
+  AppDir,
+  AppNameSnake,
+  AppNameCamel,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
   generateFile(
     {
-      dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/test/${AppNameSnake}_${ApiNameSnake}/ithibati`),
+      dir: join(
+        AppDir || "",
+        `${AppNameSnake}_${ApiNameSnake}/test/${AppNameSnake}_${ApiNameSnake}/ithibati`,
+      ),
       filename: "ceremony_test.exs",
       content: `defmodule ${ApiNameCamel}.Ithibati.CeremonyTest do
   use ${ApiNameCamel}.ConnCase, async: false
@@ -488,13 +567,22 @@ const add_auth_ceremony_test = async ({ AppDir, AppNameSnake, AppNameCamel, ApiN
 end
 `,
     },
-    "add_auth_ceremony_test"
+    "add_auth_ceremony_test",
   );
 
-const add_auth_passkey_management_test = async ({ AppDir, AppNameSnake, AppNameCamel, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
+const add_auth_passkey_management_test = async ({
+  AppDir,
+  AppNameSnake,
+  AppNameCamel,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
   generateFile(
     {
-      dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/test/${AppNameSnake}_${ApiNameSnake}/ithibati`),
+      dir: join(
+        AppDir || "",
+        `${AppNameSnake}_${ApiNameSnake}/test/${AppNameSnake}_${ApiNameSnake}/ithibati`,
+      ),
       filename: "passkey_management_test.exs",
       content: `defmodule ${ApiNameCamel}.Ithibati.PasskeyManagementTest do
   use ${ApiNameCamel}.ConnCase, async: false
@@ -566,13 +654,22 @@ const add_auth_passkey_management_test = async ({ AppDir, AppNameSnake, AppNameC
 end
 `,
     },
-    "add_auth_passkey_management_test"
+    "add_auth_passkey_management_test",
   );
 
-const add_auth_recovery_codes_test = async ({ AppDir, AppNameSnake, AppNameCamel, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
+const add_auth_recovery_codes_test = async ({
+  AppDir,
+  AppNameSnake,
+  AppNameCamel,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
   generateFile(
     {
-      dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/test/${AppNameSnake}_${ApiNameSnake}/ithibati`),
+      dir: join(
+        AppDir || "",
+        `${AppNameSnake}_${ApiNameSnake}/test/${AppNameSnake}_${ApiNameSnake}/ithibati`,
+      ),
       filename: "recovery_codes_test.exs",
       content: `defmodule ${ApiNameCamel}.Ithibati.RecoveryCodesTest do
   use ${ApiNameCamel}.ConnCase, async: false
@@ -622,13 +719,22 @@ const add_auth_recovery_codes_test = async ({ AppDir, AppNameSnake, AppNameCamel
 end
 `,
     },
-    "add_auth_recovery_codes_test"
+    "add_auth_recovery_codes_test",
   );
 
-const add_auth_invitations_test = async ({ AppDir, AppNameSnake, AppNameCamel, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
+const add_auth_invitations_test = async ({
+  AppDir,
+  AppNameSnake,
+  AppNameCamel,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
   generateFile(
     {
-      dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/test/${AppNameSnake}_${ApiNameSnake}/ithibati`),
+      dir: join(
+        AppDir || "",
+        `${AppNameSnake}_${ApiNameSnake}/test/${AppNameSnake}_${ApiNameSnake}/ithibati`,
+      ),
       filename: "invitations_test.exs",
       content: `defmodule ${ApiNameCamel}.Ithibati.InvitationsTest do
   use ${ApiNameCamel}.ConnCase, async: false
@@ -718,13 +824,22 @@ const add_auth_invitations_test = async ({ AppDir, AppNameSnake, AppNameCamel, A
 end
 `,
     },
-    "add_auth_invitations_test"
+    "add_auth_invitations_test",
   );
 
-const add_auth_operator_guard_test = async ({ AppDir, AppNameSnake, AppNameCamel, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
+const add_auth_operator_guard_test = async ({
+  AppDir,
+  AppNameSnake,
+  AppNameCamel,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
   generateFile(
     {
-      dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/test/${AppNameSnake}_${ApiNameSnake}/ithibati`),
+      dir: join(
+        AppDir || "",
+        `${AppNameSnake}_${ApiNameSnake}/test/${AppNameSnake}_${ApiNameSnake}/ithibati`,
+      ),
       filename: "operator_guard_test.exs",
       content: `defmodule ${ApiNameCamel}.Ithibati.OperatorGuardTest do
   use ${ApiNameCamel}.ConnCase, async: false
@@ -783,7 +898,7 @@ const add_auth_operator_guard_test = async ({ AppDir, AppNameSnake, AppNameCamel
 end
 `,
     },
-    "add_auth_operator_guard_test"
+    "add_auth_operator_guard_test",
   );
 
 const add_auth_browser_test = async ({ WebDir, AppNameCamel, ApiNameCamel }: ApiAppData) =>
@@ -983,7 +1098,7 @@ const add_auth_browser_test = async ({ WebDir, AppNameCamel, ApiNameCamel }: Api
 end
 `,
     },
-    "add_auth_browser_test"
+    "add_auth_browser_test",
   );
 
 const add_auth_web_test_helper = async ({ WebDir, AppNameCamel }: ApiAppData) =>
@@ -1027,7 +1142,7 @@ if browser_tests? do
 end
 `,
     },
-    "add_auth_web_test_helper"
+    "add_auth_web_test_helper",
   );
 
 const add_auth_passkey_requests = async ({ LibDir, AppNameSnake, ApiNameSnake }: ApiAppData) =>
@@ -1175,7 +1290,7 @@ export {
 export type { Passkey, Invitation };
 `,
     },
-    "add_auth_passkey_requests"
+    "add_auth_passkey_requests",
   );
 
 const add_auth_ithibati_types = async ({ LibDir }: ApiAppData) =>
@@ -1189,7 +1304,7 @@ const add_auth_ithibati_types = async ({ LibDir }: ApiAppData) =>
 }
 `,
     },
-    "add_auth_ithibati_types"
+    "add_auth_ithibati_types",
   );
 
 const add_auth_recovery_codes = async ({ LibDir }: ApiAppData) =>
@@ -1298,7 +1413,7 @@ export const showRecoveryCodes = (codes?: string[]) => {
 };
 `,
     },
-    "add_auth_recovery_codes"
+    "add_auth_recovery_codes",
   );
 
 export {

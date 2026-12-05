@@ -2,7 +2,12 @@ import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 
-const add_auth_api_auth_plug = async ({ WebDir, AppNameSnake, AppNameCamel, ApiNameCamel }: ApiAppData) => {
+const add_auth_api_auth_plug = async ({
+  WebDir,
+  AppNameSnake,
+  AppNameCamel,
+  ApiNameCamel,
+}: ApiAppData) => {
   const dir = join(WebDir || "", `lib/${AppNameSnake}_web/plugs`);
   const content = `defmodule ${AppNameCamel}Web.Plugs.ApiAuth do
   @moduledoc """

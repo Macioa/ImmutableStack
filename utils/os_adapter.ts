@@ -62,8 +62,7 @@ const installedBashPaths = () => {
     .map((dir) => join(dir, "Git", "bin", "bash.exe"));
 };
 
-const firstExisting = (paths: string[]) =>
-  paths.find((path) => existsSync(path));
+const firstExisting = (paths: string[]) => paths.find((path) => existsSync(path));
 
 // Never searches PATH for bash: System32\bash.exe is the WSL launcher
 const detectGitBash = (): string | null =>
@@ -87,8 +86,7 @@ const resolveShell = (shell?: string): string | true => {
 };
 
 // Files and folders
-const makeDir = (...dirs: string[]) =>
-  dirs.forEach((dir) => mkdirSync(dir, { recursive: true }));
+const makeDir = (...dirs: string[]) => dirs.forEach((dir) => mkdirSync(dir, { recursive: true }));
 
 const removePath = (...paths: string[]) =>
   paths.forEach((path) => rmSync(path, { recursive: true, force: true }));
@@ -124,14 +122,11 @@ const installPrefix = (): Promise<string> =>
   isWindows
     ? Promise.resolve("")
     : new Promise((resolve) =>
-        exec("brew --prefix immutable", (_err, stdout) =>
-          resolve((stdout || "").trim())
-        )
+        exec("brew --prefix immutable", (_err, stdout) => resolve((stdout || "").trim())),
       );
 
 // package.json scripts run in sh on Unix and cmd on Windows, so they use node
-const logScript = (message: string) =>
-  `node -e \\"console.log('${message}')\\"`;
+const logScript = (message: string) => `node -e \\"console.log('${message}')\\"`;
 
 const linkNodeModulesScript = (typescriptDir: string, target: string) => {
   const to = target.replace(/\\/g, "/");

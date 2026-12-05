@@ -1,5 +1,10 @@
 import { gen_queue, baseName, queueApp, queueComponent, QueueOpts } from "@/generators/add_queue";
-import { inject_queue_to_core, inject_queue_entry, inject_lib_app_to_umbrella, inject_queue_gitignore } from "@/injectors/add_queue";
+import {
+  inject_queue_to_core,
+  inject_queue_entry,
+  inject_lib_app_to_umbrella,
+  inject_queue_gitignore,
+} from "@/injectors/add_queue";
 import { inject_component_to_config } from "@/injectors/release";
 import { sync_docker } from "@/composite/init_docker";
 import { AppData } from "@/readers/get_app_data";

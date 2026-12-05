@@ -11,7 +11,11 @@ const gen_apps_pnpm_workspace = async ({ AppDir }: AppData) => {
   const file = path.join(AppDir, "pnpm-workspace.yaml");
   log({ level: 2, color: "BLUE" }, `\nGenerating apps/pnpm-workspace.yaml...`);
   await writeFile(file, WORKSPACE);
-  return { type: "file_created", path: file, content: "pnpm settings for centralized apps install" };
+  return {
+    type: "file_created",
+    path: file,
+    content: "pnpm settings for centralized apps install",
+  };
 };
 
 export { gen_apps_pnpm_workspace };

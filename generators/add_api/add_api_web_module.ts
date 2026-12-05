@@ -2,7 +2,12 @@ import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "./add_api_endpoint";
 
-const add_api_web_module = async ({ AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) => {
+const add_api_web_module = async ({
+  AppDir,
+  AppNameSnake,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) => {
   const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
   const filename = `${apiAppName}.ex`;
   const dir = join(AppDir || "", `${apiAppName}/lib`);
@@ -76,4 +81,3 @@ end`;
 };
 
 export { add_api_web_module };
-

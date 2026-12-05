@@ -16,7 +16,12 @@ const numberedDevPort = (content: string, apiNumber: string) => {
   return usedDevPorts(content).includes(preferred) ? nextDevPort(content) : preferred;
 };
 
-const get_dev_port = (content: string, ApiNameSnake: string, ApiPort?: number, ApiPortEnv?: string) => {
+const get_dev_port = (
+  content: string,
+  ApiNameSnake: string,
+  ApiPort?: number,
+  ApiPortEnv?: string,
+) => {
   const apiNumber = ApiNameSnake.match(/\d+$/)?.[0];
   const namedEnv = `${ApiNameSnake.toUpperCase()}_PORT`;
   if (ApiPort) return { port: ApiPort, portEnv: ApiPortEnv || namedEnv };
@@ -35,7 +40,14 @@ const resolve_api_port = (apiAppData: ApiAppData): ApiAppData => {
   return { ...apiAppData, ApiPort: port, ApiPortEnv: portEnv };
 };
 
-const inject_api_to_dev_config = async ({ UmbrellaDir, AppNameSnake, ApiNameSnake, ApiNameCamel, ApiPort, ApiPortEnv }: ApiAppData) => {
+const inject_api_to_dev_config = async ({
+  UmbrellaDir,
+  AppNameSnake,
+  ApiNameSnake,
+  ApiNameCamel,
+  ApiPort,
+  ApiPortEnv,
+}: ApiAppData) => {
   const file = envConfigFile(UmbrellaDir, "dev");
   const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
   const secretKey = crypto.randomBytes(32).toString("hex");
@@ -61,18 +73,18 @@ config :${AppNameSnake}, :ui, ${ApiNameSnake.toUpperCase()}_URL: "http://localho
     [
       InjectType.REPLACE,
       DEV_ROUTES,
-      (content: string) => content.replace(DEV_ROUTES, (match) => `${endpointConfig(content)}${match}`),
+      (content: string) =>
+        content.replace(DEV_ROUTES, (match) => `${endpointConfig(content)}${match}`),
     ],
     [
       InjectType.BEFORE,
       /config\s+:logger/,
       `config :${apiAppName}, dev_routes: true
-`
-    ]
+`,
+    ],
   ];
 
   return inject_file({ file, injections }, "inject_api_to_dev_config");
 };
 
 export { inject_api_to_dev_config, resolve_api_port };
-

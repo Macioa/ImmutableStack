@@ -3,7 +3,10 @@ import { join } from "../../utils/path";
 import { generateFile } from "../index";
 import { AppData } from "../../readers/get_app_data";
 
-const gen_store = async ({ AppNameCamel, AppNameSnake, AppDir }: AppData, uiName: string = 'ui') => {
+const gen_store = async (
+  { AppNameCamel, AppNameSnake, AppDir }: AppData,
+  uiName: string = "ui",
+) => {
   const UiDir = path.join(AppDir, `${AppNameSnake}_${uiName}`);
   const storePath = join(UiDir, "/src/store");
 
@@ -36,10 +39,7 @@ export { ${AppNameCamel}Store };
 export type { ${AppNameCamel}State };
         `;
 
-  return generateFile(
-    { dir: storePath, filename: "index.tsx", content },
-    "gen_store"
-  );
+  return generateFile({ dir: storePath, filename: "index.tsx", content }, "gen_store");
 };
 
 export { gen_store };

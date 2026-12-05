@@ -19,12 +19,12 @@ const CREATE_VITE = "create-vite@9.3.4";
 // offline: use the pinned create-vite from the local npx cache when present
 const scaffold_react_app_with_vite = async (
   { AppNameSnake, AppDir }: AppData,
-  uiName: string = 'ui',
-  { offline = false }: { offline?: boolean } = {}
+  uiName: string = "ui",
+  { offline = false }: { offline?: boolean } = {},
 ) => {
   log(
     { level: 1, color: "BLUE" },
-    `\nGenerating React App: ${AppNameSnake}_${uiName} with Vite ...`
+    `\nGenerating React App: ${AppNameSnake}_${uiName} with Vite ...`,
   );
   const npx = offline ? "npx --prefer-offline" : "npx";
   return exec(
@@ -32,22 +32,19 @@ const scaffold_react_app_with_vite = async (
       command: `y | ${npx} ${CREATE_VITE} ${AppNameSnake}_${uiName} --template react-ts --no-install`,
       dir: AppDir,
     },
-    "init_react_app_with_vite"
+    "init_react_app_with_vite",
   );
 };
 
 // scaffold: false when create-vite already ran, e.g. in parallel with phx.new
 const init_react_app_with_vite = async (
   appdata: AppData,
-  uiName: string = 'ui',
-  { scaffold = true, offline = false }: { scaffold?: boolean; offline?: boolean } = {}
+  uiName: string = "ui",
+  { scaffold = true, offline = false }: { scaffold?: boolean; offline?: boolean } = {},
 ) => {
   const init = scaffold ? await scaffold_react_app_with_vite(appdata, uiName, { offline }) : null;
 
-  log(
-    { level: 1, color: "BLUE" },
-    "\nConfiguring Vite build output and aliases..."
-  );
+  log({ level: 1, color: "BLUE" }, "\nConfiguring Vite build output and aliases...");
 
   const tasks = [
     await inject_build_aliases(appdata, uiName),

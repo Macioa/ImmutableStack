@@ -1,6 +1,11 @@
 import { exitOnError } from "@/utils/exit";
 import { release, PLATFORMS, type Platform } from "@/composite/release/release";
-import { CLOUDS, type Cloud, timeSeriesUnsupported, timeSeriesWarning } from "@/generators/release/terraform/tf_common";
+import {
+  CLOUDS,
+  type Cloud,
+  timeSeriesUnsupported,
+  timeSeriesWarning,
+} from "@/generators/release/terraform/tf_common";
 import { getAppData, AppData } from "@/readers/get_app_data";
 import { setUmbrellaDirCache, writeLog } from "@/utils/history_cache";
 import { log, setLogLevel } from "@/utils/logger";
@@ -23,13 +28,20 @@ const fail = (message: string) => (console.error(message), process.exit(1));
 const main = async () => {
   const argv = process.argv.slice(2);
   const { cloud } = parseFlags(argv);
-  const [env, names = "", platform = "android"] = positionalArgs(argv).map((arg) => arg.toLowerCase());
+  const [env, names = "", platform = "android"] = positionalArgs(argv).map((arg) =>
+    arg.toLowerCase(),
+  );
   if (!env || !/^[a-z0-9_]+$/.test(env)) return fail(USAGE.join("\n"));
-  if (cloud && !CLOUDS.includes(cloud as Cloud)) return fail(`-cloud must be one of: ${CLOUDS.join(", ")}`);
-  if (!PLATFORMS.includes(platform as Platform)) return fail(`The platform must be one of: ${PLATFORMS.join(", ")}`);
+  if (cloud && !CLOUDS.includes(cloud as Cloud))
+    return fail(`-cloud must be one of: ${CLOUDS.join(", ")}`);
+  if (!PLATFORMS.includes(platform as Platform))
+    return fail(`The platform must be one of: ${PLATFORMS.join(", ")}`);
 
   const appData = (await getAppData()) as AppData;
-  if (!appData) return fail("Could not find umbrella project. Please run this command from the umbrella root directory.");
+  if (!appData)
+    return fail(
+      "Could not find umbrella project. Please run this command from the umbrella root directory.",
+    );
   setUmbrellaDirCache(appData.UmbrellaDir);
 
   const { releaseData, files, error, notes } = await release(appData, env, {
@@ -42,14 +54,14 @@ const main = async () => {
   if (notes.length) return log({ level: 1, color: "GREEN" }, `\n${notes.join("\n")}\n`);
   writeLog(appData.UmbrellaDir, `release_${env}`);
   timeSeriesUnsupported(cloud as Cloud, releaseData.components).forEach((db) =>
-    log({ level: 1, color: "YELLOW" }, `\nWARNING: ${timeSeriesWarning(cloud as Cloud, db)}`)
+    log({ level: 1, color: "YELLOW" }, `\nWARNING: ${timeSeriesWarning(cloud as Cloud, db)}`),
   );
 
   log(
     { level: 1, color: "GREEN" },
     files.length
       ? `\n\nRelease written:\n${files.map((f) => `  ${f}`).join("\n")}\n`
-      : `\n\nRelease files already exist for ${env}: left as they are.\n`
+      : `\n\nRelease files already exist for ${env}: left as they are.\n`,
   );
 };
 

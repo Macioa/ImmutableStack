@@ -140,133 +140,143 @@ const add_auth_system = async (apiAppData: ApiAppData) => {
 
   // User data in its own database: <app>_auth_db holding AuthRepo, which only the auth app uses
   const authApp = join(apiAppData.AppDir, `${AppNameSnake}_${ApiNameSnake}`);
-  const authDb = await timed("auth database (add_db)", () => add_db(apiAppData, "auth", { usedBy: [authApp], movePackages: false }));
+  const authDb = await timed("auth database (add_db)", () =>
+    add_db(apiAppData, "auth", { usedBy: [authApp], movePackages: false }),
+  );
 
   log({ level: 2, color: "BLUE" }, "\nAdding authentication modules...");
 
-  const authGenerators = await timed("auth generators", () => Promise.all([
-    add_auth_accounts_context(apiAppData),
-    add_auth_user_schema(apiAppData),
-    add_auth_user_token(apiAppData),
-    add_auth_user_notifier(apiAppData),
-    add_auth_email_template(apiAppData),
-    add_auth_email_change(apiAppData),
-    add_auth_recovery(apiAppData),
-    add_auth_oauth_accounts(apiAppData),
-    add_auth_user_auth(apiAppData),
-    add_auth_router(apiAppData),
-    add_auth_user_confirmation_controller(apiAppData),
-    add_auth_user_registration_controller(apiAppData),
-    add_auth_user_reset_password_controller(apiAppData),
-    add_auth_user_session_controller(apiAppData),
-    add_auth_user_settings_controller(apiAppData),
-    add_auth_user_json(apiAppData),
-    add_auth_user_registration_json_controller(apiAppData),
-    add_auth_user_confirmation_json_controller(apiAppData),
-    add_auth_ui_url(apiAppData),
-    add_auth_account_email_json_controller(apiAppData),
-    add_auth_oauth_account_json_controller(apiAppData),
-    add_auth_user_session_json_controller(apiAppData),
-    add_auth_user_settings_json_controller(apiAppData),
-    add_auth_changeset_json(apiAppData),
-    add_auth_oauth_controller(apiAppData),
-    add_auth_oauth_adapter(apiAppData),
-    add_auth_oauth_provider_behaviour(apiAppData),
-    add_auth_oauth_providers(apiAppData),
-    add_auth_oauth_state(apiAppData),
-    add_auth_oauth_token(apiAppData),
-    add_auth_account_schema(apiAppData),
-    add_auth_access_group(apiAppData),
-    add_auth_access_tag(apiAppData),
-    add_auth_account_access(apiAppData),
-    add_auth_user_access(apiAppData),
-    add_auth_group_tag(apiAppData),
-    add_auth_migration(apiAppData),
-    add_auth_oauth_tokens_migration(apiAppData),
-    add_auth_oauth_states_migration(apiAppData),
-    add_auth_accounts_migration(apiAppData),
-    add_auth_access_control_migration(apiAppData),
-    add_auth_user_menu(apiAppData),
-    add_auth_login_modal(apiAppData),
-    add_auth_register_modal(apiAppData),
-    add_auth_oauth_buttons(apiAppData),
-    add_auth_modal(apiAppData),
-    add_auth_styles(apiAppData),
-    add_auth_index(apiAppData),
-    add_auth_user_requests(apiAppData),
-    add_auth_user_response(apiAppData),
-    add_auth_user_state(apiAppData),
-    add_auth_user_state_test(apiAppData),
-    // Passkeys, recovery codes, invitations and the first-account claim (ithibati)
-    add_auth_passkey_handler(apiAppData),
-    add_auth_invitation_schema(apiAppData),
-    add_auth_passkey_json_controller(apiAppData),
-    add_auth_recovery_code_json_controller(apiAppData),
-    add_auth_invitation_json_controller(apiAppData),
-    add_auth_setup_json_controller(apiAppData),
-    add_auth_setup_code_task(apiAppData),
-    add_auth_credo(apiAppData),
-    add_auth_ithibati_helpers(apiAppData),
-    add_auth_sessions_test(apiAppData),
-    add_auth_ceremony_test(apiAppData),
-    add_auth_passkey_management_test(apiAppData),
-    add_auth_recovery_codes_test(apiAppData),
-    add_auth_invitations_test(apiAppData),
-    add_auth_operator_guard_test(apiAppData),
-    add_auth_browser_test(apiAppData),
-    add_auth_web_test_helper(apiAppData),
-    add_auth_passkey_requests(apiAppData),
-    add_auth_ithibati_types(apiAppData),
-    add_auth_recovery_codes(apiAppData),
-    add_auth_ithibati_migration(apiAppData),
-    add_auth_invitations_migration(apiAppData),
-    // Account page, two-factor, password reset and change
-    add_auth_login_modal_test(apiAppData),
-    add_auth_reset_password_modal(apiAppData),
-    add_auth_account_modal_test(apiAppData),
-    add_auth_account_modal(apiAppData),
-    add_auth_authenticator_panel(apiAppData),
-    add_auth_email_codes_panel(apiAppData),
-    add_auth_invitations_panel(apiAppData),
-    add_auth_overview_panel(apiAppData),
-    add_auth_passkeys_panel(apiAppData),
-    add_auth_password_panel(apiAppData),
-    add_auth_recovery_codes_panel(apiAppData),
-    add_auth_sessions_panel(apiAppData),
-    add_auth_two_factor_panel(apiAppData),
-    add_auth_account_styles(apiAppData),
-    add_auth_panel(apiAppData),
-    add_auth_forgot_password_form(apiAppData),
-    add_auth_recover_account_form(apiAppData),
-    add_auth_two_factor_form(apiAppData),
-    add_auth_account_requests(apiAppData),
-    add_auth_two_factor(apiAppData),
-    add_auth_password_json_controller(apiAppData),
-    add_auth_security_json_controller(apiAppData),
-    add_auth_two_factor_json_controller(apiAppData),
-    add_auth_account_security_test(apiAppData),
-    add_auth_account_identity_test(apiAppData),
-    add_auth_email_panel(apiAppData),
-    add_auth_connected_accounts_panel(apiAppData),
-    add_auth_oauth_signup_modal(apiAppData),
-    add_auth_two_factor_migration(apiAppData),
-    add_auth_api_token(apiAppData),
-  ]));
+  const authGenerators = await timed("auth generators", () =>
+    Promise.all([
+      add_auth_accounts_context(apiAppData),
+      add_auth_user_schema(apiAppData),
+      add_auth_user_token(apiAppData),
+      add_auth_user_notifier(apiAppData),
+      add_auth_email_template(apiAppData),
+      add_auth_email_change(apiAppData),
+      add_auth_recovery(apiAppData),
+      add_auth_oauth_accounts(apiAppData),
+      add_auth_user_auth(apiAppData),
+      add_auth_router(apiAppData),
+      add_auth_user_confirmation_controller(apiAppData),
+      add_auth_user_registration_controller(apiAppData),
+      add_auth_user_reset_password_controller(apiAppData),
+      add_auth_user_session_controller(apiAppData),
+      add_auth_user_settings_controller(apiAppData),
+      add_auth_user_json(apiAppData),
+      add_auth_user_registration_json_controller(apiAppData),
+      add_auth_user_confirmation_json_controller(apiAppData),
+      add_auth_ui_url(apiAppData),
+      add_auth_account_email_json_controller(apiAppData),
+      add_auth_oauth_account_json_controller(apiAppData),
+      add_auth_user_session_json_controller(apiAppData),
+      add_auth_user_settings_json_controller(apiAppData),
+      add_auth_changeset_json(apiAppData),
+      add_auth_oauth_controller(apiAppData),
+      add_auth_oauth_adapter(apiAppData),
+      add_auth_oauth_provider_behaviour(apiAppData),
+      add_auth_oauth_providers(apiAppData),
+      add_auth_oauth_state(apiAppData),
+      add_auth_oauth_token(apiAppData),
+      add_auth_account_schema(apiAppData),
+      add_auth_access_group(apiAppData),
+      add_auth_access_tag(apiAppData),
+      add_auth_account_access(apiAppData),
+      add_auth_user_access(apiAppData),
+      add_auth_group_tag(apiAppData),
+      add_auth_migration(apiAppData),
+      add_auth_oauth_tokens_migration(apiAppData),
+      add_auth_oauth_states_migration(apiAppData),
+      add_auth_accounts_migration(apiAppData),
+      add_auth_access_control_migration(apiAppData),
+      add_auth_user_menu(apiAppData),
+      add_auth_login_modal(apiAppData),
+      add_auth_register_modal(apiAppData),
+      add_auth_oauth_buttons(apiAppData),
+      add_auth_modal(apiAppData),
+      add_auth_styles(apiAppData),
+      add_auth_index(apiAppData),
+      add_auth_user_requests(apiAppData),
+      add_auth_user_response(apiAppData),
+      add_auth_user_state(apiAppData),
+      add_auth_user_state_test(apiAppData),
+      // Passkeys, recovery codes, invitations and the first-account claim (ithibati)
+      add_auth_passkey_handler(apiAppData),
+      add_auth_invitation_schema(apiAppData),
+      add_auth_passkey_json_controller(apiAppData),
+      add_auth_recovery_code_json_controller(apiAppData),
+      add_auth_invitation_json_controller(apiAppData),
+      add_auth_setup_json_controller(apiAppData),
+      add_auth_setup_code_task(apiAppData),
+      add_auth_credo(apiAppData),
+      add_auth_ithibati_helpers(apiAppData),
+      add_auth_sessions_test(apiAppData),
+      add_auth_ceremony_test(apiAppData),
+      add_auth_passkey_management_test(apiAppData),
+      add_auth_recovery_codes_test(apiAppData),
+      add_auth_invitations_test(apiAppData),
+      add_auth_operator_guard_test(apiAppData),
+      add_auth_browser_test(apiAppData),
+      add_auth_web_test_helper(apiAppData),
+      add_auth_passkey_requests(apiAppData),
+      add_auth_ithibati_types(apiAppData),
+      add_auth_recovery_codes(apiAppData),
+      add_auth_ithibati_migration(apiAppData),
+      add_auth_invitations_migration(apiAppData),
+      // Account page, two-factor, password reset and change
+      add_auth_login_modal_test(apiAppData),
+      add_auth_reset_password_modal(apiAppData),
+      add_auth_account_modal_test(apiAppData),
+      add_auth_account_modal(apiAppData),
+      add_auth_authenticator_panel(apiAppData),
+      add_auth_email_codes_panel(apiAppData),
+      add_auth_invitations_panel(apiAppData),
+      add_auth_overview_panel(apiAppData),
+      add_auth_passkeys_panel(apiAppData),
+      add_auth_password_panel(apiAppData),
+      add_auth_recovery_codes_panel(apiAppData),
+      add_auth_sessions_panel(apiAppData),
+      add_auth_two_factor_panel(apiAppData),
+      add_auth_account_styles(apiAppData),
+      add_auth_panel(apiAppData),
+      add_auth_forgot_password_form(apiAppData),
+      add_auth_recover_account_form(apiAppData),
+      add_auth_two_factor_form(apiAppData),
+      add_auth_account_requests(apiAppData),
+      add_auth_two_factor(apiAppData),
+      add_auth_password_json_controller(apiAppData),
+      add_auth_security_json_controller(apiAppData),
+      add_auth_two_factor_json_controller(apiAppData),
+      add_auth_account_security_test(apiAppData),
+      add_auth_account_identity_test(apiAppData),
+      add_auth_email_panel(apiAppData),
+      add_auth_connected_accounts_panel(apiAppData),
+      add_auth_oauth_signup_modal(apiAppData),
+      add_auth_two_factor_migration(apiAppData),
+      add_auth_api_token(apiAppData),
+    ]),
+  );
 
   log({ level: 2, color: "BLUE" }, "\nApplying authentication configuration updates...");
 
   // Config injectors format files that load the new deps, so fetch them first
-  const uiDependencies = await timed("auth ui deps install", () => add_auth_ui_dependencies(apiAppData));
-  const mixDependency = await timed("auth mix deps install", () => add_auth_mix_dependency(apiAppData));
-  const authInjectors = await timed("auth config injectors", () => Promise.all([
-    uiDependencies,
-    mixDependency,
-    add_auth_test_config(apiAppData),
-    add_auth_config_root(apiAppData),
-    add_auth_docker_config(apiAppData),
-    add_auth_custom_compiler(apiAppData),
-    add_auth_keys(apiAppData),
-  ]));
+  const uiDependencies = await timed("auth ui deps install", () =>
+    add_auth_ui_dependencies(apiAppData),
+  );
+  const mixDependency = await timed("auth mix deps install", () =>
+    add_auth_mix_dependency(apiAppData),
+  );
+  const authInjectors = await timed("auth config injectors", () =>
+    Promise.all([
+      uiDependencies,
+      mixDependency,
+      add_auth_test_config(apiAppData),
+      add_auth_config_root(apiAppData),
+      add_auth_docker_config(apiAppData),
+      add_auth_custom_compiler(apiAppData),
+      add_auth_keys(apiAppData),
+    ]),
+  );
 
   log({ level: 2, color: "BLUE" }, "\nAdding email (Swoosh, Mailpit in dev)...");
 
@@ -279,39 +289,66 @@ const add_auth_system = async (apiAppData: ApiAppData) => {
 
   log({ level: 2, color: "BLUE" }, "\nRequiring auth tokens for the web API and sockets...");
 
-  const webApiAuth = await timed("web api auth", async () => [
-    await add_auth_api_auth_plug(apiAppData),
-    await add_auth_web_api_auth(apiAppData),
-  ].flat(2));
+  const webApiAuth = await timed("web api auth", async () =>
+    [await add_auth_api_auth_plug(apiAppData), await add_auth_web_api_auth(apiAppData)].flat(2),
+  );
 
   log({ level: 2, color: "GREEN" }, "\nAuth enhancements applied successfully.");
 
   // Packages add_auth added to any app go to imm_dep_manager
   const packages = await timed("auth packages", () => inject_packages_to_dep_manager(apiAppData));
 
-  return [...base, ...authDb, ...authGenerators.flat(), ...authInjectors.flat(), ...email.flat(2), ...require2fa.flat(), ...authPlug, ...webApiAuth, ...packages];
+  return [
+    ...base,
+    ...authDb,
+    ...authGenerators.flat(),
+    ...authInjectors.flat(),
+    ...email.flat(2),
+    ...require2fa.flat(),
+    ...authPlug,
+    ...webApiAuth,
+    ...packages,
+  ];
 };
 
 // The auth app and the shared UserMenu exist only once add_auth has run
 const has_auth_system = (apiAppData: ApiAppData) =>
-  existsSync(join(apiAppData.AppDir, `${apiAppData.AppNameSnake}_${apiAppData.ApiNameSnake}`)) && has_auth_ui(apiAppData);
+  existsSync(join(apiAppData.AppDir, `${apiAppData.AppNameSnake}_${apiAppData.ApiNameSnake}`)) &&
+  has_auth_ui(apiAppData);
 
 // UIs already signed in are left alone with a warning
 const uis_without_auth = (uiDirs: string[]) =>
-  uiDirs.filter((uiDir) => !ui_has_auth(uiDir) || (log({ level: 1, color: "YELLOW" }, `\nWarning: ${uiDir} already has auth; leaving it unchanged.`), false));
+  uiDirs.filter(
+    (uiDir) =>
+      !ui_has_auth(uiDir) ||
+      (log(
+        { level: 1, color: "YELLOW" },
+        `\nWarning: ${uiDir} already has auth; leaving it unchanged.`,
+      ),
+      false),
+  );
 
 // Idempotent: generates the auth system once, then wires sign in into the given UIs (default: every UI and mobile app) that lack it
-const add_auth = async (apiAppData: ApiAppData, { uiDirs = [...apiAppData.UiDirs, ...find_mobile_dirs(apiAppData)] }: { uiDirs?: string[] } = {}) => {
+const add_auth = async (
+  apiAppData: ApiAppData,
+  { uiDirs = [...apiAppData.UiDirs, ...find_mobile_dirs(apiAppData)] }: { uiDirs?: string[] } = {},
+) => {
   const exists = has_auth_system(apiAppData);
-  exists && log({ level: 1, color: "YELLOW" }, "\nAuth system already generated; skipping shared frontend and backend code.");
+  exists &&
+    log(
+      { level: 1, color: "YELLOW" },
+      "\nAuth system already generated; skipping shared frontend and backend code.",
+    );
   const system = exists ? [] : await add_auth_system(apiAppData);
 
   const targets = uis_without_auth(uiDirs);
-  targets.length && log({ level: 2, color: "BLUE" }, `\nAdding sign in to ${targets.length} UI(s)...`);
-  const uiWiring = await timed("auth ui wiring", () => add_auth_to_all_uis(apiAppData, { uiDirs: targets }));
+  targets.length &&
+    log({ level: 2, color: "BLUE" }, `\nAdding sign in to ${targets.length} UI(s)...`);
+  const uiWiring = await timed("auth ui wiring", () =>
+    add_auth_to_all_uis(apiAppData, { uiDirs: targets }),
+  );
 
   return [...system, ...uiWiring];
 };
 
 export { add_auth, has_auth_system };
-

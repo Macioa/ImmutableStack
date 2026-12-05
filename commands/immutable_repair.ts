@@ -1,14 +1,10 @@
 import { exitOnError } from "@/utils/exit";
-import { spawn } from 'child_process';
+import { spawn } from "child_process";
 import { existsSync } from "fs";
 import { resolve } from "@/utils/path";
 import yargs from "yargs";
 import { hideBin } from "yargs/helpers";
-import repair, {
-  marked,
-  TARGET_ROUTES,
-  TARGETS
-} from "@/repair";
+import repair, { marked, TARGET_ROUTES, TARGETS } from "@/repair";
 import { log, setLogLevel } from "@/utils/logger";
 
 setLogLevel(5);
@@ -35,8 +31,7 @@ const argv = yargs(hideBin(process.argv))
           type: "string",
           coerce: (arg) => {
             const fullPath = resolve(arg);
-            if (!existsSync(fullPath))
-              throw new Error(`File not found: ${fullPath}`);
+            if (!existsSync(fullPath)) throw new Error(`File not found: ${fullPath}`);
             return fullPath;
           },
         })
@@ -46,7 +41,7 @@ const argv = yargs(hideBin(process.argv))
         }),
     (argv) => {
       log({ level: 11 }, "Parsed Args", argv);
-    }
+    },
   )
   .option("prompt", {
     alias: "p",
@@ -89,7 +84,7 @@ const main = async () => {
     context,
     contexttargets,
     options,
-    prompt
+    prompt,
   });
   const result = await repair({
     filename: "",
@@ -106,8 +101,8 @@ const main = async () => {
 
   log({ level: 4, color: "GREEN" }, "Repair complete");
   log({ level: 4, color: "BLUE" }, `           in ${file}`);
-  spawn('git', ['--paginate', 'diff', file], {
-    stdio: 'inherit',
+  spawn("git", ["--paginate", "diff", file], {
+    stdio: "inherit",
   });
   log({ level: 4, color: "GREEN" }, "Revert changes with");
   log({ level: 4, color: "BLUE" }, `           git checkout -- ${file}`);
@@ -146,11 +141,7 @@ const contextsFromArgs = async (args: ARGS) => {
 
 const targetsFromArgs = async (args: ARGS) => {
   const { targets = [] } = args;
-  return (
-    targets?.filter((t) => !!t).map((t: string) => marked({ type: t })) || [
-      /.*/gms,
-    ]
-  );
+  return targets?.filter((t) => !!t).map((t: string) => marked({ type: t })) || [/.*/gms];
 };
 
 main().catch(exitOnError);

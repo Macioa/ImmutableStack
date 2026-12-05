@@ -28,6 +28,7 @@ const mobileKeys = ({ name, app }: MobileNames): KeyCategory => ({
 
 // Prod only: only the prod Android build reads them, and a blank key in dev would make the dev
 // server pull from Infisical (and open its login page) for keys Phoenix never uses
-const gen_mobile_keys = (appData: AppData, names: MobileNames) => gen_key_file(appData, "prod", mobileKeys(names));
+const gen_mobile_keys = (appData: AppData, names: MobileNames) =>
+  gen_key_file(appData, "prod", mobileKeys(names));
 
 export { gen_mobile_keys };

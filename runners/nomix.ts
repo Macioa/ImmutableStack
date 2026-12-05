@@ -3,16 +3,11 @@ import { ignoreErrors } from "../utils/os_adapter";
 import { getSetting } from "../utils/settings";
 
 const COMPOSE_FILE = "docker/compose.yaml";
-const PORT_FILTERS = [4000, 5432, 5173]
-  .map((port) => `--filter "publish=${port}"`)
-  .join(" ");
+const PORT_FILTERS = [4000, 5432, 5173].map((port) => `--filter "publish=${port}"`).join(" ");
 
 // Stops port conflicts without deleting containers. Compose removes only this project's containers.
 const haltContainers = () =>
-  [
-    `docker compose -f ${COMPOSE_FILE} down`,
-    `docker stop $(docker ps -q ${PORT_FILTERS})`,
-  ]
+  [`docker compose -f ${COMPOSE_FILE} down`, `docker stop $(docker ps -q ${PORT_FILTERS})`]
     .map(ignoreErrors)
     .join(" && ");
 

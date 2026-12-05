@@ -11,7 +11,10 @@ const addReducerToGlobal = async (generator: ImmutableGenerator) => {
   const file = path.join(ui_path, "src/store/index.tsx");
 
   const additions: [RegExp, string][] = [
-    [/import\s.*/, `\nimport type { ${appstate} } from '@state/${singleUpperCamel}';\nimport { ${singleUpperCamel}Reducer } from '@state/${singleUpperCamel}';`],
+    [
+      /import\s.*/,
+      `\nimport type { ${appstate} } from '@state/${singleUpperCamel}';\nimport { ${singleUpperCamel}Reducer } from '@state/${singleUpperCamel}';`,
+    ],
     [/reducer\:\scombineReducers\(\{/, `\n${singleUpperCamel}Store: ${singleUpperCamel}Reducer,`],
     [/type\s+[A-Za-z0-9_]+State\s+\=\s+\{/, `\n  ${singleUpperCamel}Store: ${appstate};`],
   ];
@@ -21,7 +24,10 @@ const addReducerToGlobal = async (generator: ImmutableGenerator) => {
   const wire = (content: string) =>
     new RegExp(`\\b${singleUpperCamel}Store:`).test(content)
       ? content
-      : additions.reduce((acc, [pattern, addition]) => acc.replace(pattern, (match) => `${match}${addition}`), content);
+      : additions.reduce(
+          (acc, [pattern, addition]) => acc.replace(pattern, (match) => `${match}${addition}`),
+          content,
+        );
 
   const injections: Injection[] = [[InjectType.REPLACE, /[\s\S]*/, wire]];
 

@@ -76,9 +76,7 @@ const gen_list_apis: ApiGenFunction = (apis, dict) => {
     result: requested_ids
       .map((id) => comment_map[id](dict) + "\n" + definition_map[id](dict))
       .join("\n"),
-    remaining_apis: apis.filter(
-      (api) => !computed_apis.map(({ header }) => header).includes(api),
-    ),
+    remaining_apis: apis.filter((api) => !computed_apis.map(({ header }) => header).includes(api)),
   };
 };
 

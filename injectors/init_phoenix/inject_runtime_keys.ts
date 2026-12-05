@@ -37,9 +37,16 @@ const keysFirst = (app: string, camel: string) => (content: string) =>
 
 const inject_runtime_keys = ({ UmbrellaDir, AppNameSnake, AppNameCamel }: AppData) => {
   const injections: Injection[] = [
-    [InjectType.REPLACE, /[\s\S]*/, (content: string) => keysFirst(AppNameSnake, AppNameCamel)(content)],
+    [
+      InjectType.REPLACE,
+      /[\s\S]*/,
+      (content: string) => keysFirst(AppNameSnake, AppNameCamel)(content),
+    ],
   ];
-  return inject_file({ file: join(UmbrellaDir, "config", "runtime.exs"), injections }, "inject_runtime_keys");
+  return inject_file(
+    { file: join(UmbrellaDir, "config", "runtime.exs"), injections },
+    "inject_runtime_keys",
+  );
 };
 
 export { inject_runtime_keys };

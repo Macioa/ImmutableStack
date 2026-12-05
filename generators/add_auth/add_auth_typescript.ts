@@ -2,11 +2,7 @@ import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 
-const add_auth_user_requests = async ({
-  LibDir,
-  ApiNameSnake,
-  ApiPort,
-}: ApiAppData) => {
+const add_auth_user_requests = async ({ LibDir, ApiNameSnake, ApiPort }: ApiAppData) => {
   const dir = join(LibDir || "", "lib/typescript/requests");
   const filename = "User.tsx";
   const content = `import type { Dispatch } from "redux";
@@ -219,9 +215,7 @@ export type { OAuthProvider };
   return generateFile({ dir, filename, content }, "add_auth_user_requests");
 };
 
-const add_auth_user_response = async ({
-  LibDir,
-}: ApiAppData) => {
+const add_auth_user_response = async ({ LibDir }: ApiAppData) => {
   const dir = join(LibDir || "", "lib/typescript/requests");
   const filename = "UserResponse.tsx";
   const content = `// ** IMMUTABLE User API_RESPONSE cd4e6565-45ea-4e2b-b332-81a692d67add **
@@ -249,9 +243,7 @@ export type { UserResponse, CountUserResponse, PartialUserResponse, AllUserRespo
   return generateFile({ dir, filename, content }, "add_auth_user_response");
 };
 
-const add_auth_user_state = async ({
-  LibDir,
-}: ApiAppData) => {
+const add_auth_user_state = async ({ LibDir }: ApiAppData) => {
   const dir = join(LibDir || "", "lib/typescript/state");
   const filename = "User.tsx";
   const content = `import { createSlice } from "@reduxjs/toolkit";
@@ -342,9 +334,7 @@ export default userSlice;
   return generateFile({ dir, filename, content }, "add_auth_user_state");
 };
 
-const add_auth_user_state_test = async ({
-  LibDir,
-}: ApiAppData) => {
+const add_auth_user_state_test = async ({ LibDir }: ApiAppData) => {
   const dir = join(LibDir || "", "lib/typescript/state");
   const filename = "User.test.tsx";
   const content = `import userSlice, {
@@ -416,5 +406,3 @@ export {
   add_auth_user_state,
   add_auth_user_state_test,
 };
-
-

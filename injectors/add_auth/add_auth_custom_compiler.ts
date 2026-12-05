@@ -11,7 +11,7 @@ const add_auth_custom_compiler = async ({ AppDir, AppNameSnake }: ApiAppData) =>
       // build_uis holds the UI build; projects made before priv pruning build in run itself
       /(defp build_uis|def run)\(_args\) do/,
       (content: string) => {
-        if (content.includes('Mix.env() == :test')) return content;
+        if (content.includes("Mix.env() == :test")) return content;
 
         return content.replace(
           /(defp build_uis|def run)\(_args\) do\n([\s\S]*?)\n  end/m,
@@ -29,7 +29,7 @@ const add_auth_custom_compiler = async ({ AppDir, AppNameSnake }: ApiAppData) =>
 ${indentedBody}
     end
   end`;
-          }
+          },
         );
       },
     ],
@@ -39,4 +39,3 @@ ${indentedBody}
 };
 
 export { add_auth_custom_compiler };
-

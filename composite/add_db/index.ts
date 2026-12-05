@@ -36,20 +36,32 @@ const ADAPTERS = { time_series: add_db_time_series_adapter, vector: add_db_vecto
 
 const checkAspects = ({ Database }: AppData, aspects: DbAspect[]) => {
   const unknown = aspects.filter((a) => !DB_ASPECTS.includes(a));
-  if (unknown.length) throw new Error(`Unknown database aspect: ${unknown.join(", ")}. Known: ${DB_ASPECTS.join(", ")}`);
+  if (unknown.length)
+    throw new Error(
+      `Unknown database aspect: ${unknown.join(", ")}. Known: ${DB_ASPECTS.join(", ")}`,
+    );
   // SQLite serves standard databases only
   if (aspects.length && Database === "sqlite")
-    throw new Error(`-${aspects.join(" -")} needs Postgres; SQLite projects support standard databases only`);
+    throw new Error(
+      `-${aspects.join(" -")} needs Postgres; SQLite projects support standard databases only`,
+    );
 };
 
 // immutable -add_db <name> [-time_series] [-vector]: a database as its own umbrella app and component,
 // <app>_<name>_db holding <App>.<Name>Repo. Running it again over the same project adds only what is missing.
-const add_db = async (appData: AppData, name: string, { aspects = [], usedBy = [], movePackages = true }: AddDbOptions = {}) => {
+const add_db = async (
+  appData: AppData,
+  name: string,
+  { aspects = [], usedBy = [], movePackages = true }: AddDbOptions = {},
+) => {
   checkAspects(appData, aspects);
   const dbData = dbAppData(appData, name, aspects);
   const { OtpApp, Repo, Main, LibDir } = dbData;
 
-  log({ level: 2, color: "BLUE" }, `\nAdding database ${OtpApp} (${Repo})${aspects.length ? ` with ${aspects.join(", ")}` : ""}...`);
+  log(
+    { level: 2, color: "BLUE" },
+    `\nAdding database ${OtpApp} (${Repo})${aspects.length ? ` with ${aspects.join(", ")}` : ""}...`,
+  );
 
   const generators = await timed("db generators", () =>
     Promise.all([
@@ -60,7 +72,7 @@ const add_db = async (appData: AppData, name: string, { aspects = [], usedBy = [
       add_db_aspect_migrations(dbData),
       Main ? add_db_data_case(dbData) : Promise.resolve([]),
       ...aspects.map((aspect) => ADAPTERS[aspect](dbData)),
-    ])
+    ]),
   );
 
   // config.exs takes several injections in turn; the others are separate files
@@ -71,7 +83,7 @@ const add_db = async (appData: AppData, name: string, { aspects = [], usedBy = [
       inject_db_env_configs(dbData),
       inject_db_runtime_config(dbData),
       ...[...(Main ? [LibDir] : []), ...usedBy].map((dir) => inject_db_dep(dbData, dir)),
-    ])
+    ]),
   );
   const extras = Main ? await inject_main_db_extras(dbData) : [];
   // The new app's packages (and phoenix_ecto for the web app) join config :imm_dep_manager

@@ -8,7 +8,12 @@ import { ApiAppData } from "../add_api";
 const authApp = ({ AppDir, AppNameSnake, ApiNameSnake }: ApiAppData, sub: string) =>
   join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/${sub}/${AppNameSnake}_${ApiNameSnake}`);
 
-const api_token_module = ({ AppNameCamel, AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) => `defmodule ${ApiNameCamel}.Accounts.ApiToken do
+const api_token_module = ({
+  AppNameCamel,
+  AppNameSnake,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) => `defmodule ${ApiNameCamel}.Accounts.ApiToken do
   @moduledoc """
   Short-lived PASETO v4.public access tokens for API nodes.
 
@@ -124,7 +129,9 @@ const api_token_module = ({ AppNameCamel, AppNameSnake, ApiNameSnake, ApiNameCam
 end
 `;
 
-const api_token_controller = ({ ApiNameCamel }: ApiAppData) => `defmodule ${ApiNameCamel}.ApiTokenJSONController do
+const api_token_controller = ({
+  ApiNameCamel,
+}: ApiAppData) => `defmodule ${ApiNameCamel}.ApiTokenJSONController do
   use ${ApiNameCamel}, :controller
 
   alias ${ApiNameCamel}.Accounts.ApiToken
@@ -149,7 +156,10 @@ const api_token_controller = ({ ApiNameCamel }: ApiAppData) => `defmodule ${ApiN
 end
 `;
 
-const api_token_test = ({ AppNameCamel, ApiNameCamel }: ApiAppData) => `defmodule ${ApiNameCamel}.ApiTokenTest do
+const api_token_test = ({
+  AppNameCamel,
+  ApiNameCamel,
+}: ApiAppData) => `defmodule ${ApiNameCamel}.ApiTokenTest do
   use ${ApiNameCamel}.ConnCase, async: false
 
   alias Ithibati.Identity.Sessions
@@ -253,7 +263,10 @@ const api_token_test = ({ AppNameCamel, ApiNameCamel }: ApiAppData) => `defmodul
 end
 `;
 
-const api_auth_test = ({ AppNameCamel, ApiNameCamel }: ApiAppData) => `defmodule ${AppNameCamel}Web.Plugs.ApiAuthTest do
+const api_auth_test = ({
+  AppNameCamel,
+  ApiNameCamel,
+}: ApiAppData) => `defmodule ${AppNameCamel}Web.Plugs.ApiAuthTest do
   use ExUnit.Case, async: false
 
   import Plug.Conn
@@ -308,20 +321,36 @@ end
 const add_auth_api_token = (apiAppData: ApiAppData) =>
   Promise.all([
     generateFile(
-      { dir: join(authApp(apiAppData, "lib"), "accounts"), filename: "api_token.ex", content: api_token_module(apiAppData) },
-      "add_auth_api_token"
+      {
+        dir: join(authApp(apiAppData, "lib"), "accounts"),
+        filename: "api_token.ex",
+        content: api_token_module(apiAppData),
+      },
+      "add_auth_api_token",
     ),
     generateFile(
-      { dir: join(authApp(apiAppData, "lib"), "controllers"), filename: "api_token_json_controller.ex", content: api_token_controller(apiAppData) },
-      "add_auth_api_token"
+      {
+        dir: join(authApp(apiAppData, "lib"), "controllers"),
+        filename: "api_token_json_controller.ex",
+        content: api_token_controller(apiAppData),
+      },
+      "add_auth_api_token",
     ),
     generateFile(
-      { dir: authApp(apiAppData, "test"), filename: "api_token_test.exs", content: api_token_test(apiAppData) },
-      "add_auth_api_token"
+      {
+        dir: authApp(apiAppData, "test"),
+        filename: "api_token_test.exs",
+        content: api_token_test(apiAppData),
+      },
+      "add_auth_api_token",
     ),
     generateFile(
-      { dir: join(apiAppData.WebDir || "", `test/${apiAppData.AppNameSnake}_web/plugs`), filename: "api_auth_test.exs", content: api_auth_test(apiAppData) },
-      "add_auth_api_token"
+      {
+        dir: join(apiAppData.WebDir || "", `test/${apiAppData.AppNameSnake}_web/plugs`),
+        filename: "api_auth_test.exs",
+        content: api_auth_test(apiAppData),
+      },
+      "add_auth_api_token",
     ),
   ]);
 

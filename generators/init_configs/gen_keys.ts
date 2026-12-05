@@ -5,7 +5,11 @@ import { CONFIG_ENVS, ConfigEnv, envKeyFile, envKeysDir } from "@/utils/config_p
 
 // A key group: env var fallback is <GROUP>_<KEY>, e.g. email.api_key -> EMAIL_API_KEY
 type KeyGroup = { group: string; comment: string[]; keys: [string, string][] };
-type KeyCategory = { category: string; title: string; groups: (appData: AppData, env: ConfigEnv) => KeyGroup[] };
+type KeyCategory = {
+  category: string;
+  title: string;
+  groups: (appData: AppData, env: ConfigEnv) => KeyGroup[];
+};
 
 const keysHeader = (env: ConfigEnv, title: string) => `import Config
 
@@ -26,7 +30,13 @@ const groupBlock = ({ group, comment, keys }: KeyGroup) =>
     `    ]`,
   ].join("\n");
 
-const keysFile = (appName: string, env: ConfigEnv, category: string, title: string, groups: KeyGroup[]) =>
+const keysFile = (
+  appName: string,
+  env: ConfigEnv,
+  category: string,
+  title: string,
+  groups: KeyGroup[],
+) =>
   `${keysHeader(env, title)}
 config :${appName}, :keys,
   ${category}: [
@@ -51,12 +61,15 @@ const gen_key_file = (appData: AppData, env: ConfigEnv, { category, title, group
           filename: `${category}.exs`,
           content: keysFile(appData.AppNameSnake, env, category, title, groups(appData, env)),
         },
-        "gen_keys"
+        "gen_keys",
       );
 
 // Init only creates each env's empty folder; features like add_auth add their key files
 const gen_env_keys_dir = ({ UmbrellaDir }: AppData, env: ConfigEnv) =>
-  generateFile({ dir: envKeysDir(UmbrellaDir, env), filename: ".gitkeep", content: "" }, "gen_keys");
+  generateFile(
+    { dir: envKeysDir(UmbrellaDir, env), filename: ".gitkeep", content: "" },
+    "gen_keys",
+  );
 
 // Infisical slug per env: only prod reads the prod environment
 const infisicalSlug = (env: ConfigEnv) => (env === "prod" ? "prod" : "dev");
@@ -89,15 +102,32 @@ const gen_infisical_keys = ({ UmbrellaDir, AppNameSnake }: AppData, env: ConfigE
   existsSync(envKeyFile(UmbrellaDir, env, "infisical"))
     ? [envKeyFile(UmbrellaDir, env, "infisical")]
     : generateFile(
-        { dir: envKeysDir(UmbrellaDir, env), filename: "infisical.exs", content: infisicalFile(AppNameSnake, env) },
-        "gen_keys"
+        {
+          dir: envKeysDir(UmbrellaDir, env),
+          filename: "infisical.exs",
+          content: infisicalFile(AppNameSnake, env),
+        },
+        "gen_keys",
       );
 
 const gen_all_env_keys = (appData: AppData) =>
-  Promise.all(CONFIG_ENVS.flatMap((env) => [gen_env_keys_dir(appData, env), gen_infisical_keys(appData, env)]));
+  Promise.all(
+    CONFIG_ENVS.flatMap((env) => [
+      gen_env_keys_dir(appData, env),
+      gen_infisical_keys(appData, env),
+    ]),
+  );
 
 // Writes one category's key file in every env
 const gen_category_keys = (appData: AppData, category: KeyCategory) =>
   Promise.all(CONFIG_ENVS.map((env) => gen_key_file(appData, env, category)));
 
-export { allowEnvKeys, gen_all_env_keys, gen_category_keys, gen_key_file, keysFile, KeyCategory, KeyGroup };
+export {
+  allowEnvKeys,
+  gen_all_env_keys,
+  gen_category_keys,
+  gen_key_file,
+  keysFile,
+  KeyCategory,
+  KeyGroup,
+};

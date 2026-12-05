@@ -11,9 +11,7 @@ interface Names {
   singleChar?: string;
 }
 
-const getNamesFromSingularSnakeCase = (
-  singularSnakeStr: string
-): Names | null => {
+const getNamesFromSingularSnakeCase = (singularSnakeStr: string): Names | null => {
   if (!singularSnakeStr) return null;
   const pluralSnake = pluralizeSnakeCase(singularSnakeStr);
   const singleUpperCamel = toUpperCamel(singularSnakeStr);
@@ -51,9 +49,4 @@ const toLowerCamel = (upperCamel: string): string =>
   upperCamel.replace(upperCamel[0], upperCamel[0].toLowerCase());
 
 export type { Names };
-export {
-  getNamesFromSingularSnakeCase,
-  pluralizeSnakeCase,
-  toUpperCamel,
-  toLowerCamel,
-};
+export { getNamesFromSingularSnakeCase, pluralizeSnakeCase, toUpperCamel, toLowerCamel };

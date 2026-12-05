@@ -156,8 +156,8 @@ const gen_ssr_lib = async ({ LibDir }: AppData) => {
   const dir = join(LibDir, "lib/typescript/ssr");
   return Promise.all(
     Object.entries(SSR_FILES).map(([filename, content]) =>
-      generateFile({ dir, filename, content }, "gen_ssr_lib")
-    )
+      generateFile({ dir, filename, content }, "gen_ssr_lib"),
+    ),
   );
 };
 

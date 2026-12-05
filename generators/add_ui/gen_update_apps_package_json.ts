@@ -6,39 +6,39 @@ import { log } from "../../utils/logger";
 const gen_update_apps_package_json = async (appdata: AppData, uiName: string) => {
   const { AppNameSnake, AppDir } = appdata;
   const file = path.join(AppDir, "package.json");
-  
+
   log(
     { level: 2, color: "BLUE" },
-    `\nUpdating centralized apps/package.json for ${AppNameSnake}_${uiName}...`
+    `\nUpdating centralized apps/package.json for ${AppNameSnake}_${uiName}...`,
   );
 
   try {
-    const existingContent = await readFile(file, 'utf-8');
+    const existingContent = await readFile(file, "utf-8");
     const existingPackageJson = JSON.parse(existingContent);
-    
+
     const newScripts = {
       [`dev:${uiName}`]: `cd ${AppNameSnake}_${uiName} && vite`,
       [`build:${uiName}`]: `cd ${AppNameSnake}_${uiName} && tsc -b && vite build`,
       [`test:${uiName}`]: `cd ${AppNameSnake}_${uiName} && vitest run`,
     };
-    
+
     const updatedScripts = {
       ...existingPackageJson.scripts,
       ...newScripts,
-      "dev": Object.keys(existingPackageJson.scripts)
-        .filter(key => key.startsWith('dev:') && key !== 'dev')
-        .map(key => `pnpm run ${key}`)
-        .join(' & '),
-      "build": Object.keys(existingPackageJson.scripts)
-        .filter(key => key.startsWith('build:') && key !== 'build')
-        .map(key => `pnpm run ${key}`)
-        .join(' && '),
-      "test": Object.keys(existingPackageJson.scripts)
-        .filter(key => key.startsWith('test:') && key !== 'test')
-        .map(key => `pnpm run ${key}`)
-        .join(' && '),
+      dev: Object.keys(existingPackageJson.scripts)
+        .filter((key) => key.startsWith("dev:") && key !== "dev")
+        .map((key) => `pnpm run ${key}`)
+        .join(" & "),
+      build: Object.keys(existingPackageJson.scripts)
+        .filter((key) => key.startsWith("build:") && key !== "build")
+        .map((key) => `pnpm run ${key}`)
+        .join(" && "),
+      test: Object.keys(existingPackageJson.scripts)
+        .filter((key) => key.startsWith("test:") && key !== "test")
+        .map((key) => `pnpm run ${key}`)
+        .join(" && "),
     };
-    
+
     const updatedPackageJson = {
       ...existingPackageJson,
       scripts: updatedScripts,
@@ -51,41 +51,41 @@ const gen_update_apps_package_json = async (appdata: AppData, uiName: string) =>
     };
 
     await writeFile(file, JSON.stringify(updatedPackageJson, null, 2));
-    
+
     return {
       type: "file_updated",
       path: file,
-      content: `Updated centralized apps/package.json to include ${AppNameSnake}_${uiName} scripts`
+      content: `Updated centralized apps/package.json to include ${AppNameSnake}_${uiName} scripts`,
     };
   } catch (error) {
     log(
       { level: 2, color: "YELLOW" },
-      `\nCreating new centralized apps/package.json for ${AppNameSnake}_${uiName}...`
+      `\nCreating new centralized apps/package.json for ${AppNameSnake}_${uiName}...`,
     );
-    
+
     const packageJson = {
       name: `${AppNameSnake}_ui_apps`,
       version: "1.0.0",
       private: true,
       scripts: {
         [`dev:${uiName}`]: `cd ${AppNameSnake}_${uiName} && vite`,
-        "dev": `pnpm run dev:${uiName}`,
+        dev: `pnpm run dev:${uiName}`,
         [`build:${uiName}`]: `cd ${AppNameSnake}_${uiName} && tsc -b && vite build`,
-        "build": `pnpm run build:${uiName}`,
+        build: `pnpm run build:${uiName}`,
         [`test:${uiName}`]: `cd ${AppNameSnake}_${uiName} && vitest run`,
-        "test": `pnpm run test:${uiName}`
+        test: `pnpm run test:${uiName}`,
       },
       dependencies: {
         "@fontsource/cinzel": "^5.3.0",
         "@reduxjs/toolkit": "^2.15.0",
         "@rive-app/canvas-advanced-lite": "2.26.4",
         "@types/react-redux": "^7.1.35",
-        "deepmerge": "^4.3.1",
+        deepmerge: "^4.3.1",
         "react-redux": "^9.3.1",
-        "mincurrypipe": "^3.0.3",
-        "phoenix": "^1.8.17",
-        "react": "^19.3.1",
-        "react-dom": "^19.3.1"
+        mincurrypipe: "^3.0.3",
+        phoenix: "^1.8.17",
+        react: "^19.3.1",
+        "react-dom": "^19.3.1",
       },
       devDependencies: {
         "@originjs/vite-plugin-federation": "^1.4.1",
@@ -99,20 +99,20 @@ const gen_update_apps_package_json = async (appdata: AppData, uiName: string) =>
         "@types/react": "^19.3.3",
         "@types/react-dom": "^19.3.0",
         "@vitejs/plugin-react": "^6.3.0",
-        "jsdom": "^31.0.1",
-        "oxlint": "^1.95.0",
-        "typescript": "~7.0.2",
-        "vitest": "^5.1.2",
-        "vite": "^8.3.8"
-      }
+        jsdom: "^31.0.1",
+        oxlint: "^1.95.0",
+        typescript: "~7.0.2",
+        vitest: "^5.1.2",
+        vite: "^8.3.8",
+      },
     };
 
     await writeFile(file, JSON.stringify(packageJson, null, 2));
-    
+
     return {
       type: "file_created",
       path: file,
-      content: `Created centralized apps/package.json with ${AppNameSnake}_${uiName} scripts`
+      content: `Created centralized apps/package.json with ${AppNameSnake}_${uiName} scripts`,
     };
   }
 };

@@ -2,7 +2,8 @@ import path from "path";
 import { inject_file, Injection, InjectType as T } from "../index";
 import { AppData } from "../../readers/get_app_data";
 
-const DEFAULT_PATHS = /  defp elixirc_paths\(:test\), do: \["lib", "test\/support"\]\n  defp elixirc_paths\(_\), do: \["lib"\]\n/;
+const DEFAULT_PATHS =
+  /  defp elixirc_paths\(:test\), do: \["lib", "test\/support"\]\n  defp elixirc_paths\(_\), do: \["lib"\]\n/;
 
 const LIB_PATHS = `  defp elixirc_paths(:test), do: lib_paths() ++ ["test/support"]
   defp elixirc_paths(_), do: lib_paths()

@@ -1,13 +1,8 @@
 import { exitOnError } from "@/utils/exit";
 import { log, setLogLevel } from "@/utils/logger";
-import {
-    clearSettings,
-    getSetting,
-    readSettings,
-    updateSetting,
-} from "@/utils/settings";
+import { clearSettings, getSetting, readSettings, updateSetting } from "@/utils/settings";
 
-setLogLevel(5)
+setLogLevel(5);
 
 const [, , , ...args] = process.argv;
 
@@ -32,16 +27,11 @@ const main = async () => {
     log({ level: 1, color: "GREEN" }, "Found settings.", { result });
     return;
   }
-  const newSettings: [string, string][] = chunk2(
-    args.map((a) => a.replace(/[:,]$/, ""))
-  );
-  const stngs = newSettings.reduce(
-    (acc: Record<string, string>, [key, value]) => {
-      acc[key] = value;
-      return acc;
-    },
-    {}
-  );
+  const newSettings: [string, string][] = chunk2(args.map((a) => a.replace(/[:,]$/, "")));
+  const stngs = newSettings.reduce((acc: Record<string, string>, [key, value]) => {
+    acc[key] = value;
+    return acc;
+  }, {});
   await updateSetting(stngs);
   log({ level: 1, color: "GREEN" }, "Settings updated", await readSettings());
 };

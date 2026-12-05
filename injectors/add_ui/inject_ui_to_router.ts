@@ -6,11 +6,8 @@ import { log } from "../../utils/logger";
 const inject_ui_to_router = async (appdata: AppData, uiName: string) => {
   const { AppNameSnake, AppNameCamel, AppDir } = appdata;
   const file = path.join(AppDir, `${AppNameSnake}_web/lib/${AppNameSnake}_web/router.ex`);
-  
-  log(
-    { level: 2, color: "BLUE" },
-    `\nAdding ${AppNameSnake}_${uiName} route to router...`
-  );
+
+  log({ level: 2, color: "BLUE" }, `\nAdding ${AppNameSnake}_${uiName} route to router...`);
 
   const injections: Injection[] = [
     [
@@ -20,10 +17,7 @@ const inject_ui_to_router = async (appdata: AppData, uiName: string) => {
     ],
   ];
 
-  return inject_file(
-    { file, injections },
-    "inject_ui_to_router"
-  );
+  return inject_file({ file, injections }, "inject_ui_to_router");
 };
 
 export { inject_ui_to_router };

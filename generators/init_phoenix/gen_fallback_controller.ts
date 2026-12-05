@@ -3,16 +3,12 @@ import { AppData } from "../../readers/get_app_data";
 import { CommentType, mark } from "../../repair";
 import { generateFile } from "../index";
 
-const gen_fallback_controller = async ({
-  AppDir,
-  AppNameCamel,
-  AppNameSnake,
-}: AppData, webName: string = 'web') => {
+const gen_fallback_controller = async (
+  { AppDir, AppNameCamel, AppNameSnake }: AppData,
+  webName: string = "web",
+) => {
   const WebDir = join(AppDir, `${AppNameSnake}_${webName}`);
-  const fallbackControllerPath = join(
-    WebDir || ".",
-    `lib/${AppNameSnake}_web/controllers`
-  );
+  const fallbackControllerPath = join(WebDir || ".", `lib/${AppNameSnake}_web/controllers`);
 
   const contentInit = `
 defmodule ${AppNameCamel}Web.FallbackController do
@@ -70,10 +66,7 @@ defmodule ${AppNameCamel}Web.FallbackController do
 end
 `;
 
-  const content = mark(
-    { str: contentInit, type: "FALLBACK_CONTROLLER" },
-    "EX" as CommentType
-  );
+  const content = mark({ str: contentInit, type: "FALLBACK_CONTROLLER" }, "EX" as CommentType);
 
   return generateFile(
     {
@@ -81,7 +74,7 @@ end
       filename: "fallback_controller.ex",
       content,
     },
-    "gen_fallback_controller"
+    "gen_fallback_controller",
   );
 };
 

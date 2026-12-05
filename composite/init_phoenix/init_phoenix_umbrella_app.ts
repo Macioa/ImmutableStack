@@ -38,19 +38,21 @@ const scaffold_phoenix_umbrella = async ({ AppNameSnake, UmbrellaDir }: AppData)
   log({ level: 2, color: "BLUE" }, "\nGenerating Phoenix project...");
   return exec(
     {
-      command: autoYes(`mix phx.new ${AppNameSnake} --no-live --no-html --no-assets --no-mailer --binary-id --umbrella --no-ecto --no-install`),
+      command: autoYes(
+        `mix phx.new ${AppNameSnake} --no-live --no-html --no-assets --no-mailer --binary-id --umbrella --no-ecto --no-install`,
+      ),
       dir: join(UmbrellaDir, ".."),
     },
-    "init_phoenix_umbrella_app"
+    "init_phoenix_umbrella_app",
   );
 };
 
 // scaffold: false when phx.new already ran, e.g. in parallel with the UI scaffold
 const init_phoenix_umbrella_app = async (
   appdata: AppData,
-  uiName: string = 'ui',
-  webName: string = 'web',
-  { scaffold = true }: { scaffold?: boolean } = {}
+  uiName: string = "ui",
+  webName: string = "web",
+  { scaffold = true }: { scaffold?: boolean } = {},
 ) => {
   const init = scaffold ? await scaffold_phoenix_umbrella(appdata) : null;
   const envConfigs = await inject_env_config_folders(appdata);

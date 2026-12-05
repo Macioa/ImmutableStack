@@ -27,13 +27,20 @@ const formatElixirInDocker = (file: string) =>
   execFileSync(
     "docker",
     [
-      "run", "--rm",
-      "-v", `${dirname(resolvePath(file))}:/format`,
-      "-w", "/format",
+      "run",
+      "--rm",
+      "-v",
+      `${dirname(resolvePath(file))}:/format`,
+      "-w",
+      "/format",
       FORMAT_IMAGE,
-      "elixir", "-e", FORMAT_SCRIPT, "--", basename(file),
+      "elixir",
+      "-e",
+      FORMAT_SCRIPT,
+      "--",
+      basename(file),
     ],
-    { stdio: "ignore" }
+    { stdio: "ignore" },
   );
 
 const quote = (files: string[]) => files.map((f) => `"${f}"`).join(" ");
@@ -53,7 +60,7 @@ const batchByLength = (files: string[]) =>
 const runBatches = (command: string, files: string[], options: { cwd?: string } = {}) =>
   batchByLength(files).reduce<Promise<unknown>>(
     (previous, batch) => previous.then(() => run(`${command} ${quote(batch)}`, options)),
-    Promise.resolve()
+    Promise.resolve(),
   );
 
 const formatElixirFiles = async (files: string[], nomix: boolean) =>
@@ -61,7 +68,12 @@ const formatElixirFiles = async (files: string[], nomix: boolean) =>
 
 // The project's own oxfmt, found by searching up from the file, skips npx resolution
 const localOxfmt = (dir: string): string | null => {
-  const bin = join(dir, "node_modules", ".bin", process.platform === "win32" ? "oxfmt.cmd" : "oxfmt");
+  const bin = join(
+    dir,
+    "node_modules",
+    ".bin",
+    process.platform === "win32" ? "oxfmt.cmd" : "oxfmt",
+  );
   if (existsSync(bin)) return bin;
   const parent = dirname(dir);
   return parent === dir ? null : localOxfmt(parent);

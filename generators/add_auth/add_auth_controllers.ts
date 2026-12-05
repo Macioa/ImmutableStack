@@ -2,7 +2,11 @@ import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 
-const buildControllersDir = (AppDir: string | undefined, AppNameSnake: string, ApiNameSnake: string) => {
+const buildControllersDir = (
+  AppDir: string | undefined,
+  AppNameSnake: string,
+  ApiNameSnake: string,
+) => {
   const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
   return join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`);
 };
@@ -380,12 +384,14 @@ end`;
   return generateFile({ dir, filename, content }, "add_auth_user_json");
 };
 
-
 // Email links open the UI (?reset=, ?confirm=, ?invite=) on an origin CORS allows
 const add_auth_ui_url = async ({ AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
   generateFile(
     {
-      dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}`),
+      dir: join(
+        AppDir || "",
+        `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}`,
+      ),
       filename: "ui_url.ex",
       content: `defmodule ${ApiNameCamel}.UIUrl do
   @moduledoc """
@@ -405,11 +411,16 @@ const add_auth_ui_url = async ({ AppDir, AppNameSnake, ApiNameSnake, ApiNameCame
 end
 `,
     },
-    "add_auth_ui_url"
+    "add_auth_ui_url",
   );
 
 // Confirms an account from the ?confirm=<token> link
-const add_auth_user_confirmation_json_controller = async ({ AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
+const add_auth_user_confirmation_json_controller = async ({
+  AppDir,
+  AppNameSnake,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
   generateFile(
     {
       dir: buildControllersDir(AppDir, AppNameSnake, ApiNameSnake),
@@ -434,13 +445,22 @@ const add_auth_user_confirmation_json_controller = async ({ AppDir, AppNameSnake
 end
 `,
     },
-    "add_auth_user_confirmation_json_controller"
+    "add_auth_user_confirmation_json_controller",
   );
 
-
 // Changes the signed-in user's email
-const add_auth_account_email_json_controller = async ({ AppDir, AppNameCamel, AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
-  generateFile({ dir: buildControllersDir(AppDir, AppNameSnake, ApiNameSnake), filename: "account_email_json_controller.ex", content: `defmodule ${ApiNameCamel}.AccountEmailJSONController do
+const add_auth_account_email_json_controller = async ({
+  AppDir,
+  AppNameCamel,
+  AppNameSnake,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
+  generateFile(
+    {
+      dir: buildControllersDir(AppDir, AppNameSnake, ApiNameSnake),
+      filename: "account_email_json_controller.ex",
+      content: `defmodule ${ApiNameCamel}.AccountEmailJSONController do
   @moduledoc "Changes the signed-in user's email, verifying it first while require_2fa is on."
   use ${ApiNameCamel}, :controller
 
@@ -470,11 +490,24 @@ const add_auth_account_email_json_controller = async ({ AppDir, AppNameCamel, Ap
       |> put_status(:unprocessable_entity)
       |> json(%{errors: Ecto.Changeset.traverse_errors(changeset, fn {message, _opts} -> message end)})
 end
-` }, "add_auth_account_email_json_controller");
+`,
+    },
+    "add_auth_account_email_json_controller",
+  );
 
 // Lists, links and removes OAuth accounts; finishes OAuth sign-up
-const add_auth_oauth_account_json_controller = async ({ AppDir, AppNameCamel, AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
-  generateFile({ dir: buildControllersDir(AppDir, AppNameSnake, ApiNameSnake), filename: "oauth_account_json_controller.ex", content: `defmodule ${ApiNameCamel}.OAuthAccountJSONController do
+const add_auth_oauth_account_json_controller = async ({
+  AppDir,
+  AppNameCamel,
+  AppNameSnake,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
+  generateFile(
+    {
+      dir: buildControllersDir(AppDir, AppNameSnake, ApiNameSnake),
+      filename: "oauth_account_json_controller.ex",
+      content: `defmodule ${ApiNameCamel}.OAuthAccountJSONController do
   @moduledoc """
   OAuth accounts: listing, linking and removing them on the account page, and finishing
   an OAuth sign-up once the person has chosen the account's email.
@@ -533,7 +566,10 @@ const add_auth_oauth_account_json_controller = async ({ AppDir, AppNameCamel, Ap
   defp show(token),
     do: Map.take(token, [:id, :provider, :provider_email, :inserted_at])
 end
-` }, "add_auth_oauth_account_json_controller");
+`,
+    },
+    "add_auth_oauth_account_json_controller",
+  );
 
 const add_auth_user_registration_json_controller = async ({
   AppDir,
@@ -739,5 +775,3 @@ export {
   add_auth_user_settings_json_controller,
   add_auth_changeset_json,
 };
-
-

@@ -115,14 +115,11 @@ const main = async () => {
 
   writeLog(UmbrellaDir, `generate_${singleSnake}`);
 
-  log(
-    { level: 1, color: "GREEN" },
-    `\n\Generation Complete.\n\nGenerated ${pluralUpperCamel}\n`
-  );
+  log({ level: 1, color: "GREEN" }, `\n\Generation Complete.\n\nGenerated ${pluralUpperCamel}\n`);
   log({ level: 1, color: "TEAL" }, `    in ${AppNameCaps} App\n\n`);
   log(
     { level: 2, color: "YELLOW" },
-    "\nDon't forget to update your repository by running migrations:"
+    "\nDon't forget to update your repository by running migrations:",
   );
   log({ level: 4, color: "BLUE" }, `    yarn d.mig\n`);
   log({ level: 4, color: "BLUE" }, `          or\n`);

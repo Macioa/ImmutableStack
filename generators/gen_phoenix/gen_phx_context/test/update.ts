@@ -8,10 +8,7 @@ const update_many_test = ({
   camelName,
   genUpperCamel,
 }: StringOnlyMap) => {
-  validate(
-    { genLowerSnakePlural, genLowerSnake, camelName, genUpperCamel },
-    "update_many_test"
-  );
+  validate({ genLowerSnakePlural, genLowerSnake, camelName, genUpperCamel }, "update_many_test");
   return `
   test "update_${genLowerSnake}/1 updates multiple ${genLowerSnakePlural}" do
     {:ok, ${genLowerSnakePlural}, []} = ${camelName}.create_${genLowerSnake}([@valid_attrs, @valid_attrs])
@@ -69,15 +66,11 @@ const gen_update_api_tests: ApiGenFunction = (apis, dict) => {
     .map(({ id, fn, header }) => ({ id, def: fn(dict), header: header(dict) }))
     .filter(({ header }) => apis.includes(header));
   const requested_ids = computed_apis.map(({ id }) => id || "");
-  const definitions = requested_ids
-    .map((id) => definition_map[id](dict))
-    .join("\n");
+  const definitions = requested_ids.map((id) => definition_map[id](dict)).join("\n");
 
   return {
     result: definitions,
-    remaining_apis: apis.filter(
-      (api) => !computed_apis.map(({ header }) => header).includes(api)
-    ),
+    remaining_apis: apis.filter((api) => !computed_apis.map(({ header }) => header).includes(api)),
   };
 };
 

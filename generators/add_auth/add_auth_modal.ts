@@ -61,7 +61,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 );
 `;
 
-  return generateFile({ dir: authDir(LibDir), filename: "AuthModal.tsx", content }, "add_auth_modal");
+  return generateFile(
+    { dir: authDir(LibDir), filename: "AuthModal.tsx", content },
+    "add_auth_modal",
+  );
 };
 
 // Styles for the auth panels, OAuth buttons and account menu

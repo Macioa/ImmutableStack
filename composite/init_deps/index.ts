@@ -17,7 +17,10 @@ const mixEnv = (offline: boolean) => ({
 const mixDepsGet = ({ UmbrellaDir }: AppData, offline: boolean) =>
   execute({ command: "mix deps.get", dir: UmbrellaDir, env: mixEnv(offline) }, "init_deps");
 
-const install_mix_deps = async (appData: AppData, { offline = false }: { offline?: boolean } = {}) =>
+const install_mix_deps = async (
+  appData: AppData,
+  { offline = false }: { offline?: boolean } = {},
+) =>
   offline
     ? mixDepsGet(appData, true).catch(() => mixDepsGet(appData, false))
     : mixDepsGet(appData, false);
@@ -25,7 +28,10 @@ const install_mix_deps = async (appData: AppData, { offline = false }: { offline
 const install_ui_deps = async ({ AppDir }: AppData) =>
   execute({ command: "pnpm install", dir: AppDir }, "init_deps");
 
-const install_all_deps = async (appData: AppData, { offline = false }: { offline?: boolean } = {}) => {
+const install_all_deps = async (
+  appData: AppData,
+  { offline = false }: { offline?: boolean } = {},
+) => {
   log({ level: 1, color: "BLUE" }, `\n\n Retrieving dependencies for React and Phoenix...\n\n`);
   return Promise.all([install_mix_deps(appData, { offline }), install_ui_deps(appData)]);
 };

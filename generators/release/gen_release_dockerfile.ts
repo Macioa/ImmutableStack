@@ -5,16 +5,25 @@ import { join } from "@/utils/path";
 import type { Component } from "@/readers/get_components";
 import { SHARED, MOBILE_SHARED } from "@/generators/init_docker/gen_docker_shared";
 import { componentDockerfile } from "@/generators/init_docker/gen_docker_component";
-import { SYNTAX, buildDir, sharedDir, componentsDir, componentFile, baseStages } from "@/generators/init_docker/docker_names";
+import {
+  SYNTAX,
+  buildDir,
+  sharedDir,
+  componentsDir,
+  componentFile,
+  baseStages,
+} from "@/generators/init_docker/docker_names";
 
 type Release = { env: string; components: Component[] };
 
 // prod__web-auth-auth_db: the env and its components, so each set of components is its own file
-const releaseName = ({ env, components }: Release) => `${env}__${components.map(({ name }) => name).join("-")}`;
+const releaseName = ({ env, components }: Release) =>
+  `${env}__${components.map(({ name }) => name).join("-")}`;
 const releaseDir = (appData: AppData, { env }: Release) => join(buildDir(appData), env);
 
 // The project's own copy when there is one, so changes made to it are released
-const readOr = (file: string, fallback: () => string) => (existsSync(file) ? readFileSync(file, "utf8") : fallback());
+const readOr = (file: string, fallback: () => string) =>
+  existsSync(file) ? readFileSync(file, "utf8") : fallback();
 const withoutSyntax = (dockerfile: string) => dockerfile.replace(`${SYNTAX}\n`, "").trim();
 
 // Shared files whose stages these components build FROM (Mailpit is dev only, never released)
@@ -31,8 +40,12 @@ const sharedFiles = (components: Component[]) => {
 
 // One self-contained file: the shared stages once, then a target per component built FROM them
 const releaseDockerfile = (appData: AppData, release: Release) => {
-  const shared = sharedFiles(release.components).map(([file, template]) => readOr(join(sharedDir(appData), file), template));
-  const parts = release.components.map((c) => readOr(join(componentsDir(appData), componentFile(c)), () => componentDockerfile(c)));
+  const shared = sharedFiles(release.components).map(([file, template]) =>
+    readOr(join(sharedDir(appData), file), template),
+  );
+  const parts = release.components.map((c) =>
+    readOr(join(componentsDir(appData), componentFile(c)), () => componentDockerfile(c)),
+  );
   const targets = release.components.map(({ name }) => name).join(", ");
   return `${SYNTAX}
 # Release ${releaseName(release)} for ${release.env}: written once, never overwritten.
@@ -45,8 +58,12 @@ ${[...shared, ...parts].map(withoutSyntax).join("\n\n")}
 
 const gen_release_dockerfile = (appData: AppData, release: Release) =>
   generateFileOnce(
-    { dir: releaseDir(appData, release), filename: `${releaseName(release)}.dockerfile`, content: releaseDockerfile(appData, release) },
-    "gen_release_dockerfile"
+    {
+      dir: releaseDir(appData, release),
+      filename: `${releaseName(release)}.dockerfile`,
+      content: releaseDockerfile(appData, release),
+    },
+    "gen_release_dockerfile",
   );
 
 export { gen_release_dockerfile, releaseName, releaseDir };

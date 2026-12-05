@@ -8,7 +8,8 @@ type WorkerOpts = { name: string; queue: string };
 
 // send_email or send_email_worker -> qwork_send_email_worker, component send_email_worker
 const workerComponent = (name: string) => `${baseName(name)}_worker`;
-const workerApp = ({ AppNameSnake }: AppData, name: string) => `${AppNameSnake}_${workerComponent(name)}`;
+const workerApp = ({ AppNameSnake }: AppData, name: string) =>
+  `${AppNameSnake}_${workerComponent(name)}`;
 const workerModule = (appData: AppData, name: string) => toUpperCamel(workerApp(appData, name));
 
 // The worker names its queue by id, never the queue's app: released alone it holds ImmQueue and
@@ -52,8 +53,14 @@ const gen_worker = (appData: AppData, { name, queue }: WorkerOpts) => {
   const dir = join(appData.AppDir || "", app);
   return Promise.all([
     gen_lib_app(appData, { app, deps: [appData.AppNameSnake], caller: "gen_worker" }),
-    generateFile({ filename: `${app}.ex`, dir: join(dir, "lib"), content: workerEx(module, queue) }, "gen_worker"),
-    generateFile({ filename: `${app}_test.exs`, dir: join(dir, "test"), content: workerTest(module, queue) }, "gen_worker"),
+    generateFile(
+      { filename: `${app}.ex`, dir: join(dir, "lib"), content: workerEx(module, queue) },
+      "gen_worker",
+    ),
+    generateFile(
+      { filename: `${app}_test.exs`, dir: join(dir, "test"), content: workerTest(module, queue) },
+      "gen_worker",
+    ),
   ]);
 };
 

@@ -16,8 +16,12 @@ const PROVIDERS: Record<Cloud, (appData: AppData, release: Release, name: string
 const gen_release_terraform = (appData: AppData, release: Release, cloud: Cloud) => {
   const name = releaseName(release);
   return generateFileOnce(
-    { dir: releaseDir(appData, release), filename: `${name}.tf`, content: PROVIDERS[cloud](appData, release, name) },
-    "gen_release_terraform"
+    {
+      dir: releaseDir(appData, release),
+      filename: `${name}.tf`,
+      content: PROVIDERS[cloud](appData, release, name),
+    },
+    "gen_release_terraform",
   );
 };
 

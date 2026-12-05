@@ -15,10 +15,7 @@ ${AppName.toUpperCase()}_FEATURE_FLAG_EXAMPLE=true
 # Copy to .env.production for production settings or .env.test for test settings
 `;
 
-  return generateFile(
-    { dir: UiDir, filename: ".env.development", content },
-    "gen_react_config",
-  );
+  return generateFile({ dir: UiDir, filename: ".env.development", content }, "gen_react_config");
 };
 
 export { gen_react_config };

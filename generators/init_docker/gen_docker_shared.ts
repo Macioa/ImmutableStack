@@ -128,11 +128,16 @@ const SHARED: [string, () => string][] = [
 
 const gen_docker_shared = (appData: AppData) =>
   Promise.all(
-    SHARED.map(([filename, content]) => generateFile({ dir: sharedDir(appData), filename, content: content() }, "gen_docker_shared"))
+    SHARED.map(([filename, content]) =>
+      generateFile({ dir: sharedDir(appData), filename, content: content() }, "gen_docker_shared"),
+    ),
   ).then((files) => files.flat());
 
 // Once: a project's copy may hold changes
 const gen_docker_shared_mobile = (appData: AppData) =>
-  generateFileOnce({ dir: sharedDir(appData), filename: MOBILE_SHARED[0], content: MOBILE_SHARED[1]() }, "gen_docker_shared_mobile");
+  generateFileOnce(
+    { dir: sharedDir(appData), filename: MOBILE_SHARED[0], content: MOBILE_SHARED[1]() },
+    "gen_docker_shared_mobile",
+  );
 
 export { gen_docker_shared, gen_docker_shared_mobile, SHARED, MOBILE_SHARED };

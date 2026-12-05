@@ -16,7 +16,11 @@ const add_web_test_deps = (webMix: string) => {
   if (content.includes(":phoenix_test_playwright")) return [];
   // At the top of the deps list: once imm_dep_manager holds the packages, bandit is no longer in mix.exs,
   // while only: :test deps stay there
-  writeFileSync(webMix, content.replace(/(defp deps do\s*\n\s*\[)/, `$1\n      ${BROWSER_TEST_DEPS},`), "utf8");
+  writeFileSync(
+    webMix,
+    content.replace(/(defp deps do\s*\n\s*\[)/, `$1\n      ${BROWSER_TEST_DEPS},`),
+    "utf8",
+  );
   return [webMix];
 };
 
@@ -27,7 +31,11 @@ const EMAIL_DEPS = `{:swoosh, "~> 1.30"},
 const add_core_email_deps = (coreMix: string) => {
   const content = readFileSync(coreMix, "utf8");
   if (content.includes("{:swoosh")) return [];
-  writeFileSync(coreMix, content.replace(/(defp deps do\s*\[\s*\n)/, `$1      ${EMAIL_DEPS}\n`), "utf8");
+  writeFileSync(
+    coreMix,
+    content.replace(/(defp deps do\s*\[\s*\n)/, `$1      ${EMAIL_DEPS}\n`),
+    "utf8",
+  );
   return [coreMix];
 };
 
@@ -53,15 +61,17 @@ const add_auth_mix_dependency = async ({
     throw new Error("Failed to locate cors_plug dependency block while adding pbkdf2_elixir");
   }
 
-  content = content.replace(
-    corsPlugRegex,
-    `{:pbkdf2_elixir, "~> 3.0"},\n      {:ithibati, "~> 0.11"},
-      {:nimble_totp, "~> 1.0"},\n      {:credo, "~> 1.7", only: [:dev, :test], runtime: false},\n      {:cors_plug, "~> 3.0"},`
-  ).replace(
-    /setup: \["deps.get"\],/,
-    // Ithibati install state plus its integration rules
-    `setup: ["deps.get"],\n      "ithibati.check": ["compile", "ithibati.doctor", "credo --checks Ithibati"],`
-  );
+  content = content
+    .replace(
+      corsPlugRegex,
+      `{:pbkdf2_elixir, "~> 3.0"},\n      {:ithibati, "~> 0.11"},
+      {:nimble_totp, "~> 1.0"},\n      {:credo, "~> 1.7", only: [:dev, :test], runtime: false},\n      {:cors_plug, "~> 3.0"},`,
+    )
+    .replace(
+      /setup: \["deps.get"\],/,
+      // Ithibati install state plus its integration rules
+      `setup: ["deps.get"],\n      "ithibati.check": ["compile", "ithibati.doctor", "credo --checks Ithibati"],`,
+    );
 
   writeFileSync(file, content, "utf8");
   const webFiles = add_web_test_deps(join(WebDir || "", "mix.exs"));
@@ -75,4 +85,3 @@ const add_auth_mix_dependency = async ({
 };
 
 export { add_auth_mix_dependency };
-

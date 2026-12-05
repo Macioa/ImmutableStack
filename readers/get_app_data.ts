@@ -27,23 +27,23 @@ const sortByBirthtime = (results: Array<{ path: string; birthtime: Date } | null
   results
     .filter((p): p is { path: string; birthtime: Date } => p !== null)
     .sort((a, b) => a.birthtime.getTime() - b.birthtime.getTime())
-    .map(p => p.path);
+    .map((p) => p.path);
 
 async function findViteProjects(appsDir: string): Promise<string[]> {
   if (!existsSync(appsDir)) return [];
 
   const entries = await readdir(appsDir, { withFileTypes: true });
-  
+
   const results = await Promise.all(
     entries
-      .filter(entry => entry.isDirectory())
-      .map(async entry => {
+      .filter((entry) => entry.isDirectory())
+      .map(async (entry) => {
         const dirPath = path.join(appsDir, entry.name);
         if (!existsSync(path.join(dirPath, "vite.config.ts"))) return null;
-        
+
         const stats = await stat(dirPath);
         return { path: dirPath, birthtime: stats.birthtime };
-      })
+      }),
   );
 
   return sortByBirthtime(results);
@@ -53,11 +53,11 @@ async function findPhoenixWebApis(appsDir: string): Promise<string[]> {
   if (!existsSync(appsDir)) return [];
 
   const entries = await readdir(appsDir, { withFileTypes: true });
-  
+
   const results = await Promise.all(
     entries
-      .filter(entry => entry.isDirectory())
-      .map(async entry => {
+      .filter((entry) => entry.isDirectory())
+      .map(async (entry) => {
         const dirPath = path.join(appsDir, entry.name);
         if (!existsSync(path.join(dirPath, "mix.exs"))) return null;
 
@@ -66,14 +66,14 @@ async function findPhoenixWebApis(appsDir: string): Promise<string[]> {
 
         const libEntries = await readdir(libPath, { withFileTypes: true });
         const hasRouter = libEntries
-          .filter(libEntry => libEntry.isDirectory())
-          .some(libEntry => existsSync(path.join(libPath, libEntry.name, "router.ex")));
+          .filter((libEntry) => libEntry.isDirectory())
+          .some((libEntry) => existsSync(path.join(libPath, libEntry.name, "router.ex")));
 
         if (!hasRouter) return null;
 
         const stats = await stat(dirPath);
         return { path: dirPath, birthtime: stats.birthtime };
-      })
+      }),
   );
 
   return sortByBirthtime(results);
@@ -85,17 +85,17 @@ const getDirs = async (AppNameSnake: string, home: boolean = true, Database?: Da
   const AppDir = path.join(UmbrellaDir, "apps");
   const [UiDirs, WebApiDirs] = await Promise.all([
     findViteProjects(AppDir),
-    findPhoenixWebApis(AppDir)
+    findPhoenixWebApis(AppDir),
   ]);
-  
-  return { 
-    AppDir, 
-    LibDir: path.join(AppDir, AppNameSnake), 
-    UiDirs, 
-    WebApiDirs, 
-    WebDir: path.join(AppDir, `${AppNameSnake}_web`), 
+
+  return {
+    AppDir,
+    LibDir: path.join(AppDir, AppNameSnake),
+    UiDirs,
+    WebApiDirs,
+    WebDir: path.join(AppDir, `${AppNameSnake}_web`),
     UmbrellaDir,
-    Database: Database || getDatabase(path.join(AppDir, AppNameSnake))
+    Database: Database || getDatabase(path.join(AppDir, AppNameSnake)),
   };
 };
 
@@ -109,23 +109,29 @@ const getNames = (AppNameCamel: string) => {
 
 const appDataFromAppnNameCamel = async (AppNameCamel: string) => {
   const names = getNames(AppNameCamel);
-  return { ...names, ...await getDirs(names.AppNameSnake) };
+  return { ...names, ...(await getDirs(names.AppNameSnake)) };
 };
 
-const appDataFromAppnNameSnake = async (AppNameSnake: string, home: boolean = true, Database?: Database) => {
-  const AppNameCamel = AppNameSnake
-    ?.replace(/_([a-z])/g, g => g[1].toUpperCase())
-    ?.replace(/^./, g => g.toUpperCase());
+const appDataFromAppnNameSnake = async (
+  AppNameSnake: string,
+  home: boolean = true,
+  Database?: Database,
+) => {
+  const AppNameCamel = AppNameSnake?.replace(/_([a-z])/g, (g) => g[1].toUpperCase())?.replace(
+    /^./,
+    (g) => g.toUpperCase(),
+  );
   const names = getNames(AppNameCamel);
-  return { ...names, ...await getDirs(names.AppNameSnake, home, Database) };
+  return { ...names, ...(await getDirs(names.AppNameSnake, home, Database)) };
 };
 
 const readAppData = async (): Promise<AppData | null> => {
   log({ level: 8 }, `Getting App Data from mix.exs in ${process.cwd()}`);
   if (!existsSync("mix.exs")) return null;
-  
+
   const fileContent = await readFile("mix.exs", "utf-8");
-  const AppNameCamel = fileContent.match(/(?<=defmodule\s+)\w+(?=\.Umbrella\.MixProject)/)?.[0] || "";
+  const AppNameCamel =
+    fileContent.match(/(?<=defmodule\s+)\w+(?=\.Umbrella\.MixProject)/)?.[0] || "";
 
   return appDataFromAppnNameCamel(AppNameCamel) as Promise<AppData>;
 };
@@ -136,13 +142,7 @@ const setAppData = (AppData: AppData) => {
   APPDATA = AppData;
 };
 
-const getAppData = () =>
-  APPDATA ? APPDATA as Promise<AppData> : readAppData();
+const getAppData = () => (APPDATA ? (APPDATA as Promise<AppData>) : readAppData());
 
-export {
-  getAppData,
-  appDataFromAppnNameCamel,
-  appDataFromAppnNameSnake,
-  setAppData,
-};
+export { getAppData, appDataFromAppnNameCamel, appDataFromAppnNameSnake, setAppData };
 export type { AppData, AppDb, AppDirs, AppNames };

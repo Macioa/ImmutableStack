@@ -25,7 +25,8 @@ const componentsDir = (appData: AppData) => join(dockerDir(appData), "components
 const buildDir = (appData: AppData) => join(dockerDir(appData), "build");
 
 // The shared Postgres stage a set of aspects needs: pg, pg_vector, pg_time_series_vector
-const pgStage = (aspects: DbAspect[]) => ["pg", ...DB_ASPECTS.filter((a) => aspects.includes(a))].join("_");
+const pgStage = (aspects: DbAspect[]) =>
+  ["pg", ...DB_ASPECTS.filter((a) => aspects.includes(a))].join("_");
 
 // The shared stages a component builds FROM, named so they resolve the same way in compose
 // (additional_contexts) and in a release dockerfile (stages of the same name earlier in the file)
@@ -50,10 +51,14 @@ const dbEnvPrefix = ({ AppNameSnake }: AppData, { name }: Component) =>
   (name === "db" ? AppNameSnake : name.replace(/_db$/, "")).toUpperCase();
 
 // web reads PORT; an API reads <NAME>_PORT (or PORT<n> for a numbered one)
-const portEnvs = ({ name }: Component) =>
-  ["PORT", `${name.toUpperCase()}_PORT`, ...(name.match(/\d+$/) ? [`PORT${name.match(/\d+$/)![0]}`] : [])];
+const portEnvs = ({ name }: Component) => [
+  "PORT",
+  `${name.toUpperCase()}_PORT`,
+  ...(name.match(/\d+$/) ? [`PORT${name.match(/\d+$/)![0]}`] : []),
+];
 
-const runnable = (components: Component[]) => components.filter(({ kind }) => kind !== "db" && kind !== "mobile");
+const runnable = (components: Component[]) =>
+  components.filter(({ kind }) => kind !== "db" && kind !== "mobile");
 // Everything compose runs: a mobile app is compiled to an .apk/.aab, never run as a service
 const servable = (components: Component[]) => components.filter(({ kind }) => kind !== "mobile");
 const mobiles = (components: Component[]) => components.filter(({ kind }) => kind === "mobile");

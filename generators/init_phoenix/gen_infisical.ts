@@ -6,7 +6,10 @@ import { AppData } from "../../readers/get_app_data";
 // and mix infisical.add_local_keys pushes local keys up
 type Names = Pick<AppData, "AppNameCamel" | "AppNameSnake">;
 
-const configProvider = ({ AppNameCamel, AppNameSnake }: Names) => `defmodule ${AppNameCamel}.Infisical.ConfigProvider do
+const configProvider = ({
+  AppNameCamel,
+  AppNameSnake,
+}: Names) => `defmodule ${AppNameCamel}.Infisical.ConfigProvider do
   @moduledoc """
   Fills blank external service keys from Infisical before the app starts.
 
@@ -251,7 +254,10 @@ const api = ({ AppNameCamel, AppNameSnake }: Names) => `defmodule ${AppNameCamel
 end
 `;
 
-const browserLogin = ({ AppNameCamel, AppNameSnake }: Names) => `defmodule ${AppNameCamel}.Infisical.BrowserLogin do
+const browserLogin = ({
+  AppNameCamel,
+  AppNameSnake,
+}: Names) => `defmodule ${AppNameCamel}.Infisical.BrowserLogin do
   @moduledoc """
   Dev login without the Infisical CLI: opens <base_url>/login?callback_port=<port> and waits
   for the Infisical web app to POST the session back to a one-shot listener on 127.0.0.1.
@@ -409,7 +415,10 @@ const browserLogin = ({ AppNameCamel, AppNameSnake }: Names) => `defmodule ${App
 end
 `;
 
-const project = ({ AppNameCamel, AppNameSnake }: Names) => `defmodule ${AppNameCamel}.Infisical.Project do
+const project = ({
+  AppNameCamel,
+  AppNameSnake,
+}: Names) => `defmodule ${AppNameCamel}.Infisical.Project do
   @moduledoc """
   Dev only: finds the Infisical project named after the app, or creates it, and writes its id
   into every config/<env>/external_service_keys/infisical.exs so other envs use it too.
@@ -454,7 +463,10 @@ const project = ({ AppNameCamel, AppNameSnake }: Names) => `defmodule ${AppNameC
 end
 `;
 
-const addLocalKeysTask = ({ AppNameCamel, AppNameSnake }: Names) => `defmodule Mix.Tasks.Infisical.AddLocalKeys do
+const addLocalKeysTask = ({
+  AppNameCamel,
+  AppNameSnake,
+}: Names) => `defmodule Mix.Tasks.Infisical.AddLocalKeys do
   @shortdoc "Adds the keys written in config/<env>/external_service_keys to Infisical"
   @moduledoc """
   Copies every non-blank key from config/<env>/external_service_keys/*.exs into the Infisical
@@ -586,8 +598,11 @@ const FILES = ({ AppNameSnake }: Names): [string, string[], (names: Names) => st
 const gen_infisical = (appData: AppData) =>
   Promise.all(
     FILES(appData).map(([filename, dir, content]) =>
-      generateFile({ dir: join(appData.LibDir, "lib", ...dir), filename, content: content(appData) }, "gen_infisical")
-    )
+      generateFile(
+        { dir: join(appData.LibDir, "lib", ...dir), filename, content: content(appData) },
+        "gen_infisical",
+      ),
+    ),
   );
 
 export { gen_infisical };

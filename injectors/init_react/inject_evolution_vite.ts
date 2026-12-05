@@ -3,12 +3,20 @@ import { inject_file, Injection, InjectType } from "../index";
 import { AppData } from "../../readers/get_app_data";
 
 const vite: Injection[] = [
-  [InjectType.AFTER, /import \{ defineConfig \} from ['"]vite['"];?/, `\nimport { brotliAssets } from "./vite_brotli.ts";`],
+  [
+    InjectType.AFTER,
+    /import \{ defineConfig \} from ['"]vite['"];?/,
+    `\nimport { brotliAssets } from "./vite_brotli.ts";`,
+  ],
   [InjectType.REPLACE, /plugins:\s*\[react\(\)\]/, "plugins: [react(), brotliAssets()]"],
 ];
 
 const tsconfigNode: Injection[] = [
-  [InjectType.REPLACE, /"include":\s*\["vite\.config\.ts"\]/, `"include": ["vite.config.ts", "vite_brotli.ts"]`],
+  [
+    InjectType.REPLACE,
+    /"include":\s*\["vite\.config\.ts"\]/,
+    `"include": ["vite.config.ts", "vite_brotli.ts"]`,
+  ],
 ];
 
 // Rive's package.json names a typings file it does not ship

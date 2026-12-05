@@ -23,7 +23,7 @@ const packageJson = ({ app }: MobileNames) =>
       },
     },
     null,
-    2
+    2,
   ) + "\n";
 
 const indexTs = () => `import { registerRootComponent } from "expo";
@@ -58,10 +58,12 @@ const appJson = ({ app, appId }: MobileNames) =>
       },
     },
     null,
-    2
+    2,
   ) + "\n";
 
-const metroConfig = ({ AppNameSnake }: AppData) => `// Metro sees the whole apps/ workspace: the shared lib/typescript code and the hoisted node_modules
+const metroConfig = ({
+  AppNameSnake,
+}: AppData) => `// Metro sees the whole apps/ workspace: the shared lib/typescript code and the hoisted node_modules
 const path = require("path");
 const { getDefaultConfig } = require("expo/metro-config");
 
@@ -76,7 +78,8 @@ config.resolver.disableHierarchicalLookup = true;
 module.exports = config;
 `;
 
-const babelConfig = () => `// The shared lib/typescript code reads import.meta.env (Vite). Here it reads the EXPO_PUBLIC_ variables.
+const babelConfig =
+  () => `// The shared lib/typescript code reads import.meta.env (Vite). Here it reads the EXPO_PUBLIC_ variables.
 module.exports = (api) => {
   api.cache(true);
   return { presets: ["babel-preset-expo"], plugins: ["./babel_import_meta_env"] };
@@ -84,7 +87,8 @@ module.exports = (api) => {
 `;
 
 // The Vite names the shared code reads (requests, PhoenixSocketContext), from EXPO_PUBLIC_ variables
-const babelImportMetaEnv = () => `// import.meta.env -> the Vite names the shared code reads, from EXPO_PUBLIC_ variables Metro inlines.
+const babelImportMetaEnv =
+  () => `// import.meta.env -> the Vite names the shared code reads, from EXPO_PUBLIC_ variables Metro inlines.
 // Runs on Program enter, before babel-preset-expo rewrites import.meta.
 const ENV = \`({
   VITE_UI_API_URL: process.env.EXPO_PUBLIC_API_URL,
@@ -110,7 +114,8 @@ module.exports = ({ template }) => ({
 });
 `;
 
-const dotEnv = () => `# Read at bundle time. An Android emulator reaches the host at 10.0.2.2, a device at the host's LAN address.
+const dotEnv =
+  () => `# Read at bundle time. An Android emulator reaches the host at 10.0.2.2, a device at the host's LAN address.
 EXPO_PUBLIC_API_URL=http://10.0.2.2:4000/api/
 EXPO_PUBLIC_SOCKET_URL=ws://10.0.2.2:4000/socket
 `;
@@ -124,13 +129,16 @@ const tsconfig = ({ AppNameSnake }: AppData) =>
         strict: true,
         skipLibCheck: true,
         paths: Object.fromEntries(
-          ["utils", "state", "requests", "components"].map((dir) => [`@${dir}/*`, [`../${AppNameSnake}/lib/typescript/${dir}/*`]])
+          ["utils", "state", "requests", "components"].map((dir) => [
+            `@${dir}/*`,
+            [`../${AppNameSnake}/lib/typescript/${dir}/*`],
+          ]),
         ),
       },
       include: ["**/*.ts", "**/*.tsx", "expo-env.d.ts"],
     },
     null,
-    2
+    2,
   ) + "\n";
 
 const gitignore = () => `node_modules/
@@ -179,7 +187,10 @@ export { Panel };
 `;
 
 // The same providers as a UI's App.tsx: the shared socket and the app's Redux store
-const appTsx = ({ AppNameSnake, AppNameCamel }: AppData) => `import { StatusBar } from "expo-status-bar";
+const appTsx = ({
+  AppNameSnake,
+  AppNameCamel,
+}: AppData) => `import { StatusBar } from "expo-status-bar";
 import { SafeAreaView, ScrollView, StyleSheet, Text } from "react-native";
 import { Provider } from "react-redux";
 // Shared with every UI: the socket and the request store live in apps/${AppNameSnake}/lib/typescript
@@ -240,7 +251,9 @@ const mobileFiles = (appData: AppData, names: MobileNames): MobileFile[] => {
 // They replace the template's own (index.ts, tsconfig.json, package.json, app.json): the name is new, so nothing else is lost
 const gen_mobile_app = (appData: AppData, names: MobileNames) =>
   Promise.all(
-    mobileFiles(appData, names).map(([dir, filename, content]) => generateFile({ dir, filename, content }, "gen_mobile_app"))
+    mobileFiles(appData, names).map(([dir, filename, content]) =>
+      generateFile({ dir, filename, content }, "gen_mobile_app"),
+    ),
   ).then((files) => files.flat());
 
 export { gen_mobile_app };

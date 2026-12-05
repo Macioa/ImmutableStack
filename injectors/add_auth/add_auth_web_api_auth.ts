@@ -14,7 +14,12 @@ const required = (pattern: RegExp, file: string) => (content: string) => {
 };
 
 // The web API runs on its own endpoint, so it checks the auth app's bearer tokens directly
-const add_auth_web_api_auth = async ({ WebDir, AppNameSnake, AppNameCamel, ApiNameSnake }: ApiAppData) => {
+const add_auth_web_api_auth = async ({
+  WebDir,
+  AppNameSnake,
+  AppNameCamel,
+  ApiNameSnake,
+}: ApiAppData) => {
   const authApp = `${AppNameSnake}_${ApiNameSnake}`;
   const plug = `${AppNameCamel}Web.Plugs.ApiAuth`;
   const mixFile = join(WebDir || "", "mix.exs");
@@ -22,8 +27,17 @@ const add_auth_web_api_auth = async ({ WebDir, AppNameSnake, AppNameCamel, ApiNa
   const socketFile = join(WebDir || "", "lib/channels/user_socket.ex");
   const appDep = new RegExp(`(\\{:${AppNameSnake}, in_umbrella: true\\},\\n)`);
 
-  const edit = (file: string, marker: string, pattern: RegExp, apply: (content: string) => string): Injection[] => [
-    [InjectType.REPLACE, pattern, once(marker, (content) => apply(required(pattern, file)(content)))],
+  const edit = (
+    file: string,
+    marker: string,
+    pattern: RegExp,
+    apply: (content: string) => string,
+  ): Injection[] => [
+    [
+      InjectType.REPLACE,
+      pattern,
+      once(marker, (content) => apply(required(pattern, file)(content))),
+    ],
   ];
 
   return Promise.all([
@@ -31,40 +45,42 @@ const add_auth_web_api_auth = async ({ WebDir, AppNameSnake, AppNameCamel, ApiNa
       {
         file: mixFile,
         injections: edit(mixFile, `{:${authApp}, in_umbrella: true}`, appDep, (content) =>
-          content.replace(appDep, `$1      {:${authApp}, in_umbrella: true},\n`)
+          content.replace(appDep, `$1      {:${authApp}, in_umbrella: true},\n`),
         ),
       },
-      "add_auth_web_api_auth"
+      "add_auth_web_api_auth",
     ),
     inject_file(
       {
         file: routerFile,
         injections: edit(routerFile, plug, API_PIPELINE, (content) =>
-          content.replace(API_PIPELINE, `$1    plug(${plug})\n`)
+          content.replace(API_PIPELINE, `$1    plug(${plug})\n`),
         ),
       },
-      "add_auth_web_api_auth"
+      "add_auth_web_api_auth",
     ),
     inject_file(
       {
         file: socketFile,
         injections: edit(socketFile, plug, OPEN_CONNECT, (content) =>
-          content.replace(
-            OPEN_CONNECT,
-            `def connect(params, socket, _connect_info) do
+          content
+            .replace(
+              OPEN_CONNECT,
+              `def connect(params, socket, _connect_info) do
     case ${plug}.user_from_token(params["token"]) do
       nil -> :error
       user -> {:ok, socket |> assign(:current_user, user) |> assign(:token, params["token"])}
     end
-  end`
-          ).replace(
-            /def id\(_socket\), do: nil/,
-            `# Ithibati broadcasts "disconnect" here when this session is revoked or expires.
-  def id(%{assigns: %{token: token}}), do: ${plug}.socket_id(token)`
-          )
+  end`,
+            )
+            .replace(
+              /def id\(_socket\), do: nil/,
+              `# Ithibati broadcasts "disconnect" here when this session is revoked or expires.
+  def id(%{assigns: %{token: token}}), do: ${plug}.socket_id(token)`,
+            ),
         ),
       },
-      "add_auth_web_api_auth"
+      "add_auth_web_api_auth",
     ),
   ]);
 };

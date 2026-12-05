@@ -19,7 +19,7 @@ import { inject_socket_provider } from "../../injectors/init_react/inject_socket
 import { inject_ui_package_minimal } from "../../injectors/init_react/inject_ui_package_minimal";
 import { AppData } from "../../readers/get_app_data";
 
-const build_tool_agnostic_init_tasks = async (appdata: AppData, uiName: string = 'ui') => {
+const build_tool_agnostic_init_tasks = async (appdata: AppData, uiName: string = "ui") => {
   // Formatter config first, so formatting during the tasks below can read it
   const config = await gen_apps_oxfmt_config(appdata);
   const tasks = await Promise.all([

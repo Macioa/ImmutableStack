@@ -220,10 +220,7 @@ end
 end
 `;
 
-  return generateFile(
-    { dir, filename: "os_adapter.ex", content },
-    "gen_os_adapter"
-  );
+  return generateFile({ dir, filename: "os_adapter.ex", content }, "gen_os_adapter");
 };
 
 export { gen_os_adapter };

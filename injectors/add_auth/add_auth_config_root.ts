@@ -3,7 +3,13 @@ import { inject_file, Injection, InjectType } from "..";
 import { ApiAppData } from "@/generators/add_api";
 import { envConfigFile } from "@/utils/config_paths";
 
-const add_auth_config_root = async ({ UmbrellaDir, AppNameSnake, AppNameCamel, ApiNameSnake, ApiNameCamel }: ApiAppData) => {
+const add_auth_config_root = async ({
+  UmbrellaDir,
+  AppNameSnake,
+  AppNameCamel,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) => {
   const file = join(UmbrellaDir, "config/config.exs");
   const apiAppName = `${AppNameSnake}_auth`;
 
@@ -14,7 +20,11 @@ const add_auth_config_root = async ({ UmbrellaDir, AppNameSnake, AppNameCamel, A
       (content: string) =>
         content.includes("config :ithibati,")
           ? content
-          : content.replace(/config :logger, :default_formatter,/, (logger) => `# Recovery codes issued per batch (sign-up, OAuth sign-up, Account → Recovery codes)
+          : content.replace(
+              /config :logger, :default_formatter,/,
+              (
+                logger,
+              ) => `# Recovery codes issued per batch (sign-up, OAuth sign-up, Account → Recovery codes)
 config :${AppNameSnake}, recovery_code_count: 12
 
 # Passkeys, recovery codes, invitations and revocable sessions (ithibati)
@@ -24,7 +34,8 @@ config :ithibati,
   users_key_type: :binary_id,
   invitation_schema: ${ApiNameCamel}.Accounts.Invitation
 
-${logger}`),
+${logger}`,
+            ),
     ],
   ];
 
@@ -47,9 +58,11 @@ config :ithibati, initial_claim: :operator_code
 
   return Promise.all([
     inject_file({ file, injections }, "add_auth_config_root"),
-    inject_file({ file: envConfigFile(UmbrellaDir, "prod"), injections: prodInjections }, "add_auth_config_root"),
+    inject_file(
+      { file: envConfigFile(UmbrellaDir, "prod"), injections: prodInjections },
+      "add_auth_config_root",
+    ),
   ]).then((files) => files.flat());
 };
 
 export { add_auth_config_root };
-

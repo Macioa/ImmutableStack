@@ -24,10 +24,14 @@ const add_auth_oauth_provider = (apiAppData: ApiAppData, provider: OAuthProvider
       filename: `${provider.key}.ex`,
       content: providerModule(apiAppData.ApiNameCamel, provider),
     },
-    "add_auth_oauth_provider"
+    "add_auth_oauth_provider",
   );
 
 const add_auth_oauth_providers = async (apiAppData: ApiAppData) =>
-  (await Promise.all(OAUTH_PROVIDERS.map((provider) => add_auth_oauth_provider(apiAppData, provider)))).flat();
+  (
+    await Promise.all(
+      OAUTH_PROVIDERS.map((provider) => add_auth_oauth_provider(apiAppData, provider)),
+    )
+  ).flat();
 
 export { add_auth_oauth_providers, oauthDir };

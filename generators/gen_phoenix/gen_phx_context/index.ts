@@ -27,40 +27,31 @@ const gen_apis = (requested_apis: string[], gen_ref_data: StringOnlyMap) => {
       log({ level: 8 }, "APIFN COM", computed);
       log({ level: 8 }, "APIFN REM", remaining_apis);
       log({ level: 8 }, "APIFN RES", apiFn(remaining_apis, gen_ref_data));
-      const { result, remaining_apis: new_remaining } = apiFn(
-        remaining_apis,
-        gen_ref_data
-      );
+      const { result, remaining_apis: new_remaining } = apiFn(remaining_apis, gen_ref_data);
 
       return {
         computed:
           computed +
           mark(
             { str: result, entity: gen_ref_data.genCamelName, type: "CONTEXT" },
-            "EX" as CommentType
+            "EX" as CommentType,
           ),
         remaining_apis: new_remaining,
       };
     },
-    { computed: "", remaining_apis: requested_apis }
+    { computed: "", remaining_apis: requested_apis },
   );
   log({ level: 7 }, "Computed Apis: ", computed);
   const custom_apis = remaining_apis
     .map((api) => custom_api.fn({ header: api }))
     .map((api) =>
-      mark(
-        { str: api, entity: gen_ref_data.genCamelName, type: "CONTEXT" },
-        "EX" as CommentType
-      )
+      mark({ str: api, entity: gen_ref_data.genCamelName, type: "CONTEXT" }, "EX" as CommentType),
     )
     .join("\n");
   return computed + "\n" + custom_apis;
 };
 
-const gen_phx_context = async (
-  generator: ImmutableGenerator,
-  _typeDict: any
-) => {
+const gen_phx_context = async (generator: ImmutableGenerator, _typeDict: any) => {
   const {
     AppData: { AppNameCamel, LibDir },
     generate,
@@ -72,8 +63,7 @@ const gen_phx_context = async (
     pluralUpperCamel: genPluralCamel,
     pluralSnake: genPluralSnake,
   } = name;
-  const { name: camelName, apiFunctions } =
-    generate.context as ImmutableContext;
+  const { name: camelName, apiFunctions } = generate.context as ImmutableContext;
   const contextPath = join(LibDir, `/lib/`);
   const snakeController = camelName
     .replace(/([a-z0-9]|(?=[A-Z]))([A-Z])/g, "$1_$2")
@@ -143,7 +133,7 @@ end
       filename: `${snakeController}.ex`,
       content,
     },
-    "gen_phx_context"
+    "gen_phx_context",
   );
 };
 
@@ -158,7 +148,10 @@ interface ApiIdMap {
 }
 
 interface ApiGenFunction {
-  (api_list: string[], dict: StringOnlyMap): {
+  (
+    api_list: string[],
+    dict: StringOnlyMap,
+  ): {
     result: string;
     remaining_apis: string[];
   };

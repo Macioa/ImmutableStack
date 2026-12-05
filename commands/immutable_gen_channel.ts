@@ -25,26 +25,33 @@ const main = async () => {
   const { quick } = parseFlags(argv);
   const args = positionalArgs(argv);
   const name = getNamesFromSingularSnakeCase(args[0]) as Names;
-  const appdata = await getAppData() as AppData;
+  const appdata = (await getAppData()) as AppData;
   if (args.length < 1) {
     console.error("Please provide a channel name as an argument.");
     process.exit(1);
   }
-  exit_if_name_in_use([join(appdata.WebDir, "lib/channels", `${name.singleSnake}_channel.ex`)], { label: "Channel", name: name.singleSnake });
+  exit_if_name_in_use([join(appdata.WebDir, "lib/channels", `${name.singleSnake}_channel.ex`)], {
+    label: "Channel",
+    name: name.singleSnake,
+  });
   setUmbrellaDirCache(appdata.UmbrellaDir);
   start_quick_mode(appdata.AppNameSnake, "gen_channel", { quick });
 
   log({ level: 1, color: "GREEN" }, `\n\n Generating ${name.singleSnake} Channel...\n\n`);
 
-  const operations = await run_command(() => timed("channel generators", () => Promise.all([
-    gen_phx_channel(name, appdata),
-    gen_react_channel(name, appdata),
-    inject_channel_to_socket(name, appdata),
-    gen_channel_demo_component(name, appdata),
-    gen_phx_channel_case(appdata),
-    gen_phx_channel_test(name, appdata),
-    gen_phx_channel_cluster_test(name, appdata),
-  ])));
+  const operations = await run_command(() =>
+    timed("channel generators", () =>
+      Promise.all([
+        gen_phx_channel(name, appdata),
+        gen_react_channel(name, appdata),
+        inject_channel_to_socket(name, appdata),
+        gen_channel_demo_component(name, appdata),
+        gen_phx_channel_case(appdata),
+        gen_phx_channel_test(name, appdata),
+        gen_phx_channel_cluster_test(name, appdata),
+      ]),
+    ),
+  );
 
   writeLog(appdata.UmbrellaDir, `generate_${name.singleSnake}_channel`);
   log({ level: 1, color: "GREEN" }, `\n\n ${name.singleUpperCamel} Channel Complete\n\n`);

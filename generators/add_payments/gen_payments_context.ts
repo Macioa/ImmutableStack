@@ -341,6 +341,9 @@ end
 `;
 
 const gen_payments_context = async (data: PaymentsAppData) =>
-  generateFile({ dir: join(data.PaymentsDir, ".."), filename: "payments.ex", content: context(data) }, "gen_payments_context");
+  generateFile(
+    { dir: join(data.PaymentsDir, ".."), filename: "payments.ex", content: context(data) },
+    "gen_payments_context",
+  );
 
 export { gen_payments_context };

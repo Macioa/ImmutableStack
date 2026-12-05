@@ -31,7 +31,9 @@ const main = async () => {
 
   const appData = (await getAppData()) as AppData;
   if (!appData) {
-    console.error("Could not find umbrella project. Please run this command from the umbrella root directory.");
+    console.error(
+      "Could not find umbrella project. Please run this command from the umbrella root directory.",
+    );
     process.exit(1);
   }
 
@@ -51,7 +53,7 @@ const main = async () => {
 
   log(
     { level: 1, color: "GREEN" },
-    `\n\nDatabase added: ${OtpApp} holding ${Repo}.\nRun mix deps.get, then mix ecto.create && mix ecto.migrate.\n`
+    `\n\nDatabase added: ${OtpApp} holding ${Repo}.\nRun mix deps.get, then mix ecto.create && mix ecto.migrate.\n`,
   );
 };
 

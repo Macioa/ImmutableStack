@@ -7,7 +7,9 @@ import { db } from "../../utils/database";
 // so the test config keeps plain localhost defaults
 const inject_test_config = async ({ UmbrellaDir, Database }: AppData) => {
   const file = envConfigFile(UmbrellaDir, "test");
-  const injections: Injection[] = [[InjectType.REPLACE, /[\s\S]*/, (content: string) => db(Database).localize(content)]];
+  const injections: Injection[] = [
+    [InjectType.REPLACE, /[\s\S]*/, (content: string) => db(Database).localize(content)],
+  ];
   return inject_file({ file, injections }, "inject_test_config");
 };
 

@@ -2,12 +2,7 @@ import { StringOnlyMap, validate } from "@/utils/map";
 import { ImmRoute } from ".";
 import { compute_header } from "@/utils/gen_header";
 
-const create_list = ({
-  genName,
-  context,
-  pluralNameSnake,
-  AppNameCamel,
-}: StringOnlyMap) => {
+const create_list = ({ genName, context, pluralNameSnake, AppNameCamel }: StringOnlyMap) => {
   validate({ genName, context, pluralNameSnake, AppNameCamel }, "create_list");
   return `
     def create(conn, ${genName}_list) when is_list(${genName}_list) do
@@ -29,12 +24,7 @@ const create_list = ({
     `;
 };
 
-const create = ({
-  genName,
-  camelUpperName,
-  context,
-  pluralNameSnake,
-}: StringOnlyMap) => {
+const create = ({ genName, camelUpperName, context, pluralNameSnake }: StringOnlyMap) => {
   validate({ genName, camelUpperName, context, pluralNameSnake }, "create");
   return `
     def create(conn, ${genName}_params) do

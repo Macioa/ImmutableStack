@@ -24,19 +24,29 @@ const templates = (source) => matches(source, /`([\s\S]*?)`/g).join("\n");
 const facts = (source) => {
   const body = templates(source);
   return {
-    exports: matches(source, /export\s*\{([^}]*)\}/g).flatMap((list) => list.split(",").map((s) => s.trim()).filter(Boolean)),
-    writes: matches(source, /filename:\s*[`"']([^`"']+)[`"']|filename\s*=\s*[`"']([^`"']+)[`"']/g, 0).map((m) =>
-      m.replace(/^filename\s*[:=]\s*[`"']|[`"']$/g, "")
+    exports: matches(source, /export\s*\{([^}]*)\}/g).flatMap((list) =>
+      list
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
     ),
+    writes: matches(
+      source,
+      /filename:\s*[`"']([^`"']+)[`"']|filename\s*=\s*[`"']([^`"']+)[`"']/g,
+      0,
+    ).map((m) => m.replace(/^filename\s*[:=]\s*[`"']|[`"']$/g, "")),
     edits: matches(source, /join\(\s*UmbrellaDir[^)]*?,\s*["'`]([^"'`]+)["'`]/g),
-    modules: matches(body, /\b((?:[A-Z][A-Za-z0-9]*\.)+[A-Z][A-Za-z0-9]*)\b/g).filter((m) => !m.includes("${")),
+    modules: matches(body, /\b((?:[A-Z][A-Za-z0-9]*\.)+[A-Z][A-Za-z0-9]*)\b/g).filter(
+      (m) => !m.includes("${"),
+    ),
     config: matches(body, /config\s+(:[a-z_${}A-Za-z]+(?:,\s*[:A-Z][\w.${}]*)?)/g),
     deps: matches(body, /\{:([a-z_]+),\s*"/g),
     routes: matches(body, /\b(?:get|post|put|patch|delete|forward)\(?\s*"(\/[^"]*)"/g),
   };
 };
 
-const line = (label, items) => (items.length ? `- **${label}:** ${items.map((i) => `\`${i}\``).join(", ")}` : "");
+const line = (label, items) =>
+  items.length ? `- **${label}:** ${items.map((i) => `\`${i}\``).join(", ")}` : "";
 
 const section = (path) => {
   const f = facts(readFileSync(path, "utf8"));

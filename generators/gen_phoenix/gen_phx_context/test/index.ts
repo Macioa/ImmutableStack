@@ -1,8 +1,5 @@
 import { join } from "@/utils/path";
-import {
-  ImmutableGenerator,
-  ImmutableContext,
-} from "@/commands/immutable_gen";
+import { ImmutableGenerator, ImmutableContext } from "@/commands/immutable_gen";
 import { generateFile } from "@/generators/index";
 import { StringOnlyMap } from "@/utils/map";
 import { gen_create_api_tests } from "./create";
@@ -15,10 +12,7 @@ import { log } from "@/utils/logger";
 import { module_attrs, filter_field, update_assertions } from "./attrs";
 import { mark, CommentType } from "@/repair";
 
-const gen_api_tests = (
-  requested_apis: string[],
-  gen_ref_data: StringOnlyMap
-) => {
+const gen_api_tests = (requested_apis: string[], gen_ref_data: StringOnlyMap) => {
   log({ level: 7 }, "Requested Apis: ", requested_apis);
   const gen_apis: ApiGenFunction[] = [
     gen_create_api_tests,
@@ -34,39 +28,30 @@ const gen_api_tests = (
       log({ level: 8 }, "APIFN COM", computed);
       log({ level: 8 }, "APIFN REM", remaining_apis);
       log({ level: 8 }, "APIFN RES", apiFn(remaining_apis, gen_ref_data));
-      const { result, remaining_apis: new_remaining } = apiFn(
-        remaining_apis,
-        gen_ref_data
-      );
+      const { result, remaining_apis: new_remaining } = apiFn(remaining_apis, gen_ref_data);
       return {
         computed:
           computed +
           mark(
             { str: result, entity: gen_ref_data.genCamelName, type: "CONTEXT" },
-            "EX" as CommentType
+            "EX" as CommentType,
           ),
         remaining_apis: new_remaining,
       };
     },
-    { computed: "", remaining_apis: requested_apis }
+    { computed: "", remaining_apis: requested_apis },
   );
   log({ level: 7 }, "Computed Apis: ", computed);
   const custom_apis = remaining_apis
     .map((api) => custom_api_test.fn({ header: api }))
     .map((api) =>
-      mark(
-        { str: api, entity: gen_ref_data.genCamelName, type: "CONTEXT" },
-        "EX" as CommentType
-      )
+      mark({ str: api, entity: gen_ref_data.genCamelName, type: "CONTEXT" }, "EX" as CommentType),
     )
     .join("\n");
   return computed + "\n" + custom_apis;
 };
 
-const gen_phx_context_test = async (
-  generator: ImmutableGenerator,
-  typeDict: any
-) => {
+const gen_phx_context_test = async (generator: ImmutableGenerator, typeDict: any) => {
   const {
     AppData: { AppNameCamel, LibDir },
     generate,
@@ -78,15 +63,15 @@ const gen_phx_context_test = async (
     pluralUpperCamel: genPluralCamel,
     pluralSnake: genPluralSnake,
   } = name;
-  const { name: camelName, apiFunctions } =
-    generate.context as ImmutableContext;
+  const { name: camelName, apiFunctions } = generate.context as ImmutableContext;
   const contextTestPath = join(LibDir || "", `/test/`);
   const snakeController = camelName
     .replace(/([a-z0-9]|(?=[A-Z]))([A-Z])/g, "$1_$2")
     .replace(/^_/, "")
     .toLowerCase();
 
-  const fields = (typeDict?.Schema || typeDict?.ImmutableGlobal || typeDict?.DatabaseTable)?.ex || {};
+  const fields =
+    (typeDict?.Schema || typeDict?.ImmutableGlobal || typeDict?.DatabaseTable)?.ex || {};
   const filter = filter_field(fields);
   const dict: StringOnlyMap = {
     filterQuery: filter ? `%{"${filter.field}" => "${filter.value}"}` : "%{}",
@@ -120,7 +105,7 @@ end
       filename: `${snakeController}_test.exs`,
       content,
     },
-    "gen_phx_contex_test"
+    "gen_phx_contex_test",
   );
 };
 
@@ -135,7 +120,10 @@ interface ApiIdMap {
 }
 
 interface ApiGenFunction {
-  (api_list: string[], dict: StringOnlyMap): {
+  (
+    api_list: string[],
+    dict: StringOnlyMap,
+  ): {
     result: string;
     remaining_apis: string[];
   };

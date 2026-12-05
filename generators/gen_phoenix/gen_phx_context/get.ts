@@ -112,15 +112,11 @@ const gen_get_apis: ApiGenFunction = (apis, dict) => {
   const requested_ids = computed_apis.map(({ id }) => id || "");
   const examples = requested_ids.map((id) => comment_map[id](dict)).join("\n");
   const comments = comment_main(dict, examples);
-  const definitions = requested_ids
-    .map((id) => definition_map[id](dict))
-    .join("\n");
+  const definitions = requested_ids.map((id) => definition_map[id](dict)).join("\n");
 
   return {
     result: comments + "\n" + definitions,
-    remaining_apis: apis.filter(
-      (api) => !computed_apis.map(({ header }) => header).includes(api),
-    ),
+    remaining_apis: apis.filter((api) => !computed_apis.map(({ header }) => header).includes(api)),
   };
 };
 

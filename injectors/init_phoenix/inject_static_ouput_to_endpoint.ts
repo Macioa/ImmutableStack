@@ -4,7 +4,9 @@ import { AppData } from "../../readers/get_app_data";
 
 // The root Plug.Static, which raises in dev (raise_on_missing_only) for folders outside its `only` list
 const rootStaticPlug = (AppNameSnake: string) =>
-  new RegExp(`plug\\(Plug\\.Static,\\s*\\n\\s*at:\\s*"\\/",\\s*\\n\\s*from:\\s*:${AppNameSnake}_web,`);
+  new RegExp(
+    `plug\\(Plug\\.Static,\\s*\\n\\s*at:\\s*"\\/",\\s*\\n\\s*from:\\s*:${AppNameSnake}_web,`,
+  );
 
 // UI plugs go before the root plug, so /<ui> requests are served before the root plug can raise
 const uiStaticPlug = (AppNameSnake: string, uiName: string): Injection => [
@@ -13,10 +15,11 @@ const uiStaticPlug = (AppNameSnake: string, uiName: string): Injection => [
   `# Serve ${uiName} assets from subdirectory\n  plug(Plug.Static,\n    at: "/${uiName}",\n    from: {:${AppNameSnake}_web, "priv/static/${uiName}"},\n    brotli: true,\n    gzip: false\n  )\n\n  `,
 ];
 
-const inject_static_output_to_endpoint = async ({
-  AppNameSnake,
-  AppDir,
-}: AppData, uiName: string = 'ui', webName: string = 'web') => {
+const inject_static_output_to_endpoint = async (
+  { AppNameSnake, AppDir }: AppData,
+  uiName: string = "ui",
+  webName: string = "web",
+) => {
   const WebDir = path.join(AppDir, `${AppNameSnake}_${webName}`);
   const file = path.join(WebDir, `lib/${AppNameSnake}_web/endpoint.ex`);
   const injections: Injection[] = [

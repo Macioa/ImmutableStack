@@ -2,7 +2,12 @@ import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "./add_api_endpoint";
 
-const add_api_conn_case = async ({ AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) => {
+const add_api_conn_case = async ({
+  AppDir,
+  AppNameSnake,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) => {
   const filename = "conn_case.ex";
   const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
   const dir = join(AppDir || "", `${apiAppName}/test/support`);
@@ -36,7 +41,12 @@ const add_api_test_helper = async ({ AppDir, AppNameSnake, ApiNameSnake }: ApiAp
   return generateFile({ filename, dir, content }, "add_api_test_helper");
 };
 
-const add_api_error_json_test = async ({ AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) => {
+const add_api_error_json_test = async ({
+  AppDir,
+  AppNameSnake,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) => {
   const filename = "error_json_test.exs";
   const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
   const dir = join(AppDir || "", `${apiAppName}/test/${AppNameSnake}_${ApiNameSnake}/controllers`);
@@ -57,4 +67,3 @@ end`;
 };
 
 export { add_api_conn_case, add_api_test_helper, add_api_error_json_test };
-

@@ -16,7 +16,8 @@ type Component = {
 };
 
 // web: :my_app_web, auth_db: {:my_app_auth_db, db: [:vector]}, or mobile: {:my_app_mobile, mobile: [:android, :ios]}
-const ENTRY = /(\w+):\s*(?::(\w+)|\{:(\w+),\s*db:\s*\[([^\]]*)\]\s*\}|\{:(\w+),\s*mobile:\s*\[[^\]]*\]\s*\})/g;
+const ENTRY =
+  /(\w+):\s*(?::(\w+)|\{:(\w+),\s*db:\s*\[([^\]]*)\]\s*\}|\{:(\w+),\s*mobile:\s*\[[^\]]*\]\s*\})/g;
 
 // The list may be on one line or, once formatted, on many: it ends at its own closing bracket
 const componentsList = (config: string) => {
@@ -25,17 +26,25 @@ const componentsList = (config: string) => {
   return start < 0 || open < 0 ? "" : config.slice(open, closing(config, open) + 1);
 };
 
-const aspectsOf = (list: string = "") => list.split(",").map((a) => a.trim().replace(/^:/, "")).filter(Boolean) as DbAspect[];
+const aspectsOf = (list: string = "") =>
+  list
+    .split(",")
+    .map((a) => a.trim().replace(/^:/, ""))
+    .filter(Boolean) as DbAspect[];
 
 // A UI app is a Vite project: its package.json holds the app, mix.exs only wraps the release
 const isUi = (AppDir: string, app: string) =>
-  ["vite.config.ts", "vite.config.js", "vite.config.mts"].some((file) => existsSync(join(AppDir, app, file)));
+  ["vite.config.ts", "vite.config.js", "vite.config.mts"].some((file) =>
+    existsSync(join(AppDir, app, file)),
+  );
 
-const toComponent = (AppDir: string) => ([, name, app, dbApp, aspects, mobileApp]: RegExpMatchArray): Component => {
-  if (mobileApp) return { name, app: mobileApp, kind: "mobile", aspects: [] };
-  if (dbApp) return { name, app: dbApp, kind: "db", aspects: aspectsOf(aspects) };
-  return { name, app, kind: isUi(AppDir, app) ? "ui" : "elixir", aspects: [] };
-};
+const toComponent =
+  (AppDir: string) =>
+  ([, name, app, dbApp, aspects, mobileApp]: RegExpMatchArray): Component => {
+    if (mobileApp) return { name, app: mobileApp, kind: "mobile", aspects: [] };
+    if (dbApp) return { name, app: dbApp, kind: "db", aspects: aspectsOf(aspects) };
+    return { name, app, kind: isUi(AppDir, app) ? "ui" : "elixir", aspects: [] };
+  };
 
 // Every component the project declares, in declaration order
 const get_components = ({ UmbrellaDir, AppDir }: AppData): Component[] => {

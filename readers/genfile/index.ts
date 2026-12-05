@@ -19,11 +19,9 @@ const readGenFile = async (filePath: string): Promise<GenData> => {
 
   log({ level: 5 }, "Analyzing types...");
   const typeDict = getTypeEquivalents(fileContent);
-  
+
   log({ level: 5 }, "Reading generator...");
-  const genFileParsed = (await getGenerator(
-    fileContent
-  )) as unknown as ImmutableGenerator;
+  const genFileParsed = (await getGenerator(fileContent)) as unknown as ImmutableGenerator;
 
   const AppData = await getAppData();
   if (!AppData) throw new Error("AppData not found");
@@ -34,10 +32,8 @@ const readGenFile = async (filePath: string): Promise<GenData> => {
     ui_path: genFileParsed.ui_path || AppData.UiDirs[0] || "",
   } as ImmutableGenerator;
 
-
   log({ level: 3, color: "BLUE" }, `Found app:`);
   await log({ level: 3, color: "GREEN" }, `      ${generator.AppData.AppNameCamel}`);
-
 
   await log({ level: 3, color: "BLUE" }, "Generator: \n", generator);
   const gen = generator.generate,
@@ -48,9 +44,7 @@ const readGenFile = async (filePath: string): Promise<GenData> => {
       ["Reducers", gen.stateSlice?.reducers],
       ["Selectors", gen.stateSlice?.selectors],
     ];
-  genLists.forEach(([name, array]) =>
-    log({ level: 3, color: "YELLOW" }, `${name}:`, array)
-  );
+  genLists.forEach(([name, array]) => log({ level: 3, color: "YELLOW" }, `${name}:`, array));
   await pause(2);
 
   const genTypes = readAllTypes(fileContent, typeDict);

@@ -1,9 +1,22 @@
 import { Database } from "./database";
 import type { DbAspect } from "./db_names";
 
-type Flags = { db: Database; cache: boolean; quick: boolean; agents: string[]; aspects: DbAspect[]; cloud?: string };
+type Flags = {
+  db: Database;
+  cache: boolean;
+  quick: boolean;
+  agents: string[];
+  aspects: DbAspect[];
+  cloud?: string;
+};
 
-const DEFAULT_FLAGS: Flags = { db: "postgres", cache: false, quick: false, agents: ["claude"], aspects: [] };
+const DEFAULT_FLAGS: Flags = {
+  db: "postgres",
+  cache: false,
+  quick: false,
+  agents: ["claude"],
+  aspects: [],
+};
 
 const FLAGS: Record<string, Partial<Flags>> = {
   "-sqlite": { db: "sqlite" },
@@ -12,11 +25,20 @@ const FLAGS: Record<string, Partial<Flags>> = {
 };
 
 // add_db aspects add up: -time_series -vector
-const ASPECT_FLAGS: Record<string, DbAspect> = { "-time_series": "time_series", "-timeseries": "time_series", "-vector": "vector" };
+const ASPECT_FLAGS: Record<string, DbAspect> = {
+  "-time_series": "time_series",
+  "-timeseries": "time_series",
+  "-vector": "vector",
+};
 
 // Flags that take the next arg as their value
 const VALUE_FLAGS: Record<string, (value: string) => Partial<Flags>> = {
-  "-agents": (value) => ({ agents: value.split(",").map((agent) => agent.trim().toLowerCase()).filter(Boolean) }),
+  "-agents": (value) => ({
+    agents: value
+      .split(",")
+      .map((agent) => agent.trim().toLowerCase())
+      .filter(Boolean),
+  }),
   "-cloud": (value) => ({ cloud: value.trim().toLowerCase() }),
 };
 
@@ -24,19 +46,25 @@ const isFlag = (arg: string) => arg in FLAGS || arg in VALUE_FLAGS || arg in ASP
 
 const isFlagValue = (args: string[], index: number) => index > 0 && args[index - 1] in VALUE_FLAGS;
 
-const parseFlag = (args: string[]) => (flags: Flags, arg: string, index: number): Flags => {
-  const parseValue = VALUE_FLAGS[arg];
-  const value = args[index + 1];
-  if (parseValue) return value && !isFlag(value) ? { ...flags, ...parseValue(value) } : flags;
-  const aspect = ASPECT_FLAGS[arg];
-  if (aspect) return flags.aspects.includes(aspect) ? flags : { ...flags, aspects: [...flags.aspects, aspect] };
-  return { ...flags, ...FLAGS[arg] };
-};
+const parseFlag =
+  (args: string[]) =>
+  (flags: Flags, arg: string, index: number): Flags => {
+    const parseValue = VALUE_FLAGS[arg];
+    const value = args[index + 1];
+    if (parseValue) return value && !isFlag(value) ? { ...flags, ...parseValue(value) } : flags;
+    const aspect = ASPECT_FLAGS[arg];
+    if (aspect)
+      return flags.aspects.includes(aspect)
+        ? flags
+        : { ...flags, aspects: [...flags.aspects, aspect] };
+    return { ...flags, ...FLAGS[arg] };
+  };
 
 const parseFlags = (args: string[]): Flags => args.reduce(parseFlag(args), DEFAULT_FLAGS);
 
 // Args without known flags or their values, so flags can go anywhere on the command line
-const positionalArgs = (args: string[]) => args.filter((arg, index) => !isFlag(arg) && !isFlagValue(args, index));
+const positionalArgs = (args: string[]) =>
+  args.filter((arg, index) => !isFlag(arg) && !isFlagValue(args, index));
 
 export { parseFlags, positionalArgs };
 export type { Flags };

@@ -1,22 +1,15 @@
 import { gen_phx_context } from "@/generators/gen_phoenix/gen_phx_context";
 import { gen_phx_context_test } from "@/generators/gen_phoenix/gen_phx_context/test";
-import {
-  gen_json_handler,
-  gen_phx_controller,
-} from "@/generators/gen_phoenix/gen_phx_controller";
+import { gen_json_handler, gen_phx_controller } from "@/generators/gen_phoenix/gen_phx_controller";
 import { gen_schema, schema_exists } from "@/generators/gen_phoenix/phx_gen_schema";
 import { GenTypes, ImmutableGenerator } from "@/commands/immutable_gen";
 import { inject_router } from "@/injectors/gen_phoenix/inject_router";
 import { mark_schema } from "@/injectors/gen_phoenix/mark_schema";
 
-const gen_phx = async (
-  generator: ImmutableGenerator,
-  genTypes: GenTypes,
-) => {
+const gen_phx = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
   const gen = generator.generate;
   let res: any = [];
 
-    
   // A kept schema was marked when first generated
   if (gen.schema) {
     const existed = schema_exists(generator);
@@ -25,7 +18,7 @@ const gen_phx = async (
     res.push(schema);
   }
 
-  if (gen.context) { 
+  if (gen.context) {
     res.push(await gen_phx_context(generator, genTypes));
     if (gen.test) res.push(await gen_phx_context_test(generator, genTypes));
   }

@@ -12,10 +12,7 @@ const gen_context = async (generator: any, source: any) => {
     mainMigrationDirFlag(generator.AppData) +
     " --no-prompts";
 
-  log(
-    { level: 2, color: "BLUE" },
-    `Generating Phoenix Context: ${gen.context}`,
-  );
+  log({ level: 2, color: "BLUE" }, `Generating Phoenix Context: ${gen.context}`);
   return execute({ command, dir: generator.AppData.WebDir }, "gen_context");
 };
 

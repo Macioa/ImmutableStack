@@ -3,11 +3,18 @@ import { inject_file, Injection, InjectType } from "../index";
 import { ApiAppData } from "../../generators/add_api";
 
 // The web endpoint's server switch; each API's runtime config follows it
-const WEB_SERVER_SWITCH = /(\nif System\.get_env\("PHX_SERVER"\) do\n  config :\w+_web, \w+Web\.Endpoint, server: true\nend\n)/;
+const WEB_SERVER_SWITCH =
+  /(\nif System\.get_env\("PHX_SERVER"\) do\n  config :\w+_web, \w+Web\.Endpoint, server: true\nend\n)/;
 
 // Outside the web endpoint's prod block, so a release of the API alone configures itself:
 // its port from the same env var and default as dev, served with PHX_SERVER, its own secret in prod
-const apiRuntimeConfig = ({ AppNameSnake, ApiNameSnake, ApiNameCamel, ApiPort, ApiPortEnv }: ApiAppData) => {
+const apiRuntimeConfig = ({
+  AppNameSnake,
+  ApiNameSnake,
+  ApiNameCamel,
+  ApiPort,
+  ApiPortEnv,
+}: ApiAppData) => {
   const app = `${AppNameSnake}_${ApiNameSnake}`;
   const endpoint = `${ApiNameCamel}.Endpoint`;
   return `
@@ -30,7 +37,10 @@ const inject_api_to_runtime_config = async (apiAppData: ApiAppData) => {
       (content: string) =>
         content.includes(`${ApiNameCamel}.Endpoint,`)
           ? content
-          : content.replace(WEB_SERVER_SWITCH, (match) => `${match}${apiRuntimeConfig(apiAppData)}`),
+          : content.replace(
+              WEB_SERVER_SWITCH,
+              (match) => `${match}${apiRuntimeConfig(apiAppData)}`,
+            ),
     ],
   ];
 

@@ -9,16 +9,11 @@ interface RestructuredMap {
 }
 // const { var1, var2 } = MyMap: StringOnlyMap;
 // validate({var1, var2}, myFunc);
-const validate = (
-  map: RestructuredMap,
-  caller: string | null = null,
-): boolean => {
+const validate = (map: RestructuredMap, caller: string | null = null): boolean => {
   Object.keys(map).forEach((key) => {
     const value = map[key];
     if (value === null || value === undefined) {
-      console.error(
-        `${key} in StringOnlyMap cannot be null or undefined.\n     Caller: ${caller}`,
-      );
+      console.error(`${key} in StringOnlyMap cannot be null or undefined.\n     Caller: ${caller}`);
       throw `${key} in StringOnlyMap cannot be null or undefined. Caller: ${caller}`;
     }
   });
@@ -28,11 +23,7 @@ const validate = (
 const get_in = (map: { [key: string]: any }, keys: string[]): any =>
   keys.reduce((acc, key) => acc?.[key], map);
 
-const immutable_set_in = (
-  map: { [key: string]: any },
-  keys: string[],
-  value: any,
-): object => {
+const immutable_set_in = (map: { [key: string]: any }, keys: string[], value: any): object => {
   const reversedKeys = [...keys].reverse();
   const { result } = reversedKeys.reduce(
     ({ result, processed_keys, unprocessed_keys }, key) => {
@@ -53,11 +44,7 @@ const immutable_set_in = (
   return result;
 };
 
-const referenced_set_in = (
-  map: { [key: string]: any },
-  keys: string[],
-  value: any,
-): void => {
+const referenced_set_in = (map: { [key: string]: any }, keys: string[], value: any): void => {
   const lastKey = keys.pop() as string;
   const tailRef = get_in(map, keys);
   if (tailRef && typeof tailRef == "object") tailRef[lastKey] = value;

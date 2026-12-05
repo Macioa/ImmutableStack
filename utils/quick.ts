@@ -14,7 +14,11 @@ import { formatSeconds, timed } from "./profile";
 const quickLogFile = (appName: string, command: string) =>
   join(DEFAULT_CACHE_DIR, "logs", `${appName}_${command}.log`);
 
-const start_quick_mode = (appName: string, command: string, { quick = false }: { quick?: boolean } = {}) => {
+const start_quick_mode = (
+  appName: string,
+  command: string,
+  { quick = false }: { quick?: boolean } = {},
+) => {
   if (!quick) return null;
   const file = setLogFile(quickLogFile(appName, command));
   process.stdout.write(`Logging to ${file}\n`);

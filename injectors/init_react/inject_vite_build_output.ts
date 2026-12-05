@@ -7,7 +7,10 @@ const VITE_DEFAULT_PORT = 5173;
 
 // A UI with no port set (made before ports were assigned) runs on Vite's default
 const vitePort = (configFile: string) =>
-  Number(readFileSync(configFile, "utf8").match(/server:\s*\{\s*port:\s*(\d+)/)?.[1] || VITE_DEFAULT_PORT);
+  Number(
+    readFileSync(configFile, "utf8").match(/server:\s*\{\s*port:\s*(\d+)/)?.[1] ||
+      VITE_DEFAULT_PORT,
+  );
 
 // Dev ports already given to this project's other UIs
 const usedVitePorts = (AppDir: string, UiDir: string) =>
@@ -23,7 +26,10 @@ const nextVitePort = (AppDir: string, UiDir: string) => {
   return used.length ? Math.max(...used) + 1 : VITE_DEFAULT_PORT;
 };
 
-const inject_vite_build_output = async ({ AppNameSnake, AppDir }: AppData, uiName: string = 'ui') => {
+const inject_vite_build_output = async (
+  { AppNameSnake, AppDir }: AppData,
+  uiName: string = "ui",
+) => {
   const UiDir = path.join(AppDir, `${AppNameSnake}_${uiName}`);
   const file = path.join(UiDir, "vite.config.ts");
   const port = nextVitePort(AppDir, UiDir);

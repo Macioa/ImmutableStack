@@ -9,10 +9,7 @@ const create_many_test = ({
   genLowerSnake,
   genUpperCamel,
 }: StringOnlyMap) => {
-  validate(
-    { camelName, genLowerSnakePlural, genLowerSnake, genUpperCamel },
-    "create_many_test"
-  );
+  validate({ camelName, genLowerSnakePlural, genLowerSnake, genUpperCamel }, "create_many_test");
 
   return `
   test "create_${genLowerSnake}/1 creates multiple ${genLowerSnakePlural}" do
@@ -27,11 +24,7 @@ const create_many_test = ({
 `;
 };
 
-const create_single_test = ({
-  camelName,
-  genLowerSnake,
-  genUpperCamel,
-}: StringOnlyMap) => {
+const create_single_test = ({ camelName, genLowerSnake, genUpperCamel }: StringOnlyMap) => {
   validate({ camelName, genLowerSnake, genUpperCamel }, "create_single_test");
   return `
  test "create_${genLowerSnake}/1 creates a single ${genLowerSnake}" do
@@ -45,12 +38,14 @@ const create_api_tests: ImmAPI[] = [
   {
     id: "create_many_test",
     fn: create_many_test,
-    header: ({genLowerSnake}: StringOnlyMap) => `create_${genLowerSnake}(attrs) when is_list(attrs)`,
+    header: ({ genLowerSnake }: StringOnlyMap) =>
+      `create_${genLowerSnake}(attrs) when is_list(attrs)`,
   },
   {
     id: "create_single_test",
     fn: create_single_test,
-    header: ({genLowerSnake}: StringOnlyMap) => `create_${genLowerSnake}(${genLowerSnake}_params) when is_map(${genLowerSnake}_params)`,
+    header: ({ genLowerSnake }: StringOnlyMap) =>
+      `create_${genLowerSnake}(${genLowerSnake}_params) when is_map(${genLowerSnake}_params)`,
   },
 ];
 
@@ -68,20 +63,15 @@ const gen_create_api_tests: ApiGenFunction = (apis, dict) => {
   log({ level: 7 }, "Gen Create API tests", computed_apis);
 
   const filtered_apis = computed_apis.filter(({ header }) => {
-        return apis.includes(header)
-  }
-  );
+    return apis.includes(header);
+  });
 
   const requested_ids = filtered_apis.map(({ id }) => id || "");
-  const definitions = requested_ids
-    .map((id) => definition_map[id](dict))
-    .join("\n");
+  const definitions = requested_ids.map((id) => definition_map[id](dict)).join("\n");
 
   return {
     result: definitions,
-    remaining_apis: apis.filter(
-      (api) => !computed_apis.map(({ header }) => header).includes(api)
-    ),
+    remaining_apis: apis.filter((api) => !computed_apis.map(({ header }) => header).includes(api)),
   };
 };
 

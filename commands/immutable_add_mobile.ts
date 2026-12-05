@@ -28,7 +28,9 @@ const main = async () => {
 
   const appData = (await getAppData()) as AppData;
   if (!appData) {
-    console.error("Could not find umbrella project. Please run this command from the umbrella root directory.");
+    console.error(
+      "Could not find umbrella project. Please run this command from the umbrella root directory.",
+    );
     process.exit(1);
   }
 
@@ -54,7 +56,7 @@ const main = async () => {
       `  cd apps && pnpm start:${name}           # Expo dev server: a (Android), w (web)`,
       `  immutable -release prod ${name}         # Android .apk/.aab dockerfile`,
       `  immutable -release prod ${name} ios     # the iOS steps (macOS and Xcode)\n`,
-    ].join("\n")
+    ].join("\n"),
   );
 };
 

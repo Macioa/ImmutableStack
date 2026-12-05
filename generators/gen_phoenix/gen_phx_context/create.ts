@@ -111,21 +111,15 @@ const gen_create_apis: ApiGenFunction = (apis, dict) => {
     header: header(dict),
   }));
   log({ level: 7 }, "Gen Create APIS", computed_apis);
-  const filtered_apis = computed_apis.filter(({ header }) =>
-    apis.includes(header),
-  );
+  const filtered_apis = computed_apis.filter(({ header }) => apis.includes(header));
   const requested_ids = filtered_apis.map(({ id }) => id || "");
   const examples = requested_ids.map((id) => comment_map[id](dict)).join("\n");
   const comments = comment_main(dict, examples);
-  const definitions = requested_ids
-    .map((id) => definition_map[id](dict))
-    .join("\n");
+  const definitions = requested_ids.map((id) => definition_map[id](dict)).join("\n");
 
   return {
     result: comments + "\n" + definitions,
-    remaining_apis: apis.filter(
-      (api) => !computed_apis.map(({ header }) => header).includes(api),
-    ),
+    remaining_apis: apis.filter((api) => !computed_apis.map(({ header }) => header).includes(api)),
   };
 };
 

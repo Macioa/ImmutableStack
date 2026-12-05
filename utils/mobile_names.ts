@@ -10,7 +10,11 @@ type MobileNames = {
 
 // Every mobile app's name ends in mobile: add_mobile driver creates <app>_driver_mobile (component driver_mobile)
 const mobileName = (raw: string = "mobile") => {
-  const clean = raw.toLowerCase().replace(/[\s-]/g, "_").replace(/[^a-z0-9_]/g, "") || "mobile";
+  const clean =
+    raw
+      .toLowerCase()
+      .replace(/[\s-]/g, "_")
+      .replace(/[^a-z0-9_]/g, "") || "mobile";
   return clean === "mobile" || clean.endsWith("_mobile") ? clean : `${clean}_mobile`;
 };
 

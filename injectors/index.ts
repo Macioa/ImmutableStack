@@ -25,7 +25,8 @@ const probeFormatNeed = async (file: string, injections: Injection[], caller: st
   if (!isPendingFormat(file)) return;
   const raw = fs.readFileSync(file, "utf8");
   const misses = injections.filter(
-    ([, regex, content]) => typeof content != "function" && !new RegExp(regex.source, regex.flags).test(raw)
+    ([, regex, content]) =>
+      typeof content != "function" && !new RegExp(regex.source, regex.flags).test(raw),
   );
   if (!misses.length) return;
   console.log(`NEEDS_FORMAT_FIRST ${caller} ${file}`);
@@ -34,7 +35,7 @@ const probeFormatNeed = async (file: string, injections: Injection[], caller: st
 
 const inject_file = async (
   { file, injections, formatFirst = false }: FileInjection,
-  caller: string | null = null
+  caller: string | null = null,
 ) => {
   try {
     if (process.env.FORMAT_PROBE) await probeFormatNeed(file, injections, caller);
@@ -71,8 +72,7 @@ const inject_file = async (
             break;
           default:
             new_file =
-              insert(new_file, file, [type, regex, new_content]) ||
-              error(regex, file, reject);
+              insert(new_file, file, [type, regex, new_content]) || error(regex, file, reject);
         }
       });
 
@@ -92,11 +92,7 @@ const error = (regex: RegExp, file: string, reject: Function) => {
   return "";
 };
 
-const insert = (
-  content: string,
-  file: string,
-  [type, regex, new_content]: Injection
-) => {
+const insert = (content: string, file: string, [type, regex, new_content]: Injection) => {
   const match = new RegExp(regex.source, regex.flags).exec(content);
   if (!match) return null;
   let index = match.index as number;
