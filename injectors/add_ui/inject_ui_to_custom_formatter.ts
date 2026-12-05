@@ -1,4 +1,5 @@
 import path from "path";
+import { existsSync } from "fs";
 import { inject_file, Injection, InjectType } from "../index";
 import { AppData } from "@/readers/get_app_data";
 import { log } from "@/utils/logger";
@@ -64,6 +65,8 @@ const inject_ui_to_custom_formatter = async (appdata: AppData, uiName: string) =
     ],
     injections = [addToSplitWithContains, addToAppPattern, addToFormatDirs];
 
+  // Projects made before mix format moved into mix.exs list their UIs here; newer ones find them on disk
+  if (!existsSync(file)) return [];
   return inject_file({ file, injections }, "inject_ui_to_custom_formatter");
 };
 

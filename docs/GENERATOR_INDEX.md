@@ -869,9 +869,8 @@ dep or route.
 
 ## generators/init_phoenix/gen_custom_formatter.ts
 
-- **Exports:** `gen_custom_formatter`
-- **Writes:** `custom_formatter.ex`, `custom_lint.ex`
-- **Elixir modules:** `Mix.Task`, `Mix.Tasks.CustomFormatter`, `Mix.Tasks.CustomLint`
+- **Exports:** `MIX_FORMAT_AND_LINT`, `CODE_EXTENSIONS`
+- **Elixir modules:** `Mix.Tasks.Format`
 
 ## generators/init_phoenix/gen_fallback_controller.ts
 
@@ -890,6 +889,11 @@ dep or route.
 - **Exports:** `gen_infisical`
 - **Elixir modules:** `Config.Provider`, `Config.Reader`, `Infisical.Api`, `Infisical.BrowserLogin`, `Infisical.ConfigProvider`, `Infisical.Project`, `Mix.Task`, `Mix.Tasks.Infisical.AddLocalKeys`
 - **Deps:** `error`
+
+## generators/init_phoenix/gen_lib_formatter.ts
+
+- **Exports:** `gen_lib_formatter`
+- **Writes:** `.formatter.exs`
 
 ## generators/init_phoenix/gen_os_adapter.ts
 

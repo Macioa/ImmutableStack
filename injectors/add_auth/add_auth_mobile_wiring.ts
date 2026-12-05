@@ -19,12 +19,12 @@ const Button = ({ label, onPress }: { label: string; onPress: () => void }) => (
 
 // Sign in, register and sign out against the auth app (EXPO_PUBLIC_AUTH_URL)
 const SignIn = () => {
-  const dispatch = useDispatch();
-  const user = useSelector((state: GenericAppState) => selectUserdata(state));
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const submit = (request: typeof loginUser) => () =>
+  const dispatch = useDispatch(),
+    user = useSelector((state: GenericAppState) => selectUserdata(state)),
+    [email, setEmail] = useState(""),
+    [password, setPassword] = useState(""),
+    [error, setError] = useState(""),
+    submit = (request: typeof loginUser) => () =>
     request({ email, password }, dispatch).then(() => setError(""), () => setError("Could not sign in"));
 
   if (user?.email)

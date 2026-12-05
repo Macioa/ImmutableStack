@@ -1,105 +1,53 @@
 /*
 ** mix format and mix lint **
-    One set of TypeScript rules (apps/.oxfmtrc.json, apps/.oxlintrc.json) covers every UI and the
-    shared lib/typescript:
-      - mix format: Elixir (mix format) and TypeScript (one oxfmt run over every dir) at the same time
-      - mix lint: one oxlint run over the same dirs
-    add_ui adds its UI to typescript_dirs/0 (inject_ui_to_custom_formatter).
+    Alias functions in the umbrella mix.exs, so they run without compiling the project:
+      - mix format: Elixir (mix format) and TypeScript (one oxfmt run) at the same time
+      - mix lint: one oxlint run
+    One TypeScript rule set (apps/.oxfmtrc.json, apps/.oxlintrc.json) covers every JS app (a
+    package.json in apps/<app>: UIs, mobile) and each app's shared lib/typescript, found on disk,
+    so add_ui and add_mobile need no wiring.
 */
-import { join } from "../../utils/path";
-import { generateFile } from "../index";
-import { AppData } from "../../readers/get_app_data";
 import { elixirRunCmd } from "./elixir_os_helpers";
 
-const formatterTask = (AppNameSnake: string, uiName: string) => `
-defmodule Mix.Tasks.CustomFormatter do
-  use Mix.Task
-
-  @shortdoc "Formats Elixir and every app's TypeScript at the same time"
-
-  def run(args \\\\ []) do
-    IO.puts("Immutable Formatter")
-
-    {ts_paths, ex_paths} =
-      Enum.split_with(args, fn path ->
-        String.contains?(path, "apps/${AppNameSnake}_${uiName}") || String.ends_with?(path, ".ts") ||
-          String.ends_with?(path, ".tsx")
-      end)
+const MIX_FORMAT_AND_LINT = `
+  # mix format: Elixir and every app's TypeScript at the same time, without compiling the project
+  defp format_all(args) do
+    {ts_paths, ex_paths} = Enum.split_with(args, &String.ends_with?(&1, @code_extensions))
 
     [
-      Task.async(fn -> Mix.Task.run("format", ex_paths) end),
-      Task.async(fn -> format_typescript(ts_paths) end)
+      Task.async(fn -> Mix.Tasks.Format.run(ex_paths) end),
+      Task.async(fn -> apps_tool("oxfmt", typescript_targets(ts_paths)) end)
     ]
     |> Task.await_many(:infinity)
-
-    IO.puts("Complete.")
   end
 
-  @doc "Every UI and the shared lib/typescript, relative to apps/"
-  def typescript_dirs do
-    format_dirs = ["${AppNameSnake}_${uiName}", "${AppNameSnake}/lib/typescript"] |> Enum.uniq()
-    Enum.filter(format_dirs, &File.dir?(Path.join("apps", &1)))
+  # mix lint: every app's TypeScript with apps/.oxlintrc.json
+  defp lint_typescript(_args), do: apps_tool("oxlint", ["-c", ".oxlintrc.json" | typescript_dirs()])
+
+  # Every JS app (UIs, mobile) and each app's shared lib/typescript, relative to apps/
+  defp typescript_dirs do
+    (Path.wildcard("apps/*/package.json") ++ Path.wildcard("apps/*/lib/typescript"))
+    |> Enum.map(&(&1 |> String.replace_suffix("/package.json", "") |> Path.relative_to("apps")))
   end
 
-  @doc "Runs a tool from apps/node_modules once over the given targets"
-  def run_apps_tool(tool, args) do
-    case run_cmd("pnpm", ["exec", tool | args], cd: "./apps", stderr_to_stdout: true) do
-      {result, 0} ->
-        IO.write(result)
-        :ok
+  # Code only: JSON, CSS and Markdown in these dirs keep their own layout. Given paths are relative
+  # to the umbrella, while the tools run in apps/, so they are passed absolute.
+  defp typescript_targets([]),
+    do: Enum.map(typescript_dirs(), &"#{&1}/**/*.{ts,tsx,js,jsx,mjs,cjs}")
 
-      {result, exit_code} ->
-        IO.puts(:stderr, "#{tool} failed with exit code #{exit_code}:")
-        IO.puts(:stderr, result)
-        :error
+  defp typescript_targets(paths), do: Enum.map(paths, &Path.expand/1)
+
+  defp apps_tool(tool, args) do
+    case run_cmd("pnpm", ["exec", tool | args], cd: "apps", stderr_to_stdout: true) do
+      {result, 0} -> IO.write(result)
+      {result, code} -> Mix.raise("#{tool} failed with exit code #{code}:\\n#{result}")
     end
   end
 
-  # Code only: oxfmt would also rewrite the JSON, CSS and Markdown in these dirs
-  defp code_files(dir), do: "#{dir}/**/*.{ts,tsx,js,jsx,mjs,cjs}"
-
-  # Given paths are relative to the umbrella: oxfmt runs in apps/, so they are passed absolute
-  defp format_typescript([]), do: run_apps_tool("oxfmt", Enum.map(typescript_dirs(), &code_files/1))
-  defp format_typescript(paths), do: run_apps_tool("oxfmt", Enum.map(paths, &Path.expand/1))
-
 ${elixirRunCmd}
-end
 `;
 
-const lintTask = `
-defmodule Mix.Tasks.CustomLint do
-  use Mix.Task
-
-  @shortdoc "Lints every app's TypeScript with apps/.oxlintrc.json"
-
-  def run(_args) do
-    IO.puts("Linting TypeScript...")
-
-    Mix.Tasks.CustomFormatter.run_apps_tool(
-      "oxlint",
-      ["-c", ".oxlintrc.json" | Mix.Tasks.CustomFormatter.typescript_dirs()]
-    )
-  end
-end
+const CODE_EXTENSIONS = `  @code_extensions [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"]
 `;
 
-const gen_custom_formatter = async ({ AppNameSnake, LibDir }: AppData, uiName: string = "ui") => {
-  const formatterPath = join(LibDir, `/lib/mix/tasks/`);
-
-  return [
-    await generateFile(
-      {
-        dir: formatterPath,
-        filename: "custom_formatter.ex",
-        content: formatterTask(AppNameSnake, uiName),
-      },
-      "gen_custom_formatter",
-    ),
-    await generateFile(
-      { dir: formatterPath, filename: "custom_lint.ex", content: lintTask },
-      "gen_custom_formatter",
-    ),
-  ].flat();
-};
-
-export { gen_custom_formatter };
+export { MIX_FORMAT_AND_LINT, CODE_EXTENSIONS };
