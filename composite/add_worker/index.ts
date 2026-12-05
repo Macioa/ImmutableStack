@@ -3,6 +3,7 @@ import { gen_worker, workerApp, workerComponent, workerModule } from "@/generato
 import { inject_lib_app_to_umbrella } from "@/injectors/add_queue";
 import { inject_worker_to_queue } from "@/injectors/add_worker";
 import { inject_component_to_config } from "@/injectors/release";
+import { sync_docker } from "@/composite/init_docker";
 import { AppData } from "@/readers/get_app_data";
 import { log } from "@/utils/logger";
 import { add_queue } from "../add_queue";
@@ -26,7 +27,9 @@ const add_worker = async (appData: AppData, { name: given, queue: queueOpt }: { 
   const component = await inject_component_to_config(appData, { name: workerComponent(name), app });
   const entry = await inject_worker_to_queue(appData, { queue, module: workerModule(appData, name) });
 
-  return [created, generated, umbrella, component, entry].flat(2);
+  const docker = await sync_docker(appData);
+
+  return [created, generated, umbrella, component, entry, docker].flat(2);
 };
 
 export { add_worker };

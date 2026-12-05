@@ -6,8 +6,8 @@ const add_auth_api_auth_plug = async ({ WebDir, AppNameSnake, AppNameCamel, ApiN
   const dir = join(WebDir || "", `lib/${AppNameSnake}_web/plugs`);
   const content = `defmodule ${AppNameCamel}Web.Plugs.ApiAuth do
   @moduledoc """
-  Requires a bearer token issued by the auth app. Every node checks the
-  shared database, so a token from one node works on all of them.
+  Requires a bearer token issued by the auth app: a PASETO access token,
+  checked by its signature, or a session token, checked in the shared database.
   """
   @behaviour Plug
 
@@ -15,6 +15,7 @@ const add_auth_api_auth_plug = async ({ WebDir, AppNameSnake, AppNameCamel, ApiN
   import Phoenix.Controller, only: [json: 2]
 
   alias ${ApiNameCamel}.Accounts
+  alias ${ApiNameCamel}.Accounts.ApiToken
 
   @impl Plug
   def init(opts), do: opts
@@ -27,15 +28,27 @@ const add_auth_api_auth_plug = async ({ WebDir, AppNameSnake, AppNameCamel, ApiN
     end
   end
 
-  @doc "Returns the user for an encoded session token, or nil."
+  @doc "Returns the user for an access token or an encoded session token, or nil."
   def user_from_token(encoded) when is_binary(encoded) do
+    if ApiToken.access_token?(encoded), do: ApiToken.user_from_token(encoded), else: session_user(encoded)
+  end
+
+  def user_from_token(_encoded), do: nil
+
+  @doc "The socket id Ithibati broadcasts \\"disconnect\\" to when the token's session is revoked."
+  def socket_id(token) do
+    case ApiToken.access_token?(token) && ApiToken.verify(token) do
+      {:ok, %{"sid" => sid}} -> sid
+      _session -> token |> Base.url_decode64!() |> Ithibati.Web.Gate.live_socket_id()
+    end
+  end
+
+  defp session_user(encoded) do
     case Base.url_decode64(encoded) do
       {:ok, token} -> Accounts.get_user_by_session_token(token)
       :error -> nil
     end
   end
-
-  def user_from_token(_encoded), do: nil
 
   defp bearer(["Bearer " <> encoded]), do: encoded
   defp bearer(_headers), do: nil

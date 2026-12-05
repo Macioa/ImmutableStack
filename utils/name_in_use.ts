@@ -1,0 +1,12 @@
+import { existsSync } from "fs";
+
+// add_* commands only take names not yet used: any existing path means the name is taken.
+// Exits non-zero before anything is generated, so a rerun never alters existing code.
+const exit_if_name_in_use = (paths: string[], { label, name }: { label: string; name: string }) => {
+  const taken = paths.find((path) => existsSync(path));
+  if (!taken) return;
+  console.error(`Error: ${label} name "${name}" is already in use (${taken}). Choose a unique name.`);
+  process.exit(1);
+};
+
+export { exit_if_name_in_use };

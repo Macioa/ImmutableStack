@@ -60,8 +60,7 @@ const add_auth_web_api_auth = async ({ WebDir, AppNameSnake, AppNameCamel, ApiNa
           ).replace(
             /def id\(_socket\), do: nil/,
             `# Ithibati broadcasts "disconnect" here when this session is revoked or expires.
-  def id(%{assigns: %{token: encoded}}),
-    do: encoded |> Base.url_decode64!() |> Ithibati.Web.Gate.live_socket_id()`
+  def id(%{assigns: %{token: token}}), do: ${plug}.socket_id(token)`
           )
         ),
       },

@@ -1,44 +1,47 @@
-import { gen_docker_compose } from "../../generators/init_docker/gen_dockercompose";
-import { gen_docker_compose_cluster } from "../../generators/init_docker/gen_dockercompose_cluster";
-import { gen_docker_base } from "../../generators/init_docker/gen_dockerbase";
-import { gen_docker_env } from "../../generators/init_docker/gen_dockerenv";
-import { gen_docker_ignore } from "../../generators/init_docker/gen_dockerignore";
-import { gen_docker_prod } from "../../generators/init_docker/gen_dockerprod";
-import { gen_docker_ui_prod } from "../../generators/init_docker/gen_docker_ui_prod";
-import { inject_docker_scripts_package } from "../../injectors/init_docker/inject_docker_scripts_package";
-import { AppData } from "../../readers/get_app_data";
-import { execute } from "../../runners/index";
+import { gen_docker_shared } from "@/generators/init_docker/gen_docker_shared";
+import { gen_docker_component } from "@/generators/init_docker/gen_docker_component";
+import { gen_docker_compose } from "@/generators/init_docker/gen_dockercompose";
+import { gen_docker_compose_cluster } from "@/generators/init_docker/gen_dockercompose_cluster";
+import { gen_docker_compose_isolated } from "@/generators/init_docker/gen_dockercompose_isolated";
+import { gen_docker_env } from "@/generators/init_docker/gen_dockerenv";
+import { gen_docker_ignore } from "@/generators/init_docker/gen_dockerignore";
+import { gen_build_envs } from "@/generators/release/gen_build_envs";
+import { inject_docker_scripts_package } from "@/injectors/init_docker/inject_docker_scripts_package";
+import { get_components } from "@/readers/get_components";
+import { servable } from "@/generators/init_docker/docker_names";
+import { AppData } from "@/readers/get_app_data";
+import { execute } from "@/runners/index";
 
 const init_package_json = async ({ UmbrellaDir }: AppData) =>
-  execute(
-    {
-      dir: UmbrellaDir,
-      command: "npm init -y",
-    },
-    "init_package_json"
-  );
+  execute({ dir: UmbrellaDir, command: "npm init -y" }, "init_package_json");
 
-const init_docker = async (appdata: AppData) => {
-  const { UmbrellaDir } = appdata;
-  await execute(
-    {
-      dir: UmbrellaDir,
-      command: "mkdir -p docker/pgdata docker/prod",
-    },
-    "init_docker"
-  );
-  const init = await Promise.all([
-    gen_docker_compose(appdata),
-    gen_docker_compose_cluster(appdata),
-    gen_docker_base(appdata),
-    gen_docker_prod(appdata),
-    gen_docker_ui_prod(appdata, 'ui'),
-    gen_docker_env(appdata),
-    gen_docker_ignore(appdata),
-    init_package_json(appdata),
+// Every component's dockerfile (new ones only) and all three compose files, from the components list.
+// Each generator that adds a component runs it after declaring the component.
+const sync_docker = async (appData: AppData) => {
+  const components = get_components(appData);
+  const services = servable(components);
+  const files = await Promise.all([
+    ...components.map((component) => gen_docker_component(appData, component)),
+    gen_docker_compose(appData, services),
+    gen_docker_compose_cluster(appData, services),
+    gen_docker_compose_isolated(appData, services),
   ]);
-  const scripts = await inject_docker_scripts_package(appdata);
-  return init.concat(scripts as string[]);
+  return files.flat();
 };
 
-export { init_docker };
+// The shared stages, settings and build/<env> folders, then the compose files (sync_docker)
+const init_docker = async (appData: AppData) => {
+  const init = await Promise.all([
+    gen_docker_shared(appData),
+    gen_docker_env(appData),
+    gen_docker_ignore(appData),
+    gen_build_envs(appData),
+    init_package_json(appData),
+  ]);
+  const scripts = await inject_docker_scripts_package(appData);
+  // compose.yaml is there from the start: mix runs through its dev service when mix is not installed
+  const compose = await sync_docker(appData);
+  return init.flat().concat(scripts as string[], compose);
+};
+
+export { init_docker, sync_docker };

@@ -83,6 +83,7 @@ defmodule ${ApiNameCamel}.Router do
   scope "/api", ${ApiNameCamel} do
     pipe_through(:api_authenticated)
 
+    post("/users/token", ApiTokenJSONController, :create)
     get("/users/settings", UserSettingsJSONController, :show)
     put("/users/settings", UserSettingsJSONController, :update)
     delete("/users/sessions", UserSessionJSONController, :delete_all)

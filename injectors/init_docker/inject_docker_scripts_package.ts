@@ -6,6 +6,8 @@ import { logScript } from "../../utils/os_adapter";
 type DockerScript = [name: string, message: string, command?: string];
 
 const COMPOSE = "docker compose -f docker/compose.yaml";
+const CLUSTER = "docker compose -f docker/compose.cluster.yaml";
+const ISOLATED = "docker compose -f docker/compose.isolated.yaml";
 const dockerMessage = (action: string) => `${action} (** Docker **) ...`;
 
 const dockerScripts = (app: string): DockerScript[] => [
@@ -26,11 +28,14 @@ const dockerScripts = (app: string): DockerScript[] => [
   ["d.down", dockerMessage("Stopping Apps"), `${COMPOSE} down`],
   ["d.db", dockerMessage("Starting Only the Database"), `${COMPOSE} up -d ${app}_db`],
   ["HOLD OR KILL CONTAINERS", "HOLD OR KILL CONTAINERS"],
-  ["d.hold", dockerMessage("Holding Containers"), `yarn d.up && ${COMPOSE} exec ${app}_dev sleep 1000000`],
+  ["d.hold", dockerMessage("Holding Containers"), `${COMPOSE} run --rm ${app}_dev sh`],
   ["d.kill", dockerMessage("Killing Apps"), `${COMPOSE} kill`],
-  ["PRODUCTION BUILD", "PRODUCTION BUILD"],
-  ["p.build", dockerMessage("Building Production Container"), `docker build -f docker/prod/${app}_web.dockerfile -t ${app}_prod .`],
-  ["p.hold", dockerMessage("Holding Production Container"), `docker run -it --rm -p 4000:4000 ${app}_prod bash`],
+  ["CLUSTER", "CLUSTER"],
+  ["c.up", dockerMessage("Starting 3 Clustered Nodes"), `${CLUSTER} up -d --build`],
+  ["c.down", dockerMessage("Stopping Clustered Nodes"), `${CLUSTER} down`],
+  ["ISOLATED", "ISOLATED"],
+  ["i.up", dockerMessage("Starting Every Component Alone"), `${ISOLATED} up -d --build`],
+  ["i.down", dockerMessage("Stopping Isolated Components"), `${ISOLATED} down`],
 ];
 
 const scriptEntry = ([name, message, command]: DockerScript) =>
