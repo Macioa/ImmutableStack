@@ -35,18 +35,16 @@ const database = (env: string) => (db: Component) => `resource "azurerm_postgres
   storage_mb             = 32768
   administrator_login    = "postgres"
   administrator_password = var.db_password
+  # Reached only from the VNet the apps run in: no public endpoint, no firewall rules
+  delegated_subnet_id           = azurerm_subnet.db.id
+  private_dns_zone_id           = azurerm_private_dns_zone.db.id
+  public_network_access_enabled = false
+  depends_on                    = [azurerm_private_dns_zone_virtual_network_link.db]
 }
 
 resource "azurerm_postgresql_flexible_server_database" "${db.app}" {
   name      = "${db.app}"
   server_id = azurerm_postgresql_flexible_server.${db.app}.id
-}
-
-resource "azurerm_postgresql_flexible_server_firewall_rule" "${db.app}" {
-  name             = "azure-services"
-  server_id        = azurerm_postgresql_flexible_server.${db.app}.id
-  start_ip_address = "0.0.0.0"
-  end_ip_address   = "0.0.0.0"
 }${extensions(db)}`;
 
 const envBlocks = (pairs: [string, string][]) =>
@@ -142,11 +140,53 @@ resource "azurerm_log_analytics_workspace" "app" {
   sku                 = "PerGB2018"
 }
 
+# The apps and the databases share one VNet: databases take private addresses only
+resource "azurerm_virtual_network" "app" {
+  name                = "${cloudName(release.env, appData.AppNameSnake)}"
+  resource_group_name = azurerm_resource_group.app.name
+  location            = azurerm_resource_group.app.location
+  address_space       = ["10.0.0.0/16"]
+}
+
+resource "azurerm_subnet" "apps" {
+  name                 = "apps"
+  resource_group_name  = azurerm_resource_group.app.name
+  virtual_network_name = azurerm_virtual_network.app.name
+  address_prefixes     = ["10.0.0.0/23"]
+}
+
+resource "azurerm_subnet" "db" {
+  name                 = "db"
+  resource_group_name  = azurerm_resource_group.app.name
+  virtual_network_name = azurerm_virtual_network.app.name
+  address_prefixes     = ["10.0.2.0/24"]
+  delegation {
+    name = "postgres"
+    service_delegation {
+      name    = "Microsoft.DBforPostgreSQL/flexibleServers"
+      actions = ["Microsoft.Network/virtualNetworks/subnets/join/action"]
+    }
+  }
+}
+
+resource "azurerm_private_dns_zone" "db" {
+  name                = "${cloudName(release.env, appData.AppNameSnake)}.postgres.database.azure.com"
+  resource_group_name = azurerm_resource_group.app.name
+}
+
+resource "azurerm_private_dns_zone_virtual_network_link" "db" {
+  name                  = "db"
+  resource_group_name   = azurerm_resource_group.app.name
+  private_dns_zone_name = azurerm_private_dns_zone.db.name
+  virtual_network_id    = azurerm_virtual_network.app.id
+}
+
 resource "azurerm_container_app_environment" "app" {
   name                       = "${cloudName(release.env, appData.AppNameSnake)}"
   resource_group_name        = azurerm_resource_group.app.name
   location                   = azurerm_resource_group.app.location
   log_analytics_workspace_id = azurerm_log_analytics_workspace.app.id
+  infrastructure_subnet_id   = azurerm_subnet.apps.id
 }
 
 ${[...databases(release.components).map(database(release.env)), ...runnable(release.components).map(app(appData, release))].join("\n\n")}
