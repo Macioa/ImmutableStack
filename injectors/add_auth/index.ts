@@ -15,4 +15,3 @@ export {
   has_auth_ui,
   ui_has_auth,
 } from "./add_auth_ui_wiring";
-export { find_mobile_dirs } from "./add_auth_mobile_wiring";

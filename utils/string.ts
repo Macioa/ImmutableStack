@@ -48,5 +48,18 @@ const toUpperCamel = (snakeStr: string): string =>
 const toLowerCamel = (upperCamel: string): string =>
   upperCamel.replace(upperCamel[0], upperCamel[0].toLowerCase());
 
+// A user-typed name as snake case: lower case, spaces and dashes to _, anything else dropped
+const toCleanSnake = (raw: string): string =>
+  raw
+    .toLowerCase()
+    .replace(/[\s-]/g, "_")
+    .replace(/[^a-z0-9_]/g, "");
+
 export type { Names };
-export { getNamesFromSingularSnakeCase, pluralizeSnakeCase, toUpperCamel, toLowerCamel };
+export {
+  getNamesFromSingularSnakeCase,
+  pluralizeSnakeCase,
+  toUpperCamel,
+  toLowerCamel,
+  toCleanSnake,
+};

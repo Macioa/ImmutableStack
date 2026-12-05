@@ -2,6 +2,7 @@ import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { join } from "@/utils/path";
 import type { MobileNames } from "@/utils/mobile_names";
+import { SHARED_TS_ALIASES, sharedTsPath, sharedTsSegments } from "@/utils/shared_typescript";
 
 type MobileFile = [dir: string, filename: string, content: string];
 
@@ -61,16 +62,22 @@ const appJson = ({ app, appId }: MobileNames) =>
     2,
   ) + "\n";
 
-const metroConfig = ({
-  AppNameSnake,
-}: AppData) => `// Metro sees the whole apps/ workspace: the shared lib/typescript code and the hoisted node_modules
+// "my_app", "lib", "typescript": the shared lib/typescript folder as path.join arguments
+const quotedTsSegments = (appData: AppData) =>
+  sharedTsSegments(appData)
+    .map((segment) => `"${segment}"`)
+    .join(", ");
+
+const metroConfig = (
+  appData: AppData,
+) => `// Metro sees the whole apps/ workspace: the shared lib/typescript code and the hoisted node_modules
 const path = require("path");
 const { getDefaultConfig } = require("expo/metro-config");
 
 const appsDir = path.resolve(__dirname, "..");
 const config = getDefaultConfig(__dirname);
 
-config.watchFolders = [path.join(appsDir, "${AppNameSnake}", "lib", "typescript"), path.join(appsDir, "node_modules")];
+config.watchFolders = [path.join(appsDir, ${quotedTsSegments(appData)}), path.join(appsDir, "node_modules")];
 config.resolver.nodeModulesPaths = [path.join(__dirname, "node_modules"), path.join(appsDir, "node_modules")];
 // One React for the app and the shared code, wherever a file sits
 config.resolver.disableHierarchicalLookup = true;
@@ -121,7 +128,7 @@ EXPO_PUBLIC_SOCKET_URL=ws://10.0.2.2:4000/socket
 `;
 
 // The same aliases as a UI's tsconfig.app.json, to the same shared lib/typescript folders
-const tsconfig = ({ AppNameSnake }: AppData) =>
+const tsconfig = (appData: AppData) =>
   JSON.stringify(
     {
       extends: "expo/tsconfig.base",
@@ -129,10 +136,7 @@ const tsconfig = ({ AppNameSnake }: AppData) =>
         strict: true,
         skipLibCheck: true,
         paths: Object.fromEntries(
-          ["utils", "state", "requests", "components"].map((dir) => [
-            `@${dir}/*`,
-            [`../${AppNameSnake}/lib/typescript/${dir}/*`],
-          ]),
+          SHARED_TS_ALIASES.map((dir) => [`@${dir}/*`, [`../${sharedTsPath(appData)}/${dir}/*`]]),
         ),
       },
       include: ["**/*.ts", "**/*.tsx", "expo-env.d.ts"],

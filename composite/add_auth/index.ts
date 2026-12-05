@@ -123,7 +123,6 @@ import {
   add_auth_to_all_uis,
   has_auth_ui,
   ui_has_auth,
-  find_mobile_dirs,
 } from "../../injectors/add_auth";
 import { existsSync } from "fs";
 import { log } from "../../utils/logger";
@@ -332,7 +331,7 @@ const uis_without_auth = (uiDirs: string[]) =>
 // Idempotent: generates the auth system once, then wires sign in into the given UIs (default: every UI and mobile app) that lack it
 const add_auth = async (
   apiAppData: ApiAppData,
-  { uiDirs = [...apiAppData.UiDirs, ...find_mobile_dirs(apiAppData)] }: { uiDirs?: string[] } = {},
+  { uiDirs = [...apiAppData.UiDirs, ...apiAppData.MobileDirs] }: { uiDirs?: string[] } = {},
 ) => {
   const exists = has_auth_system(apiAppData),
     _skipped =

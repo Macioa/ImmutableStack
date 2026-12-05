@@ -5,13 +5,9 @@ import { ApiAppData } from "../add_api";
 // Short-lived PASETO v4.public access tokens for API nodes. The session token stays the
 // refresh token (database-backed, revocable); POST /api/users/token trades it for a new one.
 
-const authApp = ({ AppDir, AppNameSnake, ApiNameSnake }: ApiAppData, sub: string) =>
-  join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/${sub}/${AppNameSnake}_${ApiNameSnake}`);
-
 const api_token_module = ({
   AppNameCamel,
-  AppNameSnake,
-  ApiNameSnake,
+  AuthAppAtom,
   ApiNameCamel,
 }: ApiAppData) => `defmodule ${ApiNameCamel}.Accounts.ApiToken do
   @moduledoc """
@@ -125,7 +121,7 @@ const api_token_module = ({
   defp decode_seed(nil), do: nil
   defp decode_seed(seed), do: Base.url_decode64!(seed, padding: false)
 
-  defp config, do: Application.get_env(:${AppNameSnake}_${ApiNameSnake}, __MODULE__, [])
+  defp config, do: Application.get_env(${AuthAppAtom}, __MODULE__, [])
 end
 `;
 
@@ -322,7 +318,7 @@ const add_auth_api_token = (apiAppData: ApiAppData) =>
   Promise.all([
     generateFile(
       {
-        dir: join(authApp(apiAppData, "lib"), "accounts"),
+        dir: join(apiAppData.AuthLibDir, "accounts"),
         filename: "api_token.ex",
         content: api_token_module(apiAppData),
       },
@@ -330,7 +326,7 @@ const add_auth_api_token = (apiAppData: ApiAppData) =>
     ),
     generateFile(
       {
-        dir: join(authApp(apiAppData, "lib"), "controllers"),
+        dir: join(apiAppData.AuthLibDir, "controllers"),
         filename: "api_token_json_controller.ex",
         content: api_token_controller(apiAppData),
       },
@@ -338,7 +334,7 @@ const add_auth_api_token = (apiAppData: ApiAppData) =>
     ),
     generateFile(
       {
-        dir: authApp(apiAppData, "test"),
+        dir: apiAppData.AuthTestDir,
         filename: "api_token_test.exs",
         content: api_token_test(apiAppData),
       },

@@ -1,7 +1,7 @@
 import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { get_components, type Component } from "@/readers/get_components";
-import { CONTAINER_PORT, dockerDir, pgStage, databases, portEnvs } from "./docker_names";
+import { CONTAINER_PORT, pgStage, databases, portEnvs } from "./docker_names";
 import {
   HEADER,
   indent,
@@ -107,7 +107,7 @@ volumes:
 const gen_docker_compose = (appData: AppData, components: Component[] = get_components(appData)) =>
   generateFile(
     {
-      dir: dockerDir(appData),
+      dir: appData.DockerDir,
       filename: "compose.yaml",
       content: singleCompose(appData, components),
     },

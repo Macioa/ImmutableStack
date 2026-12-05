@@ -17,6 +17,7 @@ const run_add_mobile = async (
 ) => {
   const { AppNameSnake, UmbrellaDir } = appData,
     { app, name, dir } = mobileNames(appData, nameArg),
+    appDataWithThisMobile = { ...appData, MobileDirs: [...appData.MobileDirs, dir] },
     _inUse = exit_if_name_in_use([dir], { label: "Mobile app", name }),
     _quick = start_quick_mode(AppNameSnake, "add_mobile", { quick }),
     _cache = setUmbrellaDirCache(UmbrellaDir),
@@ -24,7 +25,7 @@ const run_add_mobile = async (
 
   await run_command(async () => {
     await add_mobile(appData, nameArg, { offline: uses_dep_cache(appData) });
-    has_auth_ui(appData) && (await add_auth_to_ui(dir, appData));
+    has_auth_ui(appData) && (await add_auth_to_ui(dir, appDataWithThisMobile));
     writeLog(UmbrellaDir, `add_mobile_${name}`);
   });
 

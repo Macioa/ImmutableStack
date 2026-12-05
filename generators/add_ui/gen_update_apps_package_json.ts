@@ -8,7 +8,24 @@ const MAIN_TSX_DISPLAY_FONT_FALLBACK_AND_RIVE_HERO_DEPS = {
   "@rive-app/canvas-advanced-lite": "2.26.4",
 };
 
-const gen_update_apps_package_json = async (appdata: AppData, uiName: string) => {
+// pnpm dev:<ui>, build:<ui> and test:<ui>: the scripts a UI adds to apps/package.json
+const uiScripts = (AppNameSnake: string, uiName: string): Record<string, string> => ({
+  [`dev:${uiName}`]: `cd ${AppNameSnake}_${uiName} && vite`,
+  [`build:${uiName}`]: `cd ${AppNameSnake}_${uiName} && tsc -b && vite build`,
+  [`test:${uiName}`]: `cd ${AppNameSnake}_${uiName} && vitest run`,
+});
+
+// An app's scripts merged into apps/package.json's: existing keys keep their place
+const withScripts = (existing: Record<string, string> = {}, scripts: Record<string, string>) => ({
+  ...existing,
+  ...scripts,
+});
+
+const gen_update_apps_package_json = async (
+  appdata: AppData,
+  uiName: string,
+  { scripts = uiScripts(appdata.AppNameSnake, uiName) }: { scripts?: Record<string, string> } = {},
+) => {
   const { AppNameSnake, AppDir } = appdata,
     file = path.join(AppDir, "package.json");
 
@@ -20,14 +37,8 @@ const gen_update_apps_package_json = async (appdata: AppData, uiName: string) =>
   try {
     const existingContent = await readFile(file, "utf-8"),
       existingPackageJson = JSON.parse(existingContent),
-      newScripts = {
-        [`dev:${uiName}`]: `cd ${AppNameSnake}_${uiName} && vite`,
-        [`build:${uiName}`]: `cd ${AppNameSnake}_${uiName} && tsc -b && vite build`,
-        [`test:${uiName}`]: `cd ${AppNameSnake}_${uiName} && vitest run`,
-      },
       updatedScripts = {
-        ...existingPackageJson.scripts,
-        ...newScripts,
+        ...withScripts(existingPackageJson.scripts, scripts),
         dev: Object.keys(existingPackageJson.scripts)
           .filter((key) => key.startsWith("dev:") && key !== "dev")
           .map((key) => `pnpm run ${key}`)
@@ -117,4 +128,4 @@ const gen_update_apps_package_json = async (appdata: AppData, uiName: string) =>
   }
 };
 
-export { gen_update_apps_package_json };
+export { gen_update_apps_package_json, uiScripts, withScripts };

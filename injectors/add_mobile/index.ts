@@ -3,6 +3,8 @@ import { join } from "@/utils/path";
 import { inject_file, Injection, InjectType as T } from "..";
 import { AppData } from "@/readers/get_app_data";
 import type { MobileNames } from "@/utils/mobile_names";
+import { devCorsConfig, EXPO_PORT } from "@/utils/cors";
+import { withScripts } from "@/generators/add_ui/gen_update_apps_package_json";
 
 type Deps = Record<string, string>;
 
@@ -39,7 +41,7 @@ const mobileScripts = ({ name, app }: MobileNames) => ({
 // Existing keys keep their place, so a re-run leaves the file as it was
 const withMobile = (names: MobileNames, scaffold: Deps, bundled: Deps) => (content: string) => {
   const pkg = JSON.parse(content),
-    scripts = { ...pkg.scripts, ...mobileScripts(names) },
+    scripts = withScripts(pkg.scripts, mobileScripts(names)),
     dependencies = { ...pkg.dependencies, ...expoDeps(scaffold, bundled, pkg.dependencies) };
   return JSON.stringify({ ...pkg, scripts, dependencies }, null, 2);
 };
@@ -67,17 +69,18 @@ const inject_mobile_dockerignore = ({ UmbrellaDir }: AppData) => {
   );
 };
 
-// Expo's dev server (pnpm start:<name>, w for the web) serves on 8081. Native apps send no CORS
-// preflight; the react-native-web preview does, so dev allows it with the UI ports.
-const EXPO_PORT = 8081;
+// The generated dev CORS config, swapped for its mobile form; a config reformatted since gets the
+// Expo port spliced in after 4200
+const withExpoOrigin = (app: string) => (content: string) => {
+  const generated = devCorsConfig(app);
+  if (content.includes(`${EXPO_PORT}`)) return content;
+  if (content.includes(generated))
+    return content.replace(generated, devCorsConfig(app, { mobile: true }));
+  return content.replace(/(\b4200)(\s*\|)/, `$1, ${EXPO_PORT}$2`);
+};
 
-const withExpoOrigin = (content: string) =>
-  content.includes(`${EXPO_PORT}`)
-    ? content
-    : content.replace(/(\b4200)(\s*\|)/, `$1, ${EXPO_PORT}$2`);
-
-const inject_mobile_cors = ({ UmbrellaDir }: AppData) => {
-  const injections: Injection[] = [[T.REPLACE, /[\s\S]*/, withExpoOrigin]];
+const inject_mobile_cors = ({ UmbrellaDir, AppNameSnake }: AppData) => {
+  const injections: Injection[] = [[T.REPLACE, /[\s\S]*/, withExpoOrigin(AppNameSnake)]];
   return inject_file(
     { file: join(UmbrellaDir, "config", "dev", "config.exs"), injections },
     "inject_mobile_cors",

@@ -113,7 +113,7 @@ ${RUNTIME_MARKER}: a provider shows once its client ID and secret resolve
 config :${apiAppName}, oauth: keys.(:oauth)
 `;
 
-const add_auth_runtime_keys = ({ UmbrellaDir, AppNameSnake, ApiNameSnake }: ApiAppData) =>
+const add_auth_runtime_keys = ({ UmbrellaDir, AuthApp }: ApiAppData) =>
   inject_file(
     {
       file: join(UmbrellaDir, "config", "runtime.exs"),
@@ -124,10 +124,7 @@ const add_auth_runtime_keys = ({ UmbrellaDir, AppNameSnake, ApiNameSnake }: ApiA
           (content: string) =>
             content.includes(RUNTIME_MARKER)
               ? content
-              : content.replace(
-                  /(_ = \{key, keys\}\n)/,
-                  `$1${runtimeKeys(`${AppNameSnake}_${ApiNameSnake}`)}`,
-                ),
+              : content.replace(/(_ = \{key, keys\}\n)/, `$1${runtimeKeys(AuthApp)}`),
         ],
       ],
     },
@@ -166,7 +163,7 @@ const add_auth_api_token_keys = ({ UmbrellaDir, AppNameSnake }: ApiAppData, env:
       );
 
 // runtime.exs: the signing seed for ApiToken; outside prod a blank seed falls back to a fixed one
-const runtimeApiToken = ({ AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) => `
+const runtimeApiToken = ({ AppNameSnake, AuthAppAtom, ApiNameCamel }: ApiAppData) => `
 ${API_TOKEN_MARKER}: prod needs its own signing seed
 api_token_seed =
   key.(:api_token, :api_token, :signing_seed) ||
@@ -174,7 +171,7 @@ api_token_seed =
        Base.url_encode64(:crypto.hash(:sha256, "${AppNameSnake} development api token seed"), padding: false)) ||
     raise("API_TOKEN_SIGNING_SEED is missing: set it in Infisical or config/prod/external_service_keys/api_token.exs")
 
-config :${AppNameSnake}_${ApiNameSnake}, ${ApiNameCamel}.Accounts.ApiToken, seed: api_token_seed, ttl: 900
+config ${AuthAppAtom}, ${ApiNameCamel}.Accounts.ApiToken, seed: api_token_seed, ttl: 900
 `;
 
 const add_auth_runtime_api_token = (apiAppData: ApiAppData) =>

@@ -1,4 +1,4 @@
-import { inject_file, InjectType } from "..";
+import { inject_once, InjectType } from "..";
 import { ApiAppData } from "@/generators/add_api";
 import { CONFIG_ENVS, envConfigFile } from "@/utils/config_paths";
 
@@ -16,20 +16,16 @@ config :${AppNameSnake}, require_2fa: false
 const add_auth_require_2fa = ({ UmbrellaDir, AppNameSnake }: ApiAppData) =>
   Promise.all(
     CONFIG_ENVS.map((env) =>
-      inject_file(
-        {
-          file: envConfigFile(UmbrellaDir, env),
-          injections: [
-            [
-              InjectType.REPLACE,
-              /[\s\S]*/,
-              (content: string) =>
-                content.includes(MARKER)
-                  ? content
-                  : `${content.trimEnd()}\n${require2fa(AppNameSnake)}`,
-            ],
+      inject_once(
+        envConfigFile(UmbrellaDir, env),
+        MARKER,
+        [
+          [
+            InjectType.REPLACE,
+            /[\s\S]*/,
+            (content: string) => `${content.trimEnd()}\n${require2fa(AppNameSnake)}`,
           ],
-        },
+        ],
         "add_auth_require_2fa",
       ),
     ),

@@ -1,28 +1,6 @@
-import { existsSync, readdirSync, readFileSync } from "fs";
 import { join } from "@/utils/path";
-import { inject_file, Injection, InjectType } from "..";
+import { inject_once, InjectType } from "..";
 import { generateFile } from "@/generators/index";
-import { AppData } from "@/readers/get_app_data";
-
-// Mobile (Expo) apps sit beside the UIs in apps/: a folder whose app.json holds an expo config
-const find_mobile_dirs = ({ AppDir }: Pick<AppData, "AppDir">) =>
-  existsSync(AppDir)
-    ? readdirSync(AppDir)
-        .map((name) => join(AppDir, name))
-        .filter(
-          (dir) =>
-            existsSync(join(dir, "app.json")) &&
-            readFileSync(join(dir, "app.json"), "utf8").includes('"expo"'),
-        )
-    : [];
-
-const is_mobile_dir = (dir: string) => existsSync(join(dir, "app.json"));
-
-// Applies the injections only once, so wiring an app twice changes nothing
-const inject_once = (file: string, marker: string, injections: Injection[], caller: string) =>
-  readFileSync(file, "utf8").includes(marker)
-    ? Promise.resolve([file])
-    : inject_file({ file, injections }, caller);
 
 // antd's UserMenu is web only: a mobile app signs in through this React Native panel,
 // on the same shared User slice and requests as the UIs
@@ -135,10 +113,4 @@ const add_auth_mobile_env = (dir: string, { ApiPort = 4001 }: { ApiPort?: number
     ),
   ]);
 
-export {
-  find_mobile_dirs,
-  is_mobile_dir,
-  add_auth_mobile_sign_in,
-  add_auth_mobile_app,
-  add_auth_mobile_env,
-};
+export { add_auth_mobile_sign_in, add_auth_mobile_app, add_auth_mobile_env };

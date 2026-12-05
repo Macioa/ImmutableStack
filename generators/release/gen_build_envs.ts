@@ -1,7 +1,6 @@
 import { generateFileOnce } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { join } from "@/utils/path";
-import { buildDir } from "@/generators/init_docker/docker_names";
 
 const BUILD_ENVS = ["dev", "staging", "prod"];
 
@@ -10,7 +9,7 @@ const gen_build_envs = (appData: AppData) =>
   Promise.all(
     BUILD_ENVS.map((env) =>
       generateFileOnce(
-        { dir: join(buildDir(appData), env), filename: ".gitkeep", content: "" },
+        { dir: join(appData.BuildDir, env), filename: ".gitkeep", content: "" },
         "gen_build_envs",
       ),
     ),

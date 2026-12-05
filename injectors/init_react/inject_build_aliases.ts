@@ -1,6 +1,18 @@
 import path from "path";
 import { inject_file, Injection, InjectType } from "../index";
 import { AppData } from "../../readers/get_app_data";
+import { SHARED_TS_ALIASES } from "../../utils/shared_typescript";
+
+const viteAliases = (AppNameSnake: string) =>
+  SHARED_TS_ALIASES.map(
+    (dir) =>
+      `      '@${dir}': path.resolve(import.meta.dirname, '../${AppNameSnake}/lib/typescript/${dir}'),`,
+  ).join("\n");
+
+const tsconfigPaths = (AppNameSnake: string) =>
+  SHARED_TS_ALIASES.map(
+    (dir) => `    "@${dir}/*": ["../${AppNameSnake}/lib/typescript/${dir}/*"]`,
+  ).join(",\n");
 
 const inject_viteconfig = async (AppNameSnake: string, UiDir: string) => {
   const file = path.join(UiDir, "vite.config.ts"),
@@ -15,10 +27,7 @@ const inject_viteconfig = async (AppNameSnake: string, UiDir: string) => {
     // loads its own React through the other path.
     dedupe: Object.keys({ ...workspace.dependencies, ...workspace.devDependencies }),
     alias: {
-      '@utils': path.resolve(import.meta.dirname, '../${AppNameSnake}/lib/typescript/utils'),
-      '@state': path.resolve(import.meta.dirname, '../${AppNameSnake}/lib/typescript/state'),
-      '@requests': path.resolve(import.meta.dirname, '../${AppNameSnake}/lib/typescript/requests'),
-      '@components': path.resolve(import.meta.dirname, '../${AppNameSnake}/lib/typescript/components'),
+${viteAliases(AppNameSnake)}
       '@test': path.resolve(import.meta.dirname, 'src/test')
     }
   },
@@ -42,10 +51,7 @@ const inject_tsconfig = async (AppNameSnake: string, UiDir: string) => {
         /"compilerOptions":\s+\{/,
         `\n
   "paths": {
-    "@utils/*": ["../${AppNameSnake}/lib/typescript/utils/*"],
-    "@state/*": ["../${AppNameSnake}/lib/typescript/state/*"],
-    "@requests/*": ["../${AppNameSnake}/lib/typescript/requests/*"],
-    "@components/*": ["../${AppNameSnake}/lib/typescript/components/*"]
+${tsconfigPaths(AppNameSnake)}
   },
 `,
       ],

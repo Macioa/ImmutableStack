@@ -1,5 +1,5 @@
-import { join } from "@/utils/path";
-import { AppData } from "@/readers/get_app_data";
+import { AppData, appFolder } from "@/readers/get_app_data";
+import { toCleanSnake } from "@/utils/string";
 
 type MobileNames = {
   name: string; // the component: mobile, driver_mobile
@@ -10,18 +10,15 @@ type MobileNames = {
 
 // Every mobile app's name ends in mobile: add_mobile driver creates <app>_driver_mobile (component driver_mobile)
 const mobileName = (raw: string = "mobile") => {
-  const clean =
-    raw
-      .toLowerCase()
-      .replace(/[\s-]/g, "_")
-      .replace(/[^a-z0-9_]/g, "") || "mobile";
+  const clean = toCleanSnake(raw) || "mobile";
   return clean === "mobile" || clean.endsWith("_mobile") ? clean : `${clean}_mobile`;
 };
 
-const mobileNames = ({ AppNameSnake, AppDir }: AppData, raw?: string): MobileNames => {
-  const name = mobileName(raw),
-    app = `${AppNameSnake}_${name}`;
-  return { name, app, dir: join(AppDir, app), appId: `com.${AppNameSnake}.${name}` };
+const mobileNames = (appData: AppData, raw?: string): MobileNames => {
+  const { AppNameSnake } = appData,
+    name = mobileName(raw),
+    { app, dir } = appFolder(appData, name);
+  return { name, app, dir, appId: `com.${AppNameSnake}.${name}` };
 };
 
 export { mobileNames, mobileName };

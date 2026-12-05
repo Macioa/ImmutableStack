@@ -1,5 +1,5 @@
 import { envConfigFile } from "@/utils/config_paths";
-import { inject_file, Injection, InjectType } from "..";
+import { inject_once, Injection, InjectType } from "..";
 import { ApiAppData } from "@/generators/add_api";
 
 import crypto from "crypto";
@@ -39,33 +39,38 @@ const add_auth_test_config = async (apiAppData: ApiAppData) => {
   const { UmbrellaDir } = apiAppData,
     testConfigWhoseAuthDbPartAddDbWrites = envConfigFile(UmbrellaDir, "test"),
     marker = "config :pbkdf2_elixir, :rounds, 1",
-    injections: Injection[] = [
+    fastHashing: Injection[] = [
       [
         InjectType.REPLACE,
         /import Config\n/,
-        (content: string) => {
-          if (content.includes(marker)) return content;
-
-          return content.replace(
+        (content: string) =>
+          content.replace(
             /import Config\n/,
             `import Config\n\n# Only in tests, remove the complexity from the password hashing algorithm\nconfig :pbkdf2_elixir, :rounds, 1\n\n`,
-          );
-        },
+          ),
       ],
+    ],
+    browserTests: Injection[] = [
       [
         InjectType.REPLACE,
         /[\s\S]*/,
-        (content: string) =>
-          content.includes("config :phoenix_test")
-            ? content
-            : `${content.trimEnd()}\n${browserTestConfig(apiAppData)}`,
+        (content: string) => `${content.trimEnd()}\n${browserTestConfig(apiAppData)}`,
       ],
-    ];
+    ],
+    _hashed = await inject_once(
+      testConfigWhoseAuthDbPartAddDbWrites,
+      marker,
+      fastHashing,
+      "add_auth_test_config",
+    ),
+    browsed = await inject_once(
+      testConfigWhoseAuthDbPartAddDbWrites,
+      "config :phoenix_test",
+      browserTests,
+      "add_auth_test_config",
+    );
 
-  return inject_file(
-    { file: testConfigWhoseAuthDbPartAddDbWrites, injections },
-    "add_auth_test_config",
-  );
+  return browsed;
 };
 
 export { add_auth_test_config };

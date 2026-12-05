@@ -468,7 +468,7 @@ dep or route.
 
 ## generators/add_ui/gen_update_apps_package_json.ts
 
-- **Exports:** `gen_update_apps_package_json`
+- **Exports:** `gen_update_apps_package_json`, `uiScripts`, `withScripts`
 
 ## generators/add_worker/index.ts
 
@@ -789,8 +789,7 @@ dep or route.
 
 ## generators/init_docker/docker_names.ts
 
-- **Exports:** `IMAGES`, `CONTAINER_PORT`, `SYNTAX`, `dockerDir`, `sharedDir`, `componentsDir`, `buildDir`, `pgStage`, `baseStages`, `componentFile`, `dbEnvPrefix`, `portEnvs`, `runnable`, `servable`, `mobiles`, `databases`
-- **Edits:** `docker`
+- **Exports:** `IMAGES`, `CONTAINER_PORT`, `SYNTAX`, `pgStage`, `baseStages`, `componentFile`, `dbEnvPrefix`, `portEnvs`, `runnable`, `servable`, `mobiles`, `databases`
 
 ## generators/init_docker/gen_docker_component.ts
 
@@ -1135,7 +1134,7 @@ dep or route.
 - **Writes:** `api_token.exs`, `oauth.exs`
 - **Edits:** `config`
 - **Elixir modules:** `Accounts.ApiToken`
-- **Config:** `:${AppNameSnake}_${ApiNameSnake}`, `:${apiAppName}`
+- **Config:** `:${apiAppName}`
 
 ## injectors/add_auth/add_auth_mix_dependency.ts
 
@@ -1144,7 +1143,7 @@ dep or route.
 
 ## injectors/add_auth/add_auth_mobile_wiring.ts
 
-- **Exports:** `find_mobile_dirs`, `is_mobile_dir`, `add_auth_mobile_sign_in`, `add_auth_mobile_app`, `add_auth_mobile_env`, `SignIn`
+- **Exports:** `SignIn`, `add_auth_mobile_sign_in`, `add_auth_mobile_app`, `add_auth_mobile_env`
 - **Writes:** `SignIn.tsx`
 
 ## injectors/add_auth/add_auth_require_2fa.ts
@@ -1169,7 +1168,7 @@ dep or route.
 
 ## injectors/add_auth/index.ts
 
-- **Exports:** `add_auth_ui_dependencies`, `add_auth_to_ui`, `add_auth_to_all_uis`, `has_auth_ui`, `ui_has_auth`, `add_auth_config_root`, `add_auth_custom_compiler`, `add_auth_docker_config`, `add_auth_email`, `add_auth_keys`, `add_auth_mix_dependency`, `add_auth_require_2fa`, `add_auth_test_config`, `add_auth_web_api_auth`, `find_mobile_dirs`
+- **Exports:** `add_auth_ui_dependencies`, `add_auth_to_ui`, `add_auth_to_all_uis`, `has_auth_ui`, `ui_has_auth`, `add_auth_config_root`, `add_auth_custom_compiler`, `add_auth_docker_config`, `add_auth_email`, `add_auth_keys`, `add_auth_mix_dependency`, `add_auth_require_2fa`, `add_auth_test_config`, `add_auth_web_api_auth`
 
 ## injectors/add_db/index.ts
 
@@ -1274,7 +1273,7 @@ dep or route.
 
 ## injectors/index.ts
 
-- **Exports:** `inject_file`, `InjectType`
+- **Exports:** `inject_file`, `inject_once`, `InjectType`
 
 ## injectors/init_agents/inject_agents_script_package.ts
 

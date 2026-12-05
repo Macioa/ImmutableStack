@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from "fs";
+import { existsSync, readFileSync } from "fs";
 import { join } from "@/utils/path";
 import { execute } from "@/runners";
 import { format } from "@/utils/format";
@@ -12,25 +12,10 @@ import {
   envKeysDir,
 } from "@/utils/config_paths";
 import type { PaymentsAppData } from "@/generators/add_payments";
+import { edit_once } from "@/utils/edit_once";
 
 const MISHKA_PAY = `{:mishka_pay, "~> 0.0.4"}`;
 const DEPS_START = /(defp deps do\s*\[\s*\n)/;
-
-// Edits a file once: skipped when the marker is there already. Throws when the anchor is missing,
-// so a project that moved its code is reported instead of silently left without payments
-const edit = (
-  file: string,
-  marker: string,
-  anchor: RegExp,
-  replace: (match: string) => string,
-  caller: string,
-) => {
-  const content = readFileSync(file, "utf8");
-  if (content.includes(marker)) return [];
-  if (!anchor.test(content)) throw new Error(`${caller}: could not find ${anchor} in ${file}`);
-  writeFileSync(file, content.replace(anchor, replace), "utf8");
-  return [file];
-};
 
 const formatted = async (files: string[]) => {
   await Promise.all(files.map((file) => format(file)));
@@ -42,11 +27,11 @@ const formatted = async (files: string[]) => {
 const add_payments_mix_dependency = async ({
   BillingDir,
   UmbrellaDir,
-  AppNameSnake,
+  AuthAppAtom,
 }: PaymentsAppData) => {
   const file = join(BillingDir, "mix.exs"),
-    authDep = `{:${AppNameSnake}_auth, in_umbrella: true}`,
-    auth = edit(
+    authDep = `{${AuthAppAtom}, in_umbrella: true}`,
+    auth = edit_once(
       file,
       authDep,
       DEPS_START,
@@ -58,7 +43,7 @@ const add_payments_mix_dependency = async ({
     ),
     mishka = hasMishka
       ? []
-      : edit(
+      : edit_once(
           file,
           "{:mishka_pay",
           DEPS_START,
@@ -73,7 +58,7 @@ const add_payments_mix_dependency = async ({
 // mishka_installer's registry (outside Mishka CMS), the keys plugin and the webhook listener, before the endpoint
 const add_payments_application = ({ BillingDir, BillingApp, Web }: PaymentsAppData) =>
   formatted(
-    edit(
+    edit_once(
       join(BillingDir, `lib/${BillingApp}/application.ex`),
       "MishkaPay.Registry",
       new RegExp(`(\\n\\s*)(${Web}\\.Endpoint\\n)`),
@@ -89,7 +74,7 @@ const add_payments_application = ({ BillingDir, BillingApp, Web }: PaymentsAppDa
 // Webhooks need the raw body, so the plug goes before Plug.Parsers
 const add_payments_endpoint = ({ BillingDir, BillingApp }: PaymentsAppData) =>
   formatted(
-    edit(
+    edit_once(
       join(BillingDir, `lib/${BillingApp}/endpoint.ex`),
       "MishkaPay.Webhook",
       /(\n\s*)(plug\(?Plug\.Parsers)/,
@@ -125,7 +110,7 @@ const ROUTES = (Web: string) => `
 
 const add_payments_router = ({ BillingDir, BillingApp, Web }: PaymentsAppData) =>
   formatted(
-    edit(
+    edit_once(
       join(BillingDir, `lib/${BillingApp}/router.ex`),
       "PaymentsJSONController",
       /(\n\s*if Application\.compile_env\(:\w+, :dev_routes\) do)/,
@@ -149,7 +134,7 @@ config :mishka_installer, MishkaInstaller.MnesiaRepo,
 
 const add_payments_config = ({ UmbrellaDir }: PaymentsAppData) =>
   formatted(
-    edit(
+    edit_once(
       join(UmbrellaDir, "config", "config.exs"),
       "config :mishka_pay",
       /(\n# Import environment specific config)|(\nimport_config "#\{config_env\(\)\}\/config.exs")/,
@@ -161,7 +146,7 @@ const add_payments_config = ({ UmbrellaDir }: PaymentsAppData) =>
 // Tests charge nothing: the Fake gateway, and mishka_pay's HTTP client stubbed if anything reaches it
 const add_payments_test_config = ({ UmbrellaDir, BillingApp, Web }: PaymentsAppData) =>
   formatted(
-    edit(
+    edit_once(
       envConfigFile(UmbrellaDir, "test"),
       ":payments_gateway",
       /(import Config\n)/,
@@ -216,7 +201,7 @@ const RUNTIME_MARKER = "# Payments (external_service_keys/payments.exs)";
 
 const add_payments_runtime_keys = ({ UmbrellaDir, BillingApp }: PaymentsAppData) =>
   formatted(
-    edit(
+    edit_once(
       join(UmbrellaDir, "config", "runtime.exs"),
       RUNTIME_MARKER,
       /(_ = \{key, keys\}\n)/,
@@ -234,7 +219,7 @@ const add_payments_keys = async (data: PaymentsAppData) => [
 // The example data loads with the billing database's seeds
 const add_payments_seeds = ({ SeedsFile, Web }: PaymentsAppData) =>
   existsSync(SeedsFile)
-    ? edit(
+    ? edit_once(
         SeedsFile,
         "Payments.Seeds",
         /\s*$/,
@@ -245,16 +230,15 @@ const add_payments_seeds = ({ SeedsFile, Web }: PaymentsAppData) =>
     : [];
 
 // mishka_installer keeps its plugin registry in .mnesia/<env>
-const append_mnesia_ignore = (file: string) => {
-  const content = readFileSync(file, "utf8");
-  if (content.includes(".mnesia")) return [];
-  writeFileSync(
+const append_mnesia_ignore = (file: string) =>
+  edit_once(
     file,
-    `${content.trimEnd()}\n\n# mishka_installer's plugin registry (immutable -add_payments)\n/.mnesia/\n`,
-    "utf8",
+    ".mnesia",
+    /[\s\S]*/,
+    (content) =>
+      `${content.trimEnd()}\n\n# mishka_installer's plugin registry (immutable -add_payments)\n/.mnesia/\n`,
+    "add_payments_gitignore",
   );
-  return [file];
-};
 
 const add_payments_gitignore = ({ UmbrellaDir }: PaymentsAppData) => {
   const file = join(UmbrellaDir, ".gitignore");

@@ -101,5 +101,11 @@ const insert = (content: string, file: string, [type, regex, new_content]: Injec
   return content.slice(0, index) + new_content + content.slice(index);
 };
 
-export { inject_file, InjectType };
+// Applies the injections only once: a file that already holds the marker is left as it is
+const inject_once = (file: string, marker: string, injections: Injection[], caller: string) =>
+  fs.readFileSync(file, "utf8").includes(marker)
+    ? Promise.resolve([file])
+    : inject_file({ file, injections }, caller);
+
+export { inject_file, inject_once, InjectType };
 export type { FileInjection, Injection };

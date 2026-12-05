@@ -1,23 +1,20 @@
 // The add_auth command's operations: arg parsing, UI lookup, quick mode, generation and its log
 import { join } from "@/utils/path";
 import { basename } from "path";
-import { find_mobile_dirs } from "@/injectors/add_auth";
 import { add_auth } from "@/composite/add_auth";
 import { AppData } from "@/readers/get_app_data";
 import { setUmbrellaDirCache, writeLog } from "@/utils/history_cache";
 import { log } from "@/utils/logger";
 import { run_command, start_quick_mode } from "@/utils/quick";
 import { exitWithUsage } from "@/utils/command";
+import { toCleanSnake } from "@/utils/string";
 import { resolve_api_port } from "@/injectors/add_api/inject_api_to_dev_config";
 
 type AuthOptions = { port?: number; quick?: boolean };
 
 // Same naming as add_ui: admin -> admin_ui; mobile apps keep their name: mobile, driver_mobile
 const toUiName = (arg: string) => {
-  const clean = arg
-    .toLowerCase()
-    .replace(/[\s-]/g, "_")
-    .replace(/[^a-z0-9_]/g, "");
+  const clean = toCleanSnake(arg);
   return clean.endsWith("_ui") || clean === "mobile" || clean.endsWith("_mobile")
     ? clean
     : `${clean}_ui`;
@@ -43,7 +40,7 @@ const parse_auth_args = (args: string[], usage: string[]) => {
 // Resolves the named UIs to their dirs, exiting on an unknown one
 const resolve_ui_dirs = (appData: AppData, uiNames: string[]) => {
   const { AppNameSnake, AppDir } = appData,
-    webAndMobileUiDirsTakingSignIn = [...appData.UiDirs, ...find_mobile_dirs(appData)],
+    webAndMobileUiDirsTakingSignIn = [...appData.UiDirs, ...appData.MobileDirs],
     uiDirs = uiNames.length
       ? uiNames.map((ui) => join(AppDir, `${AppNameSnake}_${ui}`))
       : webAndMobileUiDirsTakingSignIn,

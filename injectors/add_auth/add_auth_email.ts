@@ -1,5 +1,5 @@
 import { join } from "@/utils/path";
-import { inject_file, InjectType } from "..";
+import { inject_once, InjectType } from "..";
 import { generateFile } from "@/generators/index";
 import { ApiAppData } from "@/generators/add_api";
 import { EMAIL_KEYS } from "@/generators/add_auth/email_providers";
@@ -11,18 +11,10 @@ const RUNTIME_MARKER = "# Email (external_service_keys/email.exs)";
 
 // Appends a block once, keyed by a marker string
 const appendOnce = (file: string, marker: string, block: string) =>
-  inject_file(
-    {
-      file,
-      injections: [
-        [
-          InjectType.REPLACE,
-          /[\s\S]*/,
-          (content: string) =>
-            content.includes(marker) ? content : `${content.trimEnd()}\n${block}`,
-        ],
-      ],
-    },
+  inject_once(
+    file,
+    marker,
+    [[InjectType.REPLACE, /[\s\S]*/, (content: string) => `${content.trimEnd()}\n${block}`]],
     "add_auth_email",
   );
 
@@ -80,23 +72,17 @@ config :${app}, :email,
 `;
 
 const add_runtime_email = ({ UmbrellaDir, AppNameSnake, AppNameCamel }: ApiAppData) =>
-  inject_file(
-    {
-      file: join(UmbrellaDir, "config", "runtime.exs"),
-      injections: [
-        [
-          InjectType.REPLACE,
-          /[\s\S]*/,
-          (content: string) =>
-            content.includes(RUNTIME_MARKER)
-              ? content
-              : content.replace(
-                  /(_ = \{key, keys\}\n)/,
-                  `$1${runtimeEmail(AppNameSnake, AppNameCamel)}`,
-                ),
-        ],
+  inject_once(
+    join(UmbrellaDir, "config", "runtime.exs"),
+    RUNTIME_MARKER,
+    [
+      [
+        InjectType.REPLACE,
+        /[\s\S]*/,
+        (content: string) =>
+          content.replace(/(_ = \{key, keys\}\n)/, `$1${runtimeEmail(AppNameSnake, AppNameCamel)}`),
       ],
-    },
+    ],
     "add_auth_email",
   );
 

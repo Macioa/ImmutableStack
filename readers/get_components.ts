@@ -32,25 +32,23 @@ const aspectsOf = (list: string = "") =>
     .map((a) => a.trim().replace(/^:/, ""))
     .filter(Boolean) as DbAspect[];
 
-// A UI app is a Vite project: its package.json holds the app, mix.exs only wraps the release
-const isUi = (AppDir: string, app: string) =>
-  ["vite.config.ts", "vite.config.js", "vite.config.mts"].some((file) =>
-    existsSync(join(AppDir, app, file)),
-  );
+// A UI app is a Vite project (AppData UiDirs): its package.json holds the app, mix.exs only wraps the release
+const isUi = ({ AppDir, UiDirs }: AppData, app: string) => UiDirs.includes(join(AppDir, app));
 
 const toComponent =
-  (AppDir: string) =>
+  (appData: AppData) =>
   ([, name, app, dbApp, aspects, mobileApp]: RegExpMatchArray): Component => {
     if (mobileApp) return { name, app: mobileApp, kind: "mobile", aspects: [] };
     if (dbApp) return { name, app: dbApp, kind: "db", aspects: aspectsOf(aspects) };
-    return { name, app, kind: isUi(AppDir, app) ? "ui" : "elixir", aspects: [] };
+    return { name, app, kind: isUi(appData, app) ? "ui" : "elixir", aspects: [] };
   };
 
 // Every component the project declares, in declaration order
-const get_components = ({ UmbrellaDir, AppDir }: AppData): Component[] => {
-  const file = join(UmbrellaDir, "config/config.exs"),
+const get_components = (appData: AppData): Component[] => {
+  const { UmbrellaDir } = appData,
+    file = join(UmbrellaDir, "config/config.exs"),
     config = existsSync(file) ? readFileSync(file, "utf8") : "";
-  return [...componentsList(config).matchAll(ENTRY)].map(toComponent(AppDir));
+  return [...componentsList(config).matchAll(ENTRY)].map(toComponent(appData));
 };
 
 export { get_components };

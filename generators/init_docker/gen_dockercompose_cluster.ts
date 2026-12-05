@@ -1,7 +1,6 @@
 import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { get_components, type Component } from "@/readers/get_components";
-import { dockerDir } from "./docker_names";
 import { HEADER, indent, yamlEnv, sharedBuild, MIX_ENV_ARG, mailpitService } from "./compose_parts";
 import { serverEnv, endpointPorts, dbService } from "./gen_dockercompose";
 
@@ -64,7 +63,7 @@ const gen_docker_compose_cluster = (
 ) =>
   generateFile(
     {
-      dir: dockerDir(appData),
+      dir: appData.DockerDir,
       filename: "compose.cluster.yaml",
       content: clusterCompose(appData, components),
     },

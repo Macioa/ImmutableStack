@@ -5,21 +5,14 @@ import { join } from "@/utils/path";
 import type { Component } from "@/readers/get_components";
 import { SHARED, MOBILE_SHARED } from "@/generators/init_docker/gen_docker_shared";
 import { componentDockerfile } from "@/generators/init_docker/gen_docker_component";
-import {
-  SYNTAX,
-  buildDir,
-  sharedDir,
-  componentsDir,
-  componentFile,
-  baseStages,
-} from "@/generators/init_docker/docker_names";
+import { SYNTAX, componentFile, baseStages } from "@/generators/init_docker/docker_names";
 
 type Release = { env: string; components: Component[] };
 
 // prod__web-auth-auth_db: the env and its components, so each set of components is its own file
 const releaseName = ({ env, components }: Release) =>
   `${env}__${components.map(({ name }) => name).join("-")}`;
-const releaseDir = (appData: AppData, { env }: Release) => join(buildDir(appData), env);
+const releaseDir = (appData: AppData, { env }: Release) => join(appData.BuildDir, env);
 
 // The project's own copy when there is one, so changes made to it are released
 const readOr = (file: string, fallback: () => string) =>
@@ -41,10 +34,10 @@ const sharedFiles = (components: Component[]) => {
 // One self-contained file: the shared stages once, then a target per component built FROM them
 const releaseDockerfile = (appData: AppData, release: Release) => {
   const shared = sharedFiles(release.components).map(([file, template]) =>
-      readOr(join(sharedDir(appData), file), template),
+      readOr(join(appData.SharedDir, file), template),
     ),
     parts = release.components.map((c) =>
-      readOr(join(componentsDir(appData), componentFile(c)), () => componentDockerfile(c)),
+      readOr(join(appData.ComponentsDir, componentFile(c)), () => componentDockerfile(c)),
     ),
     targets = release.components.map(({ name }) => name).join(", ");
   return `${SYNTAX}

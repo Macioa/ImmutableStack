@@ -1,7 +1,7 @@
 import { generateFileOnce } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
-import { SYNTAX, componentsDir, componentFile, pgStage } from "./docker_names";
+import { SYNTAX, componentFile, pgStage } from "./docker_names";
 
 const header = ({ name, app }: Component, from: string) => `${SYNTAX}
 # ${name}: ${app} on its own, for every env. Builds FROM the shared stages in docker/shared
@@ -106,7 +106,7 @@ const componentDockerfile = (component: Component) => {
 const gen_docker_component = (appData: AppData, component: Component) =>
   generateFileOnce(
     {
-      dir: componentsDir(appData),
+      dir: appData.ComponentsDir,
       filename: componentFile(component),
       content: componentDockerfile(component),
     },

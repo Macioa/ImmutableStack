@@ -1,7 +1,6 @@
 import crypto from "crypto";
 import { AppData } from "@/readers/get_app_data";
 import { generateFileOnce } from "@/generators/index";
-import { dockerDir } from "./docker_names";
 
 // Compose settings for both compose files. Written once: values set here are kept.
 const dockerEnv = ({ AppNameSnake }: AppData) => `COMPOSE_PROJECT_NAME=${AppNameSnake}
@@ -15,7 +14,7 @@ SECRET_KEY_BASE=${crypto.randomBytes(48).toString("hex")}
 
 const gen_docker_env = (appData: AppData) =>
   generateFileOnce(
-    { dir: dockerDir(appData), filename: ".env", content: dockerEnv(appData) },
+    { dir: appData.DockerDir, filename: ".env", content: dockerEnv(appData) },
     "gen_docker_env",
   );
 

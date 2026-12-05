@@ -13,15 +13,29 @@ type AppNames = {
 type AppDirs = {
   AppDir: string;
   LibDir: string;
+  TypescriptDir: string;
   UiDirs: string[];
+  MobileDirs: string[];
   WebApiDirs: string[];
   WebDir: string;
   UmbrellaDir: string;
+  DockerDir: string;
+  SharedDir: string;
+  ComponentsDir: string;
+  BuildDir: string;
+};
+// The auth API app (<app>_auth, AuthWeb): its folder, lib and test dirs, and its OTP app atom
+type AppAuth = {
+  AuthApp: string;
+  AuthAppAtom: string;
+  AuthAppDir: string;
+  AuthLibDir: string;
+  AuthTestDir: string;
 };
 type AppDb = {
   Database: Database;
 };
-type AppData = AppNames & AppDirs & AppDb;
+type AppData = AppNames & AppDirs & AppAuth & AppDb;
 
 const sortByBirthtime = (results: Array<{ path: string; birthtime: Date } | null>): string[] =>
   results
@@ -66,6 +80,27 @@ async function findViteProjects(appsDir: string): Promise<string[]> {
   return sortByBirthtime(results);
 }
 
+// A mobile (Expo) app sits beside the UIs in apps/: a folder whose app.json holds an expo config
+const mobileEntry = async (dirPath: string) => {
+  const appJson = path.join(dirPath, "app.json");
+  if (!existsSync(appJson)) return null;
+  if (!(await readFile(appJson, "utf8")).includes('"expo"')) return null;
+  return birthtimeEntry(dirPath);
+};
+
+async function findMobileProjects(appsDir: string): Promise<string[]> {
+  if (!existsSync(appsDir)) return [];
+
+  const entries = await readdir(appsDir, { withFileTypes: true }),
+    results = await Promise.all(
+      entries
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => mobileEntry(path.join(appsDir, entry.name))),
+    );
+
+  return sortByBirthtime(results);
+}
+
 async function findPhoenixWebApis(appsDir: string): Promise<string[]> {
   if (!existsSync(appsDir)) return [];
 
@@ -84,24 +119,55 @@ async function findPhoenixWebApis(appsDir: string): Promise<string[]> {
   return sortByBirthtime(results);
 }
 
+const getAuth = (AppDir: string, AppNameSnake: string): AppAuth => {
+  const AuthApp = `${AppNameSnake}_auth`,
+    AuthAppDir = path.join(AppDir, AuthApp);
+  return {
+    AuthApp,
+    AuthAppAtom: `:${AuthApp}`,
+    AuthAppDir,
+    AuthLibDir: path.join(AuthAppDir, "lib", AuthApp),
+    AuthTestDir: path.join(AuthAppDir, "test", AuthApp),
+  };
+};
+
 const getDirs = async (AppNameSnake: string, home: boolean = true, Database?: Database) => {
   const curDir = process.cwd(),
     UmbrellaDir = home ? curDir : path.join(curDir, `${AppNameSnake}_umbrella`),
     AppDir = path.join(UmbrellaDir, "apps"),
-    [UiDirs, WebApiDirs] = await Promise.all([
+    LibDir = path.join(AppDir, AppNameSnake),
+    DockerDir = path.join(UmbrellaDir, "docker"),
+    [UiDirs, MobileDirs, WebApiDirs] = await Promise.all([
       findViteProjects(AppDir),
+      findMobileProjects(AppDir),
       findPhoenixWebApis(AppDir),
     ]);
 
   return {
     AppDir,
-    LibDir: path.join(AppDir, AppNameSnake),
+    LibDir,
+    TypescriptDir: path.join(LibDir, "lib", "typescript"),
     UiDirs,
+    MobileDirs,
     WebApiDirs,
     WebDir: path.join(AppDir, `${AppNameSnake}_web`),
     UmbrellaDir,
+    DockerDir,
+    SharedDir: path.join(DockerDir, "shared"),
+    ComponentsDir: path.join(DockerDir, "components"),
+    BuildDir: path.join(DockerDir, "build"),
+    ...getAuth(AppDir, AppNameSnake),
     Database: Database || getDatabase(path.join(AppDir, AppNameSnake)),
   };
+};
+
+// A UI's or a mobile app's folder in apps/: my_app_ui, my_app_driver_mobile
+const appFolder = (
+  { AppNameSnake, AppDir }: Pick<AppData, "AppNameSnake" | "AppDir">,
+  name: string,
+) => {
+  const app = `${AppNameSnake}_${name}`;
+  return { app, dir: path.join(AppDir, app) };
 };
 
 const getNames = (AppNameCamel: string) => {
@@ -148,5 +214,5 @@ const setAppData = (AppData: AppData) => {
 
 const getAppData = () => (APPDATA ? (APPDATA as Promise<AppData>) : readAppData());
 
-export { getAppData, appDataFromAppnNameCamel, appDataFromAppnNameSnake, setAppData };
-export type { AppData, AppDb, AppDirs, AppNames };
+export { getAppData, appFolder, appDataFromAppnNameCamel, appDataFromAppnNameSnake, setAppData };
+export type { AppData, AppAuth, AppDb, AppDirs, AppNames };

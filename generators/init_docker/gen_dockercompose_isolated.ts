@@ -3,7 +3,6 @@ import { AppData } from "@/readers/get_app_data";
 import { get_components, type Component } from "@/readers/get_components";
 import {
   CONTAINER_PORT,
-  dockerDir,
   componentFile,
   baseStages,
   dbEnvPrefix,
@@ -128,7 +127,7 @@ const gen_docker_compose_isolated = (
 ) =>
   generateFile(
     {
-      dir: dockerDir(appData),
+      dir: appData.DockerDir,
       filename: "compose.isolated.yaml",
       content: isolatedCompose(appData, components),
     },

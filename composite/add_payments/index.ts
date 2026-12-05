@@ -7,7 +7,6 @@ import { add_db } from "@/composite/add_db";
 import { resolve_api_port } from "@/injectors/add_api/inject_api_to_dev_config";
 import { inject_packages_to_dep_manager } from "@/injectors/release";
 import { execute } from "@/runners";
-import { join } from "@/utils/path";
 import {
   AUTH_API,
   BILLING_API,
@@ -40,7 +39,7 @@ const apiData = (appData: AppData, api: typeof AUTH_API): ApiAppData =>
 
 // Payments need accounts and signed-in users: run add_auth first when the project has none
 const ensure_auth = async (appData: AppData) => {
-  if (existsSync(join(appData.AppDir, `${appData.AppNameSnake}_auth`))) return [];
+  if (existsSync(appData.AuthAppDir)) return [];
   log({ level: 1, color: "YELLOW" }, "\nNo auth app yet: running add_auth first...\n");
   return timed("add_auth", () => add_auth(apiData(appData, AUTH_API)));
 };
