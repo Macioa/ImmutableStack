@@ -18,21 +18,23 @@ const injectIf = (file: string, fn: (content: string) => string, caller: string)
 
 const repoConfigKey = ({ OtpApp, Repo }: DbAppData) => `config :${OtpApp}, ${Repo},`;
 
+// An umbrella apps list with `:otpApp` added
+const appendApp = (apps: string, otpApp: string) =>
+  [
+    ...apps
+      .split(",")
+      .map((a) => a.trim())
+      .filter(Boolean),
+    `:${otpApp}`,
+  ].join(", ");
+
 // apps: [:my_app, :my_app_web] in the umbrella mix.exs
 const inject_db_to_umbrella_mix = ({ UmbrellaDir, OtpApp }: DbAppData) =>
   injectIf(
     join(UmbrellaDir, "mix.exs"),
     (content) =>
       content.replace(/apps:\s*\[([^\]]*)\]/, (all, apps: string) =>
-        apps.includes(`:${OtpApp}`)
-          ? all
-          : `apps: [${[
-              ...apps
-                .split(",")
-                .map((a) => a.trim())
-                .filter(Boolean),
-              `:${OtpApp}`,
-            ].join(", ")}]`,
+        apps.includes(`:${OtpApp}`) ? all : `apps: [${appendApp(apps, OtpApp)}]`,
       ),
     "inject_db_to_umbrella_mix",
   );

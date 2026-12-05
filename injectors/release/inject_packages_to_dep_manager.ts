@@ -102,16 +102,20 @@ const moveOut = (moved: Group[], app: string) => (content: string) => {
   return content.replace(DEPS_BLOCK, `$1\n${render(kept, "      ")}$3`);
 };
 
+// The entries of `list` not already in `current`, each name once
+const newEntries = (current: Group | undefined, list: Group["list"]) => {
+  const known = (current?.list || []).map(name);
+  return list.filter(
+    (e, i) => !known.includes(name(e)) && list.findIndex((o) => name(o) === name(e)) === i,
+  );
+};
+
 // Moved packages join their app's group; a package already in the group stays as it is
 const merge = (existing: Group[], moved: Group[]): Group[] =>
   moved
     .reduce((all, { app, list }) => {
       const current = all.find((g) => g.app === app);
-      const added = list.filter(
-        (e, i) =>
-          !(current?.list || []).some((o) => name(o) === name(e)) &&
-          list.findIndex((o) => name(o) === name(e)) === i,
-      );
+      const added = newEntries(current, list);
       return current
         ? all.map((g) => (g.app === app ? { app, list: [...g.list, ...added] } : g))
         : [...all, { app, list: added }];
