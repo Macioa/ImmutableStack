@@ -16,8 +16,16 @@ import "./styles.css";
 
 type Message = { id: number; body: string };
 
-const statusOf = (joined: boolean, error: string | null) =>
-  error ? "error" : joined ? "connected" : "joining";
+const statusOf = (joined: boolean, error: string | null) => {
+  switch (true) {
+    case !!error:
+      return "error";
+    case joined:
+      return "connected";
+    default:
+      return "joining";
+  }
+};
 
 const statusText = {
   error: "Channel error",
@@ -25,32 +33,30 @@ const statusText = {
   joining: "Joining channel…",
 };
 
+// Keeps the last 20 broadcasts
+const keepLast = (body: string) => (prev: Message[]) => [
+  ...prev.slice(-19),
+  { id: performance.now(), body },
+];
+
 export default function ${singleUpperCamel}ChannelComponent() {
   const { channel, joined, error, push, on, off } =
-    use${singleUpperCamel}Channel("${singleSnake}:lobby");
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [draft, setDraft] = useState("");
+      use${singleUpperCamel}Channel("${singleSnake}:lobby"),
+    [messages, setMessages] = useState<Message[]>([]),
+    [draft, setDraft] = useState(""),
+    send = (e: FormEvent<HTMLFormElement>) => {
+      e.preventDefault();
+      if (!draft.trim()) return;
+      push("message", { body: draft.trim() });
+      setDraft("");
+    },
+    status = statusOf(joined, error);
 
   useEffect(() => {
     if (!joined || !channel) return;
-    // Keep the last 20 broadcasts
-    on("message", ({ body }) =>
-      setMessages((prev) => [
-        ...prev.slice(-19),
-        { id: performance.now(), body },
-      ]),
-    );
+    on("message", ({ body }) => setMessages(keepLast(body)));
     return () => off("message");
   }, [joined, channel]);
-
-  const send = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (!draft.trim()) return;
-    push("message", { body: draft.trim() });
-    setDraft("");
-  };
-
-  const status = statusOf(joined, error);
 
   return (
     <div className="channel-panel">

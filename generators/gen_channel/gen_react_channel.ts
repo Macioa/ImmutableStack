@@ -11,11 +11,11 @@ import { Channel } from "phoenix";
 import { usePhoenixSocket } from "../utils/PhoenixSocketContext";
 
 export default function use${singleUpperCamel}Channel(topic: string, params = {}) {
-  const { socket, connected } = usePhoenixSocket();
-  const [channel, setChannel] = useState<Channel | null>(null);
-  const [joined, setJoined] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const channelRef = useRef<Channel | null>(null);
+  const { socket, connected } = usePhoenixSocket(),
+    [channel, setChannel] = useState<Channel | null>(null),
+    [joined, setJoined] = useState(false),
+    [error, setError] = useState<string | null>(null),
+    channelRef = useRef<Channel | null>(null);
 
   useEffect(() => {
     if (!socket || !connected) return;
