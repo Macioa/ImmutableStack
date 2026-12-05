@@ -2,7 +2,6 @@
 import { API_Fn, RepairRequest, RepairRequestReply } from "..";
 import { getSetting } from "@/utils/settings";
 import { log } from "@/utils/logger";
-import util from "util";
 
 const key = "openai";
 const url = "https://api.openai.com/v1/chat/completions";

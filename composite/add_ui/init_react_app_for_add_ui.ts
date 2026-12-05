@@ -1,4 +1,3 @@
-import path from "path";
 import { gen_app_css } from "../../generators/init_react/gen_app_css";
 import { gen_app_tsx } from "../../generators/init_react/gen_app_tsx";
 import { gen_index_css } from "../../generators/init_react/gen_index_css";
@@ -18,7 +17,7 @@ const init_react_app_for_add_ui = async (
   uiName: string = "ui",
   { offline = false }: { offline?: boolean } = {},
 ) => {
-  const init = await scaffold_react_app_with_vite(appdata, uiName, { offline });
+  const _init = await scaffold_react_app_with_vite(appdata, uiName, { offline });
 
   log({ level: 1, color: "BLUE" }, "\nConfiguring Vite build output and aliases...");
 

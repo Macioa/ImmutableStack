@@ -1,4 +1,3 @@
-import path from "path";
 import { gen_vite_supervisor } from "../../generators/init_phoenix/gen_vite_supervisor";
 import { gen_app_css } from "../../generators/init_react/gen_app_css";
 import { gen_index_css } from "../../generators/init_react/gen_index_css";
@@ -42,7 +41,7 @@ const init_react_app_with_vite = async (
   uiName: string = "ui",
   { scaffold = true, offline = false }: { scaffold?: boolean; offline?: boolean } = {},
 ) => {
-  const init = scaffold ? await scaffold_react_app_with_vite(appdata, uiName, { offline }) : null;
+  const _init = scaffold ? await scaffold_react_app_with_vite(appdata, uiName, { offline }) : null;
 
   log({ level: 1, color: "BLUE" }, "\nConfiguring Vite build output and aliases...");
 

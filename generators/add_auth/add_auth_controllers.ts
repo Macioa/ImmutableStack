@@ -451,7 +451,7 @@ end
 // Changes the signed-in user's email
 const add_auth_account_email_json_controller = async ({
   AppDir,
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   AppNameSnake,
   ApiNameSnake,
   ApiNameCamel,
@@ -498,7 +498,7 @@ end
 // Lists, links and removes OAuth accounts; finishes OAuth sign-up
 const add_auth_oauth_account_json_controller = async ({
   AppDir,
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   AppNameSnake,
   ApiNameSnake,
   ApiNameCamel,

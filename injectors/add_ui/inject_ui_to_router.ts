@@ -4,7 +4,7 @@ import { AppData } from "../../readers/get_app_data";
 import { log } from "../../utils/logger";
 
 const inject_ui_to_router = async (appdata: AppData, uiName: string) => {
-  const { AppNameSnake, AppNameCamel, AppDir } = appdata;
+  const { AppNameSnake, AppNameCamel: _AppNameCamel, AppDir } = appdata;
   const file = path.join(AppDir, `${AppNameSnake}_web/lib/${AppNameSnake}_web/router.ex`);
 
   log({ level: 2, color: "BLUE" }, `\nAdding ${AppNameSnake}_${uiName} route to router...`);

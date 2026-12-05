@@ -31,14 +31,13 @@ import {
 import { sync_docker } from "@/composite/init_docker";
 import { log } from "../../utils/logger";
 import { timed } from "../../utils/profile";
-import { execute as exec } from "../../runners";
 
 // movePackages: false when the caller adds packages to the new app itself and moves them after (add_auth)
 const add_api = async (
   apiAppData: ApiAppData,
   { movePackages = true }: { movePackages?: boolean } = {},
 ) => {
-  const { AppNameSnake, ApiNameSnake, UmbrellaDir } = apiAppData;
+  const { AppNameSnake, ApiNameSnake, UmbrellaDir: _UmbrellaDir } = apiAppData;
 
   log({ level: 2, color: "BLUE" }, `\nGenerating Web API: ${AppNameSnake}_${ApiNameSnake}...`);
 

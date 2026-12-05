@@ -57,7 +57,7 @@ const gen_phx_context_test = async (generator: ImmutableGenerator, typeDict: any
   const {
     singleSnake: genName,
     singleUpperCamel: genCamelName,
-    pluralUpperCamel: genPluralCamel,
+    pluralUpperCamel: _genPluralCamel,
     pluralSnake: genPluralSnake,
   } = name;
   const { name: camelName, apiFunctions } = generate.context as ImmutableContext;

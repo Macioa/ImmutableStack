@@ -25,7 +25,7 @@ const inject_ui_to_custom_formatter = async (appdata: AppData, uiName: string) =
           /String\.replace\(&1, ~r\/\(\.\*\)\{0,1\}apps\\\\\/([^\/]+)_(.+?)\\\\\//,
         );
         if (!match) return content;
-        const [fullMatch, appName, existingPattern] = match;
+        const [fullMatch, _appName, existingPattern] = match;
 
         // Add new UI to the regex pattern if not already there
         if (existingPattern.includes(uiName)) return content;

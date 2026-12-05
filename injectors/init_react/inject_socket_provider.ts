@@ -3,7 +3,7 @@ import { inject_file, Injection, InjectType } from "../index";
 import { AppData } from "../../readers/get_app_data";
 
 const inject_socket_provider = async (
-  { AppNameCamel, AppNameSnake, AppDir }: AppData,
+  { AppNameCamel: _AppNameCamel, AppNameSnake, AppDir }: AppData,
   uiName: string = "ui",
 ) => {
   const UiDir = path.join(AppDir, `${AppNameSnake}_${uiName}`);

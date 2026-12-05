@@ -57,7 +57,7 @@ const gen_update_apps_package_json = async (appdata: AppData, uiName: string) =>
       path: file,
       content: `Updated centralized apps/package.json to include ${AppNameSnake}_${uiName} scripts`,
     };
-  } catch (error) {
+  } catch (_error) {
     log(
       { level: 2, color: "YELLOW" },
       `\nCreating new centralized apps/package.json for ${AppNameSnake}_${uiName}...`,

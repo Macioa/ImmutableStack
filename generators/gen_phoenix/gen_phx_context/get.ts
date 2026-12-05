@@ -1,7 +1,6 @@
 import { StringOnlyMap, validate } from "@/utils/map";
 import { compute_header } from "@/utils/gen_header";
 import { ImmAPI, ApiIdMap, ApiGenFunction } from ".";
-import { disconnect } from "process";
 
 const comment_main = ({ pluralNameSnake }: StringOnlyMap, examples: string) => {
   validate({ pluralNameSnake }, "comment_main");

@@ -2,7 +2,12 @@ import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 
-const add_auth_user_menu = async ({ AppDir, AppNameSnake, LibDir, ApiNameSnake }: ApiAppData) => {
+const add_auth_user_menu = async ({
+  AppDir: _AppDir,
+  AppNameSnake: _AppNameSnake,
+  LibDir,
+  ApiNameSnake: _ApiNameSnake,
+}: ApiAppData) => {
   const dir = join(LibDir || "", "lib/typescript/components");
   const filename = "UserMenu.tsx";
   const content = `import React, { useState, useEffect, useCallback } from "react";

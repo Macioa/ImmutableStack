@@ -2477,7 +2477,11 @@ const add_auth_fake_auth_server = async (
   );
 
 // Account page: change email, verified first while require_2fa is on
-const add_auth_email_panel = async ({ LibDir, AppNameCamel, AppNameSnake }: ApiAppData) =>
+const add_auth_email_panel = async ({
+  LibDir,
+  AppNameCamel: _AppNameCamel,
+  AppNameSnake: _AppNameSnake,
+}: ApiAppData) =>
   generateFile(
     {
       dir: join(LibDir || "", "lib/typescript/components/auth/account"),
@@ -2583,8 +2587,8 @@ export const EmailPanel: React.FC<PanelProps> = ({ email, security }) => {
 // Account page: linked OAuth accounts, several per provider
 const add_auth_connected_accounts_panel = async ({
   LibDir,
-  AppNameCamel,
-  AppNameSnake,
+  AppNameCamel: _AppNameCamel,
+  AppNameSnake: _AppNameSnake,
 }: ApiAppData) =>
   generateFile(
     {
@@ -2709,7 +2713,11 @@ export const ConnectedAccountsPanel: React.FC<PanelProps> = () => {
   );
 
 // OAuth sign-up chooses the account email before it is created
-const add_auth_oauth_signup_modal = async ({ LibDir, AppNameCamel, AppNameSnake }: ApiAppData) =>
+const add_auth_oauth_signup_modal = async ({
+  LibDir,
+  AppNameCamel: _AppNameCamel,
+  AppNameSnake: _AppNameSnake,
+}: ApiAppData) =>
   generateFile(
     {
       dir: join(LibDir || "", "lib/typescript/components/auth"),

@@ -1,9 +1,8 @@
-import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { AppData } from "../../readers/get_app_data";
 import { stopPhoenixServers } from "../../utils/os_adapter";
 
-const gen_cluster_test_script = async ({ UmbrellaDir, AppNameSnake }: AppData) => {
+const gen_cluster_test_script = async ({ UmbrellaDir, AppNameSnake: _AppNameSnake }: AppData) => {
   const filename = "test_cluster.sh";
   const dir = UmbrellaDir || "";
   const content = `#!/bin/bash

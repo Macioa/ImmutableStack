@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, rmSync } from "fs";
+import { readFileSync, rmSync } from "fs";
 import { join } from "@/utils/path";
 import { AppData } from "@/readers/get_app_data";
 import { execute as exec } from "@/runners";

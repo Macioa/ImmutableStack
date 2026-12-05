@@ -15,7 +15,7 @@ const gen_show_demo_component = async (generator: ImmutableGenerator, genTypes: 
 
   const filedir = join(LibDir || "", `lib/typescript/components/${singleLowerCamel}/`);
 
-  const properties = Object.keys(source || {})
+  const _properties = Object.keys(source || {})
     .map((k) => {
       return createProperty(k, singleLowerCamel);
     })

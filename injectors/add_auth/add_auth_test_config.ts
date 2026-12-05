@@ -1,7 +1,7 @@
 import { envConfigFile } from "@/utils/config_paths";
 import { inject_file, Injection, InjectType } from "..";
 import { ApiAppData } from "@/generators/add_api";
-import { db } from "@/utils/database";
+
 import crypto from "crypto";
 
 // Opt-in servers and Playwright for the passkey browser tests, plus the auth endpoint's secret

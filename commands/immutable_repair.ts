@@ -77,7 +77,7 @@ const argv = yargs(hideBin(process.argv))
 
 const main = async () => {
   //@ts-ignore
-  const { file, entity, prompt, targets, context, contexttargets, options } = argv;
+  const { file, entity: _entity, prompt, targets, context, contexttargets, options } = argv;
   log({ level: 8 }, "Processed Args", {
     file,
     targets,
@@ -86,7 +86,7 @@ const main = async () => {
     options,
     prompt,
   });
-  const result = await repair({
+  const _result = await repair({
     filename: "",
     prompt: prompt || "Fix the target code in this file.",
     context: (await contextsFromArgs(argv)) || [],

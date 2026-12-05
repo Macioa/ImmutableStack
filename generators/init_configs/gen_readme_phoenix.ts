@@ -1,7 +1,12 @@
 import { AppData } from "../../readers/get_app_data";
 import { generateFile } from "../index";
 
-const gen_readme_phoenix = async ({ LibDir, WebDir, AppNameCamel, AppNameSnake }: AppData) => {
+const gen_readme_phoenix = async ({
+  LibDir,
+  WebDir,
+  AppNameCamel,
+  AppNameSnake: _AppNameSnake,
+}: AppData) => {
   const filename = "README.md";
 
   // Phoenix lib app README

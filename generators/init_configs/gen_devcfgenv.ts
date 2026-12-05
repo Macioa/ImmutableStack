@@ -1,16 +1,15 @@
 import { allowEnvKeys } from "@/generators/init_configs/gen_keys";
 import { envConfigDir } from "@/utils/config_paths";
-import { ImmutableGenerator } from "@/commands/immutable_gen";
+
 import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { devCorsConfig } from "@/utils/cors";
-import { db } from "@/utils/database";
 
 const gen_dev_config_env = async ({
   UmbrellaDir,
   AppNameCamel,
   AppNameSnake,
-  Database,
+  Database: _Database,
 }: AppData) => {
   const filename = "config.exs";
   const dir = envConfigDir(UmbrellaDir, "dev");

@@ -1,5 +1,3 @@
-import { get } from "http";
-
 interface StringOnlyMap {
   [key: string]: string;
 }

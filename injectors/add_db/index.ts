@@ -4,7 +4,7 @@ import { inject_file, Injection, InjectType as T } from "..";
 import { envConfigFile } from "@/utils/config_paths";
 import { db } from "@/utils/database";
 import { DbAppData } from "@/utils/db_names";
-import { generateFileOnce } from "@/generators";
+
 import { ECTO_ERRORS_POT, ECTO_ERRORS_PO, ECTO_AGENTS_RULES, repoMetrics } from "./phx_ecto_extras";
 import { inject_component_to_config } from "@/injectors/release/inject_components_config";
 

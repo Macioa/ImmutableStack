@@ -1342,7 +1342,7 @@ end
 // Recovery codes in the configured batch size (config :app, recovery_code_count)
 const add_auth_recovery = async ({
   AppDir,
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   AppNameSnake,
   ApiNameSnake,
   ApiNameCamel,
@@ -1381,7 +1381,7 @@ const add_auth_user_notifier = async ({
   const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
   const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`);
   const filename = "user_notifier.ex";
-  const displayName = ApiNameCamel.replace(/Web$/, "");
+  const _displayName = ApiNameCamel.replace(/Web$/, "");
   const content = `defmodule ${ApiNameCamel}.Accounts.UserNotifier do
   @moduledoc "Every email the auth app sends, as themed HTML with a plain-text part."
   import Swoosh.Email

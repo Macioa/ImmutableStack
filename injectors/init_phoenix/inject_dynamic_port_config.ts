@@ -2,7 +2,10 @@ import { envConfigFile } from "@/utils/config_paths";
 import { inject_file, Injection, InjectType as T } from "../index";
 import { AppData } from "../../readers/get_app_data";
 
-const inject_dynamic_port_config = async ({ UmbrellaDir, AppNameSnake }: AppData) => {
+const inject_dynamic_port_config = async ({
+  UmbrellaDir,
+  AppNameSnake: _AppNameSnake,
+}: AppData) => {
   const file = envConfigFile(UmbrellaDir, "dev");
   const injections: Injection[] = [
     [

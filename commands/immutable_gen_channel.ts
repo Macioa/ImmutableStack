@@ -39,7 +39,7 @@ const main = async () => {
 
   log({ level: 1, color: "GREEN" }, `\n\n Generating ${name.singleSnake} Channel...\n\n`);
 
-  const operations = await run_command(() =>
+  const _operations = await run_command(() =>
     timed("channel generators", () =>
       Promise.all([
         gen_phx_channel(name, appdata),

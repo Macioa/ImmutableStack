@@ -9,7 +9,6 @@ import { applyPinnedVersions } from "@/utils/versions";
 import { parseFlags, positionalArgs } from "@/utils/flags";
 import { run_command, start_quick_mode } from "@/utils/quick";
 import { resolve_api_port } from "@/injectors/add_api/inject_api_to_dev_config";
-import { execute as exec } from "@/runners";
 
 setLogLevel(3);
 applyPinnedVersions(__dirname);

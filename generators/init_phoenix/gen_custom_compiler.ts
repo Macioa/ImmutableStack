@@ -4,7 +4,7 @@ import { AppData } from "@/readers/get_app_data";
 import { elixirLinkDir, elixirRunCmd } from "@/generators/init_phoenix/elixir_os_helpers";
 
 const gen_custom_compiler = async (
-  { AppNameSnake, AppNameCamel, LibDir, AppDir }: AppData,
+  { AppNameSnake, AppNameCamel, LibDir, AppDir: _AppDir }: AppData,
   uiName: string = "ui",
 ) => {
   const compilerPath = join(LibDir, `/lib/mix/tasks`);

@@ -2,7 +2,11 @@ import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 
-const add_auth_user_requests = async ({ LibDir, ApiNameSnake, ApiPort }: ApiAppData) => {
+const add_auth_user_requests = async ({
+  LibDir,
+  ApiNameSnake: _ApiNameSnake,
+  ApiPort,
+}: ApiAppData) => {
   const dir = join(LibDir || "", "lib/typescript/requests");
   const filename = "User.tsx";
   const content = `import type { Dispatch } from "redux";

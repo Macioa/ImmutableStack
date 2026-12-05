@@ -11,7 +11,7 @@ const add_auth_config_root = async ({
   ApiNameCamel,
 }: ApiAppData) => {
   const file = join(UmbrellaDir, "config/config.exs");
-  const apiAppName = `${AppNameSnake}_auth`;
+  const _apiAppName = `${AppNameSnake}_auth`;
 
   const injections: Injection[] = [
     [

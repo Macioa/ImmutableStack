@@ -2,7 +2,7 @@ import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { AppData } from "../../readers/get_app_data";
 
-const gen_socket_context = async ({ LibDir, AppNameSnake }: AppData) => {
+const gen_socket_context = async ({ LibDir, AppNameSnake: _AppNameSnake }: AppData) => {
   const dir = join(LibDir, `lib/typescript/utils`);
   const filename = "PhoenixSocketContext.tsx";
   const content = `import { createContext, useContext, useEffect, useState } from "react";

@@ -1,7 +1,7 @@
 import { execute as exec, Arrow } from "../../runners";
 import { log } from "../../utils/logger";
 
-const init_react_app_with_next = async (projectName: string, appdir: string, uidir: string) => {
+const _init_react_app_with_next = async (projectName: string, appdir: string, _uidir: string) => {
   log({ level: 2, color: "BLUE" }, `\nGenerating React app: ${projectName}_ui with Next.js ...`);
   return exec(
     {

@@ -8,7 +8,7 @@ type Names = Pick<AppData, "AppNameCamel" | "AppNameSnake">;
 
 const configProvider = ({
   AppNameCamel,
-  AppNameSnake,
+  AppNameSnake: _AppNameSnake,
 }: Names) => `defmodule ${AppNameCamel}.Infisical.ConfigProvider do
   @moduledoc """
   Fills blank external service keys from Infisical before the app starts.
@@ -155,7 +155,10 @@ const configProvider = ({
 end
 `;
 
-const api = ({ AppNameCamel, AppNameSnake }: Names) => `defmodule ${AppNameCamel}.Infisical.Api do
+const api = ({
+  AppNameCamel,
+  AppNameSnake: _AppNameSnake,
+}: Names) => `defmodule ${AppNameCamel}.Infisical.Api do
   @moduledoc "Infisical REST calls: universal auth login and raw secrets."
 
   @doc "Machine identity login. Returns {:ok, access_token}."
@@ -417,7 +420,7 @@ end
 
 const project = ({
   AppNameCamel,
-  AppNameSnake,
+  AppNameSnake: _AppNameSnake,
 }: Names) => `defmodule ${AppNameCamel}.Infisical.Project do
   @moduledoc """
   Dev only: finds the Infisical project named after the app, or creates it, and writes its id
