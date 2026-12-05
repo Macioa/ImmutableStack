@@ -738,7 +738,7 @@ dep or route.
 
 ## generators/init_phoenix/gen_page_handler.ts
 
-- **Exports:** `gen_page_controller`, `uiAction`
+- **Exports:** `gen_page_controller`, `uiAction`, `serveUi`, `SERVE_UI_MARKER`
 - **Writes:** `page_controller.ex`
 - **Elixir modules:** `Web.PageController`
 
@@ -917,10 +917,11 @@ dep or route.
 ## generators/release/terraform/tf_azure.ts
 
 - **Exports:** `tf_azure`
+- **Elixir modules:** `Microsoft.DBforPostgreSQL`, `Microsoft.Network`
 
 ## generators/release/terraform/tf_common.ts
 
-- **Exports:** `CLOUDS`, `COMMON_VARIABLES`, `cloudName`, `appEnv`, `header`, `timeSeriesUnsupported`, `timeSeriesWarning`, `timeSeriesComment`
+- **Exports:** `CLOUDS`, `COMMON_VARIABLES`, `INGRESS_VARIABLE`, `cloudName`, `appEnv`, `header`, `timeSeriesUnsupported`, `timeSeriesWarning`, `timeSeriesComment`
 
 ## generators/release/terraform/tf_gcp.ts
 
@@ -1063,7 +1064,7 @@ dep or route.
 
 ## injectors/add_ui/inject_ui_to_page_controller.ts
 
-- **Exports:** `inject_ui_to_page_controller`
+- **Exports:** `inject_ui_to_page_controller`, `pageControllerInjection`
 
 ## injectors/add_ui/inject_ui_to_page_controller_add_ui.ts
 

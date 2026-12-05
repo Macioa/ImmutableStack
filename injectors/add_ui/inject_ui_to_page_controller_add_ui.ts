@@ -1,8 +1,8 @@
 import path from "path";
-import { inject_file, Injection, InjectType } from "../index";
+import { inject_file, Injection } from "../index";
 import { AppData } from "../../readers/get_app_data";
 import { log } from "../../utils/logger";
-import { uiAction } from "../../generators/init_phoenix/gen_page_handler";
+import { pageControllerInjection } from "./inject_ui_to_page_controller";
 
 const inject_ui_to_page_controller_add_ui = async (appdata: AppData, uiName: string) => {
   const { AppNameSnake, AppDir } = appdata;
@@ -13,8 +13,7 @@ const inject_ui_to_page_controller_add_ui = async (appdata: AppData, uiName: str
     `\nAdding ${AppNameSnake}_${uiName} route to page controller (add_ui process)...`
   );
 
-  // Before serve_ui, with the other UI actions
-  const injections: Injection[] = [[InjectType.BEFORE, /\n  # The UI's build in priv\/static/, uiAction(uiName, uiName)]];
+  const injections: Injection[] = [pageControllerInjection(file, appdata, uiName)];
 
   return inject_file(
     { file, injections },
