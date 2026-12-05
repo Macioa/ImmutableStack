@@ -12,7 +12,7 @@ dep or route.
 
 ## composite/add_auth/index.ts
 
-- **Exports:** `add_auth`
+- **Exports:** `add_auth`, `has_auth_system`
 
 ## composite/add_db/index.ts
 
@@ -1002,6 +1002,11 @@ dep or route.
 - **Exports:** `add_auth_mix_dependency`
 - **Deps:** `cors_plug`, `credo`, `ithibati`, `nimble_totp`, `phoenix_test_playwright`, `req`, `swoosh`, `websockex`
 
+## injectors/add_auth/add_auth_mobile_wiring.ts
+
+- **Exports:** `SignIn`, `find_mobile_dirs`, `is_mobile_dir`, `add_auth_mobile_sign_in`, `add_auth_mobile_app`, `add_auth_mobile_env`
+- **Writes:** `SignIn.tsx`
+
 ## injectors/add_auth/add_auth_require_2fa.ts
 
 - **Exports:** `add_auth_require_2fa`
@@ -1015,7 +1020,7 @@ dep or route.
 
 ## injectors/add_auth/add_auth_ui_wiring.ts
 
-- **Exports:** `add_auth_ui_dependencies`, `add_auth_to_ui`, `add_auth_to_all_uis`, `has_auth_ui`
+- **Exports:** `add_auth_ui_dependencies`, `add_auth_to_ui`, `add_auth_to_all_uis`, `has_auth_ui`, `ui_has_auth`
 
 ## injectors/add_auth/add_auth_web_api_auth.ts
 
@@ -1024,7 +1029,7 @@ dep or route.
 
 ## injectors/add_auth/index.ts
 
-- **Exports:** `add_auth_config_root`, `add_auth_custom_compiler`, `add_auth_docker_config`, `add_auth_email`, `add_auth_keys`, `add_auth_mix_dependency`, `add_auth_require_2fa`, `add_auth_test_config`, `add_auth_ui_dependencies`, `add_auth_to_ui`, `add_auth_to_all_uis`, `has_auth_ui`, `add_auth_web_api_auth`
+- **Exports:** `add_auth_config_root`, `add_auth_custom_compiler`, `add_auth_docker_config`, `add_auth_email`, `add_auth_keys`, `add_auth_mix_dependency`, `add_auth_require_2fa`, `add_auth_test_config`, `add_auth_ui_dependencies`, `add_auth_to_ui`, `add_auth_to_all_uis`, `has_auth_ui`, `ui_has_auth`, `add_auth_web_api_auth`, `find_mobile_dirs`
 
 ## injectors/add_db/index.ts
 

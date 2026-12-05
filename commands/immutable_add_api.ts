@@ -1,3 +1,5 @@
+import { exit_if_name_in_use } from "@/utils/name_in_use";
+import { join } from "@/utils/path";
 import { exitOnError } from "@/utils/exit";
 import { add_api } from "@/composite/add_api";
 import { getAppData, AppData } from "@/readers/get_app_data";
@@ -41,6 +43,7 @@ const main = async () => {
   const { AppNameSnake, UmbrellaDir } = appData;
   start_quick_mode(AppNameSnake, "add_api", { quick });
   const apiAppName = `${AppNameSnake}_${apiName}`;
+  exit_if_name_in_use([join(appData.AppDir, apiAppName)], { label: "API", name: apiName });
   
   log({ level: 1, color: "GREEN" }, `\n\n Generating Web API: ${apiAppName}${port ? ` on port ${port}` : ''}\n\n`);
   

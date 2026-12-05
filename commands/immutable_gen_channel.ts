@@ -1,3 +1,5 @@
+import { exit_if_name_in_use } from "@/utils/name_in_use";
+import { join } from "@/utils/path";
 import { exitOnError } from "@/utils/exit";
 import { gen_channel_demo_component } from "@/generators/gen_channel/gen_demo_component";
 import { gen_phx_channel } from "@/generators/gen_channel/gen_phx_channel";
@@ -28,6 +30,7 @@ const main = async () => {
     console.error("Please provide a channel name as an argument.");
     process.exit(1);
   }
+  exit_if_name_in_use([join(appdata.WebDir, "lib/channels", `${name.singleSnake}_channel.ex`)], { label: "Channel", name: name.singleSnake });
   setUmbrellaDirCache(appdata.UmbrellaDir);
   start_quick_mode(appdata.AppNameSnake, "gen_channel", { quick });
 

@@ -1,3 +1,4 @@
+import { exit_if_name_in_use } from "@/utils/name_in_use";
 import { exitOnError } from "@/utils/exit";
 import { inject_component_to_config } from "@/injectors/release";
 import { sync_docker } from "@/composite/init_docker";
@@ -49,6 +50,7 @@ async function main() {
   }
 
   const { AppNameSnake, UmbrellaDir } = AppData;
+  exit_if_name_in_use([join(AppData.AppDir, `${AppNameSnake}_${uiName}`)], { label: "UI", name: uiName });
   start_quick_mode(AppNameSnake, "add_ui", { quick });
   // Projects initialized with -cache reuse the cache for assets and create-vite
   const cached = uses_dep_cache(AppData);

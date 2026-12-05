@@ -1,3 +1,6 @@
+import { exit_if_name_in_use } from "@/utils/name_in_use";
+import { join } from "@/utils/path";
+import { findQueueType, baseName, queueApp } from "@/generators/add_queue";
 import { exitOnError } from "@/utils/exit";
 import { add_queue } from "@/composite/add_queue";
 import { QueueType } from "@/generators/add_queue";
@@ -27,6 +30,8 @@ const main = async () => {
   const appData = (await getAppData()) as AppData;
   if (!appData) return console.error("Could not find umbrella project. Please run this command from the umbrella root directory."), process.exit(1);
 
+  const taken = findQueueType(appData, baseName(name));
+  exit_if_name_in_use(taken ? [join(appData.AppDir, queueApp(appData, { name: baseName(name), type: taken }))] : [], { label: "Queue", name });
   const { AppNameSnake, UmbrellaDir } = appData;
   start_quick_mode(AppNameSnake, "add_queue", { quick });
   setUmbrellaDirCache(UmbrellaDir);
