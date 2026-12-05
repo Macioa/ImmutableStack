@@ -18,10 +18,6 @@ const add_auth_accounts_context = async ({
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
   alias ${ApiNameCamel}.Accounts.{
-    Account,
-    AccountAccess,
-    AccessGroup,
-    AccessTag,
     GroupTag,
     OAuthState,
     OAuthToken,

@@ -60,6 +60,12 @@ ${tsconfigPaths(AppNameSnake)}
         /"types":\s*\["vite\/client"\]/,
         `"types": ["vite/client", "vitest/globals", "@testing-library/jest-dom/vitest"]`,
       ],
+      // Ambient declarations in the shared code (e.g. auth's ithibati.d.ts) without triple-slash references
+      [
+        InjectType.REPLACE,
+        /"include":\s*\["src"\]/,
+        `"include": ["src", "../${AppNameSnake}/lib/typescript/**/*.d.ts"]`,
+      ],
     ];
 
   return inject_file({ file, injections }, "inject_tsconfig");

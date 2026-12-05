@@ -1150,8 +1150,7 @@ const add_auth_passkey_requests = async ({ LibDir, AppNameSnake, ApiNameSnake }:
     {
       dir: join(LibDir || "", `lib/typescript/requests`),
       filename: "Passkeys.tsx",
-      content: `/// <reference path="./ithibati.d.ts" />
-import type { Dispatch } from "redux";
+      content: `import type { Dispatch } from "redux";
 import { register, authenticate } from "ithibati";
 import { setUserdata, setToken } from "../state/User";
 import { storeToken } from "./index";
