@@ -1,5 +1,6 @@
 import { join } from "@/utils/path";
 import { basename } from "path";
+import { find_mobile_dirs } from "@/injectors/add_auth";
 import { exitOnError } from "@/utils/exit";
 import { add_auth } from "@/composite/add_auth";
 import { getAppData, AppData } from "@/readers/get_app_data";
@@ -17,13 +18,14 @@ const USAGE = [
   "Usage: immutable -add_auth [ui ...] [port] [-quick]",
   "Example: immutable -add_auth                # every UI",
   "Example: immutable -add_auth admin          # only <app>_admin_ui",
+  "Example: immutable -add_auth mobile         # only the mobile app <app>_mobile",
   "Example: immutable -add_auth admin web 5001",
 ];
 
-// Same naming as add_ui: admin -> admin_ui
+// Same naming as add_ui: admin -> admin_ui; mobile apps keep their name: mobile, driver_mobile
 const toUiName = (arg: string) => {
   const clean = arg.toLowerCase().replace(/[\s-]/g, "_").replace(/[^a-z0-9_]/g, "");
-  return clean.endsWith("_ui") ? clean : `${clean}_ui`;
+  return clean.endsWith("_ui") || clean === "mobile" || clean.endsWith("_mobile") ? clean : `${clean}_ui`;
 };
 
 const main = async () => {
@@ -55,7 +57,9 @@ const main = async () => {
     process.exit(1);
   }
 
-  const { AppNameSnake, UmbrellaDir, AppDir, UiDirs } = appData;
+  const { AppNameSnake, UmbrellaDir, AppDir } = appData;
+  // Web UIs and mobile apps both take the sign in
+  const UiDirs = [...appData.UiDirs, ...find_mobile_dirs(appData)];
   const uiDirs = uiNames.length ? uiNames.map((ui) => join(AppDir, `${AppNameSnake}_${ui}`)) : UiDirs;
   const missing = uiDirs.filter((dir) => !UiDirs.includes(dir));
   if (missing.length) {

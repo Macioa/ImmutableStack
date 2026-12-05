@@ -122,6 +122,7 @@ import {
   add_auth_to_all_uis,
   has_auth_ui,
   ui_has_auth,
+  find_mobile_dirs,
 } from "../../injectors/add_auth";
 import { existsSync } from "fs";
 import { log } from "../../utils/logger";
@@ -297,8 +298,8 @@ const has_auth_system = (apiAppData: ApiAppData) =>
 const uis_without_auth = (uiDirs: string[]) =>
   uiDirs.filter((uiDir) => !ui_has_auth(uiDir) || (log({ level: 1, color: "YELLOW" }, `\nWarning: ${uiDir} already has auth; leaving it unchanged.`), false));
 
-// Idempotent: generates the auth system once, then wires sign in into the given UIs (default: all) that lack it
-const add_auth = async (apiAppData: ApiAppData, { uiDirs = apiAppData.UiDirs }: { uiDirs?: string[] } = {}) => {
+// Idempotent: generates the auth system once, then wires sign in into the given UIs (default: every UI and mobile app) that lack it
+const add_auth = async (apiAppData: ApiAppData, { uiDirs = [...apiAppData.UiDirs, ...find_mobile_dirs(apiAppData)] }: { uiDirs?: string[] } = {}) => {
   const exists = has_auth_system(apiAppData);
   exists && log({ level: 1, color: "YELLOW" }, "\nAuth system already generated; skipping shared frontend and backend code.");
   const system = exists ? [] : await add_auth_system(apiAppData);
