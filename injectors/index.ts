@@ -42,7 +42,7 @@ const inject_file = async (
     if (!!caller) log({ level: 5, color: "TAN" }, caller);
     log({ level: 5 }, `Injecting into ${file} ...`);
 
-    return new Promise(async (resolve, reject) => {
+    return new Promise((resolve, reject) => {
       cacheLog(file, caller);
       let content = fs.readFileSync(file, "utf8");
       let new_file = content;
@@ -78,9 +78,7 @@ const inject_file = async (
 
       if (new_file.length) {
         fs.writeFileSync(file, new_file, "utf8");
-        await format(file);
-
-        resolve([file]);
+        format(file).then(() => resolve([file]), reject);
       } else reject(new Error(`Insertion failed for ${file}`));
     });
   } catch (e) {

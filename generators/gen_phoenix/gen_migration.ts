@@ -12,10 +12,9 @@ const updateMigration = (
     .map((k) => `add :${k}, :${source[k]}`)
     .join("\n");
 
-  return new Promise(async (resolve, reject) => {
-    if (!path) reject(false);
-    try {
-      const migrationFile = await readFile(path as string, "utf-8");
+  if (!path) return Promise.reject(false);
+  return readFile(path, "utf-8")
+    .then((migrationFile) => {
       const updatedFile = migrationFile.replace(
         /def\s+change\s+do\s*\n{0,10}\s*end/g,
         (_) => {
@@ -35,13 +34,13 @@ const updateMigration = (
         },
       );
 
-      await writeFile(path as string, updatedFile, "utf-8");
-      resolve(true);
-    } catch (error) {
+      return writeFile(path, updatedFile, "utf-8");
+    })
+    .then(() => true)
+    .catch((error) => {
       console.log("Could not update migration: ", error);
-      reject(new Error(`Could not update migration: ${error}`));
-    }
-  });
+      throw new Error(`Could not update migration: ${error}`);
+    });
 };
 
 const createMigrationFile = (generator: any): Promise<string | null> => {
