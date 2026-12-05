@@ -8,7 +8,6 @@ import {
   add_api_mix_exs,
   add_api_user_socket,
   add_api_readme,
-  add_api_docker_prod,
   add_api_error_json,
   add_api_fallback_controller,
   add_api_page_controller,
@@ -26,6 +25,7 @@ import {
 } from "../../injectors/add_api";
 import { gen_gitignore_api } from "../../generators/init_configs/gen_gitignore_phoenix";
 import { inject_component_to_config, inject_packages_to_dep_manager } from "../../injectors/release";
+import { sync_docker } from "@/composite/init_docker";
 import { log } from "../../utils/logger";
 import { timed } from "../../utils/profile";
 import { execute as exec } from "../../runners";
@@ -53,7 +53,6 @@ const add_api = async (apiAppData: ApiAppData, { movePackages = true }: { movePa
     add_api_test_helper(apiAppData),
     add_api_error_json_test(apiAppData),
     add_api_readme(apiAppData),
-    add_api_docker_prod(apiAppData),
     gen_gitignore_api(apiAppData),
   ]));
 
@@ -69,6 +68,8 @@ const add_api = async (apiAppData: ApiAppData, { movePackages = true }: { movePa
   const release = [
     await inject_component_to_config(apiAppData, { name: ApiNameSnake, app: `${AppNameSnake}_${ApiNameSnake}` }),
     ...(movePackages ? [await inject_packages_to_dep_manager(apiAppData)] : []),
+    // Its dockerfile, and every compose file with it
+    await sync_docker(apiAppData),
   ];
 
   log({ level: 2, color: "GREEN" }, `\nWeb API ${AppNameSnake}_${ApiNameSnake} generated successfully!`);

@@ -1,65 +1,61 @@
-import { AppData } from "@/readers/get_app_data";
 import { generateFile } from "@/generators/index";
+import { AppData } from "@/readers/get_app_data";
+import { get_components, type Component } from "@/readers/get_components";
+import { dockerDir } from "./docker_names";
+import { HEADER, indent, yamlEnv, sharedBuild, MIX_ENV_ARG, mailpitService } from "./compose_parts";
+import { serverEnv, endpointPorts, dbService } from "./gen_dockercompose";
 
 const NODES = [1, 2, 3];
 const DEFAULT_COOKIE = "immutable_dev_cookie";
+const nodeName = (node: number) => `node${node}`;
+// libcluster (CLUSTER_HOSTS) joins the nodes by name
+const clusterHosts = () => NODES.map((node) => `app@${nodeName(node)}`).join(",");
 
-const hostName = (node: number) => `node${node}`;
-const clusterHosts = () => NODES.map((node) => `app@${hostName(node)}`).join(",");
-const hostPort = (node: number, offset: number) => 4000 + (node - 1) * 100 + offset;
-
-const nodeService = (app: string) => (node: number) => `  ${app}_${hostName(node)}:
-    <<: *node
-    hostname: ${hostName(node)}
-    ports:
-      - "${hostPort(node, 0)}:4000"
-      - "${hostPort(node, 1)}:4001"`;
-
-// Every service runs the standard compiled image, so nodes never compile.
-const clusterCompose = (app: string) => `x-node: &node
-  image: ${app}_base:docker
+// The single server as one node: every node gets the same endpoints, 100 host ports apart
+const nodeService = (app: string, db: string, components: Component[]) => (node: number) => `${app}_${nodeName(node)}:
+  image: ${app}/server
   pull_policy: never
+  hostname: ${nodeName(node)}
+  restart: unless-stopped
   command: elixir --sname app --cookie \${CLUSTER_COOKIE:-${DEFAULT_COOKIE}} -S mix phx.server --no-compile --no-deps-check
   environment:
-    - CLUSTER_HOSTS=${clusterHosts()}
+${indent(4)(yamlEnv([...serverEnv(db, components), ["CLUSTER_HOSTS", clusterHosts()]]))}
+  ports:
+${endpointPorts(components).map(({ port }) => `    - "${port + (node - 1) * 100}:${port}"`).join("\n")}
   depends_on:
-    ${app}_setup:
-      condition: service_completed_successfully
+    ${app}_migrate:
+      condition: service_completed_successfully`;
 
+// Builds the server image once for every node, and migrates once before they start
+const migrateService = (app: string, db: string, components: Component[]) => `${app}_migrate:
+  image: ${app}/server
+${indent(2)(sharedBuild("elixir.dockerfile", "elixir_server", MIX_ENV_ARG))}
+  command: mix ecto.migrate --no-compile
+  environment:
+${indent(4)(yamlEnv(serverEnv(db, components)))}
+  depends_on:
+    ${db}:
+      condition: service_healthy`;
+
+const clusterCompose = (appData: AppData, components: Component[]) => {
+  const app = appData.AppNameSnake;
+  const db = `${app}_db`;
+  const services = [
+    migrateService(app, db, components),
+    ...NODES.map(nodeService(app, db, components)),
+    dbService(db, components),
+    mailpitService(appData),
+  ];
+  return `${HEADER(`Cluster: the single server as ${NODES.length} clustered nodes, one Postgres holding every database.`)}
 services:
-  ${app}_setup:
-    <<: *node
-    pull_policy: build
-    build:
-      context: ..
-      dockerfile: docker/base.dockerfile
-      target: compiled
-    command: bash -c "mix ecto.create --quiet --no-compile && mix ecto.migrate --quiet --no-compile"
-    depends_on:
-      ${app}_db:
-        condition: service_healthy
+${services.map(indent(2)).join("\n\n")}
 
-${NODES.map(nodeService(app)).join("\n\n")}
-
-  ${app}_db:
-    extends:
-      file: compose.yaml
-      service: ${app}_db
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
-      interval: 2s
-      timeout: 3s
-      retries: 30
+volumes:
+  ${db}_data:
 `;
+};
 
-const gen_docker_compose_cluster = async ({ UmbrellaDir, AppNameSnake }: AppData) =>
-  generateFile(
-    {
-      filename: "compose.cluster.yaml",
-      dir: `${UmbrellaDir || ""}/docker`,
-      content: clusterCompose(AppNameSnake),
-    },
-    "gen_docker_compose_cluster"
-  );
+const gen_docker_compose_cluster = (appData: AppData, components: Component[] = get_components(appData)) =>
+  generateFile({ dir: dockerDir(appData), filename: "compose.cluster.yaml", content: clusterCompose(appData, components) }, "gen_docker_compose_cluster");
 
 export { gen_docker_compose_cluster };

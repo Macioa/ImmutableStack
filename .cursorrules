@@ -113,6 +113,7 @@ Commands to run:
       immutable -gen _my_genfile_path                   # Run generator with generator file
       immutable -gen_channel _my_channel_name           # Create a channel
       immutable -add_db _my_db_name [-time_series] [-vector]  # Add a database: <app>_<name>_db holding <App>.<Name>Repo
+      immutable -release _env [components] [-cloud gcp|aws|azure]  # docker/build/<env>/<env>__<components>.dockerfile (+ .tf), never overwritten
       immutable -repair _my_broken_file_path            # Repair a file using AI (see docs for details)
       immutable -gentemplate _my_genname _my_filepath   # Create a string literal template from existing code
       immutable -settings my_key: my_value              # Save a key:value to settings

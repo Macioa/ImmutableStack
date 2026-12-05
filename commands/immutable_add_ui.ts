@@ -1,5 +1,6 @@
 import { exitOnError } from "@/utils/exit";
 import { inject_component_to_config } from "@/injectors/release";
+import { sync_docker } from "@/composite/init_docker";
 import { write_assets } from "@/assets";
 import { gen_gitignore_react } from "@/generators/init_configs/gen_gitignore_react";
 import { build_tool_agnostic_init_tasks_for_add_ui } from "@/composite/add_ui/build_tool_agnostic_init_tasks_for_add_ui";
@@ -68,6 +69,7 @@ async function main() {
     const _gitignore = await gen_gitignore_react(AppData, uiName);
     // The UI is a component like the rest: mix release <uiName>, or with web
     const _component = await inject_component_to_config(AppData, { name: uiName, app: `${AppNameSnake}_${uiName}` });
+    const _docker = await sync_docker(AppData);
 
     log(
       { level: 2, color: "BLUE" },

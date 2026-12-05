@@ -52,7 +52,7 @@ dep or route.
 
 ## composite/init_docker/index.ts
 
-- **Exports:** `init_docker`
+- **Exports:** `init_docker`, `sync_docker`
 
 ## composite/init_graphify/index.ts
 
@@ -95,6 +95,10 @@ dep or route.
 
 - **Exports:** `init_release`
 
+## composite/release/release.ts
+
+- **Exports:** `release`
+
 ## generators/add_api/add_api_application.ts
 
 - **Exports:** `add_api_application`
@@ -105,12 +109,6 @@ dep or route.
 - **Exports:** `add_api_error_json`, `add_api_fallback_controller`, `add_api_page_controller`, `add_api_status_controller`
 - **Writes:** `error_json.ex`, `fallback_controller.ex`, `page_controller.ex`, `status_controller.ex`
 - **Elixir modules:** `Ecto.Changeset`, `Phoenix.Controller`
-
-## generators/add_api/add_api_docker_prod.ts
-
-- **Exports:** `add_api_docker_prod`
-- **Writes:** `${apiAppName}.dockerfile`
-- **Edits:** `docker/prod`
 
 ## generators/add_api/add_api_endpoint.ts
 
@@ -168,7 +166,7 @@ dep or route.
 
 ## generators/add_api/index.ts
 
-- **Exports:** `add_api_conn_case`, `add_api_test_helper`, `add_api_error_json_test`, `add_api_error_json`, `add_api_fallback_controller`, `add_api_page_controller`, `add_api_status_controller`, `add_api_application`, `add_api_docker_prod`, `add_api_endpoint`, `add_api_gettext`, `add_api_mix_exs`, `add_api_readme`, `add_api_router`, `add_api_telemetry`, `add_api_user_socket`, `add_api_web_module`
+- **Exports:** `add_api_conn_case`, `add_api_test_helper`, `add_api_error_json_test`, `add_api_error_json`, `add_api_fallback_controller`, `add_api_page_controller`, `add_api_status_controller`, `add_api_application`, `add_api_endpoint`, `add_api_gettext`, `add_api_mix_exs`, `add_api_readme`, `add_api_router`, `add_api_telemetry`, `add_api_user_socket`, `add_api_web_module`
 
 ## generators/add_auth/add_auth_account.ts
 
@@ -199,9 +197,8 @@ dep or route.
 
 ## generators/add_auth/add_auth_mailpit.ts
 
-- **Exports:** `add_auth_mailpit`, `add_auth_mailpit_dockerfile`, `MAILPIT_UI_PORT`
-- **Writes:** `mailpit.dockerfile`, `mailpit.ex`
-- **Edits:** `docker`
+- **Exports:** `add_auth_mailpit`, `MAILPIT_UI_PORT`, `MAILPIT_VERSION`
+- **Writes:** `mailpit.ex`
 
 ## generators/add_auth/add_auth_migration.ts
 
@@ -634,17 +631,23 @@ dep or route.
 
 - **Exports:** `gen_all_configs`, `gen_agents_md`, `gen_cursorrules`, `gen_cursorrules_phoenix`, `gen_cursorrules_react`, `gen_gitignore`, `gen_gitignore_phoenix`, `gen_gitignore_react`, `gen_readme`, `gen_readme_phoenix`, `gen_readme_react`, `gen_tool_versions`, `gen_dev_config_env`, `gen_docker_config_env`
 
-## generators/init_docker/gen_docker_ui_prod.ts
+## generators/init_docker/compose_parts.ts
 
-- **Exports:** `gen_docker_ui_prod`
-- **Writes:** `${AppNameSnake}_${uiName}.dockerfile`
-- **Edits:** `docker/prod`
+- **Exports:** `HEADER`, `indent`, `yamlEnv`, `sharedBuild`, `MIX_ENV_ARG`, `APP_ENV`, `POSTGRES_ENV`, `portEnv`, `mailpitService`, `healthy`
+- **Config:** `:imm_release_manager`
 
-## generators/init_docker/gen_dockerbase.ts
+## generators/init_docker/docker_names.ts
 
-- **Exports:** `gen_docker_base`
-- **Writes:** `base.dockerfile`
+- **Exports:** `IMAGES`, `CONTAINER_PORT`, `SYNTAX`, `dockerDir`, `sharedDir`, `componentsDir`, `buildDir`, `pgStage`, `baseStages`, `componentFile`, `dbEnvPrefix`, `portEnvs`, `runnable`, `databases`
 - **Edits:** `docker`
+
+## generators/init_docker/gen_docker_component.ts
+
+- **Exports:** `gen_docker_component`, `componentDockerfile`
+
+## generators/init_docker/gen_docker_shared.ts
+
+- **Exports:** `gen_docker_shared`, `SHARED`
 
 ## generators/init_docker/gen_dockercfgenv.ts
 
@@ -655,13 +658,18 @@ dep or route.
 
 ## generators/init_docker/gen_dockercompose.ts
 
-- **Exports:** `gen_docker_compose`
+- **Exports:** `gen_docker_compose`, `serverEnv`, `endpointPorts`, `dbService`
 - **Writes:** `compose.yaml`
 
 ## generators/init_docker/gen_dockercompose_cluster.ts
 
 - **Exports:** `gen_docker_compose_cluster`
 - **Writes:** `compose.cluster.yaml`
+
+## generators/init_docker/gen_dockercompose_isolated.ts
+
+- **Exports:** `gen_docker_compose_isolated`
+- **Writes:** `compose.isolated.yaml`
 
 ## generators/init_docker/gen_dockerenv.ts
 
@@ -672,11 +680,6 @@ dep or route.
 
 - **Exports:** `gen_docker_ignore`
 - **Writes:** `.dockerignore`
-
-## generators/init_docker/gen_dockerprod.ts
-
-- **Exports:** `gen_docker_prod`
-- **Writes:** `${AppNameSnake}_web.dockerfile`
 
 ## generators/init_phoenix/elixir_os_helpers.ts
 
@@ -735,7 +738,7 @@ dep or route.
 
 ## generators/init_phoenix/gen_page_handler.ts
 
-- **Exports:** `gen_page_controller`
+- **Exports:** `gen_page_controller`, `uiAction`, `serveUi`, `SERVE_UI_MARKER`
 - **Writes:** `page_controller.ex`
 - **Elixir modules:** `Web.PageController`
 
@@ -892,6 +895,38 @@ dep or route.
 
 - **Exports:** `remove_vite_template_assets`
 
+## generators/release/gen_build_envs.ts
+
+- **Exports:** `gen_build_envs`, `BUILD_ENVS`
+- **Writes:** `.gitkeep`
+
+## generators/release/gen_release_dockerfile.ts
+
+- **Exports:** `gen_release_dockerfile`, `releaseName`, `releaseDir`
+- **Writes:** `${releaseName(release)}.dockerfile`
+
+## generators/release/gen_release_terraform.ts
+
+- **Exports:** `gen_release_terraform`
+- **Writes:** `${name}.tf`
+
+## generators/release/terraform/tf_aws.ts
+
+- **Exports:** `tf_aws`
+
+## generators/release/terraform/tf_azure.ts
+
+- **Exports:** `tf_azure`
+- **Elixir modules:** `Microsoft.DBforPostgreSQL`, `Microsoft.Network`
+
+## generators/release/terraform/tf_common.ts
+
+- **Exports:** `CLOUDS`, `COMMON_VARIABLES`, `INGRESS_VARIABLE`, `cloudName`, `appEnv`, `header`, `timeSeriesUnsupported`, `timeSeriesWarning`, `timeSeriesComment`
+
+## generators/release/terraform/tf_gcp.ts
+
+- **Exports:** `tf_gcp`
+
 ## injectors/add_api/index.ts
 
 - **Exports:** `inject_api_to_config`, `inject_api_to_dev_config`, `inject_api_to_runtime_config`, `inject_api_to_umbrella_mix`
@@ -912,7 +947,7 @@ dep or route.
 
 - **Exports:** `inject_api_to_runtime_config`
 - **Edits:** `config/runtime.exs`
-- **Config:** `:${AppNameSnake}_${ApiNameSnake}`
+- **Config:** `:${app}`
 
 ## injectors/add_api/inject_api_to_umbrella_mix.ts
 
@@ -939,7 +974,7 @@ dep or route.
 
 - **Exports:** `add_auth_email`
 - **Writes:** `mailer.ex`
-- **Edits:** `config`, `docker`
+- **Edits:** `config`
 - **Elixir modules:** `Swoosh.Adapters`, `Swoosh.Adapters.Logger`, `Swoosh.Adapters.Mailpit`, `Swoosh.Adapters.Test`, `Swoosh.ApiClient.Req`, `Swoosh.Mailer`, `Swoosh.TestAssertions`, `Web.Endpoint`
 - **Config:** `:${AppNameSnake}`, `:${AppNameSnake}, :mailpit_url`, `:${AppNameSnake}_web`, `:${app}`, `:${app}, :email`, `:swoosh, :api_client`
 
@@ -981,8 +1016,7 @@ dep or route.
 
 ## injectors/add_db/index.ts
 
-- **Exports:** `inject_db_to_umbrella_mix`, `inject_db_dep`, `inject_db_config_root`, `inject_db_component`, `inject_db_env_configs`, `inject_db_runtime_config`, `inject_db_docker_compose`, `inject_main_db_extras`
-- **Writes:** `${dbData.OtpApp}.sql`
+- **Exports:** `inject_db_to_umbrella_mix`, `inject_db_dep`, `inject_db_config_root`, `inject_db_component`, `inject_db_env_configs`, `inject_db_runtime_config`, `inject_main_db_extras`
 - **Edits:** `.agents/AGENTS.md`, `AGENTS.md`, `mix.exs`
 - **Elixir modules:** `Ecto.Adapters.SQL.Sandbox`, `ImmReleaseManager.Db`, `Phoenix.Ecto.CheckRepoStatus`
 - **Config:** `:${AppNameSnake}`, `:${OtpApp}`
@@ -1030,7 +1064,7 @@ dep or route.
 
 ## injectors/add_ui/inject_ui_to_page_controller.ts
 
-- **Exports:** `inject_ui_to_page_controller`
+- **Exports:** `inject_ui_to_page_controller`, `pageControllerInjection`
 
 ## injectors/add_ui/inject_ui_to_page_controller_add_ui.ts
 
@@ -1238,7 +1272,7 @@ dep or route.
 
 ## injectors/release/inject_components_config.ts
 
-- **Exports:** `inject_component_to_config`, `inject_components_config`, `PACKAGES`
+- **Exports:** `inject_component_to_config`, `inject_components_config`, `PACKAGES`, `closing`
 - **Edits:** `config/config.exs`
 
 ## injectors/release/inject_packages_to_dep_manager.ts

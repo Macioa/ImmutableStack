@@ -3,7 +3,7 @@ import { inject_file, InjectType } from "..";
 import { generateFile } from "@/generators/index";
 import { ApiAppData } from "@/generators/add_api";
 import { EMAIL_KEYS } from "@/generators/add_auth/email_providers";
-import { add_auth_mailpit, add_auth_mailpit_dockerfile, MAILPIT_UI_PORT } from "@/generators/add_auth/add_auth_mailpit";
+import { add_auth_mailpit, MAILPIT_UI_PORT } from "@/generators/add_auth/add_auth_mailpit";
 import { gen_category_keys } from "@/generators/init_configs/gen_keys";
 import { ConfigEnv, envConfigFile } from "@/utils/config_paths";
 
@@ -119,46 +119,13 @@ const add_env_email = (apiAppData: ApiAppData) =>
     envBlocks.map(([env, block]) => appendOnce(envConfigFile(apiAppData.UmbrellaDir, env), "# Email:", block(apiAppData)))
   );
 
-const composeService = (app: string) => `
-  ${app}_mailpit:
-    build:
-      context: .
-      dockerfile: mailpit.dockerfile
-    restart: unless-stopped
-    ports:
-      - "${MAILPIT_UI_PORT}:${MAILPIT_UI_PORT}"
-`;
-
-// Adds the Mailpit service and makes the dev container wait for it
-const add_compose_mailpit = ({ UmbrellaDir, AppNameSnake }: ApiAppData) =>
-  inject_file(
-    {
-      file: join(UmbrellaDir, "docker", "compose.yaml"),
-      injections: [
-        [
-          InjectType.REPLACE,
-          /[\s\S]*/,
-          (content: string) =>
-            content.includes(`${AppNameSnake}_mailpit:`)
-              ? content
-              : content
-                  .replace(`    depends_on:\n      - ${AppNameSnake}_db\n`, `    depends_on:\n      - ${AppNameSnake}_db\n      - ${AppNameSnake}_mailpit\n`)
-                  .replace(/\nvolumes:\n/, `${composeService(AppNameSnake)}\nvolumes:\n`),
-        ],
-      ],
-    },
-    "add_auth_email"
-  );
-
 // Sequential: several of these files are also edited by other add_auth injectors
 const add_auth_email = async (apiAppData: ApiAppData) => [
   await add_auth_mailer(apiAppData),
   await add_auth_mailpit(apiAppData),
-  await add_auth_mailpit_dockerfile(apiAppData),
   await gen_category_keys(apiAppData, EMAIL_KEYS),
   await add_runtime_email(apiAppData),
   await add_env_email(apiAppData),
-  await add_compose_mailpit(apiAppData),
 ];
 
 export { add_auth_email };

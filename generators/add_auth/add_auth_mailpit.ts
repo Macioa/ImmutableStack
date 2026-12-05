@@ -111,13 +111,4 @@ const add_auth_mailpit = async (apiAppData: ApiAppData) =>
     "add_auth_mailpit"
   );
 
-// Docker env: Mailpit runs as its own compose service instead
-const mailpitDockerfile = `# Local email inbox for the docker env (never used in prod).
-# Web UI and send API on 8025, SMTP on 1025.
-FROM axllent/mailpit:v${MAILPIT_VERSION}
-`;
-
-const add_auth_mailpit_dockerfile = async ({ UmbrellaDir }: ApiAppData) =>
-  generateFile({ dir: join(UmbrellaDir, "docker"), filename: "mailpit.dockerfile", content: mailpitDockerfile }, "add_auth_mailpit");
-
-export { add_auth_mailpit, add_auth_mailpit_dockerfile, MAILPIT_UI_PORT };
+export { add_auth_mailpit, MAILPIT_UI_PORT, MAILPIT_VERSION };
