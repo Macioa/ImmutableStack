@@ -164,44 +164,6 @@ const withRuntimeLine = (dbData: DbAppData) => (content: string) =>
 const inject_db_runtime_config = (dbData: DbAppData) =>
   injectIf(join(dbData.UmbrellaDir, "config/runtime.exs"), (content) => withRuntimeLine(dbData)(withRuntimeHelper(content)), "inject_db_runtime_config");
 
-// TimescaleDB and pgvector both come with the timescaledb-ha image
-const ASPECT_IMAGE = "timescale/timescaledb-ha:pg17";
-
-const withComposeUrl = ({ UrlEnv, OtpApp }: DbAppData) => (content: string) =>
-  content.includes(`- ${UrlEnv}=`)
-    ? content
-    : content.replace(/(\n(\s*)- DATABASE_URL=[^\n]*\n|\n(\s*)- NODE_ENV=[^\n]*\n)/, (line, _a, indent1, indent2) =>
-        `${line}${indent1 || indent2}- ${UrlEnv}=ecto://postgres:postgres@db:5432/${OtpApp}\n`
-      );
-
-const withInitDb = ({ Main }: DbAppData) => (content: string) =>
-  Main || content.includes("./initdb:/docker-entrypoint-initdb.d")
-    ? content
-    : content.replace(/(\n(\s*)- \.\/pgdata:\/var\/lib\/postgresql\/data\n)/, "$1$2- ./initdb:/docker-entrypoint-initdb.d\n");
-
-const withAspectImage = ({ Aspects }: DbAppData) => (content: string) =>
-  !Aspects.length || content.includes(ASPECT_IMAGE)
-    ? content
-    : content.replace(/image: postgres:[^\n]+\n(\s*)/, (_all, indent) => `image: ${ASPECT_IMAGE}\n${indent}`).replace(
-        /(\n(\s*)- POSTGRES_PASSWORD=[^\n]*\n)/,
-        "$1$2- PGDATA=/var/lib/postgresql/data\n"
-      );
-
-const inject_db_docker_compose = (dbData: DbAppData) =>
-  Promise.all([
-    injectIf(
-      join(dbData.UmbrellaDir, "docker/compose.yaml"),
-      (content) => withAspectImage(dbData)(withInitDb(dbData)(withComposeUrl(dbData)(content))),
-      "inject_db_docker_compose"
-    ),
-    dbData.Main
-      ? Promise.resolve([])
-      : generateFileOnce(
-          { dir: join(dbData.UmbrellaDir, "docker/initdb"), filename: `${dbData.OtpApp}.sql`, content: `CREATE DATABASE ${dbData.OtpApp} OWNER postgres;\n` },
-          "inject_db_docker_initdb"
-        ),
-  ]).then((files) => files.flat());
-
 // The main database also brings what phx.new adds with Ecto: sandboxed tests and the repo check
 const sandboxLine = (Repo: string) => `Ecto.Adapters.SQL.Sandbox.mode(${Repo}, :manual)`;
 const withSandbox = (Repo: string) => (content: string) =>
@@ -260,6 +222,5 @@ export {
   inject_db_component,
   inject_db_env_configs,
   inject_db_runtime_config,
-  inject_db_docker_compose,
   inject_main_db_extras,
 };

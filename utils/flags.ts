@@ -1,7 +1,7 @@
 import { Database } from "./database";
 import type { DbAspect } from "./db_names";
 
-type Flags = { db: Database; cache: boolean; quick: boolean; agents: string[]; aspects: DbAspect[] };
+type Flags = { db: Database; cache: boolean; quick: boolean; agents: string[]; aspects: DbAspect[]; cloud?: string };
 
 const DEFAULT_FLAGS: Flags = { db: "postgres", cache: false, quick: false, agents: ["claude"], aspects: [] };
 
@@ -17,6 +17,7 @@ const ASPECT_FLAGS: Record<string, DbAspect> = { "-time_series": "time_series", 
 // Flags that take the next arg as their value
 const VALUE_FLAGS: Record<string, (value: string) => Partial<Flags>> = {
   "-agents": (value) => ({ agents: value.split(",").map((agent) => agent.trim().toLowerCase()).filter(Boolean) }),
+  "-cloud": (value) => ({ cloud: value.trim().toLowerCase() }),
 };
 
 const isFlag = (arg: string) => arg in FLAGS || arg in VALUE_FLAGS || arg in ASPECT_FLAGS;

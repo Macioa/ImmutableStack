@@ -57,4 +57,4 @@ const inject_component_to_config = (
   return inject_file({ file: join(UmbrellaDir || "", "config/config.exs"), injections }, "inject_component_to_config");
 };
 
-export { inject_component_to_config, inject_components_config, PACKAGES };
+export { inject_component_to_config, inject_components_config, PACKAGES, closing };

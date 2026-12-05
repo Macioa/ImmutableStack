@@ -3,6 +3,7 @@ import { join } from "@/utils/path";
 import { inject_file, Injection, InjectType } from "..";
 import { AppData } from "@/readers/get_app_data";
 import { add_auth_fake_auth_server } from "@/generators/add_auth/add_auth_account";
+import { find_mobile_dirs, is_mobile_dir, add_auth_mobile_sign_in, add_auth_mobile_app, add_auth_mobile_env } from "./add_auth_mobile_wiring";
 
 const AUTH_UI_DEPENDENCIES = {
   antd: "^5.29.3",
@@ -93,17 +94,37 @@ const add_auth_ui_main = (uiDir: string) =>
     "add_auth_ui_main"
   );
 
-// Adds the auth component to one UI, given its folder (apps/<app>_<ui>)
-const add_auth_to_ui = async (uiDir: string, { AppNameCamel }: Pick<AppData, "AppNameCamel">) =>
+// A UI already wired for auth renders the UserMenu in its App
+// A mobile app signs in through its SignIn panel
+const ui_has_auth = (uiDir: string) => {
+  const app = join(uiDir, "src/App.tsx");
+  return existsSync(app) && /<UserMenu|<SignIn/.test(readFileSync(app, "utf8"));
+};
+
+// A mobile app shares the UIs' store setup, but signs in through a React Native panel
+const add_auth_to_mobile = async (dir: string, { ApiPort }: { ApiPort?: number }) =>
   [
-    await add_auth_ui_store(uiDir),
-    await add_auth_ui_app(uiDir),
-    await add_auth_ui_main(uiDir),
-    await add_auth_fake_auth_server(uiDir, { AppNameCamel }),
-  ].flat();
+    await add_auth_ui_store(dir),
+    await add_auth_mobile_sign_in(dir),
+    await add_auth_mobile_app(dir),
+    await add_auth_mobile_env(dir, { ApiPort }),
+  ].flat(2);
 
-// Adds the auth component to every UI in the project
-const add_auth_to_all_uis = async ({ UiDirs, AppNameCamel }: AppData) =>
-  (await Promise.all(UiDirs.map((uiDir) => add_auth_to_ui(uiDir, { AppNameCamel })))).flat();
+// Adds the auth component to one UI or mobile app, given its folder (apps/<app>_<ui>)
+const add_auth_to_ui = async (uiDir: string, { AppNameCamel, ApiPort }: Pick<AppData, "AppNameCamel"> & { ApiPort?: number }) =>
+  is_mobile_dir(uiDir)
+    ? add_auth_to_mobile(uiDir, { ApiPort })
+    : [
+        await add_auth_ui_store(uiDir),
+        await add_auth_ui_app(uiDir),
+        await add_auth_ui_main(uiDir),
+        await add_auth_fake_auth_server(uiDir, { AppNameCamel }),
+      ].flat();
 
-export { add_auth_ui_dependencies, add_auth_to_ui, add_auth_to_all_uis, has_auth_ui };
+// Adds the auth component to the given UIs (default: every UI and mobile app in the project)
+const add_auth_to_all_uis = async (
+  appData: AppData & { ApiPort?: number },
+  { uiDirs = [...appData.UiDirs, ...find_mobile_dirs(appData)] }: { uiDirs?: string[] } = {}
+) => (await Promise.all(uiDirs.map((uiDir) => add_auth_to_ui(uiDir, appData)))).flat();
+
+export { add_auth_ui_dependencies, add_auth_to_ui, add_auth_to_all_uis, has_auth_ui, ui_has_auth };
