@@ -8,6 +8,7 @@ import { gen_docker_ignore } from "@/generators/init_docker/gen_dockerignore";
 import { gen_build_envs } from "@/generators/release/gen_build_envs";
 import { inject_docker_scripts_package } from "@/injectors/init_docker/inject_docker_scripts_package";
 import { get_components } from "@/readers/get_components";
+import { servable } from "@/generators/init_docker/docker_names";
 import { AppData } from "@/readers/get_app_data";
 import { execute } from "@/runners/index";
 
@@ -18,11 +19,12 @@ const init_package_json = async ({ UmbrellaDir }: AppData) =>
 // Each generator that adds a component runs it after declaring the component.
 const sync_docker = async (appData: AppData) => {
   const components = get_components(appData);
+  const services = servable(components);
   const files = await Promise.all([
     ...components.map((component) => gen_docker_component(appData, component)),
-    gen_docker_compose(appData, components),
-    gen_docker_compose_cluster(appData, components),
-    gen_docker_compose_isolated(appData, components),
+    gen_docker_compose(appData, services),
+    gen_docker_compose_cluster(appData, services),
+    gen_docker_compose_isolated(appData, services),
   ]);
   return files.flat();
 };

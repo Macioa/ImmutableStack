@@ -4,20 +4,46 @@ import { gen_release_dockerfile } from "@/generators/release/gen_release_dockerf
 import { gen_release_terraform } from "@/generators/release/gen_release_terraform";
 import type { Cloud } from "@/generators/release/terraform/tf_common";
 
-type ReleaseOpts = { names?: string[]; cloud?: Cloud };
+const PLATFORMS = ["android", "ios"] as const;
+type Platform = (typeof PLATFORMS)[number];
+type ReleaseOpts = { names?: string[]; cloud?: Cloud; platform?: Platform };
 
-// The named components (all of them when none are named), in declaration order
+// The named components, in declaration order. With none named: every component but the mobile
+// apps, which are only released on their own.
 const pick = (components: Component[], names: string[] = []) =>
-  names.length ? components.filter(({ name }) => names.includes(name)) : components;
+  names.length ? components.filter(({ name }) => names.includes(name)) : components.filter(({ kind }) => kind !== "mobile");
 
-// immutable -release <env> [components] [-cloud gcp|aws|azure]: docker/build/<env>/<env>__<components>.dockerfile,
-// and the .tf of the same name for a cloud. Both are written only when new.
-const release = async (appData: AppData, env: string, { names, cloud }: ReleaseOpts = {}) => {
-  const releaseData = { env, components: pick(get_components(appData), names) };
-  const dockerfile = await gen_release_dockerfile(appData, releaseData);
-  const terraform = cloud ? await gen_release_terraform(appData, releaseData, cloud) : [];
-  return { releaseData, files: [...dockerfile, ...terraform] };
+// A mobile app is compiled alone, for one platform, and is never deployed to a cloud
+const mobileError = (components: Component[], cloud?: Cloud) => {
+  const mobile = components.filter(({ kind }) => kind === "mobile");
+  if (!mobile.length) return "";
+  if (components.length > 1)
+    return `${mobile.map(({ name }) => name).join(", ")}: a mobile app is released on its own (immutable -release <env> ${mobile[0].name} [android|ios]), never with other components.`;
+  return cloud ? `${mobile[0].name}: a mobile app is compiled to an .apk/.aab, not deployed: leave out -cloud.` : "";
 };
 
-export { release };
-export type { ReleaseOpts };
+// iOS needs macOS and Xcode, so no dockerfile: the steps to run on a Mac
+const iosSteps = (appData: AppData, { app }: Component) => [
+  `iOS builds need macOS and Xcode; there is no dockerfile for them. On a Mac:`,
+  `  cd apps/${app}`,
+  `  npx expo prebuild --platform ios --clean`,
+  `  cd ios && pod install`,
+  `  xcodebuild -workspace *.xcworkspace -scheme ${app} -configuration Release -archivePath build/${app}.xcarchive archive`,
+  `Sign and upload the archive from Xcode's Organizer, with the team set in ios/ (or app.json's ios.bundleIdentifier).`,
+];
+
+// immutable -release <env> [components] [android|ios] [-cloud gcp|aws|azure]: docker/build/<env>/<env>__<components>.dockerfile,
+// and the .tf of the same name for a cloud. Both are written only when new.
+const release = async (appData: AppData, env: string, { names, cloud, platform = "android" }: ReleaseOpts = {}) => {
+  const releaseData = { env, components: pick(get_components(appData), names) };
+  const error = mobileError(releaseData.components, cloud);
+  if (error) return { releaseData, files: [], error, notes: [] };
+  const [first] = releaseData.components;
+  if (first?.kind === "mobile" && platform === "ios") return { releaseData, files: [], error: "", notes: iosSteps(appData, first) };
+  const dockerfile = await gen_release_dockerfile(appData, releaseData);
+  const terraform = cloud ? await gen_release_terraform(appData, releaseData, cloud) : [];
+  return { releaseData, files: [...dockerfile, ...terraform], error: "", notes: [] };
+};
+
+export { release, PLATFORMS };
+export type { ReleaseOpts, Platform };
