@@ -120,13 +120,17 @@ import {
   add_auth_require_2fa,
   add_auth_ui_dependencies,
   add_auth_to_all_uis,
+  has_auth_ui,
+  ui_has_auth,
 } from "../../injectors/add_auth";
+import { existsSync } from "fs";
 import { log } from "../../utils/logger";
 import { timed } from "../../utils/profile";
 import { join } from "../../utils/path";
 import { add_db } from "../add_db";
 
-const add_auth = async (apiAppData: ApiAppData) => {
+// The shared auth system: auth API app, its database, backend modules and the shared TypeScript lib
+const add_auth_system = async (apiAppData: ApiAppData) => {
   const { AppNameSnake, ApiNameSnake } = apiAppData;
 
   log({ level: 2, color: "BLUE" }, `\nGenerating base API for ${AppNameSnake}_${ApiNameSnake}...`);
@@ -286,8 +290,29 @@ const add_auth = async (apiAppData: ApiAppData) => {
   // Packages add_auth added to any app go to imm_dep_manager
   const packages = await timed("auth packages", () => inject_packages_to_dep_manager(apiAppData));
 
-  return [...base, ...authDb, ...authGenerators.flat(), ...authInjectors.flat(), ...email.flat(2), ...require2fa.flat(), ...authPlug, ...webApiAuth, ...uiWiring, ...packages];
+  return [...base, ...authDb, ...authGenerators.flat(), ...authInjectors.flat(), ...email.flat(2), ...require2fa.flat(), ...authPlug, ...webApiAuth, ...packages];
 };
 
-export { add_auth };
+// The auth app and the shared UserMenu exist only once add_auth has run
+const has_auth_system = (apiAppData: ApiAppData) =>
+  existsSync(join(apiAppData.AppDir, `${apiAppData.AppNameSnake}_${apiAppData.ApiNameSnake}`)) && has_auth_ui(apiAppData);
+
+// UIs already signed in are left alone with a warning
+const uis_without_auth = (uiDirs: string[]) =>
+  uiDirs.filter((uiDir) => !ui_has_auth(uiDir) || (log({ level: 1, color: "YELLOW" }, `\nWarning: ${uiDir} already has auth; leaving it unchanged.`), false));
+
+// Idempotent: generates the auth system once, then wires sign in into the given UIs (default: all) that lack it
+const add_auth = async (apiAppData: ApiAppData, { uiDirs = apiAppData.UiDirs }: { uiDirs?: string[] } = {}) => {
+  const exists = has_auth_system(apiAppData);
+  exists && log({ level: 1, color: "YELLOW" }, "\nAuth system already generated; skipping shared frontend and backend code.");
+  const system = exists ? [] : await add_auth_system(apiAppData);
+
+  const targets = uis_without_auth(uiDirs);
+  targets.length && log({ level: 2, color: "BLUE" }, `\nAdding sign in to ${targets.length} UI(s)...`);
+  const uiWiring = await timed("auth ui wiring", () => add_auth_to_all_uis(apiAppData, { uiDirs: targets }));
+
+  return [...system, ...uiWiring];
+};
+
+export { add_auth, has_auth_system };
 

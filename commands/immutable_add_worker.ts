@@ -1,3 +1,7 @@
+import { exit_if_name_in_use } from "@/utils/name_in_use";
+import { join } from "@/utils/path";
+import { findQueueType, baseName, queueApp } from "@/generators/add_queue";
+import { workerApp } from "@/generators/add_worker";
 import { exitOnError } from "@/utils/exit";
 import { add_worker } from "@/composite/add_worker";
 import { getAppData, AppData } from "@/readers/get_app_data";
@@ -31,6 +35,10 @@ const main = async () => {
   const appData = (await getAppData()) as AppData;
   if (!appData) return console.error("Could not find umbrella project. Please run this command from the umbrella root directory."), process.exit(1);
 
+  exit_if_name_in_use([join(appData.AppDir, workerApp(appData, name))], { label: "Worker", name });
+  // Without -queue the worker makes a queue named after it, so that name must be free too
+  const ownQueue = queue ? undefined : findQueueType(appData, baseName(name));
+  exit_if_name_in_use(ownQueue ? [join(appData.AppDir, queueApp(appData, { name: baseName(name), type: ownQueue }))] : [], { label: "Queue (pass -queue to work an existing one)", name });
   const { AppNameSnake, UmbrellaDir } = appData;
   start_quick_mode(AppNameSnake, "add_worker", { quick });
   setUmbrellaDirCache(UmbrellaDir);

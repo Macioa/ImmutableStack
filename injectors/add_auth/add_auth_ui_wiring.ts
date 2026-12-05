@@ -93,6 +93,12 @@ const add_auth_ui_main = (uiDir: string) =>
     "add_auth_ui_main"
   );
 
+// A UI already wired for auth renders the UserMenu in its App
+const ui_has_auth = (uiDir: string) => {
+  const app = join(uiDir, "src/App.tsx");
+  return existsSync(app) && readFileSync(app, "utf8").includes("<UserMenu");
+};
+
 // Adds the auth component to one UI, given its folder (apps/<app>_<ui>)
 const add_auth_to_ui = async (uiDir: string, { AppNameCamel }: Pick<AppData, "AppNameCamel">) =>
   [
@@ -102,8 +108,8 @@ const add_auth_to_ui = async (uiDir: string, { AppNameCamel }: Pick<AppData, "Ap
     await add_auth_fake_auth_server(uiDir, { AppNameCamel }),
   ].flat();
 
-// Adds the auth component to every UI in the project
-const add_auth_to_all_uis = async ({ UiDirs, AppNameCamel }: AppData) =>
-  (await Promise.all(UiDirs.map((uiDir) => add_auth_to_ui(uiDir, { AppNameCamel })))).flat();
+// Adds the auth component to the given UIs (default: every UI in the project)
+const add_auth_to_all_uis = async ({ UiDirs, AppNameCamel }: AppData, { uiDirs = UiDirs }: { uiDirs?: string[] } = {}) =>
+  (await Promise.all(uiDirs.map((uiDir) => add_auth_to_ui(uiDir, { AppNameCamel })))).flat();
 
-export { add_auth_ui_dependencies, add_auth_to_ui, add_auth_to_all_uis, has_auth_ui };
+export { add_auth_ui_dependencies, add_auth_to_ui, add_auth_to_all_uis, has_auth_ui, ui_has_auth };

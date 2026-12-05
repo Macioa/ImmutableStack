@@ -1,3 +1,4 @@
+import { exit_if_name_in_use } from "@/utils/name_in_use";
 import { exitOnError } from "@/utils/exit";
 import { add_db } from "@/composite/add_db";
 import { getAppData, AppData } from "@/readers/get_app_data";
@@ -36,7 +37,8 @@ const main = async () => {
 
   const name = nameArg.toLowerCase().replace(/[^a-z0-9_]/g, "");
   const { AppNameSnake, UmbrellaDir } = appData;
-  const { OtpApp, Repo } = dbNames(appData, name, aspects);
+  const { OtpApp, Repo, DbDir } = dbNames(appData, name, aspects);
+  exit_if_name_in_use([DbDir], { label: "Database", name });
   start_quick_mode(AppNameSnake, "add_db", { quick });
   setUmbrellaDirCache(UmbrellaDir);
 
