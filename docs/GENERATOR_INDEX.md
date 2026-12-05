@@ -18,6 +18,10 @@ dep or route.
 
 - **Exports:** `add_db`
 
+## composite/add_mobile/index.ts
+
+- **Exports:** `add_mobile`, `CREATE_EXPO_APP`, `EXPO_TEMPLATE`
+
 ## composite/add_queue/index.ts
 
 - **Exports:** `add_queue`
@@ -97,7 +101,7 @@ dep or route.
 
 ## composite/release/release.ts
 
-- **Exports:** `release`
+- **Exports:** `release`, `PLATFORMS`
 
 ## generators/add_api/add_api_application.ts
 
@@ -303,6 +307,14 @@ dep or route.
 - **Writes:** `.formatter.exs`, `.gitignore`, `application.ex`, `data_case.ex`, `mix.exs`, `seeds.exs`, `${version}_enable_${aspect}.exs`
 - **Elixir modules:** `Ecto.Adapters.SQL.Sandbox`, `Ecto.Changeset`, `Ecto.Migration`, `Ecto.Query`, `Ecto.Repo`, `ExUnit.CaseTemplate`, `Mix.Project`
 - **Deps:** `ecto_sql`, `jason`, `postgrex`, `scrivener`, `scrivener_ecto`
+
+## generators/add_mobile/gen_mobile_app.ts
+
+- **Exports:** `Panel`, `gen_mobile_app`
+
+## generators/add_mobile/gen_mobile_keys.ts
+
+- **Exports:** `gen_mobile_keys`
 
 ## generators/add_queue/gen_lib_app.ts
 
@@ -638,16 +650,16 @@ dep or route.
 
 ## generators/init_docker/docker_names.ts
 
-- **Exports:** `IMAGES`, `CONTAINER_PORT`, `SYNTAX`, `dockerDir`, `sharedDir`, `componentsDir`, `buildDir`, `pgStage`, `baseStages`, `componentFile`, `dbEnvPrefix`, `portEnvs`, `runnable`, `databases`
+- **Exports:** `IMAGES`, `CONTAINER_PORT`, `SYNTAX`, `dockerDir`, `sharedDir`, `componentsDir`, `buildDir`, `pgStage`, `baseStages`, `componentFile`, `dbEnvPrefix`, `portEnvs`, `runnable`, `servable`, `mobiles`, `databases`
 - **Edits:** `docker`
 
 ## generators/init_docker/gen_docker_component.ts
 
-- **Exports:** `gen_docker_component`, `componentDockerfile`
+- **Exports:** `gen_docker_component`, `componentDockerfile`, `signingEnv`, `SIGNING_SECRETS`
 
 ## generators/init_docker/gen_docker_shared.ts
 
-- **Exports:** `gen_docker_shared`, `SHARED`
+- **Exports:** `gen_docker_shared`, `gen_docker_shared_mobile`, `SHARED`, `MOBILE_SHARED`
 
 ## generators/init_docker/gen_dockercfgenv.ts
 
@@ -920,7 +932,7 @@ dep or route.
 
 ## generators/release/terraform/tf_common.ts
 
-- **Exports:** `CLOUDS`, `COMMON_VARIABLES`, `cloudName`, `appEnv`, `header`, `timeSeriesUnsupported`, `timeSeriesWarning`, `timeSeriesComment`
+- **Exports:** `CLOUDS`, `COMMON_VARIABLES`, `INGRESS_VARIABLE`, `cloudName`, `appEnv`, `header`, `timeSeriesUnsupported`, `timeSeriesWarning`, `timeSeriesComment`
 
 ## generators/release/terraform/tf_gcp.ts
 
@@ -1025,6 +1037,11 @@ dep or route.
 
 - **Exports:** `ECTO_ERRORS_POT`, `ECTO_ERRORS_PO`, `ECTO_AGENTS_RULES`, `repoMetrics`
 - **Elixir modules:** `Ecto.Changeset`
+
+## injectors/add_mobile/index.ts
+
+- **Exports:** `inject_mobile_packages`, `inject_mobile_dockerignore`, `inject_mobile_cors`, `EXPO_PORT`
+- **Edits:** `.dockerignore`, `config`
 
 ## injectors/add_queue/index.ts
 
