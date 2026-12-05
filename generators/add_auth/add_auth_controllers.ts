@@ -327,7 +327,8 @@ const add_auth_user_json = async ({
   Renders a user or list of users.
   """
   def show(%{user: user, token: token}) when not is_nil(token) do
-    %{data: transform(user), token: token}
+    # token is the session (refresh) token; access_token is a short-lived PASETO for API nodes
+    Map.merge(%{data: transform(user), token: token}, ${ApiNameCamel}.Accounts.ApiToken.grant_encoded(token))
   end
 
   def show(%{user: user}) do
