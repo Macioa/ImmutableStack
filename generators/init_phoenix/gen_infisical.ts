@@ -97,7 +97,7 @@ const configProvider = ({
   defp fetch(settings, env) do
     {:ok, _} = Application.ensure_all_started(:req)
 
-    case pull(settings, env) do
+    case fetch_secrets(settings, env) do
       {:ok, secrets} -> secrets
       {:error, reason} -> skip(reason)
     end
@@ -107,21 +107,21 @@ const configProvider = ({
   end
 
   # Dev: browser session, project found or created on first run; an expired session logs in once more
-  defp pull(settings, :dev) do
+  defp fetch_secrets(settings, :dev) do
     with {:ok, token} <- BrowserLogin.token(settings),
          {:error, :unauthorized} <- dev_secrets(settings, token),
          {:ok, fresh} <- BrowserLogin.login(settings),
          do: dev_secrets(settings, fresh)
   end
 
-  defp pull(%{project_id: blank}, _env) when blank in [nil, ""],
+  defp fetch_secrets(%{project_id: blank}, _env) when blank in [nil, ""],
     do: {:error, "INFISICAL_PROJECT_ID is not set"}
 
-  defp pull(%{client_id: id, client_secret: secret}, _env)
+  defp fetch_secrets(%{client_id: id, client_secret: secret}, _env)
        when id in [nil, ""] or secret in [nil, ""],
        do: {:error, "INFISICAL_CLIENT_ID / INFISICAL_CLIENT_SECRET are not set"}
 
-  defp pull(settings, _env) do
+  defp fetch_secrets(settings, _env) do
     with {:ok, token} <- Api.universal_auth(settings), do: Api.secrets(settings, token)
   end
 

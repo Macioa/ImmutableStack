@@ -62,6 +62,9 @@ const webApiEntry = async (dirPath: string) => {
   return birthtimeEntry(dirPath);
 };
 
+// A UI is a Vite project; read from disk, since UIs are added after AppData is built (init, add_ui)
+const isViteProject = (dir: string) => existsSync(path.join(dir, "vite.config.ts"));
+
 async function findViteProjects(appsDir: string): Promise<string[]> {
   if (!existsSync(appsDir)) return [];
 
@@ -71,7 +74,7 @@ async function findViteProjects(appsDir: string): Promise<string[]> {
         .filter((entry) => entry.isDirectory())
         .map(async (entry) => {
           const dirPath = path.join(appsDir, entry.name);
-          if (!existsSync(path.join(dirPath, "vite.config.ts"))) return null;
+          if (!isViteProject(dirPath)) return null;
 
           return birthtimeEntry(dirPath);
         }),
@@ -214,5 +217,12 @@ const setAppData = (AppData: AppData) => {
 
 const getAppData = () => (APPDATA ? (APPDATA as Promise<AppData>) : readAppData());
 
-export { getAppData, appFolder, appDataFromAppnNameCamel, appDataFromAppnNameSnake, setAppData };
+export {
+  getAppData,
+  isViteProject,
+  appFolder,
+  appDataFromAppnNameCamel,
+  appDataFromAppnNameSnake,
+  setAppData,
+};
 export type { AppData, AppAuth, AppDb, AppDirs, AppNames };

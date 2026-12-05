@@ -11,10 +11,10 @@ const gen_evolution_tsx = async ({ AppNameSnake, AppDir }: AppData, uiName: stri
 
 // The animation runtime loads after first paint. Used as a callback ref: returns a stop function.
 const loadEvolution = (host: HTMLElement | null) => {
-  const abort = new AbortController();
-  const started = import("./player").then(({ startEvolution }) =>
-    abort.signal.aborted ? undefined : startEvolution(host),
-  );
+  const abort = new AbortController(),
+    started = import("./player").then(({ startEvolution }) =>
+      abort.signal.aborted ? undefined : startEvolution(host),
+    );
   return () => {
     abort.abort();
     void started.then((stop) => stop?.());

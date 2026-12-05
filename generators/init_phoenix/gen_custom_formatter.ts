@@ -55,8 +55,11 @@ defmodule Mix.Tasks.CustomFormatter do
     end
   end
 
+  # Code only: oxfmt would also rewrite the JSON, CSS and Markdown in these dirs
+  defp code_files(dir), do: "#{dir}/**/*.{ts,tsx,js,jsx,mjs,cjs}"
+
   # Given paths are relative to the umbrella: oxfmt runs in apps/, so they are passed absolute
-  defp format_typescript([]), do: run_apps_tool("oxfmt", typescript_dirs())
+  defp format_typescript([]), do: run_apps_tool("oxfmt", Enum.map(typescript_dirs(), &code_files/1))
   defp format_typescript(paths), do: run_apps_tool("oxfmt", Enum.map(paths, &Path.expand/1))
 
 ${elixirRunCmd}

@@ -37,22 +37,19 @@ export const brotliAssets = (): Plugin => {
       files.set(name, filePath(id));
       if (dev)
         return \`export default \${JSON.stringify(\`\${base}\${DEV_PREFIX}\${name}\`)}\`;
-      const ref = this.emitFile({
+      return \`export default import.meta.ROLLUP_FILE_URL_\${this.emitFile({
         type: "asset",
         name,
         source: brotliDecompressSync(readFileSync(filePath(id))),
-      });
-      return \`export default import.meta.ROLLUP_FILE_URL_\${ref}\`;
+      })}\`;
     },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        const name = req.url?.split(DEV_PREFIX)[1]?.split("?")[0] ?? "";
-        const path = files.get(name);
-        if (!path) return next();
-        const bytes = readFileSync(path);
-        const accepts = /\\bbr\\b/.test(
-          String(req.headers["accept-encoding"] ?? ""),
-        );
+        const name = req.url?.split(DEV_PREFIX)[1]?.split("?")[0] ?? "",
+          path = files.get(name),
+          bytes = path && readFileSync(path),
+          accepts = /\\bbr\\b/.test(String(req.headers["accept-encoding"] ?? ""));
+        if (!bytes) return next();
         if (accepts) res.setHeader("Content-Encoding", "br");
         res.setHeader("Vary", "Accept-Encoding");
         res.setHeader("Content-Type", "application/octet-stream");
@@ -65,11 +62,10 @@ export const brotliAssets = (): Plugin => {
           out.type === "asset" &&
           out.names.map((n) => files.get(n)).find(Boolean);
         if (!path) return;
-        const source = readFileSync(path);
         this.emitFile({
           type: "asset",
           fileName: \`\${out.fileName}.br\`,
-          source,
+          source: readFileSync(path),
         });
       });
     },

@@ -24,7 +24,7 @@ const inject_ui_package_minimal_for_add_ui = async (appdata: AppData, uiName: st
         build: "tsc -b && vite build",
         "build:ssr": `node ../${AppNameSnake}/lib/typescript/ssr/build.ts`,
         lint: "oxlint -c ../.oxlintrc.json",
-        format: "oxfmt .",
+        format: 'oxfmt "**/*.{ts,tsx,js,jsx,mjs,cjs}"',
         preview: "vite preview",
       },
     };

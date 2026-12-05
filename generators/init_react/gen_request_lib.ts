@@ -125,7 +125,7 @@ const requestOptions = (options: RequestInit = {}): RequestInit =>
 const fieldError = (errors?: Record<string, string[]>) =>
   errors &&
   Object.entries(errors)
-    .map(([field, [first]]) => \`\${field.replace(/_/g, " ")} \${first}\`)
+    .map(([field, messages]) => \`\${field.replace(/_/g, " ")} \${messages[0]}\`)
     .shift();
 
 const parseBody = (res: Response) =>
@@ -156,8 +156,8 @@ const checked = (res: Response) =>
 // Every request runs through here so the requests store can track it.
 // Resolves the full response body, which the generated *Response types describe.
 const API = <T = any,>(details: requestAPIinterface, dispatch?: Dispatch) => {
-  const { name, route, options, callback, baseUrl = API_URL } = details;
-  const request: Promise<T> = fetch(
+  const { name, route, options, callback, baseUrl = API_URL } = details,
+    request: Promise<T> = fetch(
     new URL(route, baseUrl),
     requestOptions(options),
   )

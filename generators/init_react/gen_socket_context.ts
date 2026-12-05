@@ -30,8 +30,8 @@ type Props = {
 };
 
 export const PhoenixSocketProvider = ({ children }: Props) => {
-  const [connected, setConnected] = useState(false);
-  const [socket, setSocket] = useState<Socket | null>(null);
+  const [connected, setConnected] = useState(false),
+    [socket, setSocket] = useState<Socket | null>(null);
 
   useEffect(() => {
     const socketInstance = new Socket(SOCKET_URL, {

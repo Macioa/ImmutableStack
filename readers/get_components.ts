@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "fs";
 import { join } from "@/utils/path";
-import { AppData } from "@/readers/get_app_data";
+import { AppData, isViteProject } from "@/readers/get_app_data";
 import type { DbAspect } from "@/utils/db_names";
 import { closing } from "@/injectors/release/inject_components_config";
 
@@ -32,8 +32,9 @@ const aspectsOf = (list: string = "") =>
     .map((a) => a.trim().replace(/^:/, ""))
     .filter(Boolean) as DbAspect[];
 
-// A UI app is a Vite project (AppData UiDirs): its package.json holds the app, mix.exs only wraps the release
-const isUi = ({ AppDir, UiDirs }: AppData, app: string) => UiDirs.includes(join(AppDir, app));
+// A UI app is a Vite project, checked on disk because init and add_ui create it after AppData is
+// read: its package.json holds the app, mix.exs only wraps the release
+const isUi = ({ AppDir }: AppData, app: string) => isViteProject(join(AppDir, app));
 
 const toComponent =
   (appData: AppData) =>

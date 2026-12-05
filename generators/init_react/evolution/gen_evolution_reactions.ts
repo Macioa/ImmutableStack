@@ -35,10 +35,8 @@ export const applyReactions = (
   time: number,
   { x, y, energy }: { x: number; y: number; energy: number },
 ) => {
-  const weights = [x, -x, y, -y, energy].map(
-    (v) => Math.max(0, Math.min(1, v)) / GAIN,
-  );
-  const { mixes } = weights.reduceRight<{ left: number; mixes: number[] }>(
+  const weights = [x, -x, y, -y, energy].map((v) => Math.max(0, Math.min(1, v)) / GAIN),
+    { mixes } = weights.reduceRight<{ left: number; mixes: number[] }>(
     (s, v) => ({ left: s.left - v, mixes: [v / s.left, ...s.mixes] }),
     { left: 1, mixes: [] },
   );
