@@ -1,123 +1,156 @@
 import { generateFile } from "..";
 import type { PaymentsAppData } from "./payments_app_data";
 
-// Runs on the Fake gateway (config/test.exs): no keys, no network
-const setup = ({ Web, Repo }: PaymentsAppData) => `  alias Ithibati.Identity.Sessions
-  alias ${Web}.Accounts.{Account, User}
+// Runs on the Fake gateway (config/test.exs): no keys, no network. Users and accounts live in auth
+const setup = ({ Web, Repo, AuthWeb, AuthRepo }: PaymentsAppData) => `  alias ${AuthWeb}.Accounts.{Account, User}
   alias ${Web}.Payments
   alias ${Web}.Payments.Gateway.Fake
+  alias ${AuthRepo}, as: AuthRepo
   alias ${Repo}, as: Repo
 
   setup do
+    :ok = Ecto.Adapters.SQL.Sandbox.checkout(AuthRepo)
     :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
-    Payments.Seeds.run(Repo)
+    plans = Payments.Seeds.seed_plans()
     owner = user()
     master = account("Master", owner)
     sub = account("Sub", owner, master)
-    {:ok, owner: owner, master: master, sub: sub}
+    {:ok, owner: owner, master: master, sub: sub, plans: plans}
   end
 
-  defp user, do: Repo.insert!(%User{email: "payer#{System.unique_integer([:positive])}@example.com"})
+  defp user, do: AuthRepo.insert!(%User{email: "payer#{System.unique_integer([:positive])}@example.com"})
 
   defp account(name, owner, parent \\\\ nil),
-    do: Repo.insert!(%Account{name: name, owner_id: owner.id, parent_account_id: parent && parent.id})
+    do: AuthRepo.insert!(%Account{name: name, owner_id: owner.id, parent_account_id: parent && parent.id})
+
 `;
 
 const context_test = (data: PaymentsAppData) => `defmodule ${data.Web}.PaymentsTest do
   use ${data.Web}.ConnCase, async: false
 
 ${setup(data)}
-  defp plan(kind, account_id) do
-    {:ok, plan} =
-      Payments.create_plan(kind, %{
-        "name" => "#{kind} #{System.unique_integer([:positive])}",
-        "price" => "5.00",
-        "interval" => "year",
-        "account_id" => account_id
-      })
-
-    plan
+  defp buy(user, account, %{__struct__: schema} = plan) do
+    kind = if schema == Payments.SubscriptionPlan, do: "subscription", else: "purchase"
+    {:ok, payment} = Payments.checkout(user, %{"account_id" => account.id, "plan_kind" => kind, "plan_id" => plan.id})
+    Fake.complete(payment.checkout_id)
+    {:ok, payment} = Payments.sync_payment(payment.id)
+    payment
   end
 
-  describe "seeds" do
-    test "offer a sample subscription and purchase plan to every account", %{sub: sub} do
-      assert [%{name: "Pro Monthly", interval: "month", trial_days: 14}] = Payments.list_subscription_plans(sub.id)
-      assert [%{name: "Lifetime Pass"}] = Payments.list_purchase_plans(sub.id)
+  defp names(records), do: records |> Enum.map(& &1.plan.name) |> Enum.sort()
+
+  describe "coverage" do
+    test "a self plan covers only the account that holds it", %{owner: owner, master: master, sub: sub, plans: plans} do
+      buy(owner, sub, plans["Individual Monthly"])
+      assert names(Payments.active_subscriptions(sub.id)) == ["Individual Monthly"]
+      assert Payments.active_subscriptions(master.id) == []
     end
 
-    test "run twice without duplicating plans", %{sub: sub} do
-      Payments.Seeds.run(Repo)
-      assert length(Payments.list_subscription_plans(sub.id)) == 1
+    test "a subtree plan held by the master covers its subaccounts", %{owner: owner, master: master, sub: sub, plans: plans} do
+      buy(owner, master, plans["Team Monthly"])
+      buy(owner, master, plans["Team Toolkit"])
+      assert names(Payments.active_subscriptions(sub.id)) == ["Team Monthly"]
+      assert names(Payments.purchases(sub.id)) == ["Team Toolkit"]
     end
-  end
 
-  describe "tenancy" do
-    test "a master account's plans reach its subaccounts but not other trees", %{master: master, sub: sub} do
-      own = plan("purchase", master.id)
-      stranger = account("Other", user())
+    test "a self plan held by the master does not reach its subaccounts", %{owner: owner, master: master, sub: sub, plans: plans} do
+      buy(owner, master, plans["Single Report"])
+      assert names(Payments.purchases(master.id)) == ["Single Report"]
+      assert Payments.purchases(sub.id) == []
+    end
 
+    test "nothing from another tree", %{owner: owner, master: master, plans: plans} do
+      buy(owner, master, plans["Team Monthly"])
+      assert Payments.active_subscriptions(account("Other", user()).id) == []
+    end
+
+    test "an account's own plan is offered to its subaccounts only", %{master: master, sub: sub} do
+      {:ok, own} = Payments.create_plan("purchase", master.id, %{"name" => "Master Only", "price" => "0.01"})
       assert own.id in Enum.map(Payments.list_purchase_plans(sub.id), & &1.id)
-      refute own.id in Enum.map(Payments.list_purchase_plans(stranger.id), & &1.id)
+      refute own.id in Enum.map(Payments.list_purchase_plans(account("Other", user()).id), & &1.id)
+    end
+  end
+
+  describe "subscriptions" do
+    test "checkout starts it, paying makes it active with its periods", %{owner: owner, master: master, sub: sub, plans: plans} do
+      {:ok, payment} = Payments.checkout(owner, %{"account_id" => sub.id, "plan_kind" => "subscription", "plan_id" => plans["Individual Monthly"].id})
+      assert %{mode: :subscription, tenant: tenant} = Fake.last_request()
+      assert tenant == master.id
+      assert Payments.active_subscriptions(sub.id) == []
+
+      Fake.complete(payment.checkout_id)
+      assert {:ok, %{status: "paid", paid_at: %DateTime{}}} = Payments.sync_payment(payment.id)
+      assert [%{status: "active", current_period_end: %DateTime{}, tenant_id: ^tenant}] = Payments.active_subscriptions(sub.id)
     end
 
-    test "a subaccount's plans stay out of its parent", %{master: master, sub: sub} do
-      own = plan("subscription", sub.id)
-      refute own.id in Enum.map(Payments.list_subscription_plans(master.id), & &1.id)
+    test "a webhook's subscription status is read back from the provider", %{owner: owner, sub: sub, plans: plans} do
+      buy(owner, sub, plans["Individual Monthly"])
+      [subscription] = Payments.active_subscriptions(sub.id)
+
+      Fake.set_subscription_status(subscription.provider_subscription_id, "past_due")
+      assert {:ok, _} = Payments.sync_provider_ids(subscription.provider, [subscription.provider_subscription_id])
+      assert Payments.active_subscriptions(sub.id) == []
     end
 
-    test "the master account is the tenant", %{master: master, sub: sub} do
-      assert Payments.tenant(sub.id) == master.id
-      assert Payments.tenant(master.id) == master.id
+    test "canceling ends access", %{owner: owner, sub: sub, plans: plans} do
+      buy(owner, sub, plans["Individual Monthly"])
+      [subscription] = Payments.active_subscriptions(sub.id)
+      assert {:ok, %{status: "canceled", canceled_at: %DateTime{}}} = Payments.cancel_subscription(subscription)
+      assert Payments.active_subscriptions(sub.id) == []
     end
 
-    test "owning an ancestor manages its subaccounts", %{owner: owner, sub: sub} do
-      assert Payments.can_manage?(owner, sub.id)
-      refute Payments.can_manage?(user(), sub.id)
+    test "a trial counts until trial_end", %{owner: owner, sub: sub} do
+      {:ok, plan} = Payments.create_plan("subscription", nil, %{"name" => "Trial", "price" => "0.01", "trial_days" => 7})
+      buy(owner, sub, plan)
+      assert [%{status: "trialing"} = subscription] = Payments.active_subscriptions(sub.id)
+
+      subscription
+      |> Payments.Subscription.changeset(%{trial_end: DateTime.add(DateTime.utc_now(), -1, :day)})
+      |> Repo.update!()
+
+      assert Payments.active_subscriptions(sub.id) == []
+    end
+  end
+
+  describe "purchases" do
+    test "a refunded purchase no longer covers the account", %{owner: owner, sub: sub, plans: plans} do
+      payment = buy(owner, sub, plans["Single Report"])
+      assert [_] = Payments.purchases(sub.id)
+      assert {:ok, %{status: "refunded"}} = Payments.refund(payment)
+      assert Payments.purchases(sub.id) == []
     end
   end
 
   describe "checkout" do
-    test "a subscription opens a provider checkout for the master tenant", %{owner: owner, master: master, sub: sub} do
-      [pro] = Payments.list_subscription_plans(sub.id)
-
-      assert {:ok, payment} =
-               Payments.checkout(owner, %{"account_id" => sub.id, "plan_kind" => "subscription", "plan_id" => pro.id})
-
-      assert %{status: "pending", checkout_url: "https://checkout.invalid/" <> _} = payment
-      assert %{mode: :subscription, tenant: tenant, interval: "month", trial_days: 14} = Fake.last_request()
-      assert tenant == master.id
-    end
-
-    test "paying marks the payment paid and the account subscribed", %{owner: owner, sub: sub} do
-      [pro] = Payments.list_subscription_plans(sub.id)
-      {:ok, payment} = Payments.checkout(owner, %{"account_id" => sub.id, "plan_kind" => "subscription", "plan_id" => pro.id})
-      refute Payments.subscribed?(sub.id, pro.id)
-
-      Fake.complete(payment.checkout_id)
-      assert {:ok, [%{status: "paid", provider_subscription_id: "fake_sub_" <> _}]} =
-               Payments.sync_provider_ids(payment.provider, [payment.checkout_id])
-
-      assert Payments.subscribed?(sub.id, pro.id)
-    end
-
-    test "a paid purchase can be refunded", %{owner: owner, sub: sub} do
-      [pass] = Payments.list_purchase_plans(sub.id)
-      {:ok, payment} = Payments.checkout(owner, %{"account_id" => sub.id, "plan_kind" => "purchase", "plan_id" => pass.id, "provider" => "paypal"})
-      assert %{mode: :payment, provider: "paypal"} = Fake.last_request()
-
-      Fake.complete(payment.checkout_id)
-      {:ok, paid} = Payments.sync_payment(payment.id)
-      assert {:ok, %{status: "refunded"}} = Payments.refund(paid)
-    end
-
-    test "refuses accounts the user does not manage and plans of other trees", %{owner: owner, sub: sub} do
-      [pro] = Payments.list_subscription_plans(sub.id)
+    test "refuses accounts the user does not manage, plans of other trees and unknown providers", %{owner: owner, sub: sub, plans: plans} do
+      pro = plans["Individual Monthly"]
       other = account("Other", user())
-      foreign = plan("purchase", other.id)
+      {:ok, foreign} = Payments.create_plan("purchase", other.id, %{"name" => "Foreign", "price" => "0.01"})
 
       assert {:error, :forbidden} = Payments.checkout(user(), %{"account_id" => sub.id, "plan_kind" => "subscription", "plan_id" => pro.id})
       assert {:error, :plan_not_found} = Payments.checkout(owner, %{"account_id" => sub.id, "plan_kind" => "purchase", "plan_id" => foreign.id})
       assert {:error, :unknown_provider} = Payments.checkout(owner, %{"account_id" => sub.id, "plan_kind" => "subscription", "plan_id" => pro.id, "provider" => "nope"})
+    end
+  end
+
+  describe "seeds" do
+    test "build every scenario at $0.01, once" do
+      :ok = Payments.Seeds.run()
+      :ok = Payments.Seeds.run()
+
+      demo = AuthRepo.get_by!(User, email: "demo@example.com")
+      [east, west] = Enum.map(["Acme East", "Acme West"], &AuthRepo.get_by!(Account, name: &1, owner_id: demo.id))
+      acme = AuthRepo.get_by!(Account, name: "Acme", owner_id: demo.id)
+
+      assert names(Payments.active_subscriptions(east.id)) == ["Individual Monthly", "Team Monthly"]
+      assert names(Payments.active_subscriptions(west.id)) == ["Team Monthly"]
+      assert names(Payments.purchases(west.id)) == ["Single Report", "Team Toolkit"]
+      assert names(Payments.purchases(east.id)) == ["Team Toolkit"]
+
+      assert length(Payments.list_payments(east.id)) == 2
+      assert length(Payments.list_payments(acme.id)) == 2
+      assert length(Payments.list_payments(west.id)) == 1
+      assert Enum.all?(Payments.list_payments(acme.id), &(Decimal.equal?(&1.amount, "0.01") and &1.status == "paid"))
     end
   end
 end
@@ -126,6 +159,7 @@ end
 const controller_test = (data: PaymentsAppData) => `defmodule ${data.Web}.PaymentsJSONControllerTest do
   use ${data.Web}.ConnCase, async: false
 
+  alias Ithibati.Identity.Sessions
 ${setup(data)}
   defp api(user) do
     token = user |> Sessions.generate_session_token() |> Base.url_encode64()
@@ -137,8 +171,10 @@ ${setup(data)}
   end
 
   test "lists the plans offered to an account", %{owner: owner, sub: sub} do
-    %{"data" => %{"subscription_plans" => [%{"name" => "Pro Monthly"}], "purchase_plans" => [%{"name" => "Lifetime Pass"}]}} =
+    %{"data" => %{"subscription_plans" => subscriptions, "purchase_plans" => purchases}} =
       owner |> api() |> get("/api/payments/plans", %{account_id: sub.id}) |> json_response(200)
+
+    assert length(subscriptions) == 2 and length(purchases) == 2
   end
 
   test "refuses another user's account", %{sub: sub} do
@@ -146,20 +182,24 @@ ${setup(data)}
   end
 
   test "adds an account's own plan", %{owner: owner, master: master} do
-    plan = %{name: "Team", price: "49.00", interval: "month", account_id: master.id}
-    %{"data" => %{"name" => "Team"}} = owner |> api() |> post("/api/payments/plans", %{kind: "subscription", plan: plan}) |> json_response(201)
+    plan = %{name: "Custom", price: "0.01", coverage: "subtree"}
+    %{"data" => %{"name" => "Custom", "coverage" => "subtree"}} =
+      owner |> api() |> post("/api/payments/plans", %{kind: "purchase", account_id: master.id, plan: plan}) |> json_response(201)
   end
 
-  test "checkout then status after paying", %{owner: owner, sub: sub} do
-    [pass] = Payments.list_purchase_plans(sub.id)
-    params = %{account_id: sub.id, plan_kind: "purchase", plan_id: pass.id}
+  test "checkout, pay, then entitlements and payments", %{owner: owner, master: master, sub: sub, plans: plans} do
+    params = %{account_id: master.id, plan_kind: "subscription", plan_id: plans["Team Monthly"].id}
 
     %{"data" => %{"id" => id, "checkout_id" => checkout_id, "status" => "pending"}} =
       owner |> api() |> post("/api/payments/checkout", params) |> json_response(201)
 
     Fake.complete(checkout_id)
     %{"data" => %{"status" => "paid"}} = owner |> api() |> get("/api/payments/#{id}") |> json_response(200)
-    %{"data" => [%{"id" => ^id}]} = owner |> api() |> get("/api/payments", %{account_id: sub.id}) |> json_response(200)
+
+    %{"data" => %{"subscriptions" => [%{"status" => "active", "plan" => %{"name" => "Team Monthly"}}], "purchases" => []}} =
+      owner |> api() |> get("/api/payments/entitlements", %{account_id: sub.id}) |> json_response(200)
+
+    %{"data" => [%{"id" => ^id}]} = owner |> api() |> get("/api/payments", %{account_id: master.id}) |> json_response(200)
   end
 end
 `;

@@ -1,4 +1,4 @@
-export { paymentsAppData, AUTH_API } from "./payments_app_data";
+export { paymentsAppData, AUTH_API, BILLING_API } from "./payments_app_data";
 export type { PaymentsAppData } from "./payments_app_data";
 export { gen_payments_schemas } from "./gen_payments_schemas";
 export { gen_payments_gateway } from "./gen_payments_gateway";

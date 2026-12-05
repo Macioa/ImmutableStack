@@ -7,8 +7,8 @@ const requests = ({ ApiPort }: PaymentsAppData) => `import type { Dispatch } fro
 import { withSlash, Request } from "./index";
 import type { requestAPIinterface } from "./index";
 
-const AUTH_URL = withSlash(
-  (import.meta as any).env["VITE_UI_AUTH_URL"] || "http://localhost:${ApiPort || 4001}",
+const BILLING_URL = withSlash(
+  (import.meta as any).env["VITE_UI_BILLING_URL"] || "http://localhost:${ApiPort || 4004}",
 );
 
 type PlanKind = "subscription" | "purchase";
@@ -20,7 +20,8 @@ interface Plan {
   price: string;
   currency: string;
   active: boolean;
-  account_id: string | null;
+  coverage: "self" | "subtree";
+  billing_account_id: string | null;
   metadata: Record<string, unknown>;
 }
 
@@ -37,17 +38,43 @@ interface Plans {
 
 interface Payment {
   id: string;
-  plan_kind: PlanKind;
-  plan_id: string;
   provider: string;
-  status: "pending" | "paid" | "failed" | "refunded" | "canceled";
+  status: "pending" | "requires_action" | "authorized" | "paid" | "partially_refunded" | "refunded" | "failed" | "canceled";
   amount: string;
   currency: string;
   checkout_id: string | null;
   checkout_url: string | null;
-  account_id: string;
+  subscription_id: string | null;
+  purchase_id: string | null;
+  billing_account_id: string;
   user_id: string;
+  paid_at: string | null;
   inserted_at: string;
+}
+
+interface Subscription {
+  id: string;
+  status: "incomplete" | "incomplete_expired" | "trialing" | "active" | "past_due" | "unpaid" | "paused" | "canceled";
+  current_period_start: string | null;
+  current_period_end: string | null;
+  cancel_at_period_end: boolean;
+  trial_end: string | null;
+  billing_account_id: string;
+  user_id: string;
+  plan: SubscriptionPlan;
+}
+
+interface Purchase {
+  id: string;
+  status: "pending" | "paid" | "refunded" | "canceled";
+  billing_account_id: string;
+  user_id: string;
+  plan: Plan;
+}
+
+interface Entitlements {
+  subscriptions: Subscription[];
+  purchases: Purchase[];
 }
 
 interface CheckoutParams {
@@ -59,10 +86,10 @@ interface CheckoutParams {
   cancel_url?: string;
 }
 
-// Same request core and session cookie as the auth requests
+// Same request core as the auth requests; the auth token signs billing calls in
 const paymentsAPI = <T = any,>(details: requestAPIinterface, dispatch?: Dispatch) =>
   Request.API<T>(
-    { baseUrl: AUTH_URL, ...details, options: { credentials: "include", ...details.options } },
+    { baseUrl: BILLING_URL, ...details, options: { credentials: "include", ...details.options } },
     dispatch,
   );
 
@@ -83,8 +110,15 @@ const getPlans = (account_id: string, dispatch?: Dispatch) =>
     dispatch,
   );
 
-const createPlan = (kind: PlanKind, plan: Partial<SubscriptionPlan> & { account_id: string }, dispatch?: Dispatch) =>
-  paymentsAPI<{ data: Plan }>({ name: "createPlan", route: "api/payments/plans", options: json("POST", { kind, plan }) }, dispatch);
+const createPlan = (kind: PlanKind, account_id: string, plan: Partial<SubscriptionPlan>, dispatch?: Dispatch) =>
+  paymentsAPI<{ data: Plan }>({ name: "createPlan", route: "api/payments/plans", options: json("POST", { kind, account_id, plan }) }, dispatch);
+
+// What covers the account now: its own and its ancestors' subtree subscriptions and purchases
+const getEntitlements = (account_id: string, dispatch?: Dispatch) =>
+  paymentsAPI<{ data: Entitlements }>(
+    { name: "getEntitlements", route: \`api/payments/entitlements?\${query({ account_id })}\`, options: json("GET") },
+    dispatch,
+  );
 
 const listPayments = (account_id: string, dispatch?: Dispatch) =>
   paymentsAPI<{ data: Payment[] }>(
@@ -107,8 +141,8 @@ const checkout = (params: CheckoutParams, dispatch?: Dispatch) =>
     dispatch,
   );
 
-export { getProviders, getPlans, createPlan, listPayments, getPayment, checkout };
-export type { Plan, SubscriptionPlan, Plans, Payment, PlanKind, CheckoutParams };
+export { getProviders, getPlans, createPlan, getEntitlements, listPayments, getPayment, checkout };
+export type { Plan, SubscriptionPlan, Plans, Payment, Subscription, Purchase, Entitlements, PlanKind, CheckoutParams };
 `;
 
 const gen_payments_typescript = async (data: PaymentsAppData) =>

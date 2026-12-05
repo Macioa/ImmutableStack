@@ -2,24 +2,33 @@ import { join } from "@/utils/path";
 import { generateFile } from "..";
 import type { PaymentsAppData } from "./payments_app_data";
 
-const context = ({ Web, Repo }: PaymentsAppData) => `defmodule ${Web}.Payments do
+const context = ({ Web, Repo, AuthWeb, AuthRepo }: PaymentsAppData) => `defmodule ${Web}.Payments do
   @moduledoc """
-  Subscription and purchase plans, and the payments that buy them, per account.
+  Plans, subscriptions, purchases and payments, per billing account.
 
-  Tenancy follows the account tree: a plan with no account is offered to every account; an
-  account's plan is offered to it and every subaccount below it. Payment keys belong to the master
-  (root) account, which is the tenant mishka_pay sees. A user may buy for, or add plans to, an
-  account they own or that sits below one they own.
+  Each auth account has at most one billing account (created on first use). The account tree is
+  read from auth, never copied:
+
+    * a plan with no billing account is offered to every account; an account's own plan is offered
+      to it and every subaccount below it;
+    * a subscription or purchase covers the account that holds it, and its subaccounts too when its
+      plan's coverage is "subtree";
+    * the master (root) account is the tenant mishka_pay sees, so keys and webhooks are per master.
+
+  A user may buy for, or add plans to, an account they own or that sits below one they own.
+  Provider state is read back, never trusted from a webhook (mishka_pay's rule).
   """
   import Ecto.Query
 
-  alias ${Web}.Accounts.{Account, User}
-  alias ${Web}.Payments.{Gateway, Payment, PurchasePlan, SubscriptionPlan}
+  alias ${AuthWeb}.Accounts.{Account, User}
+  alias ${Web}.Payments.{BillingAccount, Gateway, Payment, Purchase, PurchasePlan, Subscription, SubscriptionPlan}
+  alias ${AuthRepo}, as: AuthRepo
   alias ${Repo}, as: Repo
 
   @plans %{"subscription" => SubscriptionPlan, "purchase" => PurchasePlan}
+  @active_subscriptions ~w(active trialing)
 
-  ## Account tree
+  ## Account tree (read from auth)
 
   @doc "The account and its ancestors, nearest first"
   def account_chain(nil), do: []
@@ -28,7 +37,7 @@ const context = ({ Web, Repo }: PaymentsAppData) => `defmodule ${Web}.Payments d
     account_id
     |> Stream.unfold(fn
       nil -> nil
-      id -> with %Account{parent_account_id: parent} <- Repo.get(Account, id), do: {id, parent}
+      id -> with %Account{parent_account_id: parent} <- AuthRepo.get(Account, id), do: {id, parent}
     end)
     |> Enum.to_list()
   end
@@ -39,10 +48,36 @@ const context = ({ Web, Repo }: PaymentsAppData) => `defmodule ${Web}.Payments d
   @doc "true when the user owns the account or one of its ancestors"
   def can_manage?(%User{id: user_id}, account_id) do
     chain = account_chain(account_id)
-    chain != [] and Repo.exists?(from a in Account, where: a.id in ^chain and a.owner_id == ^user_id)
+    chain != [] and AuthRepo.exists?(from a in Account, where: a.id in ^chain and a.owner_id == ^user_id)
   end
 
   def can_manage?(_user, _account_id), do: false
+
+  ## Billing accounts
+
+  @doc "The account's billing account, created from the auth account on first use"
+  def billing_account!(account_id) do
+    Repo.get_by(BillingAccount, account_id: account_id) || create_billing_account!(account_id)
+  end
+
+  defp create_billing_account!(account_id) do
+    account = AuthRepo.get!(Account, account_id) |> AuthRepo.preload(:owner)
+
+    %BillingAccount{}
+    |> BillingAccount.changeset(%{account_id: account.id, name: account.name, email: account.owner && account.owner.email})
+    |> Repo.insert!(on_conflict: :nothing, conflict_target: :account_id)
+
+    Repo.get_by!(BillingAccount, account_id: account_id)
+  end
+
+  @doc "The auth account a billing account belongs to"
+  def account_id(billing_account_id), do: Repo.get!(BillingAccount, billing_account_id).account_id
+
+  # Billing accounts that exist for the chain, nearest first, as {account_id, billing_account_id}
+  defp chain_billing(chain) do
+    ids = Repo.all(from b in BillingAccount, where: b.account_id in ^chain, select: {b.account_id, b.id}) |> Map.new()
+    chain |> Enum.filter(&Map.has_key?(ids, &1)) |> Enum.map(&{&1, ids[&1]})
+  end
 
   ## Plans
 
@@ -50,10 +85,10 @@ const context = ({ Web, Repo }: PaymentsAppData) => `defmodule ${Web}.Payments d
   def list_purchase_plans(account_id), do: list_plans(PurchasePlan, account_id)
 
   defp list_plans(schema, account_id) do
-    chain = account_chain(account_id)
+    billing = account_id |> account_chain() |> chain_billing() |> Enum.map(&elem(&1, 1))
 
     schema
-    |> where([p], p.active and (is_nil(p.account_id) or p.account_id in ^chain))
+    |> where([p], p.active and (is_nil(p.billing_account_id) or p.billing_account_id in ^billing))
     |> order_by([p], asc: p.price, asc: p.name)
     |> Repo.all()
   end
@@ -61,35 +96,87 @@ const context = ({ Web, Repo }: PaymentsAppData) => `defmodule ${Web}.Payments d
   def get_plan(kind, id) when is_map_key(@plans, kind), do: Repo.get(@plans[kind], id)
   def get_plan(_kind, _id), do: nil
 
-  @doc "The plan when the account may buy it: global, or owned by the account or an ancestor"
+  @doc "The plan when the account may buy it: global, or held by the account or an ancestor"
   def offered_plan(kind, id, account_id) do
-    with %{active: true, account_id: owner} = plan <- get_plan(kind, id),
-         true <- is_nil(owner) or owner in account_chain(account_id) do
+    with %{active: true, billing_account_id: owner} = plan <- get_plan(kind, id),
+         true <- is_nil(owner) or owner in (account_id |> account_chain() |> chain_billing() |> Enum.map(&elem(&1, 1))) do
       plan
     else
       _ -> nil
     end
   end
 
-  def create_subscription_plan(attrs), do: %SubscriptionPlan{} |> SubscriptionPlan.changeset(attrs) |> Repo.insert()
-  def create_purchase_plan(attrs), do: %PurchasePlan{} |> PurchasePlan.changeset(attrs) |> Repo.insert()
+  @doc "Adds a plan for an account (offered to it and its subaccounts), or for everyone when account_id is nil"
+  def create_plan(kind, account_id, attrs) when is_map_key(@plans, kind) do
+    schema = @plans[kind]
+    billing_id = account_id && billing_account!(account_id).id
 
-  def create_plan("subscription", attrs), do: create_subscription_plan(attrs)
-  def create_plan("purchase", attrs), do: create_purchase_plan(attrs)
-  def create_plan(_kind, _attrs), do: {:error, :unknown_plan_kind}
+    schema
+    |> struct()
+    |> schema.changeset(Map.put(attrs, "billing_account_id", billing_id))
+    |> Repo.insert()
+  end
 
-  def update_plan(%{__struct__: schema} = plan, attrs), do: plan |> schema.changeset(attrs) |> Repo.update()
+  def create_plan(_kind, _account_id, _attrs), do: {:error, :unknown_plan_kind}
 
-  ## Payments
+  ## What an account has
 
-  def list_payments(account_id),
-    do: Payment |> where(account_id: ^account_id) |> order_by(desc: :inserted_at) |> Repo.all()
+  @doc """
+  Subscriptions that give the account access now: held by the account, or by an ancestor whose
+  plan covers its subtree. Active or trialing, as mishka_pay's Subscribed check counts them; a
+  trial counts until trial_end.
+  """
+  def active_subscriptions(account_id) do
+    now = DateTime.utc_now()
+
+    account_id
+    |> covering(Subscription, SubscriptionPlan)
+    |> where([s], s.status in @active_subscriptions)
+    |> where([s], s.status != "trialing" or is_nil(s.trial_end) or s.trial_end > ^now)
+    |> preload(:plan)
+    |> Repo.all()
+  end
+
+  @doc "Paid purchases that cover the account: its own, or an ancestor's with subtree coverage"
+  def purchases(account_id) do
+    account_id
+    |> covering(Purchase, PurchasePlan)
+    |> where([p], p.status == "paid")
+    |> preload(:plan)
+    |> Repo.all()
+  end
+
+  @doc "Everything that covers the account now"
+  def entitlements(account_id), do: %{subscriptions: active_subscriptions(account_id), purchases: purchases(account_id)}
+
+  # Rows held by the account itself, or by an ancestor through a plan with subtree coverage
+  defp covering(account_id, schema, plan_schema) do
+    chain = account_id |> account_chain() |> chain_billing()
+    own = Enum.find_value(chain, fn {id, billing_id} -> id == account_id && billing_id end)
+    ancestors = chain |> Enum.map(&elem(&1, 1)) |> List.delete(own)
+    own_rows = if own, do: dynamic([r], r.billing_account_id == ^own), else: dynamic([r], false)
+
+    from r in schema,
+      join: p in ^plan_schema,
+      on: p.id == r.plan_id,
+      where: ^dynamic([r, p], ^own_rows or (r.billing_account_id in ^ancestors and p.coverage == "subtree")),
+      order_by: [desc: r.inserted_at]
+  end
+
+  def list_payments(account_id) do
+    case Repo.get_by(BillingAccount, account_id: account_id) do
+      nil -> []
+      billing -> Payment |> where(billing_account_id: ^billing.id) |> order_by(desc: :inserted_at) |> Repo.all()
+    end
+  end
 
   def get_payment(id), do: Repo.get(Payment, id)
 
+  ## Checkout
+
   @doc """
-  Opens a checkout for a plan: records a pending payment, asks the gateway for the provider's page
-  and stores where to send the buyer.
+  Opens a checkout for a plan: records a pending subscription or purchase and its payment, asks
+  the gateway for the provider's page and stores where to send the buyer.
   """
   def checkout(%User{} = user, %{"account_id" => account_id, "plan_kind" => kind, "plan_id" => plan_id} = params) do
     provider = Map.get(params, "provider", "stripe")
@@ -97,11 +184,10 @@ const context = ({ Web, Repo }: PaymentsAppData) => `defmodule ${Web}.Payments d
     with {:manage, true} <- {:manage, can_manage?(user, account_id)},
          {:plan, %{} = plan} <- {:plan, offered_plan(kind, plan_id, account_id)},
          {:provider, true} <- {:provider, provider in Gateway.providers()},
-         {:ok, payment} <- create_payment(user, account_id, kind, plan, provider),
-         {:ok, checkout} <- Gateway.checkout(checkout_request(payment, plan, user, params)) do
-      payment
-      |> Payment.provider_changeset(%{checkout_id: checkout.id, checkout_url: checkout.url})
-      |> Repo.update()
+         billing = billing_account!(account_id),
+         {:ok, payment} <- start(kind, billing, plan, user, provider, tenant(account_id)),
+         {:ok, checkout} <- Gateway.checkout(checkout_request(payment, kind, plan, user, params)) do
+      payment |> Payment.changeset(%{checkout_id: checkout.id, checkout_url: checkout.url}) |> Repo.update()
     else
       {:manage, false} -> {:error, :forbidden}
       {:plan, nil} -> {:error, :plan_not_found}
@@ -112,25 +198,28 @@ const context = ({ Web, Repo }: PaymentsAppData) => `defmodule ${Web}.Payments d
 
   def checkout(_user, _params), do: {:error, :bad_request}
 
-  defp create_payment(user, account_id, kind, plan, provider) do
-    %Payment{}
-    |> Payment.create_changeset(%{
-      plan_kind: kind,
-      plan_id: plan.id,
-      provider: provider,
-      amount: plan.price,
-      currency: plan.currency,
-      account_id: account_id,
-      user_id: user.id
-    })
-    |> Repo.insert()
+  # The subscription or purchase and its first payment, in one transaction
+  defp start(kind, billing, plan, user, provider, tenant) do
+    owner = %{billing_account_id: billing.id, plan_id: plan.id, user_id: user.id, tenant_id: tenant, provider: provider}
+
+    Repo.transaction(fn ->
+      {key, record} =
+        case kind do
+          "subscription" -> {:subscription_id, %Subscription{} |> Subscription.changeset(owner) |> Repo.insert!()}
+          "purchase" -> {:purchase_id, %Purchase{} |> Purchase.changeset(owner) |> Repo.insert!()}
+        end
+
+      %Payment{}
+      |> Payment.changeset(%{key => record.id, billing_account_id: billing.id, user_id: user.id, provider: provider, amount: plan.price, currency: plan.currency})
+      |> Repo.insert!()
+    end)
   end
 
-  defp checkout_request(payment, plan, user, params) do
+  defp checkout_request(payment, kind, plan, user, params) do
     %{
       provider: payment.provider,
-      tenant: tenant(payment.account_id),
-      mode: if(payment.plan_kind == "subscription", do: :subscription, else: :payment),
+      tenant: payment |> payment_tenant(),
+      mode: if(kind == "subscription", do: :subscription, else: :payment),
       reference: payment.id,
       name: plan.name,
       description: plan.description,
@@ -145,24 +234,24 @@ const context = ({ Web, Repo }: PaymentsAppData) => `defmodule ${Web}.Payments d
     }
   end
 
-  # Back to the UI that asked (the controller sets "origin"), as auth emails link to it
+  # Back to the UI that asked (the controller sets "origin")
   defp return_url(params, result) do
     origin = Map.get_lazy(params, "origin", &${Web}.Endpoint.url/0)
     "#{origin}/?payment=#{result}&checkout_id={CHECKOUT_SESSION_ID}"
   end
 
-  @doc "Reads a payment's checkout again from its provider and stores the status it reports"
+  ## Sync: read provider state back
+
+  @doc "Reads a payment's checkout again and stores what it reports, on the payment and what it paid for"
   def sync_payment(%Payment{checkout_id: nil} = payment), do: {:ok, payment}
 
   def sync_payment(%Payment{} = payment) do
-    with {:ok, status} <- Gateway.fetch_checkout(payment.provider, payment.checkout_id, tenant(payment.account_id)) do
-      payment
-      |> Payment.provider_changeset(%{
-        status: status.status,
-        provider_payment_id: status.payment_id || payment.provider_payment_id,
-        provider_subscription_id: status.subscription_id || payment.provider_subscription_id
-      })
-      |> Repo.update()
+    tenant = payment_tenant(payment)
+
+    with {:ok, checkout} <- Gateway.fetch_checkout(payment.provider, payment.checkout_id, tenant),
+         {:ok, payment} <- update_payment(payment, checkout),
+         {:ok, _owner} <- sync_owner(payment, checkout, tenant) do
+      {:ok, payment}
     end
   end
 
@@ -173,15 +262,51 @@ const context = ({ Web, Repo }: PaymentsAppData) => `defmodule ${Web}.Payments d
     end
   end
 
-  @doc "Syncs every payment a webhook's ids (checkout, payment or subscription) point at"
+  defp update_payment(payment, %{status: status, payment_id: provider_id}) do
+    paid_at = if status == "paid" and is_nil(payment.paid_at), do: DateTime.utc_now() |> DateTime.truncate(:second), else: payment.paid_at
+
+    payment
+    |> Payment.changeset(%{status: status, provider_payment_id: provider_id || payment.provider_payment_id, paid_at: paid_at})
+    |> Repo.update()
+  end
+
+  defp sync_owner(%Payment{purchase_id: id, status: status}, _checkout, _tenant) when is_binary(id) do
+    purchase = Repo.get!(Purchase, id)
+    purchase |> Purchase.changeset(%{status: purchase_status(status, purchase.status)}) |> Repo.update()
+  end
+
+  defp sync_owner(%Payment{subscription_id: id}, %{subscription_id: provider_id}, tenant) when is_binary(id) and is_binary(provider_id) do
+    subscription = Repo.get!(Subscription, id)
+    {:ok, subscription} = subscription |> Subscription.changeset(%{provider_subscription_id: provider_id}) |> Repo.update()
+    sync_subscription(subscription, tenant)
+  end
+
+  defp sync_owner(payment, _checkout, _tenant), do: {:ok, payment}
+
+  defp purchase_status("paid", _current), do: "paid"
+  defp purchase_status(status, _current) when status in ~w(refunded partially_refunded), do: "refunded"
+  defp purchase_status("canceled", "pending"), do: "canceled"
+  defp purchase_status(_status, current), do: current
+
+  @doc "Reads a subscription again from its provider and stores its status and periods"
+  def sync_subscription(%Subscription{provider_subscription_id: nil} = subscription, _tenant), do: {:ok, subscription}
+
+  def sync_subscription(%Subscription{} = subscription, tenant) do
+    with {:ok, state} <- Gateway.fetch_subscription(subscription.provider, subscription.provider_subscription_id, tenant || subscription.tenant_id) do
+      subscription |> Subscription.changeset(state) |> Repo.update()
+    end
+  end
+
+  @doc "Syncs every payment and subscription a webhook's ids (checkout, payment or subscription) point at"
   def sync_provider_ids(_provider, []), do: {:ok, []}
 
   def sync_provider_ids(provider, ids) do
-    Payment
-    |> where([p], p.provider == ^provider)
-    |> where([p], p.checkout_id in ^ids or p.provider_payment_id in ^ids or p.provider_subscription_id in ^ids)
-    |> Repo.all()
-    |> Enum.map(&sync_payment/1)
+    payments =
+      Repo.all(from p in Payment, where: p.provider == ^provider and (p.checkout_id in ^ids or p.provider_payment_id in ^ids))
+
+    subscriptions = Repo.all(from s in Subscription, where: s.provider == ^provider and s.provider_subscription_id in ^ids)
+
+    (Enum.map(payments, &sync_payment/1) ++ Enum.map(subscriptions, &sync_subscription(&1, nil)))
     |> Enum.split_with(&match?({:ok, _}, &1))
     |> case do
       {synced, []} -> {:ok, Enum.map(synced, &elem(&1, 1))}
@@ -189,31 +314,33 @@ const context = ({ Web, Repo }: PaymentsAppData) => `defmodule ${Web}.Payments d
     end
   end
 
-  @doc "Refunds a paid purchase through its provider"
+  defp payment_tenant(%Payment{billing_account_id: id}), do: id |> account_id() |> tenant()
+
+  ## Changes
+
+  @doc "Refunds a paid payment through its provider; a refunded purchase no longer covers anything"
   def refund(%Payment{status: "paid", provider_payment_id: pi} = payment) when is_binary(pi) do
-    with :ok <- Gateway.refund(payment.provider, pi, tenant(payment.account_id)) do
-      payment |> Payment.provider_changeset(%{status: "refunded"}) |> Repo.update()
+    with :ok <- Gateway.refund(payment.provider, pi, payment_tenant(payment)),
+         {:ok, payment} <- payment |> Payment.changeset(%{status: "refunded"}) |> Repo.update(),
+         {:ok, _owner} <- sync_owner(payment, %{}, nil) do
+      {:ok, payment}
     end
   end
 
   def refund(_payment), do: {:error, :not_refundable}
 
-  @doc "true when the account, or an account above it, has a paid subscription to the plan"
-  def subscribed?(account_id, plan_id) do
-    chain = account_chain(account_id)
-
-    Repo.exists?(
-      from p in Payment,
-        where: p.account_id in ^chain and p.plan_kind == "subscription" and p.plan_id == ^plan_id and p.status == "paid"
-    )
+  @doc "Cancels a subscription at its provider and stores the status it answers"
+  def cancel_subscription(%Subscription{provider_subscription_id: id} = subscription) when is_binary(id) do
+    with {:ok, state} <- Gateway.cancel_subscription(subscription.provider, id, subscription.tenant_id) do
+      subscription |> Subscription.changeset(state) |> Repo.update()
+    end
   end
+
+  def cancel_subscription(_subscription), do: {:error, :not_started}
 end
 `;
 
 const gen_payments_context = async (data: PaymentsAppData) =>
-  generateFile(
-    { dir: join(data.PaymentsDir, ".."), filename: "payments.ex", content: context(data) },
-    "gen_payments_context"
-  );
+  generateFile({ dir: join(data.PaymentsDir, ".."), filename: "payments.ex", content: context(data) }, "gen_payments_context");
 
 export { gen_payments_context };

@@ -1,14 +1,18 @@
+import { join } from "@/utils/path";
 import { generateFile } from "..";
 import type { PaymentsAppData } from "./payments_app_data";
 
 // The app talks to one Gateway behaviour; Mishka Pay (Stripe, PayPal) is the default adapter.
-// Another processor is a new module with these callbacks, set with config :<auth_app>, :payments_gateway
-const gateway = ({ Web, AuthApp }: PaymentsAppData) => `defmodule ${Web}.Payments.Gateway do
+// Another processor is a module with these callbacks, set with config :<billing_app>, :payments_gateway
+const gateway = ({ Web, BillingApp }: PaymentsAppData) => `defmodule ${Web}.Payments.Gateway do
   @moduledoc """
-  The payment processor the app calls. The default adapter is \`${Web}.Payments.Gateway.MishkaPay\`
+  The payment processor billing calls. The default adapter is \`${Web}.Payments.Gateway.MishkaPay\`
   (Stripe and PayPal through mishka_pay). Write another module with these callbacks and set it:
 
-      config :${AuthApp}, :payments_gateway, MyAdapter
+      config :${BillingApp}, :payments_gateway, MyAdapter
+
+  Answers follow mishka_pay's structs: statuses are strings of MishkaPay.Payment's and
+  MishkaPay.Subscription's statuses.
   """
 
   @typedoc "What a checkout sells: built by ${Web}.Payments from a plan and a payment row"
@@ -30,19 +34,33 @@ const gateway = ({ Web, AuthApp }: PaymentsAppData) => `defmodule ${Web}.Payment
         }
 
   @type checkout :: %{id: String.t(), url: String.t()}
-  @type payment_status :: %{status: String.t(), payment_id: String.t() | nil, subscription_id: String.t() | nil}
+  @type checkout_status :: %{status: String.t(), payment_id: String.t() | nil, subscription_id: String.t() | nil}
+  @type subscription_status :: %{
+          status: String.t(),
+          current_period_start: DateTime.t() | nil,
+          current_period_end: DateTime.t() | nil,
+          cancel_at_period_end: boolean(),
+          canceled_at: DateTime.t() | nil,
+          trial_end: DateTime.t() | nil
+        }
 
   @callback providers() :: [String.t()]
   @callback checkout(checkout_request()) :: {:ok, checkout()} | {:error, term()}
   @callback fetch_checkout(provider :: String.t(), checkout_id :: String.t(), tenant :: String.t()) ::
-              {:ok, payment_status()} | {:error, term()}
+              {:ok, checkout_status()} | {:error, term()}
+  @callback fetch_subscription(provider :: String.t(), subscription_id :: String.t(), tenant :: String.t()) ::
+              {:ok, subscription_status()} | {:error, term()}
+  @callback cancel_subscription(provider :: String.t(), subscription_id :: String.t(), tenant :: String.t()) ::
+              {:ok, subscription_status()} | {:error, term()}
   @callback refund(provider :: String.t(), payment_id :: String.t(), tenant :: String.t()) :: :ok | {:error, term()}
 
-  def impl, do: Application.get_env(:${AuthApp}, :payments_gateway, ${Web}.Payments.Gateway.MishkaPay)
+  def impl, do: Application.get_env(:${BillingApp}, :payments_gateway, ${Web}.Payments.Gateway.MishkaPay)
 
   def providers, do: impl().providers()
   def checkout(request), do: impl().checkout(request)
   def fetch_checkout(provider, id, tenant), do: impl().fetch_checkout(provider, id, tenant)
+  def fetch_subscription(provider, id, tenant), do: impl().fetch_subscription(provider, id, tenant)
+  def cancel_subscription(provider, id, tenant), do: impl().cancel_subscription(provider, id, tenant)
   def refund(provider, id, tenant), do: impl().refund(provider, id, tenant)
 end
 `;
@@ -63,10 +81,7 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
 
   @impl true
   def checkout(%{mode: mode} = request) do
-    request
-    |> checkout_attrs(mode)
-    |> MishkaPay.checkout()
-    |> case do
+    case request |> checkout_attrs(mode) |> MishkaPay.checkout() do
       {:ok, checkout} -> {:ok, %{id: checkout.id, url: checkout.url}}
       error -> error
     end
@@ -77,6 +92,7 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
       request
       |> checkout_attrs(:payment)
       |> Map.merge(%{mode: :subscription, trial_days: positive(request.trial_days)})
+      |> Map.reject(fn {_key, value} -> is_nil(value) end)
       |> update_in([:items, Access.at(0)], &Map.merge(&1, interval_item(request)))
 
   defp checkout_attrs(request, :payment) do
@@ -87,12 +103,7 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
       success_url: request.success_url,
       cancel_url: request.cancel_url,
       customer: customer(request.customer_email),
-      items: [
-        %{
-          name: request.name,
-          amount: %{amount: Decimal.to_string(request.amount), currency: request.currency}
-        }
-      ]
+      items: [%{name: request.name, amount: %{amount: Decimal.to_string(request.amount), currency: request.currency}}]
     }
     |> Map.reject(fn {_key, value} -> is_nil(value) end)
   end
@@ -109,19 +120,35 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
   @impl true
   def fetch_checkout(provider, id, tenant) do
     with {:ok, checkout} <- MishkaPay.fetch_checkout(provider, id, tenant) do
-      {:ok,
-       %{
-         status: status(checkout.status),
-         payment_id: Map.get(checkout, :payment_id),
-         subscription_id: Map.get(checkout, :subscription_id)
-       }}
+      {:ok, %{status: checkout_status(checkout.status), payment_id: checkout.payment_id, subscription_id: checkout.subscription_id}}
     end
   end
 
-  defp status(status) when status in [:complete, :paid, :succeeded], do: "paid"
-  defp status(:expired), do: "canceled"
-  defp status(:failed), do: "failed"
-  defp status(_open), do: "pending"
+  # A completed checkout has been paid; whether the money settled is the payment's own status
+  defp checkout_status(:complete), do: "paid"
+  defp checkout_status(:expired), do: "canceled"
+  defp checkout_status(_open), do: "pending"
+
+  @impl true
+  def fetch_subscription(provider, id, tenant) do
+    with {:ok, subscription} <- MishkaPay.fetch_subscription(provider, id, tenant), do: {:ok, subscription_status(subscription)}
+  end
+
+  @impl true
+  def cancel_subscription(provider, id, tenant) do
+    with {:ok, subscription} <- MishkaPay.cancel_subscription(provider, id, tenant), do: {:ok, subscription_status(subscription)}
+  end
+
+  defp subscription_status(subscription) do
+    %{
+      status: Atom.to_string(subscription.status),
+      current_period_start: subscription.current_period_start,
+      current_period_end: subscription.current_period_end,
+      cancel_at_period_end: subscription.cancel_at_period_end || false,
+      canceled_at: subscription.canceled_at,
+      trial_end: subscription.trial_end
+    }
+  end
 
   @impl true
   def refund(provider, payment_id, tenant) do
@@ -133,13 +160,13 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
 end
 `;
 
-// Tests and dev without keys: answers every call locally, records checkouts in the test process
-const fake_gateway = ({ Web, AuthApp }: PaymentsAppData) => `defmodule ${Web}.Payments.Gateway.Fake do
+// Tests and dev without keys: answers every call locally
+const fake_gateway = ({ Web, BillingApp }: PaymentsAppData) => `defmodule ${Web}.Payments.Gateway.Fake do
   @moduledoc """
-  A gateway that charges nothing: checkouts open at a local URL and complete when
-  \`complete/1\` marks them paid. Set it in config/test.exs, or in dev before keys exist:
+  A gateway that charges nothing: checkouts open at a local URL and complete when \`complete/1\`
+  marks them paid. Set it in config/test.exs, or in dev before keys exist:
 
-      config :${AuthApp}, :payments_gateway, ${Web}.Payments.Gateway.Fake
+      config :${BillingApp}, :payments_gateway, ${Web}.Payments.Gateway.Fake
   """
   @behaviour ${Web}.Payments.Gateway
 
@@ -154,6 +181,7 @@ const fake_gateway = ({ Web, AuthApp }: PaymentsAppData) => `defmodule ${Web}.Pa
       true ->
         id = "fake_cs_" <> Integer.to_string(System.unique_integer([:positive]))
         put(id, %{status: "pending", payment_id: nil, subscription_id: nil, request: request})
+        put(:last_request, request)
         {:ok, %{id: id, url: "https://checkout.invalid/" <> id}}
 
       false ->
@@ -165,33 +193,66 @@ const fake_gateway = ({ Web, AuthApp }: PaymentsAppData) => `defmodule ${Web}.Pa
   def fetch_checkout(_provider, id, _tenant) do
     case get(id) do
       nil -> {:error, :not_found}
-      %{request: _request} = checkout -> {:ok, Map.delete(checkout, :request)}
+      checkout -> {:ok, Map.take(checkout, [:status, :payment_id, :subscription_id])}
+    end
+  end
+
+  @impl true
+  def fetch_subscription(_provider, id, _tenant) do
+    case get(id) do
+      nil -> {:error, :not_found}
+      subscription -> {:ok, subscription}
+    end
+  end
+
+  @impl true
+  def cancel_subscription(provider, id, tenant) do
+    with {:ok, subscription} <- fetch_subscription(provider, id, tenant) do
+      canceled = %{subscription | status: "canceled", canceled_at: now()}
+      put(id, canceled)
+      {:ok, canceled}
     end
   end
 
   @impl true
   def refund(_provider, _payment_id, _tenant), do: :ok
 
-  @doc "Marks a fake checkout paid, as the provider would once the buyer pays"
+  @doc "Marks a fake checkout paid, as the provider would once the buyer pays; a subscription starts active"
   def complete(id) do
     %{request: request} = checkout = get(id)
-    subscription = if request.mode == :subscription, do: "fake_sub_" <> id
+    subscription = if request.mode == :subscription, do: start_subscription("fake_sub_" <> id, request)
     put(id, %{checkout | status: "paid", payment_id: "fake_pi_" <> id, subscription_id: subscription})
   end
 
+  @doc "Sets a fake subscription's status, as a provider's webhook would report it"
+  def set_subscription_status(id, status), do: put(id, %{get(id) | status: status})
+
   @doc "The last checkout request sent, for assertions"
-  def last_request do
-    table()
-    |> :ets.tab2list()
-    |> Enum.max_by(fn {id, _checkout} -> id end, fn -> {nil, nil} end)
-    |> then(fn {_id, checkout} -> checkout && checkout.request end)
+  def last_request, do: get(:last_request)
+
+  defp start_subscription(id, request) do
+    start = now()
+    trial = request.trial_days || 0
+
+    put(id, %{
+      status: if(trial > 0, do: "trialing", else: "active"),
+      current_period_start: start,
+      current_period_end: DateTime.add(start, 30, :day),
+      cancel_at_period_end: false,
+      canceled_at: nil,
+      trial_end: if(trial > 0, do: DateTime.add(start, trial, :day))
+    })
+
+    id
   end
 
-  defp put(id, checkout), do: :ets.insert(table(), {id, checkout})
+  defp now, do: DateTime.utc_now() |> DateTime.truncate(:second)
+
+  defp put(id, value), do: :ets.insert(table(), {id, value})
 
   defp get(id) do
     case :ets.lookup(table(), id) do
-      [{^id, checkout}] -> checkout
+      [{^id, value}] -> value
       [] -> nil
     end
   end
@@ -207,10 +268,10 @@ end
 
 // mishka_pay reads keys from a plugin per provider and tenant. Every tenant shares the project's keys
 // (config/<env>/external_service_keys/payments.exs, Infisical, or STRIPE_SECRET_KEY style env vars)
-const keys = ({ Web, AuthApp }: PaymentsAppData) => `defmodule ${Web}.Payments.Keys do
+const keys = ({ Web, BillingApp }: PaymentsAppData) => `defmodule ${Web}.Payments.Keys do
   @moduledoc """
   Payment keys per provider and tenant (a master account id). Every tenant shares the project's
-  keys, resolved at boot into \`config :${AuthApp}, :payments\` from
+  keys, resolved at boot into \`config :${BillingApp}, :payments\` from
   config/<env>/external_service_keys/payments.exs, Infisical, or env vars (STRIPE_SECRET_KEY,
   PAYPAL_CLIENT_ID...). Answer per tenant here to give each master account its own.
   A provider whose secret is blank answers nil, so mishka_pay reports MissingCredentials.
@@ -243,7 +304,7 @@ const keys = ({ Web, AuthApp }: PaymentsAppData) => `defmodule ${Web}.Payments.K
   def credentials(_provider, _tenant), do: nil
 
   defp group(name) do
-    :${AuthApp}
+    :${BillingApp}
     |> Application.get_env(:payments, [])
     |> Keyword.get(name, [])
     |> Enum.reject(fn {_key, value} -> value in [nil, ""] end)
@@ -258,9 +319,9 @@ const keys = ({ Web, AuthApp }: PaymentsAppData) => `defmodule ${Web}.Payments.K
 end
 `;
 
-// Webhooks only say something changed; the listener reads the checkout again before marking a payment
+// Webhooks only say something changed; the listener reads the object again from the provider (mishka's rule)
 const listener = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.WebhookListener do
-  @moduledoc "Updates a payment when its provider reports the checkout changed"
+  @moduledoc "Syncs the payments and subscriptions a provider's webhook says changed"
   use MishkaInstaller.Event.Hook, event: "mishka_pay:webhook:received"
 
   @impl true
@@ -268,7 +329,7 @@ const listener = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.Webhoo
     ids = Enum.reject([event.object_id, event.payment_id, event.subscription_id], &is_nil/1)
 
     case ${Web}.Payments.sync_provider_ids(provider, ids) do
-      {:ok, _payments} -> {:reply, state}
+      {:ok, _synced} -> {:reply, state}
       {:error, reason} -> {:reply, %{state | failed: inspect(reason)}}
     end
   end
@@ -279,12 +340,11 @@ end
 
 const gen_payments_gateway = async (data: PaymentsAppData) => {
   const { PaymentsDir: dir } = data;
-  const gatewayDir = `${dir}/gateway`;
-  const fake = fake_gateway(data);
+  const gatewayDir = join(dir, "gateway");
   return Promise.all([
     generateFile({ dir, filename: "gateway.ex", content: gateway(data) }, "gen_payments_gateway"),
     generateFile({ dir: gatewayDir, filename: "mishka_pay.ex", content: mishka_gateway(data) }, "gen_payments_gateway"),
-    generateFile({ dir: gatewayDir, filename: "fake.ex", content: fake }, "gen_payments_gateway"),
+    generateFile({ dir: gatewayDir, filename: "fake.ex", content: fake_gateway(data) }, "gen_payments_gateway"),
     generateFile({ dir, filename: "keys.ex", content: keys(data) }, "gen_payments_gateway"),
     generateFile({ dir, filename: "webhook_listener.ex", content: listener(data) }, "gen_payments_gateway"),
   ]).then((files) => files.flat());

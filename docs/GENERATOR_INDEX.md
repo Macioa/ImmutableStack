@@ -336,48 +336,47 @@ dep or route.
 ## generators/add_payments/gen_payments_controller.ts
 
 - **Exports:** `gen_payments_controller`
-- **Writes:** `payments_json_controller.ex`
-- **Elixir modules:** `Ecto.Changeset`, `Payments.Gateway`
+- **Writes:** `api_auth.ex`, `payments_json_controller.ex`
+- **Elixir modules:** `Accounts.ApiToken`, `Ecto.Changeset`, `Payments.Gateway`, `Phoenix.Controller`, `Plug.Conn`, `Plugs.ApiAuth`
 
 ## generators/add_payments/gen_payments_gateway.ts
 
 - **Exports:** `gen_payments_gateway`
 - **Writes:** `fake.ex`, `gateway.ex`, `keys.ex`, `mishka_pay.ex`, `webhook_listener.ex`
-- **Elixir modules:** `MishkaInstaller.Event.Hook`, `MishkaPay.Application`, `MishkaPay.Credentials`, `MishkaPay.Providers.PayPal`, `MishkaPay.Providers.Stripe`, `Payments.Gateway`, `Payments.Gateway.Fake`, `Payments.Gateway.MishkaPay`, `Payments.Keys`, `Payments.WebhookListener`
-- **Config:** `:${AuthApp}, :payments_gateway`
+- **Elixir modules:** `MishkaInstaller.Event.Hook`, `MishkaPay.Application`, `MishkaPay.Credentials`, `MishkaPay.Payment`, `MishkaPay.Providers.PayPal`, `MishkaPay.Providers.Stripe`, `MishkaPay.Subscription`, `Payments.Gateway`, `Payments.Gateway.Fake`, `Payments.Gateway.MishkaPay`, `Payments.Keys`, `Payments.WebhookListener`
+- **Config:** `:${BillingApp}, :payments_gateway`
 
 ## generators/add_payments/gen_payments_migration.ts
 
 - **Exports:** `gen_payments_migration`, `gen_payments_seeds`
 - **Writes:** `seeds.ex`
-- **Elixir modules:** `AuthRepo.Migrations.CreatePaymentsTables`, `Ecto.Migration`, `Ecto.Query`, `Payments.Seeds`
+- **Elixir modules:** `BillingRepo.Migrations.CreateBillingTables`, `Ecto.Migration`, `Ecto.Query`, `Ecto.UUID`, `Payments.Seeds`
 
 ## generators/add_payments/gen_payments_schemas.ts
 
 - **Exports:** `gen_payments_schemas`
-- **Writes:** `payment.ex`, `purchase_plan.ex`, `subscription_plan.ex`
-- **Elixir modules:** `Accounts.Account`, `Accounts.User`, `Ecto.Changeset`, `Ecto.Schema`, `Payments.Payment`, `Payments.PurchasePlan`, `Payments.SubscriptionPlan`
+- **Elixir modules:** `Ecto.Changeset`, `Ecto.Schema`, `MishkaPay.Subscription`, `Payments.BillingAccount`, `Payments.Payment`, `Payments.Purchase`, `Payments.PurchasePlan`, `Payments.Subscription`, `Payments.SubscriptionPlan`
 
 ## generators/add_payments/gen_payments_tests.ts
 
 - **Exports:** `gen_payments_tests`
 - **Writes:** `payments_json_controller_test.exs`, `payments_test.exs`
-- **Elixir modules:** `Ecto.Adapters.SQL.Sandbox`, `Ithibati.Identity.Sessions`, `Payments.Gateway.Fake`, `Payments.Seeds`
-- **Routes:** `/api/payments`, `/api/payments/#{id}`, `/api/payments/checkout`, `/api/payments/plans`
+- **Elixir modules:** `Ecto.Adapters.SQL.Sandbox`, `Ithibati.Identity.Sessions`, `Payments.Gateway.Fake`, `Payments.Seeds`, `Payments.Subscription`, `Payments.SubscriptionPlan`
+- **Routes:** `/api/payments`, `/api/payments/#{id}`, `/api/payments/checkout`, `/api/payments/entitlements`, `/api/payments/plans`
 
 ## generators/add_payments/gen_payments_typescript.ts
 
-- **Exports:** `gen_payments_typescript`, `getProviders`, `getPlans`, `createPlan`, `listPayments`, `getPayment`, `checkout`
+- **Exports:** `gen_payments_typescript`, `getProviders`, `getPlans`, `createPlan`, `getEntitlements`, `listPayments`, `getPayment`, `checkout`
 - **Writes:** `Payments.tsx`
 - **Elixir modules:** `Request.API`
 
 ## generators/add_payments/index.ts
 
-- **Exports:** `gen_payments_context`, `gen_payments_controller`, `gen_payments_gateway`, `gen_payments_migration`, `gen_payments_seeds`, `gen_payments_schemas`, `gen_payments_tests`, `gen_payments_typescript`, `paymentsAppData`, `AUTH_API`
+- **Exports:** `gen_payments_context`, `gen_payments_controller`, `gen_payments_gateway`, `gen_payments_migration`, `gen_payments_seeds`, `gen_payments_schemas`, `gen_payments_tests`, `gen_payments_typescript`, `paymentsAppData`, `AUTH_API`, `BILLING_API`
 
 ## generators/add_payments/payments_app_data.ts
 
-- **Exports:** `paymentsAppData`, `AUTH_API`
+- **Exports:** `paymentsAppData`, `AUTH_API`, `BILLING_API`
 
 ## generators/add_queue/gen_lib_app.ts
 
@@ -813,7 +812,7 @@ dep or route.
 
 ## generators/init_phoenix/gen_page_handler.ts
 
-- **Exports:** `gen_page_controller`, `uiAction`
+- **Exports:** `gen_page_controller`, `uiAction`, `serveUi`, `SERVE_UI_MARKER`
 - **Writes:** `page_controller.ex`
 - **Elixir modules:** `Web.PageController`
 
@@ -992,6 +991,7 @@ dep or route.
 ## generators/release/terraform/tf_azure.ts
 
 - **Exports:** `tf_azure`
+- **Elixir modules:** `Microsoft.DBforPostgreSQL`, `Microsoft.Network`
 
 ## generators/release/terraform/tf_common.ts
 
@@ -1117,10 +1117,10 @@ dep or route.
 - **Exports:** `add_payments_mix_dependency`, `add_payments_application`, `add_payments_endpoint`, `add_payments_router`, `add_payments_config`, `add_payments_test_config`, `add_payments_keys`, `add_payments_seeds`, `add_payments_gitignore`
 - **Writes:** `payments.exs`
 - **Edits:** `.gitignore`, `config`
-- **Elixir modules:** `MishkaInstaller.Event.Event`, `MishkaInstaller.Installer.Installer`, `MishkaInstaller.MnesiaRepo`, `MishkaPay.Client`, `MishkaPay.Providers.PayPal`, `MishkaPay.Providers.Stripe`, `MishkaPay.Registry`, `MishkaPay.Webhook`, `Payments.Gateway.Fake`, `Payments.Keys`, `Payments.Seeds`, `Payments.WebhookListener`, `Req.Test`
-- **Config:** `:${AuthApp}`, `:${AuthApp}, :payments_gateway`, `:ex_money`, `:mishka_installer, MishkaInstaller.MnesiaRepo`, `:mishka_pay`
+- **Elixir modules:** `MishkaInstaller.Event.Event`, `MishkaInstaller.Installer.Installer`, `MishkaInstaller.MnesiaRepo`, `MishkaPay.Client`, `MishkaPay.Providers.PayPal`, `MishkaPay.Providers.Stripe`, `MishkaPay.Registry`, `MishkaPay.Webhook`, `Payments.Gateway.Fake`, `Payments.Keys`, `Payments.Seeds`, `Payments.WebhookListener`, `Plugs.ApiAuth`, `Req.Test`
+- **Config:** `:${BillingApp}`, `:${BillingApp}, :payments_gateway`, `:ex_money`, `:mishka_installer, MishkaInstaller.MnesiaRepo`, `:mishka_pay`
 - **Deps:** `mishka_pay`
-- **Routes:** `/`, `/:id`, `/checkout`, `/plans`, `/providers`
+- **Routes:** `/`, `/:id`, `/checkout`, `/entitlements`, `/plans`, `/providers`
 
 ## injectors/add_queue/index.ts
 
@@ -1159,7 +1159,7 @@ dep or route.
 
 ## injectors/add_ui/inject_ui_to_page_controller.ts
 
-- **Exports:** `inject_ui_to_page_controller`
+- **Exports:** `inject_ui_to_page_controller`, `pageControllerInjection`
 
 ## injectors/add_ui/inject_ui_to_page_controller_add_ui.ts
 

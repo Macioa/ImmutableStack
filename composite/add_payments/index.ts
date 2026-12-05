@@ -2,10 +2,15 @@ import { existsSync } from "fs";
 import { AppData } from "@/readers/get_app_data";
 import { ApiAppData } from "@/generators/add_api";
 import { add_auth } from "@/composite/add_auth";
+import { add_api } from "@/composite/add_api";
+import { add_db } from "@/composite/add_db";
 import { resolve_api_port } from "@/injectors/add_api/inject_api_to_dev_config";
 import { inject_packages_to_dep_manager } from "@/injectors/release";
+import { execute } from "@/runners";
+import { join } from "@/utils/path";
 import {
   AUTH_API,
+  BILLING_API,
   paymentsAppData,
   gen_payments_schemas,
   gen_payments_gateway,
@@ -27,30 +32,39 @@ import {
   add_payments_seeds,
   add_payments_gitignore,
 } from "@/injectors/add_payments";
-import { execute } from "@/runners";
 import { log } from "@/utils/logger";
 import { timed } from "@/utils/profile";
 
-// The auth app as add_auth builds it: its accounts are the tenants payments belong to
-const authAppData = (appData: AppData): ApiAppData => resolve_api_port({ ...(appData as ApiAppData), ...AUTH_API });
+const apiData = (appData: AppData, api: typeof AUTH_API): ApiAppData => resolve_api_port({ ...(appData as ApiAppData), ...api });
 
 // Payments need accounts and signed-in users: run add_auth first when the project has none
 const ensure_auth = async (appData: AppData) => {
-  const auth = authAppData(appData);
-  if (existsSync(paymentsAppData(auth).AuthDir)) return [];
+  if (existsSync(join(appData.AppDir, `${appData.AppNameSnake}_auth`))) return [];
   log({ level: 1, color: "YELLOW" }, "\nNo auth app yet: running add_auth first...\n");
-  return timed("add_auth", () => add_auth(auth));
+  return timed("add_auth", () => add_auth(apiData(appData, AUTH_API)));
 };
 
-// immutable -add_payments: subscription and purchase plans, checkout through mishka_pay (Stripe, PayPal),
-// per account tenant, in the auth app. Running it again adds only what is missing.
+// The billing API (<app>_billing) and its database (<app>_billing_db, BillingRepo), once
+const ensure_billing = async (appData: AppData) => {
+  const billing = apiData(appData, BILLING_API);
+  const { BillingDir } = paymentsAppData(billing);
+  if (existsSync(BillingDir)) return [];
+  log({ level: 2, color: "BLUE" }, "\nAdding the billing API and database...");
+  const api = await timed("billing api (add_api)", () => add_api(billing, { movePackages: false }));
+  const db = await timed("billing database (add_db)", () => add_db(appData, "billing", { usedBy: [BillingDir], movePackages: false }));
+  return [...api, ...db];
+};
+
+// immutable -add_payments: a billing API and database with plans, subscriptions, purchases and payments
+// per auth account, taken through mishka_pay (Stripe, PayPal). Running it again adds only what is missing.
 const add_payments = async (appData: AppData) => {
   const auth = await ensure_auth(appData);
-  const data = paymentsAppData(authAppData(appData));
+  const billing = await ensure_billing(appData);
+  const data = paymentsAppData(apiData(appData, BILLING_API));
 
-  log({ level: 2, color: "BLUE" }, "\nAdding payments to the auth app...");
+  log({ level: 2, color: "BLUE" }, "\nAdding payments to the billing app...");
 
-  // Deps first: the generators format Elixir that uses mishka_pay
+  // Deps first: the generators format Elixir that uses mishka_pay and the auth app
   const deps = await timed("payments mix deps", () => add_payments_mix_dependency(data));
 
   const generators = await timed("payments generators", () =>
@@ -82,14 +96,14 @@ const add_payments = async (appData: AppData) => {
 
   const packages = await timed("payments packages", () => inject_packages_to_dep_manager(data));
   // imm_dep_manager lists its packages as applications when it compiles: rebuild it so mishka_pay
-  // (and the mishka_installer registry it needs) start before the auth app
+  // (and the mishka_installer registry it needs) start before the billing app
   await timed("dep manager recompile", () =>
     execute({ command: "mix deps.compile imm_dep_manager --force", dir: data.UmbrellaDir }, "add_payments")
   );
 
   log({ level: 2, color: "GREEN" }, "\nPayments added.");
 
-  return [...auth, ...deps, ...generators.flat(), ...config.flat(), ...packages].flat();
+  return [...auth, ...billing, ...deps, ...generators.flat(), ...config.flat(), ...packages].flat();
 };
 
 export { add_payments };
