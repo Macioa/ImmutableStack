@@ -19,7 +19,9 @@ const DEP = immLibDep("imm_release_manager");
 const withDep = (content: string) =>
   content.includes(":imm_release_manager")
     ? content
-    : content.replace(/defp deps do\s*\n\s*\[\]/, `defp deps do\n    [${DEP}]`);
+    : content.replace(/defp deps do\s*\n\s*\[(\]?)/, (_match, close: string) =>
+        close ? `defp deps do\n    [${DEP}]` : `defp deps do\n    [\n      ${DEP},`,
+      );
 
 const withAlias = (content: string) =>
   content.includes(`release: "imm.release"`)

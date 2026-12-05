@@ -10,7 +10,7 @@
  */
 import { AppData } from "../../readers/get_app_data";
 import { generateFile } from "../index";
-import { TYPESCRIPT_STYLE_RULES } from "./typescript_style_rules";
+import { TYPESCRIPT_STYLE_RULES, MODULE_DOCS_RULES } from "./typescript_style_rules";
 
 const gen_cursorrules = async ({ UmbrellaDir }: AppData) => {
   let dir = UmbrellaDir || "";
@@ -46,9 +46,11 @@ This is an Immutable Stack project - Elixir/Phoenix backend with React/TypeScrip
 - TypeScript/React: Use functional components with hooks
 - Use TypeScript strict mode
 - Follow Phoenix conventions for controllers, channels, and contexts
-- Format with \`mix format\` and lint TypeScript with \`mix lint\`
+- Format with \`mix format\`; lint TypeScript and Elixir with \`mix lint\`; build docs with \`mix docs\`
 
 ${TYPESCRIPT_STYLE_RULES}
+
+${MODULE_DOCS_RULES}
 
 ## Testing
 - Run tests with \`make test\` [[memory:5779166]]

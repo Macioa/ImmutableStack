@@ -54,6 +54,7 @@ const gen_apps_package_json = async (appdata: AppData) => {
         "@vitejs/plugin-react": "^6.3.0",
         jsdom: "^31.0.1",
         oxlint: "^1.95.0",
+        typedoc: "0.28.20",
         typescript: "~7.0.2",
         vitest: "^5.1.2",
         vite: "^8.3.8",

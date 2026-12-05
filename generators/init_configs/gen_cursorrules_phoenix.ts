@@ -35,6 +35,7 @@ Elixir/Phoenix application with shared functionality and data layer.
 - Keep shared functionality in contexts, not controllers
 
 ## Code Style
+- Every module has a \`@moduledoc\` with a purpose sentence and an \`## Examples\` section (see Module docs in the umbrella root .cursorrules; \`mix lint\` enforces it)
 - Use \`defmodule\` with proper nesting
 - Prefer \`|>\` for function composition
 - Use pattern matching extensively
@@ -66,6 +67,7 @@ Phoenix web interface handling HTTP requests, WebSocket connections, and static 
 - Follow RESTful conventions for API endpoints
 
 ## Code Style
+- Every module has a \`@moduledoc\` with a purpose sentence and an \`## Examples\` section (see Module docs in the umbrella root .cursorrules; \`mix lint\` enforces it)
 - Use \`defmodule\` with proper Phoenix web module structure
 - Use \`conn\` for request/response handling
 - Prefer \`render/3\` for JSON responses

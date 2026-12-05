@@ -792,7 +792,7 @@ dep or route.
 
 ## generators/init_configs/typescript_style_rules.ts
 
-- **Exports:** `TYPESCRIPT_STYLE_RULES`
+- **Exports:** `TYPESCRIPT_STYLE_RULES`, `MODULE_DOCS_RULES`
 
 ## generators/init_docker/compose_parts.ts
 
@@ -863,6 +863,13 @@ dep or route.
 - **Writes:** `export_config.ex`
 - **Elixir modules:** `Tasks.ExportConfig`
 
+## generators/init_phoenix/gen_credo_config.ts
+
+- **Exports:** `gen_credo_config`
+- **Writes:** `.credo.exs`, `module_doc_examples.ex`
+- **Edits:** `credo`
+- **Elixir modules:** `Credo.Check`, `Credo.Check.Readability.ModuleDoc`, `Credo.Code`, `Credo.ModuleDocExamples`
+
 ## generators/init_phoenix/gen_custom_compiler.ts
 
 - **Exports:** `gen_custom_compiler`
@@ -872,7 +879,7 @@ dep or route.
 ## generators/init_phoenix/gen_custom_formatter.ts
 
 - **Exports:** `MIX_FORMAT_AND_LINT`, `CODE_EXTENSIONS`
-- **Elixir modules:** `Mix.Tasks.Format`
+- **Elixir modules:** `Mix.Task`, `Mix.Tasks.Format`
 
 ## generators/init_phoenix/gen_fallback_controller.ts
 
@@ -1011,6 +1018,10 @@ dep or route.
 ## generators/init_react/gen_apps_pnpm_workspace.ts
 
 - **Exports:** `gen_apps_pnpm_workspace`
+
+## generators/init_react/gen_apps_typedoc_config.ts
+
+- **Exports:** `gen_apps_typedoc_config`
 
 ## generators/init_react/gen_index.html.ts
 
@@ -1327,6 +1338,7 @@ dep or route.
 
 - **Exports:** `inject_custom_format_to_mix_exs`
 - **Edits:** `mix.exs`
+- **Deps:** `credo`, `ex_doc`
 
 ## injectors/init_phoenix/inject_deps_get_aliases_to_mix_exs.ts
 

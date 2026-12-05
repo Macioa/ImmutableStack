@@ -1,7 +1,8 @@
 /**
  * mix format and mix lint: alias functions in the umbrella mix.exs, so they run without compiling the project.
  * - mix format: Elixir (mix format) and TypeScript (one oxfmt run) at the same time
- * - mix lint: one oxlint run
+ * - mix lint: one oxlint run, then credo (.credo.exs: module docs); fails if either fails
+ * - mix docs: ExDoc for the umbrella apps into doc/, then TypeDoc into doc/typescript
  *
  * One TypeScript rule set (apps/.oxfmtrc.json, apps/.oxlintrc.json) covers every JS app (a
  * package.json in apps/<app>: UIs, mobile) and each app's shared lib/typescript, found on disk,
@@ -28,8 +29,34 @@ const MIX_FORMAT_AND_LINT = `
     |> Task.await_many(:infinity)
   end
 
-  # mix lint: every app's TypeScript with apps/.oxlintrc.json
-  defp lint_typescript(_args), do: apps_tool("oxlint", ["-c", ".oxlintrc.json" | typescript_dirs()])
+  # mix lint: every app's TypeScript (oxlint, apps/.oxlintrc.json), then the Elixir (credo,
+  # .credo.exs). Both run; it fails if either fails.
+  defp lint_all(_args) do
+    typescript = lint_typescript()
+    Mix.Task.run("credo", ["--strict"])
+    typescript == :ok || Mix.raise("oxlint failed")
+  end
+
+  defp lint_typescript do
+    case run_cmd("pnpm", ["exec", "oxlint", "-c", ".oxlintrc.json" | typescript_dirs()],
+           cd: "apps",
+           stderr_to_stdout: true
+         ) do
+      {result, 0} -> IO.write(result)
+      {result, _code} -> IO.write(result) && :error
+    end
+  end
+
+  # mix docs: ExDoc for the umbrella apps into doc/, then TypeDoc (apps/typedoc.json) into
+  # doc/typescript, linked from the ExDoc sidebar
+  defp docs do
+    [
+      main: "readme",
+      extras: ["README.md", typescript: [title: "TypeScript", url: "typescript/index.html"]]
+    ]
+  end
+
+  defp typedoc(_args), do: apps_tool("typedoc", [])
 
   # Every JS app (UIs, mobile) and each app's shared lib/typescript, relative to apps/
   defp typescript_dirs do
