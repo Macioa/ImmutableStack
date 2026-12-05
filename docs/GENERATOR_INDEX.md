@@ -788,6 +788,10 @@ dep or route.
 
 - **Exports:** `gen_all_configs`, `gen_agents_md`, `gen_cursorrules`, `gen_cursorrules_phoenix`, `gen_cursorrules_react`, `gen_gitignore`, `gen_gitignore_phoenix`, `gen_gitignore_react`, `gen_readme`, `gen_readme_phoenix`, `gen_readme_react`, `gen_tool_versions`, `gen_dev_config_env`, `gen_docker_config_env`
 
+## generators/init_configs/typescript_style_rules.ts
+
+- **Exports:** `TYPESCRIPT_STYLE_RULES`
+
 ## generators/init_docker/compose_parts.ts
 
 - **Exports:** `HEADER`, `indent`, `yamlEnv`, `sharedBuild`, `MIX_ENV_ARG`, `APP_ENV`, `POSTGRES_ENV`, `portEnv`, `mailpitService`, `healthy`
@@ -866,8 +870,8 @@ dep or route.
 ## generators/init_phoenix/gen_custom_formatter.ts
 
 - **Exports:** `gen_custom_formatter`
-- **Writes:** `custom_formatter.ex`
-- **Elixir modules:** `Mix.Task`, `Mix.Tasks.CustomFormatter`
+- **Writes:** `custom_formatter.ex`, `custom_lint.ex`
+- **Elixir modules:** `Mix.Task`, `Mix.Tasks.CustomFormatter`, `Mix.Tasks.CustomLint`
 
 ## generators/init_phoenix/gen_fallback_controller.ts
 

@@ -28,6 +28,7 @@ React/TypeScript frontend application with Vite build tool.
 - Follow React best practices for performance
 
 ## Code Style
+- Follow the TypeScript Style rules in the umbrella root .cursorrules (apps/.oxlintrc.json enforces them)
 - Use functional components over class components
 - Use \`const\` for component declarations
 - Prefer arrow functions for event handlers
