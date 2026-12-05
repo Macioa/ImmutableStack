@@ -2,8 +2,8 @@ import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { AppData } from "../../readers/get_app_data";
 
-// Native Infisical key pull (no CLI): config/runtime.exs fills blank external service keys on start,
-// and mix infisical.add_local_keys pushes local keys up
+// Native Infisical pull (no CLI): config/runtime.exs fills blank external service keys and
+// connection settings on start, and mix infisical.add_local_keys pushes local values up
 type Names = Pick<AppData, "AppNameCamel" | "AppNameSnake">;
 
 const configProvider = ({
@@ -11,22 +11,27 @@ const configProvider = ({
   AppNameSnake: _AppNameSnake,
 }: Names) => `defmodule ${AppNameCamel}.Infisical.ConfigProvider do
   @moduledoc """
-  Fills blank external service keys from Infisical before the app starts.
+  Fills blank external service keys and connection settings from Infisical before the app starts.
 
-  Every key listed in config/<env>/external_service_keys/*.exs (except infisical.exs, which
-  only holds connection settings) is read from Infisical as <GROUP>_<KEY>, e.g. email.api_key
-  -> EMAIL_API_KEY. A value written in a keys file still wins. Pulled values live only in the
-  application env in memory: nothing is written to disk.
+  Every key listed in config/<env>/external_service_keys/*.exs (\`:keys\`) and every setting in
+  config/<env>/connections/*.exs (\`:connections\`, except infisical.exs, which holds Infisical's
+  own connection) is read from Infisical as <GROUP>_<KEY>, e.g. email.api_key -> EMAIL_API_KEY,
+  auth_database.host -> AUTH_DATABASE_HOST. Both are filled from one pull. A value written in a
+  file still wins. Pulled values live only in the application env in memory: nothing is written
+  to disk.
 
   Auth: in :dev, a saved browser session, or the Infisical login page opens automatically.
   Elsewhere, universal auth from INFISICAL_CLIENT_ID / INFISICAL_CLIENT_SECRET /
   INFISICAL_PROJECT_ID, injected by the host (Docker Compose, Kubernetes, Fly.io, ECS...).
 
-  config/runtime.exs calls \`pull_keys/2\` in every env, so \`mix phx.server\` and \`mix release\`
+  config/runtime.exs calls \`pull/2\` in every env, so \`mix phx.server\` and \`mix release\`
   run the same code. It also works as a release \`Config.Provider\`, but runtime.exs runs before
   release providers, so the call stays in runtime.exs where the keys are read.
   """
   @behaviour Config.Provider
+
+  # The app env roots filled from Infisical, each shaped <type>: [<group>: [<key>: value]]
+  @roots [:keys, :connections]
 
   alias ${AppNameCamel}.Infisical.{Api, BrowserLogin, Project}
 
@@ -36,32 +41,39 @@ const configProvider = ({
   @impl true
   def load(config, opts) do
     app = Keyword.fetch!(opts, :app)
-    keys = config |> Keyword.get(app, []) |> Keyword.get(:keys, [])
-    infisical = config |> Keyword.get(app, []) |> Keyword.get(:infisical, [])
-    Config.Reader.merge(config, [{app, [keys: fill(keys, infisical, app, opts[:env])]}])
+    app_config = Keyword.get(config, app, [])
+    roots = Keyword.take(app_config, @roots)
+    infisical = Keyword.get(app_config, :infisical, [])
+    Config.Reader.merge(config, [{app, fill(roots, infisical, app, opts[:env])}])
   end
 
-  @doc "Returns the app's :keys with blanks filled from Infisical."
-  def pull_keys(app, env) do
-    fill(Application.get_env(app, :keys, []), Application.get_env(app, :infisical, []), app, env)
+  @doc "Returns the app's :keys and :connections, as a keyword list, with blanks filled from Infisical."
+  def pull(app, env) do
+    roots = for root <- @roots, do: {root, Application.get_env(app, root, [])}
+    fill(roots, Application.get_env(app, :infisical, []), app, env)
   end
 
-  defp fill([], _infisical, _app, _env), do: []
+  # Blank keys pull and warn when missing. Blank connections are optional: filled by any pull,
+  # but alone they pull only with a machine login, so nothing changes when none is set up
+  defp fill(roots, infisical, app, env) do
+    settings = settings(infisical, app, env)
+    wanted = roots |> Keyword.take([:keys]) |> blank_names()
 
-  defp fill(keys, infisical, app, env) do
-    case {blank_names(keys), pull?(env)} do
-      {[], _} ->
-        keys
+    case pull?(env) and (wanted != [] or connections_pull?(roots, settings)) do
+      false ->
+        roots
 
-      {_, false} ->
-        keys
+      true ->
+        secrets = fetch(settings, env)
 
-      {wanted, true} ->
-        keys
-        |> merge(fetch(settings(infisical, app, env), env))
+        roots
+        |> Enum.map(fn {root, tree} -> {root, merge(tree, secrets)} end)
         |> tap(&warn_missing(&1, wanted))
     end
   end
+
+  defp connections_pull?(roots, %{client_id: id, client_secret: secret}),
+    do: id not in [nil, ""] and secret not in [nil, ""] and blank_names(Keyword.drop(roots, [:keys])) != []
 
   # Dev pulls only for the server (mix phx.server sets :serve_endpoints), so mix tasks
   # such as ecto.migrate never open the login page
@@ -118,8 +130,8 @@ const configProvider = ({
          do: Api.secrets(%{settings | project_id: project_id}, token)
   end
 
-  defp merge(keys, secrets) do
-    for {category, groups} <- keys do
+  defp merge(tree, secrets) do
+    for {category, groups} <- tree do
       {category,
        for {group, values} <- groups do
          {group,
@@ -131,16 +143,17 @@ const configProvider = ({
   defp pick(value, secrets, name) when value in ["", nil], do: Map.get(secrets, name, value)
   defp pick(value, _secrets, _name), do: value
 
-  defp blank_names(keys) do
-    for {_category, groups} <- keys,
+  defp blank_names(roots) do
+    for {_root, tree} <- roots,
+        {_category, groups} <- tree,
         {group, values} <- groups,
         {name, value} <- values,
         value in ["", nil],
         do: env_name(group, name)
   end
 
-  defp warn_missing(keys, wanted) do
-    keys
+  defp warn_missing(roots, wanted) do
+    roots
     |> blank_names()
     |> Enum.filter(&(&1 in wanted))
     |> Enum.each(&IO.puts(:stderr, "[infisical] warning: #{&1} is not in Infisical, skipped"))
@@ -424,7 +437,7 @@ const project = ({
 }: Names) => `defmodule ${AppNameCamel}.Infisical.Project do
   @moduledoc """
   Dev only: finds the Infisical project named after the app, or creates it, and writes its id
-  into every config/<env>/external_service_keys/infisical.exs so other envs use it too.
+  into every config/<env>/connections/infisical.exs so other envs use it too.
   """
   alias ${AppNameCamel}.Infisical.Api
 
@@ -451,7 +464,7 @@ const project = ({
 
   # Runs under mix from the umbrella root
   defp save(id) do
-    "config/*/external_service_keys/infisical.exs"
+    "config/*/connections/infisical.exs"
     |> Path.wildcard()
     |> Enum.each(fn file ->
       file
@@ -470,10 +483,11 @@ const addLocalKeysTask = ({
   AppNameCamel,
   AppNameSnake,
 }: Names) => `defmodule Mix.Tasks.Infisical.AddLocalKeys do
-  @shortdoc "Adds the keys written in config/<env>/external_service_keys to Infisical"
+  @shortdoc "Adds the keys and connections written in config/<env> to Infisical"
   @moduledoc """
-  Copies every non-blank key from config/<env>/external_service_keys/*.exs into the Infisical
-  project, as <GROUP>_<KEY> (e.g. email: [api_key: "..."] -> EMAIL_API_KEY).
+  Copies every non-blank key from config/<env>/external_service_keys/*.exs and every non-blank
+  setting from config/<env>/connections/*.exs into the Infisical project, as <GROUP>_<KEY>
+  (e.g. email: [api_key: "..."] -> EMAIL_API_KEY, cluster: [hosts: "..."] -> CLUSTER_HOSTS).
 
       mix infisical.add_local_keys              # dev keys -> the dev environment
       MIX_ENV=prod mix infisical.add_local_keys # prod keys -> the prod environment
@@ -500,7 +514,7 @@ const addLocalKeysTask = ({
     settings =
       @app |> Application.get_env(:infisical, []) |> ConfigProvider.settings(@app, Mix.env())
 
-    local = local_keys(Application.get_env(@app, :keys, []))
+    local = local_keys(for root <- [:keys, :connections], do: Application.get_env(@app, root, []))
 
     case local do
       [] -> Mix.shell().info("[infisical] No local keys to add.")
@@ -508,9 +522,10 @@ const addLocalKeysTask = ({
     end
   end
 
-  # Non-blank keys from the keys files, as [{"GROUP_KEY", value}]
-  defp local_keys(keys) do
-    for {_category, groups} <- keys,
+  # Non-blank values from the keys and connections files, as [{"GROUP_KEY", value}]
+  defp local_keys(trees) do
+    for tree <- trees,
+        {_category, groups} <- tree,
         {group, values} <- groups,
         {name, value} <- values,
         is_binary(value) and value != "",

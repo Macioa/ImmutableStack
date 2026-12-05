@@ -1,7 +1,14 @@
 import { existsSync } from "fs";
 import { join } from "@/utils/path";
 import { inject_file, Injection, InjectType as T } from "..";
-import { envConfigFile } from "@/utils/config_paths";
+import { CONFIG_ENVS, ConfigEnv, envConfigFile, envConnectionFile } from "@/utils/config_paths";
+import {
+  databaseGroup,
+  databasesConnection,
+  gen_connection_file,
+  SHARED_DATABASE_GROUP,
+  withConnectionGroup,
+} from "@/generators/init_configs/gen_connections";
 import { db } from "@/utils/database";
 import { DbAppData } from "@/utils/db_names";
 
@@ -185,12 +192,18 @@ const inject_db_env_configs = (dbData: DbAppData) =>
 // Every env reads each database's connection at boot through ImmReleaseManager.Db: DATABASE_<OPTION>
 // shared by every database, <NAME>_DATABASE_<OPTION> overriding it for one. Moving a database onto or
 // off a shared server is then an env change only. A release without the repo (tree shaken out) skips it.
+// A setting in config/<env>/connections/databases.exs (or pulled from Infisical) wins over the env var
 const RUNTIME_DB_HELPER = `# Databases: DATABASE_<OPTION> is shared by every database, <NAME>_DATABASE_<OPTION> overrides
-# it for one (e.g. DATABASE_HOST, AUTH_DATABASE_HOST). Only releases that hold a repo configure it.
+# it for one (e.g. DATABASE_HOST, AUTH_DATABASE_HOST). A value in connections/databases.exs, or
+# pulled from Infisical, wins over the env var. Only releases that hold a repo configure it.
 db = fn prefix ->
-  ImmReleaseManager.Db.config(prefix,
-    skip: if(config_env() == :test, do: [:pool_size], else: []),
-    required: if(config_env() == :prod, do: [:hostname], else: [])
+  ImmReleaseManager.Db.config(
+    prefix,
+    [
+      skip: if(config_env() == :test, do: [:pool_size], else: []),
+      required: if(config_env() == :prod, do: [:hostname], else: [])
+    ],
+    Map.merge(System.get_env(), connection_env)
   )
 end
 `;
@@ -221,6 +234,29 @@ const inject_db_runtime_config = (dbData: DbAppData) =>
     join(dbData.UmbrellaDir, "config/runtime.exs"),
     (content) => withRuntimeLine(dbData)(withRuntimeHelper(content)),
     "inject_db_runtime_config",
+  );
+
+// config/<env>/connections/databases.exs: the shared database group once, then one group per
+// database, so its settings are pulled from Infisical as <NAME>_DATABASE_<OPTION>
+const withDatabaseGroups =
+  ({ EnvPrefix }: DbAppData) =>
+  (content: string) =>
+    withConnectionGroup(databaseGroup(EnvPrefix))(
+      withConnectionGroup(SHARED_DATABASE_GROUP)(content),
+    );
+
+const inject_db_connection = (dbData: DbAppData, env: ConfigEnv) =>
+  existsSync(envConnectionFile(dbData.UmbrellaDir, env, "databases"))
+    ? injectIf(
+        envConnectionFile(dbData.UmbrellaDir, env, "databases"),
+        withDatabaseGroups(dbData),
+        "inject_db_connections",
+      )
+    : gen_connection_file(dbData, env, databasesConnection(dbData.EnvPrefix));
+
+const inject_db_connections = (dbData: DbAppData) =>
+  Promise.all(CONFIG_ENVS.map((env) => inject_db_connection(dbData, env))).then((files) =>
+    files.flat(),
   );
 
 // The main database also brings what phx.new adds with Ecto: sandboxed tests and the repo check
@@ -330,6 +366,7 @@ export {
   inject_db_config_root,
   inject_db_component,
   inject_db_env_configs,
+  inject_db_connections,
   inject_db_runtime_config,
   inject_main_db_extras,
 };

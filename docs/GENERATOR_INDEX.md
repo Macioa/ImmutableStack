@@ -709,6 +709,12 @@ dep or route.
 - **Writes:** `AGENTS.md`
 - **Edits:** `.agents`
 
+## generators/init_configs/gen_connections.ts
+
+- **Exports:** `ConnectionType`, `connectionsFile`, `databaseGroup`, `databasesConnection`, `gen_all_env_connections`, `gen_connection_file`, `SHARED_DATABASE_GROUP`, `withConnectionGroup`
+- **Writes:** `infisical.exs`, `${type}.exs`
+- **Config:** `:${AppNameSnake}, :infisical`, `:${appName}, :connections`
+
 ## generators/init_configs/gen_cursorrules.ts
 
 - **Exports:** `gen_cursorrules`
@@ -754,9 +760,9 @@ dep or route.
 
 ## generators/init_configs/gen_keys.ts
 
-- **Exports:** `allowEnvKeys`, `gen_all_env_keys`, `gen_category_keys`, `gen_key_file`, `keysFile`, `KeyCategory`, `KeyGroup`
-- **Writes:** `.gitkeep`, `infisical.exs`, `${category}.exs`
-- **Config:** `:${AppNameSnake}`, `:${AppNameSnake}, :infisical`, `:${appName}, :keys`
+- **Exports:** `allowEnvKeys`, `gen_all_env_keys`, `gen_category_keys`, `gen_key_file`, `groupBlock`, `keysFile`, `KeyCategory`, `KeyGroup`
+- **Writes:** `.gitkeep`, `${category}.exs`
+- **Config:** `:${AppNameSnake}`, `:${appName}, :keys`
 
 ## generators/init_configs/gen_readme.ts
 
@@ -1172,7 +1178,7 @@ dep or route.
 
 ## injectors/add_db/index.ts
 
-- **Exports:** `inject_db_to_umbrella_mix`, `inject_db_dep`, `inject_db_config_root`, `inject_db_component`, `inject_db_env_configs`, `inject_db_runtime_config`, `inject_main_db_extras`
+- **Exports:** `inject_db_to_umbrella_mix`, `inject_db_dep`, `inject_db_config_root`, `inject_db_component`, `inject_db_env_configs`, `inject_db_connections`, `inject_db_runtime_config`, `inject_main_db_extras`
 - **Edits:** `.agents/AGENTS.md`, `AGENTS.md`, `mix.exs`
 - **Elixir modules:** `Ecto.Adapters.SQL.Sandbox`, `ImmReleaseManager.Db`, `Phoenix.Ecto.CheckRepoStatus`
 - **Config:** `:${AppNameSnake}`, `:${OtpApp}`
@@ -1348,7 +1354,7 @@ dep or route.
 - **Exports:** `inject_runtime_keys`
 - **Edits:** `config`
 - **Elixir modules:** `Infisical.ConfigProvider`
-- **Config:** `:${app}, :keys`
+- **Config:** `:${app}, :connections`, `:${app}, :keys`
 
 ## injectors/init_phoenix/inject_scrinever_to_repo.ts
 

@@ -17,6 +17,7 @@ import {
   inject_db_component,
   inject_db_env_configs,
   inject_db_runtime_config,
+  inject_db_connections,
   inject_main_db_extras,
 } from "@/injectors/add_db";
 import { inject_packages_to_dep_manager } from "@/injectors/release";
@@ -81,6 +82,7 @@ const add_db = async (
         inject_db_to_umbrella_mix(dbData),
         inject_db_env_configs(dbData),
         inject_db_runtime_config(dbData),
+        inject_db_connections(dbData),
         ...[...(Main ? [LibDir] : []), ...usedBy].map((dir) => inject_db_dep(dbData, dir)),
       ]),
     ),

@@ -3,6 +3,7 @@ import { join } from "@/utils/path";
 import { inject_file, InjectType } from "..";
 import { AppData } from "@/readers/get_app_data";
 import { allowEnvKeys, gen_all_env_keys } from "@/generators/init_configs/gen_keys";
+import { gen_all_env_connections } from "@/generators/init_configs/gen_connections";
 import { CONFIG_ENVS, ConfigEnv, envConfigDir, envConfigFile } from "@/utils/config_paths";
 
 // phx.new writes config/<env>.exs; move each to config/<env>/config.exs
@@ -22,12 +23,15 @@ const import_env_folders = (UmbrellaDir: string) =>
           InjectType.REPLACE,
           /# Import environment specific config\.[^\n]*\n# of this file[^\n]*\nimport_config "#\{config_env\(\)\}\.exs"/,
           `# Import environment specific config, then every file in
-# config/<env>/external_service_keys/. These must remain at the bottom of this file so they
-# override the configuration defined above.
+# config/<env>/external_service_keys/ and config/<env>/connections/. These must remain at the
+# bottom of this file so they override the configuration defined above.
 import_config "#{config_env()}/config.exs"
 
 for keys <- "#{config_env()}/external_service_keys/*.exs" |> Path.expand(__DIR__) |> Path.wildcard() |> Enum.sort(),
-    do: import_config(keys)`,
+    do: import_config(keys)
+
+for connections <- "#{config_env()}/connections/*.exs" |> Path.expand(__DIR__) |> Path.wildcard() |> Enum.sort(),
+    do: import_config(connections)`,
         ],
       ],
     },
@@ -61,8 +65,15 @@ const inject_env_config_folders = async (appdata: AppData) => {
         inject_allow_env_keys(appdata, env),
       ),
     ),
-    keys = await gen_all_env_keys(appdata);
-  return [moved, imports, allowKeysInExistingOnlySinceDevAndDockerGenerateWithIt, keys].flat(3);
+    keys = await gen_all_env_keys(appdata),
+    connections = await gen_all_env_connections(appdata);
+  return [
+    moved,
+    imports,
+    allowKeysInExistingOnlySinceDevAndDockerGenerateWithIt,
+    keys,
+    connections,
+  ].flat(3);
 };
 
 export { inject_env_config_folders };
