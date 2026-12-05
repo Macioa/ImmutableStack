@@ -283,10 +283,6 @@ const add_auth_system = async (apiAppData: ApiAppData) => {
 
   log({ level: 2, color: "GREEN" }, "\nAuth enhancements applied successfully.");
 
-  log({ level: 2, color: "BLUE" }, "\nAdding sign in to every UI...");
-
-  const uiWiring = await timed("auth ui wiring", () => add_auth_to_all_uis(apiAppData));
-
   // Packages add_auth added to any app go to imm_dep_manager
   const packages = await timed("auth packages", () => inject_packages_to_dep_manager(apiAppData));
 
