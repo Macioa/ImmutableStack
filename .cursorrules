@@ -116,6 +116,7 @@ Commands to run:
       immutable -add_db _my_db_name [-time_series] [-vector]  # Add a database: <app>_<name>_db holding <App>.<Name>Repo
       immutable -add_mobile [_my_name]                  # Add an Expo mobile app: <app>_<name>_mobile, released alone for android or ios
       immutable -release _env [components] [android|ios] [-cloud gcp|aws|azure]  # docker/build/<env>/<env>__<components>.dockerfile (+ .tf), never overwritten
+      immutable -add_payments                           # Plans + checkout (mishka_pay: Stripe, PayPal) per account; runs add_auth first if needed
       immutable -repair _my_broken_file_path            # Repair a file using AI (see docs for details)
       immutable -gentemplate _my_genname _my_filepath   # Create a string literal template from existing code
       immutable -settings my_key: my_value              # Save a key:value to settings

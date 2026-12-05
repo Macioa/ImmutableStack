@@ -1,0 +1,109 @@
+import { existsSync } from "fs";
+import { AppData } from "@/readers/get_app_data";
+import { ApiAppData } from "@/generators/add_api";
+import { add_auth } from "@/composite/add_auth";
+import { add_api } from "@/composite/add_api";
+import { add_db } from "@/composite/add_db";
+import { resolve_api_port } from "@/injectors/add_api/inject_api_to_dev_config";
+import { inject_packages_to_dep_manager } from "@/injectors/release";
+import { execute } from "@/runners";
+import { join } from "@/utils/path";
+import {
+  AUTH_API,
+  BILLING_API,
+  paymentsAppData,
+  gen_payments_schemas,
+  gen_payments_gateway,
+  gen_payments_context,
+  gen_payments_controller,
+  gen_payments_migration,
+  gen_payments_seeds,
+  gen_payments_tests,
+  gen_payments_typescript,
+} from "@/generators/add_payments";
+import {
+  add_payments_mix_dependency,
+  add_payments_application,
+  add_payments_endpoint,
+  add_payments_router,
+  add_payments_config,
+  add_payments_test_config,
+  add_payments_keys,
+  add_payments_seeds,
+  add_payments_gitignore,
+} from "@/injectors/add_payments";
+import { log } from "@/utils/logger";
+import { timed } from "@/utils/profile";
+
+const apiData = (appData: AppData, api: typeof AUTH_API): ApiAppData => resolve_api_port({ ...(appData as ApiAppData), ...api });
+
+// Payments need accounts and signed-in users: run add_auth first when the project has none
+const ensure_auth = async (appData: AppData) => {
+  if (existsSync(join(appData.AppDir, `${appData.AppNameSnake}_auth`))) return [];
+  log({ level: 1, color: "YELLOW" }, "\nNo auth app yet: running add_auth first...\n");
+  return timed("add_auth", () => add_auth(apiData(appData, AUTH_API)));
+};
+
+// The billing API (<app>_billing) and its database (<app>_billing_db, BillingRepo), once
+const ensure_billing = async (appData: AppData) => {
+  const billing = apiData(appData, BILLING_API);
+  const { BillingDir } = paymentsAppData(billing);
+  if (existsSync(BillingDir)) return [];
+  log({ level: 2, color: "BLUE" }, "\nAdding the billing API and database...");
+  const api = await timed("billing api (add_api)", () => add_api(billing, { movePackages: false }));
+  const db = await timed("billing database (add_db)", () => add_db(appData, "billing", { usedBy: [BillingDir], movePackages: false }));
+  return [...api, ...db];
+};
+
+// immutable -add_payments: a billing API and database with plans, subscriptions, purchases and payments
+// per auth account, taken through mishka_pay (Stripe, PayPal). Running it again adds only what is missing.
+const add_payments = async (appData: AppData) => {
+  const auth = await ensure_auth(appData);
+  const billing = await ensure_billing(appData);
+  const data = paymentsAppData(apiData(appData, BILLING_API));
+
+  log({ level: 2, color: "BLUE" }, "\nAdding payments to the billing app...");
+
+  // Deps first: the generators format Elixir that uses mishka_pay and the auth app
+  const deps = await timed("payments mix deps", () => add_payments_mix_dependency(data));
+
+  const generators = await timed("payments generators", () =>
+    Promise.all([
+      gen_payments_schemas(data),
+      gen_payments_gateway(data),
+      gen_payments_context(data),
+      gen_payments_controller(data),
+      gen_payments_migration(data),
+      gen_payments_seeds(data),
+      gen_payments_tests(data),
+      gen_payments_typescript(data),
+    ])
+  );
+
+  log({ level: 2, color: "BLUE" }, "\nWiring payments into config, the endpoint and the router...");
+
+  // One at a time: config.exs and runtime.exs are shared by several injectors
+  const config = await timed("payments config", async () => [
+    await add_payments_config(data),
+    await add_payments_test_config(data),
+    await add_payments_keys(data),
+    await add_payments_application(data),
+    await add_payments_endpoint(data),
+    await add_payments_router(data),
+    add_payments_seeds(data),
+    add_payments_gitignore(data),
+  ]);
+
+  const packages = await timed("payments packages", () => inject_packages_to_dep_manager(data));
+  // imm_dep_manager lists its packages as applications when it compiles: rebuild it so mishka_pay
+  // (and the mishka_installer registry it needs) start before the billing app
+  await timed("dep manager recompile", () =>
+    execute({ command: "mix deps.compile imm_dep_manager --force", dir: data.UmbrellaDir }, "add_payments")
+  );
+
+  log({ level: 2, color: "GREEN" }, "\nPayments added.");
+
+  return [...auth, ...billing, ...deps, ...generators.flat(), ...config.flat(), ...packages].flat();
+};
+
+export { add_payments };

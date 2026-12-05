@@ -1,0 +1,49 @@
+import { join } from "@/utils/path";
+import type { AppData } from "@/readers/get_app_data";
+import type { ApiAppData } from "@/generators/add_api";
+
+// Payments live in their own API app (<app>_billing, BillingWeb) and database (<app>_billing_db,
+// <App>.BillingRepo). Auth accounts are the tenants: billing reads them, never writes them
+type PaymentsNames = {
+  BillingApp: string; // my_app_billing
+  Web: string; // BillingWeb
+  Repo: string; // MyApp.BillingRepo
+  AuthWeb: string; // AuthWeb: the auth app's namespace, for accounts and users
+  AuthRepo: string; // MyApp.AuthRepo
+  BillingDir: string; // <umbrella>/apps/my_app_billing
+  PaymentsDir: string; // <umbrella>/apps/my_app_billing/lib/my_app_billing/payments
+  ControllersDir: string; // <umbrella>/apps/my_app_billing/lib/my_app_billing/controllers
+  TestDir: string; // <umbrella>/apps/my_app_billing/test/payments
+  MigrationsDir: string; // <umbrella>/apps/my_app_billing_db/priv/billing_repo/migrations
+  SeedsFile: string; // <umbrella>/apps/my_app_billing_db/priv/billing_repo/seeds.exs
+};
+
+type PaymentsAppData = ApiAppData & PaymentsNames;
+
+const AUTH_API = { ApiNameSnake: "auth", ApiNameCamel: "AuthWeb" };
+const BILLING_API = { ApiNameSnake: "billing", ApiNameCamel: "BillingWeb" };
+
+const paymentsAppData = (appData: AppData): PaymentsAppData => {
+  const { AppNameSnake, AppNameCamel, AppDir } = appData;
+  const BillingApp = `${AppNameSnake}_billing`;
+  const BillingDir = join(AppDir, BillingApp);
+  const DbDir = join(AppDir, `${AppNameSnake}_billing_db`);
+  return {
+    ...(appData as ApiAppData),
+    ...BILLING_API,
+    BillingApp,
+    Web: BILLING_API.ApiNameCamel,
+    Repo: `${AppNameCamel}.BillingRepo`,
+    AuthWeb: AUTH_API.ApiNameCamel,
+    AuthRepo: `${AppNameCamel}.AuthRepo`,
+    BillingDir,
+    PaymentsDir: join(BillingDir, `lib/${BillingApp}/payments`),
+    ControllersDir: join(BillingDir, `lib/${BillingApp}/controllers`),
+    TestDir: join(BillingDir, "test/payments"),
+    MigrationsDir: join(DbDir, "priv/billing_repo/migrations"),
+    SeedsFile: join(DbDir, "priv/billing_repo/seeds.exs"),
+  };
+};
+
+export { paymentsAppData, AUTH_API, BILLING_API };
+export type { PaymentsAppData };
