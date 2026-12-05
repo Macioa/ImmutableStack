@@ -6,25 +6,49 @@ edits and the terms inside its template strings. Use `graphify section "<path>"`
 search this file, to find which generator produces a given Elixir module, config key,
 dep or route.
 
+## composite/add_api/command.ts
+
+- **Exports:** `parse_api_args`, `run_add_api`
+
 ## composite/add_api/index.ts
 
 - **Exports:** `add_api`
+
+## composite/add_auth/command.ts
+
+- **Exports:** `parse_auth_args`, `run_add_auth`
 
 ## composite/add_auth/index.ts
 
 - **Exports:** `add_auth`, `has_auth_system`
 
+## composite/add_db/command.ts
+
+- **Exports:** `run_add_db`
+
 ## composite/add_db/index.ts
 
 - **Exports:** `add_db`
+
+## composite/add_mobile/command.ts
+
+- **Exports:** `run_add_mobile`
 
 ## composite/add_mobile/index.ts
 
 - **Exports:** `add_mobile`, `CREATE_EXPO_APP`, `EXPO_TEMPLATE`
 
+## composite/add_payments/command.ts
+
+- **Exports:** `run_add_payments`
+
 ## composite/add_payments/index.ts
 
 - **Exports:** `add_payments`
+
+## composite/add_queue/command.ts
+
+- **Exports:** `run_add_queue`
 
 ## composite/add_queue/index.ts
 
@@ -34,13 +58,33 @@ dep or route.
 
 - **Exports:** `build_tool_agnostic_init_tasks_for_add_ui`
 
+## composite/add_ui/command.ts
+
+- **Exports:** `requireUiProject`, `run_add_ui`, `toUiName`
+
 ## composite/add_ui/init_react_app_for_add_ui.ts
 
 - **Exports:** `init_react_app_for_add_ui`
 
+## composite/add_worker/command.ts
+
+- **Exports:** `run_add_worker`
+
 ## composite/add_worker/index.ts
 
 - **Exports:** `add_worker`
+
+## composite/delete_repos/command.ts
+
+- **Exports:** `requireGitDomain`, `run_delete_repos`
+
+## composite/gen/command.ts
+
+- **Exports:** `run_gen`
+
+## composite/gen_channel/command.ts
+
+- **Exports:** `run_gen_channel`
 
 ## composite/gen_phoenix/index.ts
 
@@ -49,6 +93,19 @@ dep or route.
 ## composite/gen_react/index.ts
 
 - **Exports:** `gen_react`
+
+## composite/gen_template/command.ts
+
+- **Exports:** `run_gen_template`
+
+## composite/genfile/command.ts
+
+- **Exports:** `Immutable`, `run_genfile`
+
+## composite/init/command.ts
+
+- **Exports:** `run_init`
+- **Edits:** `apps`
 
 ## composite/init_agents/index.ts
 
@@ -99,6 +156,14 @@ dep or route.
 
 - **Exports:** `init_react_app_with_vite`, `scaffold_react_app_with_vite`
 
+## composite/links/command.ts
+
+- **Exports:** `run_links`
+
+## composite/release/command.ts
+
+- **Exports:** `exit_if_bad_release_args`, `run_release`
+
 ## composite/release/index.ts
 
 - **Exports:** `init_release`
@@ -106,6 +171,18 @@ dep or route.
 ## composite/release/release.ts
 
 - **Exports:** `release`, `PLATFORMS`
+
+## composite/repair/command.ts
+
+- **Exports:** `run_repair`
+
+## composite/settings/command.ts
+
+- **Exports:** `run_settings`
+
+## composite/start/command.ts
+
+- **Exports:** `run_start`
 
 ## generators/add_api/add_api_application.ts
 
