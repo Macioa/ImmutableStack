@@ -25,9 +25,7 @@ const gen_store = async (
  * @module store
  * @example
  * \`\`\`tsx
- * import { Provider } from "react-redux";
- * import { ${AppNameCamel}Store } from "./store";
- * <Provider store={${AppNameCamel}Store}><App /></Provider>;
+ * <Provider store={${AppNameCamel}Store}><App /></Provider>; // the store module exports ${AppNameCamel}Store
  * \`\`\`
  */
 import { configureStore, combineReducers } from "@reduxjs/toolkit";
