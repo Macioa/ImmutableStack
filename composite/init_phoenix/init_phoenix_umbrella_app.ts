@@ -33,7 +33,8 @@ import { inject_phoenix_deps } from "../../injectors/init_phoenix/inject_phoenix
 import { inject_socket_to_endpoint } from "../../injectors/init_phoenix/inject_socket_to_endpoint";
 import { inject_status_route } from "../../injectors/init_phoenix/inject_status_route";
 import { inject_swagger_route } from "../../injectors/init_phoenix/inject_swagger_route";
-import { gen_swagger } from "../../generators/init_phoenix/gen_swagger";
+import { inject_swagger_config } from "../../injectors/init_phoenix/inject_swagger_config";
+import { gen_swagger, gen_api_spec, webSwagger } from "../../generators/init_phoenix/gen_swagger";
 import { inject_test_helper_exclusions } from "../../injectors/init_phoenix/inject_test_helper_exclusions";
 import { inject_test_config } from "../../injectors/init_phoenix/inject_test_config";
 import { inject_web_endpoint } from "../../injectors/init_phoenix/inject_web_endpoint";
@@ -79,7 +80,8 @@ const init_phoenix_umbrella_app = async (
       inject_test_config(appdata),
       gen_phx_utils(appdata),
       gen_os_adapter(appdata),
-      gen_swagger(appdata, webName),
+      gen_swagger(appdata),
+      gen_api_spec(appdata, webSwagger(appdata, webName)),
       gen_id_validation_plug(appdata),
       gen_fallback_controller(appdata, webName),
       gen_status_controller(appdata, webName),
@@ -101,7 +103,8 @@ const init_phoenix_umbrella_app = async (
     dynamic_port = await inject_dynamic_port_config(appdata),
     lib_source_paths = await inject_lib_source_paths(appdata),
     moduledocs = await inject_phx_moduledocs(appdata),
-    swagger_route = await inject_swagger_route(appdata, webName);
+    swagger_route = await inject_swagger_route(appdata, webSwagger(appdata, webName)),
+    swagger_config = await inject_swagger_config(appdata);
 
   return [
     init,
@@ -121,6 +124,7 @@ const init_phoenix_umbrella_app = async (
     lib_source_paths,
     moduledocs,
     swagger_route,
+    swagger_config,
   ].flat();
 };
 

@@ -41,7 +41,7 @@ defmodule ${AppNameCamel}.ViteDevSupervisor do
   @init_state %{vite_servers: %{}, existing_vite_pids: [], timeout: nil, opened: []}
   @web_app :${AppNameSnake}_web
   @endpoint ${AppNameCamel}Web.Endpoint
-  @server_paths ["/dev/dashboard", "/dev/swaggerui"]
+  @server_paths ["/dev/dashboard", "/swaggerui"]
 
   def init_state(map) when is_map(map), do: Map.merge(@init_state, map)
 

@@ -1,28 +1,26 @@
 /**
- * Adds Swagger UI (OpenApiSpex) at /dev/swaggerui, next to the LiveDashboard in the web router's dev
- * routes. It reads /openapi.json, the spec `mix swagger.update` writes to priv/static, and its OAuth2
- * redirect page sits at /dev/oauth2-redirect.html, where Swagger UI looks for it by default.
+ * Adds Swagger to a Phoenix app's router: its spec at /openapi.json (served by the core app's
+ * Swagger.Spec plug, with the app's ApiSpec merged in at runtime), Swagger UI at /swaggerui and
+ * its OAuth2 redirect page, all behind the `serve_swagger` flag. It goes before the dev routes.
  *
  * @module injectors/init_phoenix/inject_swagger_route
  * @example
  * ```ts
  * import { inject_swagger_route } from "@/injectors/init_phoenix/inject_swagger_route";
- * await inject_swagger_route(appData, "web");
+ * import { webSwagger } from "@/generators/init_phoenix/gen_swagger";
+ * await inject_swagger_route(appData, webSwagger(appData));
  * ```
  */
-import path from "path";
 import { inject_file, Injection, InjectType as T } from "../index";
 import { AppData } from "../../readers/get_app_data";
+import type { SwaggerApp } from "../../generators/init_phoenix/gen_swagger";
 
-const inject_swagger_route = async ({ AppDir, AppNameSnake }: AppData, webName: string = "web") => {
-  const WebDir = path.join(AppDir, `${AppNameSnake}_${webName}`),
-    file = path.join(WebDir, `lib/${AppNameSnake}_web/router.ex`),
-    injections: Injection[] = [
-      [
-        T.AFTER,
-        // phx.new writes it without parens; the formatter adds them later
-        /live_dashboard[\s(]+"\/dashboard".*\n/,
-        `      # The spec \`mix swagger.update\` writes to priv/static/openapi.json
+const swaggerRoutes = ({ AppNameCamel, AppNameSnake }: AppData, { app, spec }: SwaggerApp) =>
+  `  # Swagger UI for this app's /api: the spec its release wrote, with runtime URLs merged in
+  if Application.compile_env(:${AppNameSnake}, [:swagger, :serve_swagger], true) do
+    scope "/" do
+      get("/openapi.json", ${AppNameCamel}.Swagger.Spec, app: :${app}, spec: ${spec})
+
       get("/swaggerui", OpenApiSpex.Plug.SwaggerUI,
         path: "/openapi.json",
         persist_authorization: true,
@@ -30,11 +28,22 @@ const inject_swagger_route = async ({ AppDir, AppNameSnake }: AppData, webName: 
       )
 
       get("/oauth2-redirect.html", OpenApiSpex.Plug.SwaggerUIOAuth2Redirect, [])
-`,
-      ],
-    ];
+    end
+  end
 
-  return inject_file({ file, injections }, "inject_swagger_route");
+`;
+
+const inject_swagger_route = async (appData: AppData, swaggerApp: SwaggerApp) => {
+  const injections: Injection[] = [
+    [
+      T.BEFORE,
+      // The dev routes, with the comment phx.new puts above them in the web app
+      /(  # Enable LiveDashboard in development\n)?  if Application\.compile_env\(:\w+, :dev_routes\) do/,
+      swaggerRoutes(appData, swaggerApp),
+    ],
+  ];
+
+  return inject_file({ file: swaggerApp.router, injections }, "inject_swagger_route");
 };
 
 export { inject_swagger_route };

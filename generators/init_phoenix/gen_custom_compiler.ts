@@ -22,7 +22,8 @@ const gen_custom_compiler = async (
 defmodule Mix.Tasks.Compile.CustomCompiler do
   @moduledoc """
   Mix compiler that runs after the Elixir compilers: prunes stale files from the _build priv copy,
-  exports the :ui config to each UI's .env, and builds the UIs a release holds.
+  writes the Swagger spec of each app a release holds, exports the :ui config to each UI's .env,
+  and builds the UIs a release holds.
 
   ## Examples
 
@@ -34,7 +35,17 @@ defmodule Mix.Tasks.Compile.CustomCompiler do
   @impl Mix.Task.Compiler
   def run(args) do
     prune_build_priv()
+    release_swagger()
     build_uis(args)
+  end
+
+  # A release (mix release, with or without components) writes the spec of each app it holds
+  defp release_swagger do
+    app = Mix.Project.config()[:app]
+    released = "IMM_RELEASE_COMPONENTS" |> System.get_env("") |> String.split(",")
+
+    if ${AppNameCamel}.Swagger.enabled?(:auto_swagger) and to_string(app) in released,
+      do: Mix.Tasks.Swagger.Update.write(app)
   end
 
   # Where Mix copies priv into _build instead of linking it (Windows), it never removes files
