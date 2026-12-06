@@ -19,12 +19,13 @@ const inject_router = async (generator: ImmutableGenerator) => {
     { http_controller } = generate || {},
     { name: controller } = http_controller || {},
     file = path.join(WebDir || ".", `lib/${AppNameSnake}_web/router.ex`),
-    apiPipe = /pipe_through[\s\(]{1,3}:api\){0,1}/,
+    // The router's own /api scope (2-space indent), not the example in its @moduledoc
+    apiPipe = /^  scope "\/api", \S+ do\s*\n\s*pipe_through[\s\(]{1,3}:api\){0,1}/m,
     alreadyRoutedEvenIfFormatterAddedParens = new RegExp(
       `resources[\\s(]+"/${resource}",\\s*${controller}\\b`,
     ),
     routes =
-      `\nresources "/${resource}", ${controller}` +
+      `\nresources "/${resource}", ${controller}, except: [:new, :edit]` +
       `\nput "/${resource}", ${controller}, :update` +
       `\ndelete "/${resource}", ${controller}, :delete`,
     injections: Injection[] = [

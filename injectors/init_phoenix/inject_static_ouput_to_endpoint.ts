@@ -36,7 +36,7 @@ const inject_static_output_to_endpoint = async (
       [
         InjectType.REPLACE,
         /(?<=plug\(Plug\.Static,[^)]*\sonly:\s)[^,\n]*/s,
-        `~w(assets fonts images js css vite.svg index.html)`,
+        `~w(assets fonts images js css vite.svg index.html openapi.json)`,
       ],
       uiStaticPlug(AppNameSnake, uiName),
     ],

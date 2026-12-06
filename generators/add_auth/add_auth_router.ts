@@ -96,6 +96,7 @@ defmodule ${ApiNameCamel}.Router do
     post("/oauth/signup/code", OAuthAccountJSONController, :signup_code)
     post("/oauth/signup", OAuthAccountJSONController, :signup)
     get("/oauth/providers", OAuthController, :providers)
+    post("/oauth/token", SwaggerOAuthController, :token)
     delete("/users/log_out", UserSessionJSONController, :delete)
   end
 
@@ -187,6 +188,7 @@ defmodule ${ApiNameCamel}.Router do
   scope "/", ${ApiNameCamel} do
     pipe_through(:browser)
 
+    get("/oauth/authorize", SwaggerOAuthController, :authorize)
     get("/oauth/:provider", OAuthController, :initiate)
     get("/oauth/:provider/callback", OAuthController, :callback)
   end

@@ -52,6 +52,21 @@ defmodule ${AppNameCamel}.OSAdapter do
     if arch |> String.downcase() |> String.contains?(["arm64", "aarch64"]), do: :arm64, else: :amd64
   end
 
+  @doc "Opens a URL in the default browser, without waiting for it."
+  def open_url(url) do
+    {exe, args} =
+      case os_name() do
+        :windows -> {"cmd", ["/c", "start", "", url]}
+        :darwin -> {"open", [url]}
+        :linux -> {"xdg-open", [url]}
+      end
+
+    case System.find_executable(exe) do
+      nil -> :ok
+      path -> Task.start(fn -> System.cmd(path, args, stderr_to_stdout: true) end)
+    end
+  end
+
   def open_npm(args) do
     {exe, exe_args} =
       case family() do

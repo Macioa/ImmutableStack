@@ -1,5 +1,5 @@
 /**
- * Adds the Phoenix, Ecto, Scrivener and database dependencies to the core app's mix.exs and CORSPlug to the web app's mix.exs, and pins dns_cluster and phoenix_live_dashboard.
+ * Adds the Phoenix, Ecto, Scrivener and database dependencies to the core app's mix.exs and CORSPlug, OpenApiSpex (Swagger UI) and PhoenixSpec (spec generation, dev only) to the web app's mix.exs, and pins dns_cluster and phoenix_live_dashboard.
  *
  * @module injectors/init_phoenix/inject_phoenix_deps
  * @example
@@ -17,7 +17,7 @@ const inject_web_app_deps = async ({ AppDir, AppNameSnake }: AppData, webName: s
   const WebDir = path.join(AppDir, `${AppNameSnake}_${webName}`),
     file = path.join(WebDir, "mix.exs"),
     injections: Injection[] = [
-      [T.AFTER, /defp\sdeps\sdo\s*\n{0,5}\s*\[/, `\n      {:cors_plug, "~> 3.0"},\n`],
+      [T.AFTER, /defp\sdeps\sdo\s*\n{0,5}\s*\[/, `\n      {:cors_plug, "~> 3.0"},\n      {:open_api_spex, "~> 3.22"},\n      {:phoenix_spec, "~> 0.2", runtime: false},\n`],
       [T.REPLACE, /\{:phoenix_live_dashboard, "[^"]*"\}/, `{:phoenix_live_dashboard, "~> 0.9.1"}`],
     ];
 

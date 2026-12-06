@@ -12,14 +12,16 @@ import { join } from "../../utils/path";
 import { generateFile } from "../index";
 import { AppData } from "../../readers/get_app_data";
 
-const gen_vite_supervisor = async ({ AppNameCamel, LibDir }: AppData, uiName: string = "ui") => {
+const gen_vite_supervisor = async ({ AppNameCamel, AppNameSnake, LibDir }: AppData, uiName: string = "ui") => {
   const supervisorPath = join(LibDir, `/lib/mix/processes/`),
     content = `
 if Mix.env() == :dev do
 defmodule ${AppNameCamel}.ViteDevSupervisor do
   @moduledoc """
   Dev only: starts each UI's Vite dev server, restarts servers that exit, and stops the Vite
-  processes it left behind when the web app stops.
+  processes it left behind when the web app stops. Under \`mix phx.server\` it also opens each
+  UI (at the URL Vite prints), the LiveDashboard and Swagger UI in the browser, once per run.
+  Set \`NO_BROWSER=1\` to skip that.
 
   ## Examples
 
@@ -33,9 +35,13 @@ defmodule ${AppNameCamel}.ViteDevSupervisor do
   @type state :: %{
           vite_servers: %{String.t() => nil | Port.t()},
           existing_vite_pids: [Integer.t()],
-          timeout: nil | PID.t()
+          timeout: nil | PID.t(),
+          opened: [String.t()]
         }
-  @init_state %{vite_servers: %{}, existing_vite_pids: [], timeout: nil}
+  @init_state %{vite_servers: %{}, existing_vite_pids: [], timeout: nil, opened: []}
+  @web_app :${AppNameSnake}_web
+  @endpoint ${AppNameCamel}Web.Endpoint
+  @server_paths ["/dev/dashboard", "/dev/swaggerui"]
 
   def init_state(map) when is_map(map), do: Map.merge(@init_state, map)
 
@@ -60,6 +66,7 @@ defmodule ${AppNameCamel}.ViteDevSupervisor do
 
     # Start periodic health checks
     Process.send_after(self(), :restart, @timeout_sec * 1000)
+    if open_browser?(), do: Process.send_after(self(), :open_server, 2000)
 
     # Start orphan monitor to ensure cleanup even if CTRL+C doesn't reach us
     start_orphan_monitor()
@@ -96,9 +103,14 @@ defmodule ${AppNameCamel}.ViteDevSupervisor do
   end
 
   def handle_info({_port, {:data, data}}, state) do
-    # Forward stdout/stderr to console
+    # Forward stdout/stderr to console, and open each UI at the URL Vite reports
     IO.write(data)
-    {:noreply, state}
+    {:noreply, data |> vite_url() |> open_once(state)}
+  end
+
+  def handle_info(:open_server, state) do
+    base = server_url()
+    {:noreply, Enum.reduce(@server_paths, state, &open_once(base <> &1, &2))}
   end
 
   def handle_info({:EXIT, port, _reason}, %{vite_servers: servers} = state) when is_port(port) do
@@ -122,6 +134,35 @@ defmodule ${AppNameCamel}.ViteDevSupervisor do
   def handle_info(msg, state) do
     IO.inspect(msg, label: :unhandled_info)
     {:noreply, state}
+  end
+
+  defp open_browser?,
+    do: Application.get_env(:phoenix, :serve_endpoints, false) and System.get_env("NO_BROWSER") in [nil, ""]
+
+  defp vite_url(data) do
+    plain = String.replace(data, ~r/\\e\\[[0-9;]*m/, "")
+
+    case Regex.run(~r/Local:\\s+(http\\S+)/, plain) do
+      [_, url] -> url
+      _ -> nil
+    end
+  end
+
+  defp open_once(nil, state), do: state
+
+  defp open_once(url, %{opened: opened} = state) do
+    if url in opened or not open_browser?(), do: state, else: open(url, state)
+  end
+
+  defp open(url, %{opened: opened} = state) do
+    IO.puts("[ViteDevSupervisor] opening #{url}")
+    ${AppNameCamel}.OSAdapter.open_url(url)
+    %{state | opened: [url | opened]}
+  end
+
+  defp server_url do
+    port = @web_app |> Application.get_env(@endpoint, []) |> Keyword.get(:http, []) |> Keyword.get(:port, 4000)
+    "http://localhost:#{port}"
   end
 
   defp restart_timeout(state = %{timeout: timeout}) do

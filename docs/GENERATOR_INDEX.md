@@ -360,7 +360,14 @@ dep or route.
 - **Exports:** `add_auth_router`
 - **Writes:** `router.ex`
 - **Elixir modules:** `Ithibati.Web.Router`, `Phoenix.LiveDashboard.Router`, `Plug.CSRFProtection`, `Plugs.RequireAccess`
-- **Routes:** `/`, `/invitations`, `/invitations/:id`, `/nodes`, `/oauth/:provider`, `/oauth/:provider/callback`, `/oauth/providers`, `/oauth/signup`, `/oauth/signup/code`, `/setup`, `/users/confirm`, `/users/confirm/:token`, `/users/email`, `/users/log_in`, `/users/log_in/two_factor`, `/users/log_in/two_factor/email`, `/users/log_out`, `/users/oauth`, `/users/oauth/:id`, `/users/oauth/link`, `/users/passkeys`, `/users/passkeys/:id`, `/users/password`, `/users/recovery_codes`, `/users/register`, `/users/reset_password`, `/users/reset_password/:token`, `/users/security`, `/users/security/email`, `/users/security/totp`, `/users/sessions`, `/users/settings`, `/users/settings/confirm_email/:token`, `/users/token`
+- **Routes:** `/`, `/invitations`, `/invitations/:id`, `/nodes`, `/oauth/:provider`, `/oauth/:provider/callback`, `/oauth/authorize`, `/oauth/providers`, `/oauth/signup`, `/oauth/signup/code`, `/oauth/token`, `/setup`, `/users/confirm`, `/users/confirm/:token`, `/users/email`, `/users/log_in`, `/users/log_in/two_factor`, `/users/log_in/two_factor/email`, `/users/log_out`, `/users/oauth`, `/users/oauth/:id`, `/users/oauth/link`, `/users/passkeys`, `/users/passkeys/:id`, `/users/password`, `/users/recovery_codes`, `/users/register`, `/users/reset_password`, `/users/reset_password/:token`, `/users/security`, `/users/security/email`, `/users/security/totp`, `/users/sessions`, `/users/settings`, `/users/settings/confirm_email/:token`, `/users/token`
+
+## generators/add_auth/add_auth_swagger.ts
+
+- **Exports:** `add_auth_swagger`
+- **Writes:** `swagger_oauth_controller.ex`, `swagger_oauth_controller_test.exs`
+- **Elixir modules:** `Accounts.ApiToken`, `Ecto.Adapters.SQL.Sandbox`, `OAuth.Adapter`, `Phoenix.Token`, `Plug.HTML`
+- **Routes:** `/api/oauth/token`, `/oauth/authorize`, `/oauth/token`
 
 ## generators/add_auth/add_auth_typescript.ts
 
@@ -927,6 +934,12 @@ dep or route.
 - **Elixir modules:** `Web.StatusController`
 - **Routes:** `/nodes`
 
+## generators/init_phoenix/gen_swagger.ts
+
+- **Exports:** `gen_swagger`, `gen_api_spec`, `gen_swagger_task`
+- **Writes:** `api_spec.ex`, `swagger.update.ex`
+- **Elixir modules:** `Mix.Task`, `Mix.Tasks.Swagger.Update`, `PhoenixSpec.OpenAPI`, `Web.ApiSpec`, `Web.Router`
+
 ## generators/init_phoenix/gen_user_socket.ts
 
 - **Exports:** `gen_user_socket`
@@ -937,6 +950,7 @@ dep or route.
 
 - **Exports:** `gen_vite_supervisor`
 - **Writes:** `vite_dev_supervisor.ex`
+- **Elixir modules:** `Web.Endpoint`
 
 ## generators/init_phoenix/phx_utils/gen_chunk_util.ts
 
@@ -1203,6 +1217,10 @@ dep or route.
 
 - **Exports:** `add_auth_ui_dependencies`, `add_auth_to_ui`, `add_auth_to_all_uis`, `has_auth_ui`, `ui_has_auth`, `add_auth_config_root`, `add_auth_custom_compiler`, `add_auth_docker_config`, `add_auth_email`, `add_auth_keys`, `add_auth_mix_dependency`, `add_auth_require_2fa`, `add_auth_test_config`, `add_auth_web_api_auth`
 
+## injectors/add_auth/inject_swagger_auth.ts
+
+- **Exports:** `inject_swagger_auth`, `swagger_update`
+
 ## injectors/add_db/index.ts
 
 - **Exports:** `inject_db_to_umbrella_mix`, `inject_db_dep`, `inject_db_config_root`, `inject_db_component`, `inject_db_env_configs`, `inject_db_connections`, `inject_db_runtime_config`, `inject_main_db_extras`
@@ -1377,7 +1395,7 @@ dep or route.
 
 - **Exports:** `inject_phoenix_deps`
 - **Edits:** `mix.exs`
-- **Deps:** `cors_plug`, `dns_cluster`, `ecto_sql`, `jason`, `phoenix`, `phoenix_live_dashboard`, `phoenix_pubsub`, `postgrex`, `req`, `scrivener`, `scrivener_ecto`
+- **Deps:** `cors_plug`, `dns_cluster`, `ecto_sql`, `jason`, `open_api_spex`, `phoenix`, `phoenix_live_dashboard`, `phoenix_pubsub`, `phoenix_spec`, `postgrex`, `req`, `scrivener`, `scrivener_ecto`
 
 ## injectors/init_phoenix/inject_phx_moduledocs.ts
 
@@ -1411,6 +1429,12 @@ dep or route.
 
 - **Exports:** `inject_status_route`
 - **Routes:** `/nodes`
+
+## injectors/init_phoenix/inject_swagger_route.ts
+
+- **Exports:** `inject_swagger_route`
+- **Elixir modules:** `OpenApiSpex.Plug.SwaggerUI`, `OpenApiSpex.Plug.SwaggerUIOAuth2Redirect`
+- **Routes:** `/oauth2-redirect.html`, `/swaggerui`
 
 ## injectors/init_phoenix/inject_test_config.ts
 
