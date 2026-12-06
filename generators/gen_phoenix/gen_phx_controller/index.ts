@@ -69,6 +69,14 @@ const gen_phx_controller = async (generator: ImmutableGenerator, _typeDict: any)
     _logged = log({ level: 7 }, "Generating controller: ", name, snakeController, dict),
     content = `
 defmodule ${AppNameCamel}Web.${name} do
+@moduledoc """
+JSON endpoints for ${pluralSnake}: index, create, show, update and delete, one or many.
+
+## Examples
+
+    GET /api/${genName}
+    POST /api/${genName}
+"""
 use ${AppNameCamel}Web, :controller
 plug ${AppNameCamel}.Plugs.ListAsJSON
 plug ${AppNameCamel}.Plugs.ValidateBinaryId, fallback: ${AppNameCamel}Web.FallbackController

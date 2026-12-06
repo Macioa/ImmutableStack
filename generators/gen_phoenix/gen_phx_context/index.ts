@@ -88,7 +88,13 @@ const gen_phx_context = async (generator: ImmutableGenerator, _typeDict: any) =>
     content = `
 defmodule ${AppNameCamel}.${camelName} do
   @moduledoc """
-  The ${camelName} context.
+  The ${camelName} context: create, get, list, update and delete ${genPluralSnake}, one or many.
+
+  ## Examples
+
+      ${AppNameCamel}.${camelName}.create_${genName}(%{})
+      ${AppNameCamel}.${camelName}.list_${genPluralSnake}(%{"page" => 1})
+      ${AppNameCamel}.${camelName}.get_${genName}(id)
   """
 
   import Ecto.Query, warn: false

@@ -26,6 +26,13 @@ const gen_json_handler = async (generator: ImmutableGenerator, typeDict: GenType
       .join(",\n      "),
     contentInit = `
 defmodule ${AppNameCamel}Web.${singleUpperCamel}JSON do
+  @moduledoc """
+  Renders ${pluralSnake} for the ${singleUpperCamel} JSON controller.
+
+  ## Examples
+
+      ${AppNameCamel}Web.${singleUpperCamel}JSON.show(%{${singleSnake}: ${singleSnake}, query_data: %{}})
+  """
   alias ${AppNameCamel}Web.FallbackController
 
   @doc """

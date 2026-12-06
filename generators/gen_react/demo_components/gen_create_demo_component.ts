@@ -46,7 +46,17 @@ const gen_create_demo_component = async (generator: ImmutableGenerator, genTypes
         return createPropertyField(k, (source as StringOnlyMap)[k], singleLowerCamel);
       })
       .join("\n"),
-    content = `import React, { useState } from "react";
+    content = `/**
+ * Demo form that creates a ${singleUpperCamel}.
+ *
+ * @module components/${singleLowerCamel}/create
+ * @example
+ * \`\`\`tsx
+ * import { Create${singleUpperCamel} } from "./components/${singleLowerCamel}/create";
+ * <Create${singleUpperCamel} onSubmit={save} />;
+ * \`\`\`
+ */
+import React, { useState } from "react";
 import { useDispatch } from "react-redux";
 import type { Dispatch } from "redux";
 import type { ${singleUpperCamel} as ${singleUpperCamel}T } from "../../state/${singleUpperCamel}";

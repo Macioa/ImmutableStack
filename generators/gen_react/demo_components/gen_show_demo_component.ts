@@ -28,7 +28,17 @@ const gen_show_demo_component = async (generator: ImmutableGenerator, genTypes: 
         return createProperty(k, singleLowerCamel);
       })
       .join(" "),
-    content = `import { useEffect } from "react";
+    content = `/**
+ * Demo view of one ${singleUpperCamel}.
+ *
+ * @module components/${singleLowerCamel}/show
+ * @example
+ * \`\`\`tsx
+ * import { ${singleUpperCamel} } from "./components/${singleLowerCamel}/show";
+ * <${singleUpperCamel} ${singleLowerCamel}={item} />;
+ * \`\`\`
+ */
+import { useEffect } from "react";
 import { useDispatch } from "react-redux";
 import type { Dispatch } from "redux";
 import type { ${singleUpperCamel} as ${singleUpperCamel}T } from "../../state/${singleUpperCamel}";

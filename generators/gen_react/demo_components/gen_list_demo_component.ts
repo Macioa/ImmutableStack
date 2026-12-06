@@ -17,7 +17,17 @@ const gen_list_demo_component = async (generator: ImmutableGenerator, _genTypes:
     { singleUpperCamel, singleLowerCamel, pluralLowerCamel, pluralUpperCamel } = name,
     { LibDir } = AppData,
     filedir = join(LibDir || "", `lib/typescript/components/${singleLowerCamel}/`),
-    content = `import { useEffect } from "react";
+    content = `/**
+ * Demo list of ${pluralUpperCamel} with select and delete.
+ *
+ * @module components/${singleLowerCamel}/list
+ * @example
+ * \`\`\`tsx
+ * import { ${pluralUpperCamel} } from "./components/${singleLowerCamel}/list";
+ * <${pluralUpperCamel} ${pluralLowerCamel}={items} effect={load} />;
+ * \`\`\`
+ */
+import { useEffect } from "react";
 import { useDispatch } from "react-redux";
 import type { Dispatch } from "redux";
 import type { ${singleUpperCamel} as ${singleUpperCamel}T } from "../../state/${singleUpperCamel}";

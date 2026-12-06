@@ -49,11 +49,21 @@ type All${singleUpperCamel}Response =
 
   export type { ${singleUpperCamel}Response, Count${singleUpperCamel}Response, Partial${singleUpperCamel}Response, All${singleUpperCamel}Response };
   `,
-    content = mark({
-      str: contentInit,
-      entity: singleUpperCamel,
-      type: "API_RESPONSE",
-    });
+    content = `/**
+ * Response types the ${singleUpperCamel} API answers with: one, many, a count or a partial result.
+ *
+ * @module requests/${singleUpperCamel}Response
+ * @example
+ * \`\`\`ts
+ * import type { ${singleUpperCamel}Response } from "./requests/${singleUpperCamel}Response";
+ * const response: ${singleUpperCamel}Response = { data: [] };
+ * \`\`\`
+ */
+${mark({
+  str: contentInit,
+  entity: singleUpperCamel,
+  type: "API_RESPONSE",
+})}`;
 
   return generateFile({ dir, filename, content }, "gen_entity_api_response");
 };

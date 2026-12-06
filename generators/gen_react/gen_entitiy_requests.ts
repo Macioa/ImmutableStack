@@ -40,7 +40,16 @@ const gen_entity_requests = async (generator: ImmutableGenerator, _typeDict: Gen
         mark({ str: m, entity: singleUpperCamel, type: "REQUEST_API" }, "TS" as CommentType),
       )
       .join("\n"),
-    imports = `
+    imports = `/**
+ * API requests for ${singleUpperCamel}: get, list, create, update and delete, storing results in its slice.
+ *
+ * @module requests/${singleUpperCamel}
+ * @example
+ * \`\`\`ts
+ * import { request${pluralUpperCamel}, create${singleUpperCamel} } from "./requests/${singleUpperCamel}";
+ * request${pluralUpperCamel}(dispatch);
+ * \`\`\`
+ */
 import type { Dispatch } from "redux";
 import { Request } from "./index";
 import { set${singleUpperCamel}, set${pluralUpperCamel} } from "../state/${singleUpperCamel}";

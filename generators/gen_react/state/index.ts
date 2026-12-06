@@ -120,7 +120,16 @@ ${get_selectors(generator)
       type: "GENERIC_APPSTATE",
       entity: singleUpperCamel,
     }),
-    content = `
+    content = `/**
+ * Redux slice for ${singleUpperCamel}: its type, store state, factory, reducers and selectors.
+ *
+ * @module state/${singleUpperCamel}
+ * @example
+ * \`\`\`ts
+ * import { set${singleUpperCamel}, select${singleUpperCamel} } from "./state/${singleUpperCamel}";
+ * dispatch(set${singleUpperCamel}(${singleUpperCamel}Factory()));
+ * \`\`\`
+ */
 import { createSlice } from "@reduxjs/toolkit";
 import type { PayloadAction } from "@reduxjs/toolkit";
 ${factory ? `import Lorem from "../utils/lorem";` : ""}
