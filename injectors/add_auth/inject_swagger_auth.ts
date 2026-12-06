@@ -1,7 +1,8 @@
 /**
- * Adds the auth app's OAuth2 security scheme to the web app's ApiSpec (Swagger UI signs in with email
- * and password, or a configured OAuth provider, and sends the access token as a Bearer header), then
- * runs `mix swagger.update` so the served spec has it.
+ * Adds sign in to Swagger UI: the auth app's OAuth2 security scheme (email and password, or a
+ * configured OAuth provider, sending the access token as a Bearer header) in the web app's ApiSpec
+ * and in the auth app's own, and Swagger's routes in the auth app's router. Then runs
+ * `mix swagger.update` so the specs are there before the first release.
  *
  * @module injectors/add_auth/inject_swagger_auth
  * @example
@@ -11,26 +12,28 @@
  * await swagger_update(apiAppData);
  * ```
  */
-import path from "path";
 import { existsSync } from "fs";
 import { inject_file, Injection, InjectType as T } from "../index";
 import { execute } from "@/runners";
 import { log } from "@/utils/logger";
 import { ApiAppData } from "@/generators/add_api";
+import { apiSwagger, webSwagger, SwaggerApp } from "@/generators/init_phoenix/gen_swagger";
+import { inject_swagger_route } from "@/injectors/init_phoenix/inject_swagger_route";
 
 const security = `,
       components: %{securitySchemes: %{"auth" => auth_scheme()}},
       security: [%{"auth" => []}]`;
 
-const authScheme = (AppNameSnake: string) => `
+// base: an Elixir expression for where the browser reaches the auth app ("" on the auth app itself)
+const authScheme = (base: string, description: string) => `
   # Swagger UI's Authorize button: email and password, or a configured OAuth provider (PKCE)
   defp auth_scheme do
-    auth_url = Application.get_env(:${AppNameSnake}, :ui, [])[:AUTH_URL] || "http://localhost:4001"
+    auth_url = ${base}
     token_url = auth_url <> "/api/oauth/token"
 
     %{
       type: "oauth2",
-      description: "Signs in through the auth app and sends its access token as a Bearer header.",
+      description: "${description}",
       flows: %{
         password: %{tokenUrl: token_url, scopes: %{}},
         authorizationCode: %{authorizationUrl: auth_url <> "/oauth/authorize", tokenUrl: token_url, scopes: %{}}
@@ -39,22 +42,48 @@ const authScheme = (AppNameSnake: string) => `
   end
 `;
 
+// The web app reaches auth on its own server
+const webAuthUrl = (AppNameSnake: string) => `
+  # Where the browser reaches the auth app: AUTH_URL when it runs on its own (compose isolated),
+  # the UI's AUTH_URL in development, else AUTH_PORT on this host (one server, or a cluster)
+  defp auth_url do
+    System.get_env("AUTH_URL") || Application.get_env(:${AppNameSnake}, :ui, [])[:AUTH_URL] ||
+      "http://localhost:#{System.get_env("AUTH_PORT", "4001")}"
+  end
+`;
+
 // Only once: the scheme's name marks a spec that already has it
-const with_auth = (AppNameSnake: string) => (content: string) =>
+const with_auth = (functions: string) => (content: string) =>
   content.includes("auth_scheme()")
     ? content
     : content
         .replace(/servers: \[%\{url: "\/"\}\]/, (match) => match + security)
-        .replace(/\n  end\nend\s*$/, `\n  end\n${authScheme(AppNameSnake)}end\n`);
+        .replace(/\n  end\nend\s*$/, `\n  end\n${functions}end\n`);
 
-const inject_swagger_auth = async ({ WebDir, AppNameSnake }: ApiAppData) => {
-  const file = path.join(WebDir || "", `lib/${AppNameSnake}_web/api_spec.ex`),
-    injections: Injection[] = [[T.REPLACE, /[\s\S]*/, with_auth(AppNameSnake)]];
-
+const inject_auth_scheme = ({ libDir }: SwaggerApp, functions: string) => {
+  const file = `${libDir}/api_spec.ex`,
+    injections: Injection[] = [[T.REPLACE, /[\s\S]*/, with_auth(functions)]];
   return existsSync(file) ? inject_file({ file, injections }, "inject_swagger_auth") : [];
 };
 
-// Regenerates priv/static/openapi.json; a failure only warns, since the spec can be updated later
+const inject_swagger_auth = async (apiAppData: ApiAppData) => {
+  const { AppNameSnake } = apiAppData,
+    auth = apiSwagger(apiAppData, apiAppData),
+    web = await inject_auth_scheme(
+      webSwagger(apiAppData),
+      authScheme("auth_url()", "Signs in through the auth app and sends its access token as a Bearer header.") +
+        webAuthUrl(AppNameSnake),
+    ),
+    own = await inject_auth_scheme(
+      auth,
+      authScheme(`""`, "Signs in on this app and sends its access token as a Bearer header."),
+    ),
+    // add_auth wrote the auth app's router over the one add_api gave Swagger's routes to
+    routes = await inject_swagger_route(apiAppData, auth);
+  return [web, own, routes].flat();
+};
+
+// Writes every app's spec; a failure only warns, since a release or a later run writes them
 const swagger_update = async ({ UmbrellaDir }: ApiAppData) =>
   execute({ command: "mix swagger.update", dir: UmbrellaDir }, "swagger_update").catch(
     (error: unknown) => (

@@ -65,12 +65,13 @@ ${indent(4)(contexts(app, component))}`;
 const dbHosts = (appData: AppData, components: Component[]): [string, string][] =>
   databases(components).map((db) => [`${dbEnvPrefix(appData, db)}_DATABASE_HOST`, db.app]);
 
-// Web holds no UI here: its UI routes redirect to each UI's own container (<UI>_URL)
-const uiUrls = (components: Component[], { name }: Component): [string, string][] =>
+// Web holds no UI here: its UI routes redirect to each UI's own container, and its Swagger signs
+// in on the auth container, each at its <NAME>_URL
+const componentUrls = (components: Component[], { name }: Component): [string, string][] =>
   name !== "web"
     ? []
     : runnable(components).flatMap((c, i): [string, string][] =>
-        c.kind === "ui"
+        c.name !== "web"
           ? [[`${c.name.toUpperCase()}_URL`, `http://localhost:${CONTAINER_PORT + i}`]]
           : [],
       );
@@ -81,7 +82,7 @@ const appService =
 ${indent(2)(componentBuild(appData.AppNameSnake, component))}
   restart: unless-stopped
   environment:
-${indent(4)(yamlEnv([...APP_ENV, ...dbHosts(appData, components), ...portEnv(component), ...uiUrls(components, component)]))}
+${indent(4)(yamlEnv([...APP_ENV, ...dbHosts(appData, components), ...portEnv(component), ...componentUrls(components, component)]))}
   ports:
     - "${CONTAINER_PORT + i}:${CONTAINER_PORT}"
 ${indent(2)(`depends_on:\n  ${appData.AppNameSnake}_migrate:\n    condition: service_completed_successfully`)}`;

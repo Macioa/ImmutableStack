@@ -213,7 +213,7 @@ dep or route.
 - **Exports:** `add_api_mix_exs`
 - **Writes:** `mix.exs`
 - **Elixir modules:** `Mix.Project`
-- **Deps:** `bandit`, `cors_plug`, `gettext`, `jason`, `phoenix`, `phoenix_ecto`, `phoenix_live_dashboard`, `telemetry_metrics`, `telemetry_poller`
+- **Deps:** `bandit`, `cors_plug`, `gettext`, `jason`, `open_api_spex`, `phoenix`, `phoenix_ecto`, `phoenix_live_dashboard`, `telemetry_metrics`, `telemetry_poller`
 
 ## generators/add_api/add_api_readme.ts
 
@@ -885,7 +885,7 @@ dep or route.
 
 - **Exports:** `gen_custom_compiler`
 - **Writes:** `custom_compiler.ex`
-- **Elixir modules:** `File.Stat`, `Mix.Project`, `Mix.Task.Compiler`, `Mix.Tasks.Compile.CustomCompiler`, `Tasks.ExportConfig`
+- **Elixir modules:** `File.Stat`, `Mix.Project`, `Mix.Task.Compiler`, `Mix.Tasks.Compile.CustomCompiler`, `Mix.Tasks.Swagger.Update`, `Tasks.ExportConfig`
 
 ## generators/init_phoenix/gen_custom_formatter.ts
 
@@ -936,9 +936,10 @@ dep or route.
 
 ## generators/init_phoenix/gen_swagger.ts
 
-- **Exports:** `gen_swagger`, `gen_api_spec`, `gen_swagger_task`
-- **Writes:** `api_spec.ex`, `swagger.update.ex`
-- **Elixir modules:** `Mix.Task`, `Mix.Tasks.Swagger.Update`, `PhoenixSpec.OpenAPI`, `Web.ApiSpec`, `Web.Router`
+- **Exports:** `gen_swagger`, `gen_api_spec`, `webSwagger`, `apiSwagger`
+- **Writes:** `api_spec.ex`, `spec.ex`, `swagger.ex`, `swagger.update.ex`
+- **Elixir modules:** `File.Stat`, `Mix.Project`, `Mix.Task`, `Mix.Tasks.Swagger.Update`, `Phoenix.Router`, `PhoenixSpec.OpenAPI`, `Plug.Conn`, `Swagger.Spec`, `Web.ApiSpec`
+- **Routes:** `/openapi.json`
 
 ## generators/init_phoenix/gen_user_socket.ts
 
@@ -1430,11 +1431,16 @@ dep or route.
 - **Exports:** `inject_status_route`
 - **Routes:** `/nodes`
 
+## injectors/init_phoenix/inject_swagger_config.ts
+
+- **Exports:** `inject_swagger_config`
+- **Config:** `:${AppNameSnake}, :swagger`
+
 ## injectors/init_phoenix/inject_swagger_route.ts
 
 - **Exports:** `inject_swagger_route`
-- **Elixir modules:** `OpenApiSpex.Plug.SwaggerUI`, `OpenApiSpex.Plug.SwaggerUIOAuth2Redirect`
-- **Routes:** `/oauth2-redirect.html`, `/swaggerui`
+- **Elixir modules:** `OpenApiSpex.Plug.SwaggerUI`, `OpenApiSpex.Plug.SwaggerUIOAuth2Redirect`, `Swagger.Spec`
+- **Routes:** `/oauth2-redirect.html`, `/openapi.json`, `/swaggerui`
 
 ## injectors/init_phoenix/inject_test_config.ts
 
