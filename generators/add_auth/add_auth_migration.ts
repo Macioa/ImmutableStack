@@ -273,6 +273,33 @@ const add_auth_access_control_migration = async ({
 
     create index(:account_access, [:account_id])
     create unique_index(:account_access, [:account_id, :tag_id])
+
+    for {table, other} <- [{"access_tags", "access_groups"}, {"access_groups", "access_tags"}],
+        {up, down} <- disjoint_name_sql(table, other),
+        do: execute(up, down)
+  end
+
+  # A tag and a group may not share a name (tag admin and group admin is rejected)
+  defp disjoint_name_sql(table, other) do
+    message = "#{table}.name is already taken in #{other}"
+
+    if repo().__adapter__() == Ecto.Adapters.Postgres do
+      fun = "#{table}_name_disjoint"
+
+      [
+        {"CREATE FUNCTION #{fun}() RETURNS trigger AS $$ BEGIN IF EXISTS (SELECT 1 FROM #{other} WHERE name = NEW.name) THEN RAISE EXCEPTION '#{message}' USING ERRCODE = 'unique_violation'; END IF; RETURN NEW; END; $$ LANGUAGE plpgsql",
+         "DROP FUNCTION #{fun}()"},
+        {"CREATE TRIGGER #{fun} BEFORE INSERT OR UPDATE OF name ON #{table} FOR EACH ROW EXECUTE FUNCTION #{fun}()",
+         "DROP TRIGGER #{fun} ON #{table}"}
+      ]
+    else
+      Enum.map([{"insert", "INSERT"}, {"update", "UPDATE OF name"}], fn {suffix, event} ->
+        trigger = "#{table}_name_disjoint_#{suffix}"
+
+        {"CREATE TRIGGER #{trigger} BEFORE #{event} ON #{table} FOR EACH ROW WHEN EXISTS (SELECT 1 FROM #{other} WHERE name = NEW.name) BEGIN SELECT RAISE(ABORT, '#{message}'); END",
+         "DROP TRIGGER #{trigger}"}
+      end)
+    end
   end
 end`;
   let filename = `${migrationVersion(baseName)}_${baseName}`;

@@ -75,6 +75,7 @@ const gen_swagger_task = async (appData: AppData, webName: string = "web") => {
       [router: ${AppNameCamel}Web.Router, title: "${AppNameCamel} API", version: "1.0.0"]
       |> PhoenixSpec.OpenAPI.generate()
       |> Map.update!(:paths, &api_paths/1)
+      |> Map.update!(:paths, &with_auth_tags/1)
       |> deep_merge(${AppNameCamel}Web.ApiSpec.overrides())
 
     File.mkdir_p!(Path.dirname(@output))
@@ -84,6 +85,30 @@ const gen_swagger_task = async (appData: AppData, webName: string = "web") => {
 
   # Swagger documents the JSON API, not the pages the web app serves
   defp api_paths(paths), do: Map.filter(paths, fn {path, _ops} -> String.starts_with?(path, "/api") end)
+
+  # Controllers generated with auth_tags export __auth_tags__/0: their operations list the
+  # tags as OAuth2 scopes and say which access the route needs
+  defp with_auth_tags(paths) do
+    tagged =
+      for %{path: path, verb: verb, plug: plug} <- ${AppNameCamel}Web.Router.__routes__(),
+          Code.ensure_loaded?(plug) and function_exported?(plug, :__auth_tags__, 0),
+          into: %{},
+          do: {{String.replace(path, ~r{:[^/]+}, &("{" <> String.trim_leading(&1, ":") <> "}")), to_string(verb)}, plug.__auth_tags__()}
+
+    Map.new(paths, fn {path, ops} ->
+      {path, Map.new(ops, fn {verb, op} -> {verb, tag_operation(op, tagged[{to_string(path), to_string(verb)}])} end)}
+    end)
+  end
+
+  defp tag_operation(op, nil), do: op
+
+  defp tag_operation(op, tags) do
+    access = "Requires access: " <> Enum.join(tags, ", ")
+
+    op
+    |> Map.put(:security, [%{"auth" => tags}])
+    |> Map.update(:description, access, &(&1 <> ". " <> access))
+  end
 
   defp deep_merge(left, right) when is_map(left) and is_map(right),
     do: Map.merge(left, right, fn _key, l, r -> deep_merge(l, r) end)

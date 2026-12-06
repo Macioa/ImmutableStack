@@ -85,6 +85,8 @@ const Immutable: ImmutableGenerator = {
     // BACK END
     http_controller: {
       name: "${singleUpperCamel}Controller",
+      // Access tags required by every route; "group:<name>" for a tag group. Needs add_auth.
+      auth_tags: [],
       routes: [
         "routed_index(conn, entity_queries, page_queries) when entity_queries == %{}",
         "routed_index(conn, entity_queries, page_queries) when entity_queries != %{}",
@@ -256,6 +258,7 @@ interface ImmutableGenerator {
 interface ImmutableController {
   name: string;
   routes: string[];
+  auth_tags?: string[];
 }
 
 interface ImmutableContext {

@@ -25,6 +25,21 @@ import { gen_json_handler } from "./gen_json_handler";
 import { routes as index_routes } from "./index_route";
 import { routes as show_routes } from "./show_route";
 import { routes as update_routes } from "./update_route";
+import { AUTH_API } from "@/generators/add_payments/payments_app_data";
+
+// "group:admins" is a tag group, anything else a tag, as RequireAccess reads them
+const access_entry = (tag: string) =>
+  tag.startsWith("group:") ? `{:group, ${JSON.stringify(tag.slice(6))}}` : JSON.stringify(tag);
+
+// RequireAccess for the genfile's auth_tags; __auth_tags__/0 lets mix swagger.update document them
+const auth_plug = (tags: string[] = []) =>
+  tags.length
+    ? `plug ${AUTH_API.ApiNameCamel}.Plugs.RequireAccess, [${tags.map(access_entry).join(", ")}]
+
+@doc false
+def __auth_tags__, do: ${JSON.stringify(tags)}
+`
+    : "";
 
 const route_data = [show_routes, index_routes, create_routes, update_routes, delete_routes].flat();
 
@@ -54,7 +69,7 @@ const gen_phx_controller = async (generator: ImmutableGenerator, _typeDict: any)
     { AppNameSnake, AppNameCamel, WebDir } = AppData,
     { http_controller, context } = generate,
     { singleSnake: genName, singleUpperCamel: camelName, pluralSnake } = genNames,
-    { name, routes } = http_controller as ImmutableController,
+    { name, routes, auth_tags } = http_controller as ImmutableController,
     { name: contextName } = context as ImmutableContext,
     controllerPath = join(WebDir || "", `/lib/${AppNameSnake}_web/controllers/`),
     snakeController = name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase(),
@@ -80,7 +95,7 @@ JSON endpoints for ${pluralSnake}: index, create, show, update and delete, one o
 use ${AppNameCamel}Web, :controller
 plug ${AppNameCamel}.Plugs.ListAsJSON
 plug ${AppNameCamel}.Plugs.ValidateBinaryId, fallback: ${AppNameCamel}Web.FallbackController
-
+${auth_plug(auth_tags)}
 alias ${AppNameCamel}.Utils.Paginate
 
 alias ${AppNameCamel}.${contextName}

@@ -53,6 +53,7 @@ interface ImmutableContext {
 interface ImmutableController {
   name: string;
   routes: string[];
+  auth_tags?: string[];
 }
 
 interface ImmutableStateSlice {
