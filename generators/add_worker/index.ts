@@ -28,6 +28,11 @@ const workerEx = (module: string, queue: string) => `defmodule ${module} do
   @moduledoc """
   Runs each message of the "${queue}" queue (config :imm_queue, config/config.exs).
   Return \`:ok\` or \`{:ok, _}\` on success; \`{:error, _}\`, a raise or an exit fails the message.
+
+  ## Examples
+
+      ${module}.perform(%ImmQueue.Message{payload: %{"key" => "value"}})
+      ${module}.queue()
   """
   @behaviour ImmQueue.Worker
 
