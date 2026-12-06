@@ -21,6 +21,10 @@ const PAYMENT_STATUSES =
 const header = (Web: string, name: string, doc: string) => `defmodule ${Web}.Payments.${name} do
   @moduledoc """
   ${doc}
+
+  ## Examples
+
+      ${Web}.Payments.${name}.changeset(%${Web}.Payments.${name}{}, attrs)
   """
   use Ecto.Schema
   import Ecto.Changeset

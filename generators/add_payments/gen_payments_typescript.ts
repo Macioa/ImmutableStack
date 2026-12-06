@@ -13,7 +13,17 @@ import { generateFile } from "..";
 import type { PaymentsAppData } from "./payments_app_data";
 
 // Requests for every UI: plans offered to an account, checkout, and payment status
-const requests = ({ ApiPort }: PaymentsAppData) => `import type { Dispatch } from "redux";
+const requests = ({ ApiPort }: PaymentsAppData) => `/**
+ * Requests for the billing API: providers, plans, entitlements, payments and checkout.
+ *
+ * @module requests/Payments
+ * @example
+ * \`\`\`ts
+ * import { getPlans, checkout } from "./requests/Payments";
+ * getPlans(dispatch, accountId);
+ * \`\`\`
+ */
+import type { Dispatch } from "redux";
 import { withSlash, Request } from "./index";
 import type { requestAPIinterface } from "./index";
 

@@ -27,6 +27,12 @@ const context = ({ Web, Repo, AuthWeb, AuthRepo }: PaymentsAppData) => `defmodul
 
   A user may buy for, or add plans to, an account they own or that sits below one they own.
   Provider state is read back, never trusted from a webhook (mishka_pay's rule).
+
+  ## Examples
+
+      ${Web}.Payments.list_subscription_plans(account_id)
+      ${Web}.Payments.entitlements(account_id)
+      ${Web}.Payments.checkout(user, %{"kind" => "subscription", "plan_id" => plan_id, "account_id" => account_id})
   """
   import Ecto.Query
 

@@ -13,7 +13,14 @@ import { generateFile } from "..";
 import type { PaymentsAppData } from "./payments_app_data";
 
 const controller = ({ Web }: PaymentsAppData) => `defmodule ${Web}.PaymentsJSONController do
-  @moduledoc "Plans, checkout, payments and entitlements for the signed-in user's accounts"
+  @moduledoc """
+  Plans, checkout, payments and entitlements for the signed-in user's accounts.
+
+  ## Examples
+
+      GET /api/payments/plans?account_id=...
+      POST /api/payments/checkout
+  """
   use ${Web}, :controller
 
   alias ${Web}.Payments
@@ -120,6 +127,11 @@ const api_auth = ({ Web, AuthWeb }: PaymentsAppData) => `defmodule ${Web}.Plugs.
   @moduledoc """
   Requires a bearer token issued by the auth app: a PASETO access token, checked by its
   signature, or a session token, checked in the auth database.
+
+  ## Examples
+
+      plug ${Web}.Plugs.ApiAuth
+      ${Web}.Plugs.ApiAuth.user_from_token(token)
   """
   @behaviour Plug
 

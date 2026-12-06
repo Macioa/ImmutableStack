@@ -167,6 +167,10 @@ const seeds = ({
     * account purchase: Team Toolkit (subtree) on Acme, covers East and West, 1 payment
 
   Running it again adds only what is missing.
+
+  ## Examples
+
+      ${Web}.Payments.Seeds.run()
   """
   import Ecto.Query
 
