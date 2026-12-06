@@ -43,6 +43,11 @@ const queueEx = (module: string, { name, type }: QueueOpts) => `defmodule ${modu
   @moduledoc """
   The "${name}" ${type}. Its entry is in \`config :imm_queue, queues_and_streams\` (config/config.exs).
   Add a worker with \`immutable -add_worker <name> -queue ${name}\`.
+
+  ## Examples
+
+      ${module}.send(%{to: "user@example.com"})
+      ${module}.send(%{to: "user@example.com"}, %{partition_key: "user_1"})
   """
 
   @id "${name}"
