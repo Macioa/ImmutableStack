@@ -885,7 +885,7 @@ dep or route.
 
 - **Exports:** `gen_custom_compiler`
 - **Writes:** `custom_compiler.ex`
-- **Elixir modules:** `File.Stat`, `Mix.Project`, `Mix.Task.Compiler`, `Mix.Tasks.Compile.CustomCompiler`, `Mix.Tasks.Swagger.Update`, `Tasks.ExportConfig`
+- **Elixir modules:** `File.Stat`, `Mix.Project`, `Mix.Task.Compiler`, `Mix.Tasks.Compile.CustomCompiler`, `Tasks.ExportConfig`
 
 ## generators/init_phoenix/gen_custom_formatter.ts
 
@@ -1433,7 +1433,9 @@ dep or route.
 
 ## injectors/init_phoenix/inject_swagger_config.ts
 
-- **Exports:** `inject_swagger_config`
+- **Exports:** `inject_swagger_config`, `inject_swagger_alias`
+- **Edits:** `mix.exs`
+- **Elixir modules:** `Mix.Task`
 - **Config:** `:${AppNameSnake}, :swagger`
 
 ## injectors/init_phoenix/inject_swagger_route.ts
