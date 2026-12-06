@@ -11,6 +11,7 @@
  * immutable -gen .genfile_post.ts
  * ```
  */
+import type { GenTarget } from "@/readers/genfile/gen_target";
 import * as path from "path";
 import { exitOnError } from "@/utils/exit";
 import { AppData } from "@/readers/get_app_data";
@@ -26,7 +27,11 @@ applyPinnedVersions(__dirname);
 type ImmutableGenerator = {
   name: Names;
   AppData: AppData;
-  ui_path: string;
+  api?: string;
+  db?: string;
+  ui?: string[] | string;
+  ui_path?: string; // legacy: one UI dir
+  target: GenTarget;
   generate: {
     requests?: ImmutableRequests;
     stateSlice?: ImmutableStateSlice;

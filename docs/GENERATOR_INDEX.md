@@ -193,7 +193,7 @@ dep or route.
 
 - **Exports:** `add_api_error_json`, `add_api_fallback_controller`, `add_api_page_controller`, `add_api_status_controller`
 - **Writes:** `error_json.ex`, `fallback_controller.ex`, `page_controller.ex`, `status_controller.ex`
-- **Elixir modules:** `Ecto.Changeset`, `Phoenix.Controller`, `Plug.Conn`
+- **Elixir modules:** `Phoenix.Controller`
 - **Routes:** `/`, `/nodes`
 
 ## generators/add_api/add_api_endpoint.ts
@@ -549,7 +549,7 @@ dep or route.
 
 - **Exports:** `gen_phx_context`
 - **Writes:** `${snakeController}.ex`
-- **Elixir modules:** `Ecto.Changeset`, `Ecto.Multi`, `Ecto.Query`, `Utils.Chunk`, `Utils.DynamicQuery`, `Utils.MapUtil`, `Utils.Paginate`
+- **Elixir modules:** `Db.Main`, `Ecto.Changeset`, `Ecto.Multi`, `Ecto.Query`, `Utils.Chunk`, `Utils.DynamicQuery`, `Utils.MapUtil`, `Utils.Paginate`
 
 ## generators/gen_phoenix/gen_phx_context/list.ts
 
@@ -599,7 +599,6 @@ dep or route.
 ## generators/gen_phoenix/gen_phx_controller/create_route.ts
 
 - **Exports:** `routes`
-- **Elixir modules:** `Web.FallbackController`
 
 ## generators/gen_phoenix/gen_phx_controller/custom_route.ts
 
@@ -608,19 +607,17 @@ dep or route.
 ## generators/gen_phoenix/gen_phx_controller/delete_route.ts
 
 - **Exports:** `routes`
-- **Elixir modules:** `Web.FallbackController`
 
 ## generators/gen_phoenix/gen_phx_controller/gen_json_handler.ts
 
 - **Exports:** `gen_json_handler`
 - **Writes:** `${singleSnake}_json.ex`
-- **Elixir modules:** `Web.FallbackController`
 
 ## generators/gen_phoenix/gen_phx_controller/index.ts
 
 - **Exports:** `gen_json_handler`, `gen_phx_controller`
 - **Writes:** `${snakeController}.ex`
-- **Elixir modules:** `Plugs.ListAsJSON`, `Plugs.RequireAccess`, `Plugs.ValidateBinaryId`, `Utils.Paginate`, `Web.FallbackController`
+- **Elixir modules:** `Plugs.ListAsJSON`, `Plugs.RequireAccess`, `Plugs.ValidateBinaryId`, `Utils.Paginate`
 
 ## generators/gen_phoenix/gen_phx_controller/index_route.ts
 
@@ -633,7 +630,6 @@ dep or route.
 ## generators/gen_phoenix/gen_phx_controller/update_route.ts
 
 - **Exports:** `routes`
-- **Elixir modules:** `Web.FallbackController`
 
 ## generators/gen_phoenix/phx_gen_context.ts
 
@@ -894,9 +890,9 @@ dep or route.
 
 ## generators/init_phoenix/gen_fallback_controller.ts
 
-- **Exports:** `gen_fallback_controller`
+- **Exports:** `fallback_controller_content`, `gen_fallback_controller`
 - **Writes:** `fallback_controller.ex`
-- **Elixir modules:** `Ecto.Changeset`, `Plug.Conn`, `Web.ErrorHTML`, `Web.ErrorJSON`, `Web.FallbackController`
+- **Elixir modules:** `Ecto.Changeset`, `Plug.Conn`
 
 ## generators/init_phoenix/gen_id_validation_plug.ts
 
@@ -1311,6 +1307,11 @@ dep or route.
 ## injectors/gen_channel/inject_channel_to_socket.ts
 
 - **Exports:** `inject_channel_to_socket`
+
+## injectors/gen_phoenix/inject_gen_db.ts
+
+- **Exports:** `inject_gen_db`
+- **Elixir modules:** `Adapters.SQL.Sandbox`, `Ecto.Adapters.SQL.Sandbox`
 
 ## injectors/gen_phoenix/inject_router.ts
 

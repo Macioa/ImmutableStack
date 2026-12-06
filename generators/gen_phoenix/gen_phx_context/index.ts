@@ -100,7 +100,7 @@ defmodule ${AppNameCamel}.${camelName} do
   import Ecto.Query, warn: false
 
   alias Ecto.Multi
-  alias ${AppNameCamel}.Repo
+  ${generator.target.Db.Main ? `alias ${generator.target.Db.Repo}` : `alias ${generator.target.Db.Repo}, as: Repo`}
   alias ${AppNameCamel}.Utils.DynamicQuery
   alias ${AppNameCamel}.Utils.Paginate
   alias ${AppNameCamel}.Utils.Chunk

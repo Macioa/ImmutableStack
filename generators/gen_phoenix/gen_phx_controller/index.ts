@@ -66,12 +66,13 @@ const gen_routes = (
 
 const gen_phx_controller = async (generator: ImmutableGenerator, _typeDict: any) => {
   const { AppData, generate, name: genNames } = generator,
-    { AppNameSnake, AppNameCamel, WebDir } = AppData,
+    { AppNameCamel } = AppData,
+    { WebDir, WebLib, WebModule } = generator.target,
     { http_controller, context } = generate,
     { singleSnake: genName, singleUpperCamel: camelName, pluralSnake } = genNames,
     { name, routes, auth_tags } = http_controller as ImmutableController,
     { name: contextName } = context as ImmutableContext,
-    controllerPath = join(WebDir || "", `/lib/${AppNameSnake}_web/controllers/`),
+    controllerPath = join(WebDir || "", `/lib/${WebLib}/controllers/`),
     snakeController = name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase(),
     dict: StringOnlyMap = {
       camelName: camelName || "",
@@ -79,11 +80,12 @@ const gen_phx_controller = async (generator: ImmutableGenerator, _typeDict: any)
       context: contextName,
       pluralNameSnake: pluralSnake || "",
       AppNameCamel: AppNameCamel || "",
+      WebModule,
       camelUpperName: camelName || "",
     },
     _logged = log({ level: 7 }, "Generating controller: ", name, snakeController, dict),
     content = `
-defmodule ${AppNameCamel}Web.${name} do
+defmodule ${WebModule}.${name} do
 @moduledoc """
 JSON endpoints for ${pluralSnake}: index, create, show, update and delete, one or many.
 
@@ -92,16 +94,16 @@ JSON endpoints for ${pluralSnake}: index, create, show, update and delete, one o
     GET /api/${genName}
     POST /api/${genName}
 """
-use ${AppNameCamel}Web, :controller
+use ${WebModule}, :controller
 plug ${AppNameCamel}.Plugs.ListAsJSON
-plug ${AppNameCamel}.Plugs.ValidateBinaryId, fallback: ${AppNameCamel}Web.FallbackController
+plug ${AppNameCamel}.Plugs.ValidateBinaryId, fallback: ${WebModule}.FallbackController
 ${auth_plug(auth_tags)}
 alias ${AppNameCamel}.Utils.Paginate
 
 alias ${AppNameCamel}.${contextName}
 alias ${AppNameCamel}.${camelName}
 
-action_fallback ${AppNameCamel}Web.FallbackController
+action_fallback ${WebModule}.FallbackController
 
 def index(conn, params) do
     {entity_queries, page_queries} = Paginate.split_page_opts(params)

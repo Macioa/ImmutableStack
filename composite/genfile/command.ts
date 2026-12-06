@@ -28,8 +28,7 @@ const run_genfile = async (genName: string, { quick }: RunGenfileOptions) => {
 const new_genfile = async (genName: string, file: string) => {
   const { singleUpperCamel, singleLowerCamel, pluralUpperCamel, pluralLowerCamel, pluralSnake } =
       getNames(genName) || {},
-    appData = await getAppData(),
-    defaultUiPath = appData?.UiDirs?.[0] || "",
+    _appData = await getAppData(),
     tsContent = `
 /*
                     *****************************
@@ -80,7 +79,10 @@ interface TsType extends GenType<{
 */
 const Immutable: ImmutableGenerator = {
   name: "${genName}",
-  ui_path: "${defaultUiPath}",
+  // Where the code goes. Leave a value empty for its default.
+  api: "", // web API from add_api (default: web, the main web app)
+  db: "", // database from add_db (default: the main database)
+  ui: [], // UI or mobile app names whose store gets the reducer (default: every UI and mobile app)
   generate: {
     // BACK END
     http_controller: {
@@ -238,7 +240,9 @@ type GenType<T extends AllowedTypes> = T;
 
 interface ImmutableGenerator {
   name: string;
-  ui_path: string;
+  api?: string;
+  db?: string;
+  ui?: string[];
   generate: {
     requests?: ImmutableRequests;
     stateSlice?: ImmutableStateSlice;

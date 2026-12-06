@@ -14,7 +14,9 @@ const getGenerator = (file: string): object => {
     generatorString = file.match(gen_reg)?.[0],
     operationResults: { [key: string]: string | object } = {},
     operations: [string, (str: string) => string][] = [
-      ["keysInQuotes", (str: string) => str?.replace(/^\s{0,100}(\w+):/gm, "Q_HLD$1Q_HLD:")],
+      // Genfiles saved on Windows: the comment patterns below expect \n line ends
+      ["lfLineEnds", (str: string) => str?.replace(/\r\n/g, "\n")],
+      ["keysInQuotes", (str: string) => str?.replace(/^([ \t]{0,100})(\w+):/gm, "$1Q_HLD$2Q_HLD:")],
       ["fullLineCommentsRemoved", (str: string) => str?.replace(/^\s{0,999}\/\/.*\n/g, "")],
       ["inlineCommentsRemoved", (str: string) => str?.replace(/\/\/.*(?=\n)/g, "")],
       ["trailingCommasRemoved", (str: string) => str?.replace(/,(?=[\s\n]+[\}\]])/gs, "")],

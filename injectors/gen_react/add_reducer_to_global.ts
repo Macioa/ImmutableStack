@@ -9,14 +9,16 @@
  * ```
  */
 import path from "path";
+import { existsSync } from "fs";
 import { inject_file, Injection, InjectType } from "../index";
 import { ImmutableGenerator } from "@/commands/immutable_gen";
 
-const addReducerToGlobal = async (generator: ImmutableGenerator) => {
-  const { name, generate, ui_path } = generator,
+// One UI or mobile app's store; apps without one are skipped
+const addReducerToStore = async (generator: ImmutableGenerator, uiDir: string) => {
+  const { name, generate } = generator,
     { singleUpperCamel } = name,
     { appstate } = generate,
-    file = path.join(ui_path, "src/store/index.tsx"),
+    file = path.join(uiDir, "src/store/index.tsx"),
     additions: [RegExp, string][] = [
       [
         /import\s.*/,
@@ -36,7 +38,11 @@ const addReducerToGlobal = async (generator: ImmutableGenerator) => {
       [InjectType.REPLACE, /[\s\S]*/, wireAllThreeOnceAcrossRegenerations],
     ];
 
-  return inject_file({ file, injections }, "addReducerToGlobal");
+  return existsSync(file) ? inject_file({ file, injections }, "addReducerToGlobal") : [];
 };
+
+// The genfile's ui (default: every UI and mobile app)
+const addReducerToGlobal = async (generator: ImmutableGenerator) =>
+  Promise.all(generator.target.StoreDirs.map((uiDir) => addReducerToStore(generator, uiDir)));
 
 export { addReducerToGlobal };
