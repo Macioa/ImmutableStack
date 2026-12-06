@@ -16,7 +16,17 @@ import { generateFile } from "@/generators/index";
 
 // antd's UserMenu is web only: a mobile app signs in through this React Native panel,
 // on the same shared User slice and requests as the UIs
-const signInTsx = () => `import { useState } from "react";
+const signInTsx = () => `/**
+ * Mobile sign-in panel: signs in, registers and signs out through the shared auth requests.
+ *
+ * @module components/SignIn
+ * @example
+ * \`\`\`tsx
+ * import { SignIn } from "./components/SignIn";
+ * <SignIn />;
+ * \`\`\`
+ */
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useDispatch, useSelector } from "react-redux";
 import { loginUser, logoutUser, registerUser } from "@requests/User";

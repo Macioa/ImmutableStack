@@ -37,7 +37,16 @@ const packageJson = ({ app }: MobileNames) =>
     2,
   ) + "\n";
 
-const indexTs = () => `import { registerRootComponent } from "expo";
+const indexTs = () => `/**
+ * The Expo entry point: registers App as the root component, the same in a native build and on the web.
+ *
+ * @module index
+ * @example
+ * \`\`\`sh
+ * pnpm run start:mobile    # expo start, which loads index.ts
+ * \`\`\`
+ */
+import { registerRootComponent } from "expo";
 import App from "./src/App";
 
 // AppRegistry.registerComponent('main', () => App), the same in a native build and on the web
@@ -104,8 +113,18 @@ module.exports = (api) => {
 `;
 
 // The Vite names the shared code reads (requests, PhoenixSocketContext), from EXPO_PUBLIC_ variables
-const babelImportMetaEnv =
-  () => `// import.meta.env -> the Vite names the shared code reads, from EXPO_PUBLIC_ variables Metro inlines.
+const babelImportMetaEnv = () => `/**
+ * Babel plugin that defines import.meta.env with the Vite variable names the shared code reads,
+ * filled from the EXPO_PUBLIC_ variables Metro inlines.
+ *
+ * @module babel_import_meta_env
+ * @example
+ * \`\`\`js
+ * // babel.config.js
+ * plugins: ["./babel_import_meta_env.js"]
+ * \`\`\`
+ */
+// import.meta.env -> the Vite names the shared code reads, from EXPO_PUBLIC_ variables Metro inlines.
 // Runs on Program enter, before babel-preset-expo rewrites import.meta.
 const ENV = \`({
   VITE_UI_API_URL: process.env.EXPO_PUBLIC_API_URL,
@@ -181,7 +200,17 @@ expo-env.d.ts
 *.tsbuildinfo
 `;
 
-const panelTsx = () => `import type { ReactNode } from "react";
+const panelTsx = () => `/**
+ * A feature panel built from React Native primitives, so it renders on Android, iOS and the web.
+ *
+ * @module components/Panel
+ * @example
+ * \`\`\`tsx
+ * import { Panel } from "./components/Panel";
+ * <Panel title="Status">Connected</Panel>;
+ * \`\`\`
+ */
+import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 // A feature panel: React Native primitives, so it renders on Android, iOS and (react-native-web) the web
@@ -201,10 +230,17 @@ export { Panel };
 `;
 
 // The same providers as a UI's App.tsx: the shared socket and the app's Redux store
-const appTsx = ({
-  AppNameSnake,
-  AppNameCamel,
-}: AppData) => `import { StatusBar } from "expo-status-bar";
+const appTsx = ({ AppNameSnake, AppNameCamel }: AppData) => `/**
+ * The mobile app's root component: the shared request store and socket, and the feature panels.
+ *
+ * @module App
+ * @example
+ * \`\`\`tsx
+ * import App from "./src/App";
+ * registerRootComponent(App);
+ * \`\`\`
+ */
+import { StatusBar } from "expo-status-bar";
 import { SafeAreaView, ScrollView, StyleSheet, Text } from "react-native";
 import { Provider } from "react-redux";
 // Shared with every UI: the socket and the request store live in apps/${AppNameSnake}/lib/typescript
