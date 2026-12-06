@@ -16,7 +16,17 @@ import { Names } from "@/commands/immutable_gen";
 const gen_react_channel = ({ singleUpperCamel }: Names, { LibDir }: AppData) => {
   const filename = `${singleUpperCamel}Channel.ts`,
     dir = join(LibDir, "lib/typescript/requests"),
-    content = `import { useEffect, useRef, useState } from "react";
+    content = `/**
+ * React hook for the ${singleUpperCamel} Phoenix channel: joins a topic and tracks its state and messages.
+ *
+ * @module requests/${singleUpperCamel}Channel
+ * @example
+ * \`\`\`tsx
+ * import use${singleUpperCamel}Channel from "../requests/${singleUpperCamel}Channel";
+ * const channel = use${singleUpperCamel}Channel(topic);
+ * \`\`\`
+ */
+import { useEffect, useRef, useState } from "react";
 import { Channel } from "phoenix";
 import { usePhoenixSocket } from "../utils/PhoenixSocketContext";
 

@@ -19,7 +19,17 @@ const gen_channel_demo_component = (
 ) => {
   const filename = `${singleUpperCamel}Channel.tsx`,
     dir = join(LibDir, "lib/typescript/components"),
-    content = `import { useEffect, useState } from "react";
+    content = `/**
+ * Demo panel for the ${singleSnake} channel: joins a room, shows its status and sends messages.
+ *
+ * @module components/${singleUpperCamel}Channel
+ * @example
+ * \`\`\`tsx
+ * import ${singleUpperCamel}ChannelComponent from "./components/${singleUpperCamel}Channel";
+ * <${singleUpperCamel}ChannelComponent />;
+ * \`\`\`
+ */
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import use${singleUpperCamel}Channel from "../requests/${singleUpperCamel}Channel";
 import "./styles.css";
