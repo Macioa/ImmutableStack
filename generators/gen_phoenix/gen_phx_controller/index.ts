@@ -27,14 +27,14 @@ import { routes as show_routes } from "./show_route";
 import { routes as update_routes } from "./update_route";
 import { AUTH_API } from "@/generators/add_payments/payments_app_data";
 
-// "group:admins" is a tag group, anything else a tag, as RequireAccess reads them
-const access_entry = (tag: string) =>
-  tag.startsWith("group:") ? `{:group, ${JSON.stringify(tag.slice(6))}}` : JSON.stringify(tag);
+// Atoms by convention, quoted when the name is not a plain identifier (e.g. :"billing:read")
+const access_atom = (tag: string) =>
+  /^[a-z_][a-zA-Z0-9_]*$/.test(tag) ? `:${tag}` : `:${JSON.stringify(tag)}`;
 
 // RequireAccess for the genfile's auth_tags; __auth_tags__/0 lets mix swagger.update document them
 const auth_plug = (tags: string[] = []) =>
   tags.length
-    ? `plug ${AUTH_API.ApiNameCamel}.Plugs.RequireAccess, [${tags.map(access_entry).join(", ")}]
+    ? `plug ${AUTH_API.ApiNameCamel}.Plugs.RequireAccess, [${tags.map(access_atom).join(", ")}]
 
 @doc false
 def __auth_tags__, do: ${JSON.stringify(tags)}

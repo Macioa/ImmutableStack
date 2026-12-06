@@ -25,11 +25,13 @@ const add_auth_require_access_plug = async ({
   @moduledoc """
   Restricts routes to users holding any of the listed access tags or groups.
 
-  Plain entries are tags. Use \`group:\` for a tag group. Run it after
+  A plain entry (atom or string) matches a tag or a group of that name: the
+  database keeps tag and group names apart. Use \`tag:\` or \`group:\` to require
+  only one kind. Run it after
   \`:fetch_current_user\`, inside a pipeline:
 
       pipeline :billing do
-        plug ${ApiNameCamel}.Plugs.RequireAccess, ["billing:read", :finance, group: "admins"]
+        plug ${ApiNameCamel}.Plugs.RequireAccess, [:finance, :admins, "billing:read"]
       end
 
       scope "/api/billing", ${ApiNameCamel} do
@@ -53,7 +55,7 @@ const add_auth_require_access_plug = async ({
   @impl Plug
   def init([_ | _] = requirements) do
     requirements
-    |> Enum.map(&normalize/1)
+    |> Enum.flat_map(&normalize/1)
     |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
     |> then(&%{tags: Map.get(&1, :tag, []), groups: Map.get(&1, :group, [])})
   end
@@ -70,8 +72,10 @@ const add_auth_require_access_plug = async ({
 
   def call(conn, _requirements), do: deny(conn, :unauthorized, "Not authenticated")
 
-  defp normalize({type, name}) when type in [:tag, :group], do: {type, name_string(name)}
-  defp normalize(name), do: {:tag, name_string(name)}
+  defp normalize({type, name}) when type in [:tag, :group], do: [{type, name_string(name)}]
+
+  # Tag and group names never collide (db triggers), so a plain name matches either
+  defp normalize(name), do: [{:tag, name_string(name)}, {:group, name_string(name)}]
 
   defp name_string(name) when is_binary(name) and byte_size(name) > 0, do: name
 
@@ -160,6 +164,11 @@ const add_auth_require_access_test = async ({
   test "allows a group member", %{user: user} do
     grant(user, "billing", "admins")
     refute run(user, ["other", group: "admins"]).halted
+  end
+
+  test "a plain name matches a group", %{user: user} do
+    grant(user, "billing", "admins")
+    refute run(user, [:admins]).halted
   end
 
   test "a tag held through a group satisfies a tag requirement", %{user: user} do
