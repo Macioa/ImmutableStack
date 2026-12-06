@@ -43,7 +43,7 @@ defmodule ${AppNameCamel}.Plugs.ValidateBinaryId do
   end
 
   def call(conn, opts) do
-    with id when not is_nil(id) <- Map.get(conn.params, "id"),
+    with id when not is_nil(id) <- id_param(conn.params),
          {:ok, _} <- UUID.cast(id) do
       conn
     else
@@ -59,6 +59,10 @@ defmodule ${AppNameCamel}.Plugs.ValidateBinaryId do
         |> controller.call
     end
   end
+
+  # A batch body (a JSON list) carries no id
+  defp id_param(%{"id" => id}), do: id
+  defp id_param(_params), do: nil
 end
 `;
 
