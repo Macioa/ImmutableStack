@@ -479,7 +479,15 @@ const add_auth_ithibati_helpers = async ({
       dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/test/support`),
       filename: "ithibati_helpers.ex",
       content: `defmodule ${ApiNameCamel}.IthibatiHelpers do
-  @moduledoc "Claims the instance the way the current initial_claim mode requires."
+  @moduledoc """
+  Test helpers: claims the instance the way the current initial_claim mode
+  requires, and registers users with a unique email.
+
+  ## Examples
+
+      ${ApiNameCamel}.IthibatiHelpers.claim_instance!()
+      user = ${ApiNameCamel}.IthibatiHelpers.register_user!()
+  """
   alias Ecto.Multi
   alias Ithibati.Identity.Instance
   alias ${ApiNameCamel}.Accounts
@@ -493,6 +501,17 @@ const add_auth_ithibati_helpers = async ({
       |> ${AppNameCamel}.AuthRepo.transaction()
 
     owner
+  end
+
+  @doc "Registers a user with a unique email and the given password."
+  def register_user!(password \\\\ "correct horse battery") do
+    {:ok, user} =
+      Accounts.register_user(%{
+        email: "user#{System.unique_integer([:positive])}@example.com",
+        password: password
+      })
+
+    user
   end
 
   defp operator_proof do

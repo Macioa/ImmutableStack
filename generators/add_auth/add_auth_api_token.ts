@@ -195,13 +195,7 @@ const api_token_test = ({
     :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
     ${ApiNameCamel}.IthibatiHelpers.claim_instance!()
 
-    {:ok, user} =
-      Accounts.register_user(%{
-        email: "user#{System.unique_integer([:positive])}@example.com",
-        password: @password
-      })
-
-    {:ok, user: user}
+    {:ok, user: ${ApiNameCamel}.IthibatiHelpers.register_user!(@password)}
   end
 
   defp bearer(token), do: put_req_header(build_conn(), "authorization", "Bearer " <> token)
@@ -301,12 +295,7 @@ const api_auth_test = ({
 
   setup do
     :ok = Ecto.Adapters.SQL.Sandbox.checkout(${AppNameCamel}.AuthRepo)
-
-    {:ok, user} =
-      Accounts.register_user(%{
-        email: "user#{System.unique_integer([:positive])}@example.com",
-        password: "correct horse battery"
-      })
+    user = ${ApiNameCamel}.IthibatiHelpers.register_user!()
 
     {:ok, user: user, session: Sessions.generate_session_token(user)}
   end
