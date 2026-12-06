@@ -25,6 +25,11 @@ const mailpitModule = ({ AppNameCamel }: ApiAppData) => `if Mix.env() == :dev do
     Local email inbox for dev. The web endpoint runs \`install_and_run/0\` as a watcher:
     it downloads Mailpit ${MAILPIT_VERSION} for this OS into _build/mailpit once, then runs it.
     Inbox: http://localhost:${MAILPIT_UI_PORT}. Never installed or started outside dev.
+
+    ## Examples
+
+        # config/dev.exs, under the web endpoint
+        watchers: [mailpit: {${AppNameCamel}.Mailpit, :install_and_run, []}]
     """
     require Logger
 

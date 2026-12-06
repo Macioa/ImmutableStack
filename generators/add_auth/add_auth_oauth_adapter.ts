@@ -27,6 +27,11 @@ const add_auth_oauth_adapter = async (apiAppData: ApiAppData) => {
   Credentials come from \`config :${apiAppName}, :oauth\` (see \`config/<env>/external_service_keys/oauth.exs\`).
   A provider without both a client ID and secret is treated as switched off:
   it is left out of \`enabled_providers/0\` and \`fetch_provider/1\` refuses it.
+
+  ## Examples
+
+      {:ok, spec} = ${ApiNameCamel}.OAuth.Adapter.fetch_provider("github")
+      ${ApiNameCamel}.OAuth.Adapter.authorization_url(spec, redirect_uri)
   """
 
   alias ${ApiNameCamel}.Accounts
@@ -233,6 +238,17 @@ const add_auth_oauth_provider_behaviour = async (apiAppData: ApiAppData) => {
     * \`:emails_url\` - endpoint listing the user's emails, used when the profile has none
     * \`:fields\` - where \`id\`, \`email\`, \`name\` and \`picture\` live in the profile.
       Each is a list of dotted paths tried in order, e.g. \`email: ["mail", "upn"]\`
+
+  ## Examples
+
+      defmodule ${ApiNameCamel}.OAuth.Providers.Gitea do
+        use ${ApiNameCamel}.OAuth.Provider,
+          name: :gitea,
+          label: "Gitea",
+          authorize_url: "https://gitea.example.com/login/oauth/authorize",
+          token_url: "https://gitea.example.com/login/oauth/access_token",
+          user_url: "https://gitea.example.com/api/v1/user"
+      end
   """
 
   @callback spec() :: map()

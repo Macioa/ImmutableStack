@@ -261,7 +261,7 @@ dep or route.
 - **Writes:** `Account.tsx`, `AccountModal.test.tsx`, `AccountModal.tsx`, `AuthenticatorPanel.tsx`, `ConnectedAccountsPanel.tsx`, `EmailCodesPanel.tsx`, `EmailPanel.tsx`, `ForgotPasswordForm.tsx`, `InvitationsPanel.tsx`, `LoginModal.test.tsx`, `OAuthSignupModal.tsx`, `OverviewPanel.tsx`, `PasskeysPanel.tsx`, `PasswordPanel.tsx`, `RecoverAccountForm.tsx`, `RecoveryCodesPanel.tsx`, `ResetPasswordModal.tsx`, `SessionsPanel.tsx`, `TwoFactorForm.tsx`, `TwoFactorPanel.tsx`, `account.css`, `account_identity_test.exs`, `account_security_test.exs`, `fakeAuthServer.tsx`, `panel.tsx`, `password_json_controller.ex`, `security_json_controller.ex`, `two_factor.ex`, `two_factor_json_controller.ex`
 - **Elixir modules:** `Accounts.TwoFactor`, `Accounts.User`, `Descriptions.Item`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Changeset`, `Ecto.Query`, `Form.Item`, `Input.Password`, `Ithibati.Identity`, `Ithibati.Identity.RecoveryCodes`, `Ithibati.Identity.Sessions`, `List.Item`, `List.Item.Meta`, `Phoenix.Token`, `React.FC`, `React.ReactElement`, `React.ReactNode`, `Space.Compact`, `Typography.Paragraph`, `Typography.Text`, `Typography.Title`
 - **Config:** `:${AppNameSnake}`
-- **Routes:** `/api/oauth/signup`, `/api/oauth/signup/code`, `/api/users/email`, `/api/users/log_in`, `/api/users/log_in/two_factor`, `/api/users/log_in/two_factor/email`, `/api/users/oauth`, `/api/users/oauth/#{first[`, `/api/users/oauth/#{token.id}`, `/api/users/oauth/link`, `/api/users/password`, `/api/users/register`, `/api/users/reset_password`, `/api/users/reset_password/#{token}`, `/api/users/security`, `/api/users/security/email`, `/api/users/security/totp`
+- **Routes:** `/api/oauth/signup`, `/api/oauth/signup/code`, `/api/users/email`, `/api/users/log_in`, `/api/users/log_in/two_factor`, `/api/users/log_in/two_factor/email`, `/api/users/oauth`, `/api/users/oauth/#{first[`, `/api/users/oauth/#{token.id}`, `/api/users/oauth/link`, `/api/users/password`, `/api/users/register`, `/api/users/reset_password`, `/api/users/reset_password/#{token}`, `/api/users/security`, `/api/users/security/email`, `/api/users/security/totp`, `/users/log_in/two_factor`, `/users/log_in/two_factor/email`, `/users/password`, `/users/reset_password`, `/users/security`, `/users/security/totp`
 
 ## generators/add_auth/add_auth_accounts.ts
 
@@ -281,13 +281,14 @@ dep or route.
 - **Exports:** `add_auth_api_token`
 - **Writes:** `api_auth_test.exs`, `api_token.ex`, `api_token_json_controller.ex`, `api_token_test.exs`
 - **Elixir modules:** `Accounts.ApiToken`, `Accounts.User`, `Ecto.Adapters.SQL.Sandbox`, `ExUnit.Case`, `Ithibati.Identity.Sessions`, `Ithibati.Web.Gate`, `Plug.Conn`, `Plug.Test`, `Web.Plugs.ApiAuth`, `Web.Plugs.ApiAuthTest`
-- **Routes:** `/api/users/log_in`, `/api/users/token`
+- **Routes:** `/api/users/log_in`, `/api/users/token`, `/users/token`
 
 ## generators/add_auth/add_auth_controllers.ts
 
 - **Exports:** `add_auth_user_confirmation_controller`, `add_auth_user_registration_controller`, `add_auth_user_reset_password_controller`, `add_auth_user_session_controller`, `add_auth_user_settings_controller`, `add_auth_user_json`, `add_auth_user_registration_json_controller`, `add_auth_user_confirmation_json_controller`, `add_auth_ui_url`, `add_auth_account_email_json_controller`, `add_auth_oauth_account_json_controller`, `add_auth_user_session_json_controller`, `add_auth_user_settings_json_controller`, `add_auth_changeset_json`
 - **Writes:** `changeset_json.ex`, `user_confirmation_controller.ex`, `user_json.ex`, `user_registration_controller.ex`, `user_registration_json_controller.ex`, `user_reset_password_controller.ex`, `user_session_controller.ex`, `user_session_json_controller.ex`, `user_settings_controller.ex`, `user_settings_json_controller.ex`, `account_email_json_controller.ex`, `oauth_account_json_controller.ex`, `ui_url.ex`, `user_confirmation_json_controller.ex`
 - **Elixir modules:** `Accounts.ApiToken`, `Accounts.EmailChange`, `Accounts.OAuthAccounts`, `Accounts.Recovery`, `Accounts.TwoFactor`, `Accounts.User`, `Ecto.Association.NotLoaded`, `Ecto.Changeset`, `Plug.Conn`
+- **Routes:** `/oauth/signup`, `/users/confirm`, `/users/confirm/:token`, `/users/email`, `/users/log_in`, `/users/log_out`, `/users/oauth`, `/users/register`, `/users/reset_password`, `/users/reset_password/:token`, `/users/sessions`, `/users/settings`, `/users/settings/confirm_email/:token`
 
 ## generators/add_auth/add_auth_mailpit.ts
 
@@ -310,7 +311,7 @@ dep or route.
 
 - **Exports:** `add_auth_oauth_adapter`, `add_auth_oauth_provider_behaviour`
 - **Writes:** `adapter.ex`, `provider.ex`
-- **Elixir modules:** `OAuth.Adapter`, `OAuth.Provider`, `OAuth.Providers`, `OAuth.Providers.Example`, `Req.Response`
+- **Elixir modules:** `OAuth.Adapter`, `OAuth.Provider`, `OAuth.Providers`, `OAuth.Providers.Example`, `OAuth.Providers.Gitea`, `Req.Response`
 - **Deps:** `basic`
 
 ## generators/add_auth/add_auth_oauth_buttons.ts
@@ -325,19 +326,21 @@ dep or route.
 - **Writes:** `oauth_controller.ex`
 - **Elixir modules:** `Accounts.OAuthAccounts`, `OAuth.Adapter`
 - **Deps:** `error`
+- **Routes:** `/oauth/:provider`, `/oauth/:provider/callback`, `/oauth/providers`
 
 ## generators/add_auth/add_auth_oauth_providers.ts
 
 - **Exports:** `add_auth_oauth_providers`, `oauthDir`
 - **Writes:** `${provider.key}.ex`
-- **Elixir modules:** `OAuth.Provider`, `OAuth.Providers`
+- **Elixir modules:** `OAuth.Adapter`, `OAuth.Provider`, `OAuth.Providers`
 
 ## generators/add_auth/add_auth_passkeys.ts
 
 - **Exports:** `add_auth_passkey_handler`, `add_auth_invitation_schema`, `add_auth_passkey_json_controller`, `add_auth_recovery_code_json_controller`, `add_auth_invitation_json_controller`, `add_auth_setup_json_controller`, `add_auth_setup_code_task`, `add_auth_credo`, `add_auth_ithibati_helpers`, `add_auth_sessions_test`, `add_auth_ceremony_test`, `add_auth_passkey_management_test`, `add_auth_recovery_codes_test`, `add_auth_invitations_test`, `add_auth_operator_guard_test`, `add_auth_browser_test`, `add_auth_web_test_helper`, `add_auth_passkey_requests`, `add_auth_ithibati_types`, `add_auth_recovery_codes`, `api`, `signedIn`, `authorizeSetup`, `listInvitations`, `createInvitation`, `withdrawInvitation`, `inviteLink`, `recoverWithCode`, `remainingRecoveryCodes`, `regenerateRecoveryCodes`, `registerPasskey`, `signInWithPasskey`, `addPasskey`, `listPasskeys`, `renamePasskey`, `deletePasskey`
 - **Writes:** `.credo.exs`, `Passkeys.tsx`, `RecoveryCodes.tsx`, `ceremony_test.exs`, `invitation.ex`, `invitation_json_controller.ex`, `invitations_test.exs`, `ithibati.d.ts`, `ithibati_helpers.ex`, `operator_guard_test.exs`, `passkey_json_controller.ex`, `passkey_management_test.exs`, `passkeys.ex`, `passkeys_test.exs`, `recovery_code_json_controller.ex`, `recovery_codes_test.exs`, `sessions_test.exs`, `setup_code.ex`, `setup_json_controller.ex`, `test_helper.exs`
 - **Elixir modules:** `Accounts.Invitation`, `Accounts.Recovery`, `Accounts.TwoFactor`, `Accounts.User`, `Accounts.UserAccess`, `Auth.SetupCode`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Changeset`, `Ecto.Multi`, `Ecto.Schema`, `Ithibati.CeremonyTest`, `Ithibati.Credo.NoDirectTableAccess`, `Ithibati.Credo.NoInternalCalls`, `Ithibati.Credo.NoWaxConfiguration`, `Ithibati.Identity`, `Ithibati.Identity.Instance`, `Ithibati.Identity.Invitations`, `Ithibati.Identity.Passkeys`, `Ithibati.Identity.RecoveryCodes`, `Ithibati.InvitationsTest`, `Ithibati.OperatorGuardTest`, `Ithibati.PasskeyManagementTest`, `Ithibati.RecoveryCodesTest`, `Ithibati.Schema.Identifier`, `Ithibati.Schema.Invitation`, `Ithibati.Schema.User`, `Ithibati.Session`, `Ithibati.SessionsTest`, `Ithibati.Testing.Passkeys`, `Ithibati.Web.Gate`, `Ithibati.Web.Handler`, `Mix.Task`, `Mix.Tasks`, `Phoenix.Controller`, `Phoenix.Socket.Broadcast`, `PhoenixTest.Playwright.Case`, `PhoenixTest.Playwright.Supervisor`, `Plug.Conn`, `Typography.Paragraph`, `Web.Browser.PasskeysTest`, `Web.Endpoint`
-- **Routes:** `/api/invitations`, `/api/invitations/#{id}`, `/api/users/log_in`, `/api/users/log_out`, `/api/users/passkeys`, `/api/users/passkeys/#{laptop.id}`, `/api/users/passkeys/#{only.id}`, `/api/users/passkeys/#{theirs.id}`, `/api/users/recovery_codes`, `/api/users/sessions`, `/api/users/settings`, `/auth/recovery`, `/auth/registration`, `/auth/registration/challenge`, `/auth/setup`
+- **Config:** `:ithibati`
+- **Routes:** `/api/invitations`, `/api/invitations/#{id}`, `/api/users/log_in`, `/api/users/log_out`, `/api/users/passkeys`, `/api/users/passkeys/#{laptop.id}`, `/api/users/passkeys/#{only.id}`, `/api/users/passkeys/#{theirs.id}`, `/api/users/recovery_codes`, `/api/users/sessions`, `/api/users/settings`, `/auth/recovery`, `/auth/registration`, `/auth/registration/challenge`, `/auth/setup`, `/invitations`, `/invitations/:id`, `/setup`, `/users/passkeys`, `/users/passkeys/:id`, `/users/recovery_codes`
 
 ## generators/add_auth/add_auth_plug.ts
 
@@ -1155,7 +1158,7 @@ dep or route.
 - **Exports:** `add_auth_email`
 - **Writes:** `mailer.ex`
 - **Edits:** `config`
-- **Elixir modules:** `Swoosh.Adapters`, `Swoosh.Adapters.Logger`, `Swoosh.Adapters.Mailpit`, `Swoosh.Adapters.Test`, `Swoosh.ApiClient.Req`, `Swoosh.Mailer`, `Swoosh.TestAssertions`, `Web.Endpoint`
+- **Elixir modules:** `Swoosh.Adapters`, `Swoosh.Adapters.Logger`, `Swoosh.Adapters.Mailpit`, `Swoosh.Adapters.Test`, `Swoosh.ApiClient.Req`, `Swoosh.Email`, `Swoosh.Mailer`, `Swoosh.TestAssertions`, `Web.Endpoint`
 - **Config:** `:${AppNameSnake}`, `:${AppNameSnake}, :mailpit_url`, `:${AppNameSnake}_web`, `:${app}`, `:${app}, :email`, `:swoosh, :api_client`
 
 ## injectors/add_auth/add_auth_keys.ts

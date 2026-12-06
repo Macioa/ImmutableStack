@@ -33,6 +33,11 @@ const add_auth_passkey_handler = async ({
   @moduledoc """
   Ithibati handler: passkey ceremonies answer with the same JSON and bearer
   token as password login, so the UI treats every sign-in alike.
+
+  ## Examples
+
+      # config: config :ithibati, handler: ${ApiNameCamel}.Passkeys
+      ${ApiNameCamel}.Passkeys.relying_party()
   """
   @behaviour Ithibati.Web.Handler
 
@@ -171,6 +176,15 @@ const add_auth_invitation_schema = async ({
       ),
       filename: "invitation.ex",
       content: `defmodule ${ApiNameCamel}.Accounts.Invitation do
+  @moduledoc """
+  Ecto schema for an invitation: an emailed, single-use link that lets a new user register
+  (through Ithibati).
+
+  ## Examples
+
+      %${ApiNameCamel}.Accounts.Invitation{}
+      |> ${ApiNameCamel}.Accounts.Invitation.changeset(%{email: "ada@example.com"})
+  """
   use Ecto.Schema
 
   use Ithibati.Schema.Invitation,
@@ -205,6 +219,15 @@ const add_auth_passkey_json_controller = async ({
       ),
       filename: "passkey_json_controller.ex",
       content: `defmodule ${ApiNameCamel}.PasskeyJSONController do
+  @moduledoc """
+  Lists, renames and removes the signed-in user's passkeys.
+
+  ## Examples
+
+      get("/users/passkeys", PasskeyJSONController, :index)
+      put("/users/passkeys/:id", PasskeyJSONController, :update)
+      delete("/users/passkeys/:id", PasskeyJSONController, :delete)
+  """
   use ${ApiNameCamel}, :controller
 
   alias Ithibati.Identity.Passkeys
@@ -243,6 +266,14 @@ const add_auth_recovery_code_json_controller = async ({
       ),
       filename: "recovery_code_json_controller.ex",
       content: `defmodule ${ApiNameCamel}.RecoveryCodeJSONController do
+  @moduledoc """
+  Shows how many recovery codes the signed-in user has left and issues a new batch.
+
+  ## Examples
+
+      get("/users/recovery_codes", RecoveryCodeJSONController, :show)
+      post("/users/recovery_codes", RecoveryCodeJSONController, :create)
+  """
   use ${ApiNameCamel}, :controller
 
   alias Ithibati.Identity.RecoveryCodes
@@ -275,6 +306,15 @@ const add_auth_invitation_json_controller = async ({
       ),
       filename: "invitation_json_controller.ex",
       content: `defmodule ${ApiNameCamel}.InvitationJSONController do
+  @moduledoc """
+  Lists, sends and withdraws invitations for operators.
+
+  ## Examples
+
+      get("/invitations", InvitationJSONController, :index)
+      post("/invitations", InvitationJSONController, :create)
+      delete("/invitations/:id", InvitationJSONController, :delete)
+  """
   use ${ApiNameCamel}, :controller
 
   alias Ithibati.Identity.Invitations
@@ -338,6 +378,14 @@ const add_auth_setup_json_controller = async ({
       ),
       filename: "setup_json_controller.ex",
       content: `defmodule ${ApiNameCamel}.SetupJSONController do
+  @moduledoc """
+  First-run setup: with the operator's setup code, creates the first user and account.
+
+  ## Examples
+
+      get("/setup", SetupJSONController, :show)
+      post("/setup", SetupJSONController, :create)
+  """
   use ${ApiNameCamel}, :controller
 
   alias Ithibati.Identity.Instance
@@ -369,7 +417,13 @@ const add_auth_setup_code_task = async ({
       filename: "setup_code.ex",
       content: `defmodule Mix.Tasks.${AppNameCamel}Auth.SetupCode do
   @shortdoc "Prints a one-time operator code for claiming the first account"
-  @moduledoc "Run again to rotate the code. Print it only to the operator's terminal."
+  @moduledoc """
+  Run again to rotate the code. Print it only to the operator's terminal.
+
+  ## Examples
+
+      mix ${AppNameSnake}_auth.setup_code
+  """
   use Mix.Task
 
   @requirements ["app.start"]
@@ -1160,7 +1214,18 @@ const add_auth_passkey_requests = async ({ LibDir, AppNameSnake, ApiNameSnake }:
     {
       dir: join(LibDir || "", `lib/typescript/requests`),
       filename: "Passkeys.tsx",
-      content: `import type { Dispatch } from "redux";
+      content: `/**
+ * Requests for passkeys (registering, signing in, listing, renaming, removing), recovery codes
+ * and invitations, through Ithibati's browser ceremonies.
+ *
+ * @module requests/Passkeys
+ * @example
+ * \`\`\`ts
+ * import { registerPasskey, listPasskeys } from "@requests/Passkeys";
+ * await registerPasskey(dispatch);
+ * \`\`\`
+ */
+import type { Dispatch } from "redux";
 import { register, authenticate } from "ithibati";
 import { setUserdata, setToken } from "../state/User";
 import { storeToken } from "./index";
@@ -1321,7 +1386,18 @@ const add_auth_recovery_codes = async ({ LibDir }: ApiAppData) =>
     {
       dir: join(LibDir || "", `lib/typescript/components/auth`),
       filename: "RecoveryCodes.tsx",
-      content: `import { useState } from "react";
+      content: `/**
+ * Shows a new batch of recovery codes once, with copy and download.
+ *
+ * @module components/auth/RecoveryCodes
+ * @example
+ * \`\`\`tsx
+ * import { showRecoveryCodes, RecoveryCodeList } from "./RecoveryCodes";
+ * showRecoveryCodes(codes);
+ * <RecoveryCodeList codes={codes} />;
+ * \`\`\`
+ */
+import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Button, Space, Typography, message } from "antd";
 import { CopyOutlined, DownloadOutlined } from "@ant-design/icons";

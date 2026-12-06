@@ -22,6 +22,16 @@ const add_auth_oauth_controller = async ({
     dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`),
     filename = "oauth_controller.ex",
     content = `defmodule ${ApiNameCamel}.OAuthController do
+  @moduledoc """
+  Signs in through OAuth providers: lists the enabled ones, sends the user to a provider and
+  handles its callback.
+
+  ## Examples
+
+      get("/oauth/providers", OAuthController, :providers)
+      get("/oauth/:provider", OAuthController, :initiate)
+      get("/oauth/:provider/callback", OAuthController, :callback)
+  """
   use ${ApiNameCamel}, :controller
 
   alias ${ApiNameCamel}.Accounts.OAuthAccounts

@@ -32,7 +32,14 @@ const mailerModule = ({
   AppNameCamel,
   AppNameSnake,
 }: ApiAppData) => `defmodule ${AppNameCamel}.Mailer do
-  @moduledoc "Sends email. The adapter is chosen in config/runtime.exs from external_service_keys/email.exs."
+  @moduledoc """
+  Sends email. The adapter is chosen in config/runtime.exs from external_service_keys/email.exs.
+
+  ## Examples
+
+      import Swoosh.Email
+      new() |> to("ada@example.com") |> from("app@example.com") |> subject("Hi") |> ${AppNameCamel}.Mailer.deliver()
+  """
   use Swoosh.Mailer, otp_app: :${AppNameSnake}
 end
 `;

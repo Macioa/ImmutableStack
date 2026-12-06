@@ -20,7 +20,18 @@ const add_auth_user_menu = async ({
 }: ApiAppData) => {
   const dir = join(LibDir || "", "lib/typescript/components"),
     filename = "UserMenu.tsx",
-    content = `import React, { useState, useEffect, useCallback } from "react";
+    content = `/**
+ * The header's user menu: sign in and register when signed out; the account modal and sign out
+ * when signed in.
+ *
+ * @module components/UserMenu
+ * @example
+ * \`\`\`tsx
+ * import { UserMenu } from "@components/auth";
+ * <UserMenu />;
+ * \`\`\`
+ */
+import React, { useState, useEffect, useCallback } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import type { Dispatch } from "redux";
 import { pipe } from "mincurrypipe";
@@ -366,7 +377,18 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
 const add_auth_login_modal = async ({ LibDir }: ApiAppData) => {
   const dir = join(LibDir || "", "lib/typescript/components/auth"),
     filename = "LoginModal.tsx",
-    content = `import React, { useState, useEffect } from "react";
+    content = `/**
+ * Sign-in modal: passkey, password and OAuth sign-in, with views for a second factor, a
+ * forgotten password and account recovery.
+ *
+ * @module components/auth/LoginModal
+ * @example
+ * \`\`\`tsx
+ * import { LoginModal } from "@components/auth/LoginModal";
+ * <LoginModal visible={open} onCancel={() => setOpen(false)} />;
+ * \`\`\`
+ */
+import React, { useState, useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import type { Dispatch } from "redux";
 import { Form, Input, Button, message } from "antd";
@@ -552,7 +574,17 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 const add_auth_register_modal = async ({ LibDir }: ApiAppData) => {
   const dir = join(LibDir || "", "lib/typescript/components/auth"),
     filename = "RegisterModal.tsx",
-    content = `import React, { useState, useEffect } from "react";
+    content = `/**
+ * Registration modal: creates an account with a passkey or a password, or through OAuth.
+ *
+ * @module components/auth/RegisterModal
+ * @example
+ * \`\`\`tsx
+ * import { RegisterModal } from "@components/auth/RegisterModal";
+ * <RegisterModal visible={open} onCancel={() => setOpen(false)} />;
+ * \`\`\`
+ */
+import React, { useState, useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import type { Dispatch } from "redux";
 import { Form, Input, Button, message } from "antd";

@@ -19,7 +19,17 @@ const add_auth_user_requests = async ({
 }: ApiAppData) => {
   const dir = join(LibDir || "", "lib/typescript/requests"),
     filename = "User.tsx",
-    content = `import type { Dispatch } from "redux";
+    content = `/**
+ * Requests to the auth app for the current user: sign in, register, sign out, update and OAuth.
+ *
+ * @module requests/User
+ * @example
+ * \`\`\`ts
+ * import { loginUser, requestCurrentUser } from "@requests/User";
+ * await loginUser({ email, password }, dispatch);
+ * \`\`\`
+ */
+import type { Dispatch } from "redux";
 import { setUserdata, setToken } from "../state/User";
 import { storeToken, withSlash, Request } from "./index";
 import type { requestAPIinterface } from "./index";
@@ -228,7 +238,17 @@ export type { OAuthProvider };
 const add_auth_user_response = async ({ LibDir }: ApiAppData) => {
   const dir = join(LibDir || "", "lib/typescript/requests"),
     filename = "UserResponse.tsx",
-    content = `// ** IMMUTABLE User API_RESPONSE cd4e6565-45ea-4e2b-b332-81a692d67add **
+    content = `/**
+ * Types for the auth app's user responses.
+ *
+ * @module requests/UserResponse
+ * @example
+ * \`\`\`ts
+ * import type { UserResponse } from "@requests/UserResponse";
+ * const user: UserResponse = await res.json();
+ * \`\`\`
+ */
+// ** IMMUTABLE User API_RESPONSE cd4e6565-45ea-4e2b-b332-81a692d67add **
 import type { User } from "../state/User";
 
 type BaseQuery = { query?: Record<string, any> };
@@ -256,7 +276,17 @@ export type { UserResponse, CountUserResponse, PartialUserResponse, AllUserRespo
 const add_auth_user_state = async ({ LibDir }: ApiAppData) => {
   const dir = join(LibDir || "", "lib/typescript/state"),
     filename = "User.tsx",
-    content = `import { createSlice } from "@reduxjs/toolkit";
+    content = `/**
+ * Redux slice for the signed-in user: the user data and the auth token, with their selectors.
+ *
+ * @module state/User
+ * @example
+ * \`\`\`ts
+ * import { UserReducer, selectUserdata } from "@state/User";
+ * const user = selectUserdata(store.getState());
+ * \`\`\`
+ */
+import { createSlice } from "@reduxjs/toolkit";
 import type { PayloadAction } from "@reduxjs/toolkit";
 
 // ** IMMUTABLE Account TYPEDEF a7c32642-db39-4182-b0b6-fbbe96ce9785 **

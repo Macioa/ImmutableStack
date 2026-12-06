@@ -23,6 +23,12 @@ const add_auth_api_auth_plug = async ({
   @moduledoc """
   Requires a bearer token issued by the auth app: a PASETO access token,
   checked by its signature, or a session token, checked in the shared database.
+
+  ## Examples
+
+      pipeline :authenticated do
+        plug(${AppNameCamel}Web.Plugs.ApiAuth)
+      end
   """
   @behaviour Plug
 

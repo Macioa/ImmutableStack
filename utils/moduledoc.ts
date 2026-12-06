@@ -33,10 +33,11 @@ const examplesSection = (examples: string, indent: string) =>
 const heredoc = (purpose: string, examples: string, indent: string) =>
   `${indent}@moduledoc """\n${indentLines(purpose, indent)}\n\n${examplesSection(examples, indent)}${indent}"""\n`;
 
-// The module's own head: from its defmodule line to its first function or nested module
-const headOf = (body: string) => {
+// The module's own head: from its defmodule line to its first function or nested module at the
+// module's own indentation (deeper ones sit in a doc's examples)
+const headOf = (body: string, indent: string) => {
   const end = body.search(
-    /\n[ \t]*(def|defp|defmacro|defmodule|defstruct|schema|embedded_schema)\b/,
+    new RegExp(`\\n${indent}(def|defp|defmacro|defmodule|defstruct|schema|embedded_schema)\\b`),
   );
   return end < 0 ? body : body.slice(0, end + 1);
 };
@@ -59,7 +60,7 @@ const withModuledoc = (content: string, module: string, doc: ModuleDoc) => {
     found = content.match(header),
     start = found ? (found.index as number) + found[0].length : -1,
     indent = found ? `${found[1]}  ` : "",
-    head = found ? headOf(content.slice(start)) : "",
+    head = found ? headOf(content.slice(start), indent) : "",
     existing = head.match(EXISTING);
   if (!found || /## Examples/.test(existing?.[0] ?? "")) return content;
   if (!existing)

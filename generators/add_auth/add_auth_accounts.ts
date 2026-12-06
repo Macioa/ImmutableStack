@@ -22,6 +22,11 @@ const add_auth_accounts_context = async ({
     content = `defmodule ${ApiNameCamel}.Accounts do
   @moduledoc """
   The Accounts context.
+
+  ## Examples
+
+      {:ok, user} = ${ApiNameCamel}.Accounts.register_user(%{email: "ada@example.com", password: "a long password"})
+      ${ApiNameCamel}.Accounts.get_user_by_email_and_password("ada@example.com", "a long password")
   """
 
   import Ecto.Query, warn: false
@@ -551,6 +556,16 @@ const add_auth_user_schema = async ({ AuthLibDir, AppNameCamel, ApiNameCamel }: 
   const dir = join(AuthLibDir, "accounts"),
     filename = "user.ex",
     content = `defmodule ${ApiNameCamel}.Accounts.User do
+  @moduledoc """
+  Ecto schema for a user (through Ithibati): email, hashed password, confirmation and the
+  changesets for registering and changing them.
+
+  ## Examples
+
+      %${ApiNameCamel}.Accounts.User{}
+      |> ${ApiNameCamel}.Accounts.User.registration_changeset(%{email: "ada@example.com", password: "a long password"})
+      ${ApiNameCamel}.Accounts.User.valid_password?(user, "a long password")
+  """
   use Ecto.Schema
   use Ithibati.Schema.User,
     identifier: :email,
@@ -757,6 +772,14 @@ const add_auth_user_token = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => 
   const dir = join(AuthLibDir, "accounts"),
     filename = "user_token.ex",
     content = `defmodule ${ApiNameCamel}.Accounts.UserToken do
+  @moduledoc """
+  Ecto schema for session and email tokens: builds them and the queries that verify them.
+
+  ## Examples
+
+      {token, user_token} = ${ApiNameCamel}.Accounts.UserToken.build_session_token(user)
+      {:ok, query} = ${ApiNameCamel}.Accounts.UserToken.verify_session_token_query(token)
+  """
   use Ecto.Schema
   import Ecto.Query
   alias ${ApiNameCamel}.Accounts.UserToken
@@ -959,6 +982,11 @@ const add_auth_email_template = async ({ AuthLibDir, ApiNameCamel }: ApiAppData)
     * \`:action\` - \`{label, url}\` for a button, or nil
     * \`:code\` - a one-time code shown large, or nil
     * \`:footer\` - the small print under the card
+
+  ## Examples
+
+      ${ApiNameCamel}.Accounts.EmailTemplate.html("My App", "Your code is 123456")
+      ${ApiNameCamel}.Accounts.EmailTemplate.text("My App", "Your code is 123456")
   """
 
   @navy "#0d0d1a"
@@ -1070,6 +1098,11 @@ const add_auth_email_change = async ({ AuthLibDir, AppNameCamel, ApiNameCamel }:
   Changing a signed-in user's email. Every account has one. While the server requires
   two-factor (\`require_2fa\`), a new email is only saved once the code sent to it comes
   back; otherwise it changes right away.
+
+  ## Examples
+
+      {:ok, _} = ${ApiNameCamel}.Accounts.EmailChange.request(user, "new@example.com")
+      ${ApiNameCamel}.Accounts.EmailChange.confirm(user, "new@example.com", "123456")
   """
   import Ecto.Query, warn: false
 
@@ -1148,6 +1181,11 @@ const add_auth_oauth_accounts = async ({ AuthLibDir, AppNameCamel, ApiNameCamel 
   does not have to match the provider's. While \`require_2fa\` is on, that email is
   verified with a code first. The code is derived from the token and the email, so
   nothing is stored before the account exists.
+
+  ## Examples
+
+      ${ApiNameCamel}.Accounts.OAuthAccounts.list(user)
+      ${ApiNameCamel}.Accounts.OAuthAccounts.user_for("github", "12345")
   """
   import Ecto.Query, warn: false
 
@@ -1318,6 +1356,11 @@ const add_auth_recovery = async ({
   @moduledoc """
   Issues recovery codes in the configured batch size:
   \`config :${AppNameSnake}, recovery_code_count: 12\` (config/config.exs).
+
+  ## Examples
+
+      codes = ${ApiNameCamel}.Accounts.Recovery.issue(user)
+      ${ApiNameCamel}.Accounts.Recovery.count()
   """
   alias Ithibati.Identity.RecoveryCodes
 
@@ -1341,7 +1384,14 @@ const add_auth_user_notifier = async ({
     filename = "user_notifier.ex",
     _displayName = ApiNameCamel.replace(/Web$/, ""),
     content = `defmodule ${ApiNameCamel}.Accounts.UserNotifier do
-  @moduledoc "Every email the auth app sends, as themed HTML with a plain-text part."
+  @moduledoc """
+  Every email the auth app sends, as themed HTML with a plain-text part.
+
+  ## Examples
+
+      ${ApiNameCamel}.Accounts.UserNotifier.deliver_confirmation_instructions(user, url)
+      ${ApiNameCamel}.Accounts.UserNotifier.deliver_two_factor_code(user, "123456")
+  """
   import Swoosh.Email
 
   alias ${ApiNameCamel}.Accounts.EmailTemplate
@@ -1436,6 +1486,15 @@ const add_auth_oauth_state = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) =>
   const dir = join(AuthLibDir, "accounts"),
     filename = "oauth_state.ex",
     content = `defmodule ${ApiNameCamel}.Accounts.OAuthState do
+  @moduledoc """
+  Ecto schema for a pending OAuth sign-in: the state value sent to the provider, checked on its
+  callback and removed once expired.
+
+  ## Examples
+
+      %${ApiNameCamel}.Accounts.OAuthState{}
+      |> ${ApiNameCamel}.Accounts.OAuthState.changeset(%{state: state, provider: "github"})
+  """
   use Ecto.Schema
   import Ecto.Changeset
 
@@ -1472,6 +1531,14 @@ const add_auth_oauth_token = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) =>
   const dir = join(AuthLibDir, "accounts"),
     filename = "oauth_token.ex",
     content = `defmodule ${ApiNameCamel}.Accounts.OAuthToken do
+  @moduledoc """
+  Ecto schema for a provider's tokens on a linked OAuth account.
+
+  ## Examples
+
+      %${ApiNameCamel}.Accounts.OAuthToken{}
+      |> ${ApiNameCamel}.Accounts.OAuthToken.changeset(%{access_token: token, provider: "github"})
+  """
   use Ecto.Schema
   import Ecto.Changeset
 
@@ -1533,6 +1600,16 @@ const add_auth_account_schema = async ({ AuthLibDir, ApiNameCamel, AppNameCamel 
   const dir = join(AuthLibDir, "accounts"),
     filename = "account.ex",
     content = `defmodule ${ApiNameCamel}.Accounts.Account do
+  @moduledoc """
+  Ecto schema for an account: the space users belong to, with an optional master account
+  above it, and the query for an account's hierarchy.
+
+  ## Examples
+
+      %${ApiNameCamel}.Accounts.Account{}
+      |> ${ApiNameCamel}.Accounts.Account.changeset(%{name: "Acme"})
+      ${ApiNameCamel}.Accounts.Account.build_account_hierarchy_query(user.id)
+  """
   use Ecto.Schema
   import Ecto.Changeset
   import Ecto.Query
@@ -1669,6 +1746,14 @@ const add_auth_access_group = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) =
   const dir = join(AuthLibDir, "accounts"),
     filename = "access_group.ex",
     content = `defmodule ${ApiNameCamel}.Accounts.AccessGroup do
+  @moduledoc """
+  Ecto schema for an access group: a named set of access tags given to users together.
+
+  ## Examples
+
+      %${ApiNameCamel}.Accounts.AccessGroup{}
+      |> ${ApiNameCamel}.Accounts.AccessGroup.changeset(%{name: "admins"})
+  """
   use Ecto.Schema
   import Ecto.Changeset
 
@@ -1708,6 +1793,14 @@ const add_auth_access_tag = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => 
   const dir = join(AuthLibDir, "accounts"),
     filename = "access_tag.ex",
     content = `defmodule ${ApiNameCamel}.Accounts.AccessTag do
+  @moduledoc """
+  Ecto schema for an access tag: one permission that routes can require.
+
+  ## Examples
+
+      %${ApiNameCamel}.Accounts.AccessTag{}
+      |> ${ApiNameCamel}.Accounts.AccessTag.changeset(%{name: "billing"})
+  """
   use Ecto.Schema
   import Ecto.Changeset
 
@@ -1747,6 +1840,14 @@ const add_auth_account_access = async ({ AuthLibDir, ApiNameCamel }: ApiAppData)
   const dir = join(AuthLibDir, "accounts"),
     filename = "account_access.ex",
     content = `defmodule ${ApiNameCamel}.Accounts.AccountAccess do
+  @moduledoc """
+  Ecto schema joining a user to an account they can reach.
+
+  ## Examples
+
+      %${ApiNameCamel}.Accounts.AccountAccess{}
+      |> ${ApiNameCamel}.Accounts.AccountAccess.changeset(%{user_id: user.id, account_id: account.id})
+  """
   use Ecto.Schema
   import Ecto.Changeset
 
@@ -1793,6 +1894,14 @@ const add_auth_user_access = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) =>
   const dir = join(AuthLibDir, "accounts"),
     filename = "user_access.ex",
     content = `defmodule ${ApiNameCamel}.Accounts.UserAccess do
+  @moduledoc """
+  Ecto schema giving a user an access tag or group.
+
+  ## Examples
+
+      %${ApiNameCamel}.Accounts.UserAccess{}
+      |> ${ApiNameCamel}.Accounts.UserAccess.changeset(%{user_id: user.id, access_tag_id: tag.id})
+  """
   use Ecto.Schema
   import Ecto.Changeset
 
@@ -1843,6 +1952,14 @@ const add_auth_group_tag = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
   const dir = join(AuthLibDir, "accounts"),
     filename = "group_tag.ex",
     content = `defmodule ${ApiNameCamel}.Accounts.GroupTag do
+  @moduledoc """
+  Ecto schema joining an access group to the access tags it grants.
+
+  ## Examples
+
+      %${ApiNameCamel}.Accounts.GroupTag{}
+      |> ${ApiNameCamel}.Accounts.GroupTag.changeset(%{access_group_id: group.id, access_tag_id: tag.id})
+  """
   use Ecto.Schema
   import Ecto.Changeset
 

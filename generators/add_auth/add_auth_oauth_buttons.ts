@@ -24,7 +24,17 @@ ${OAUTH_PROVIDERS.map(privacyEntry).join("\n")}
 const add_auth_oauth_buttons = async ({ LibDir }: ApiAppData) => {
   const dir = join(LibDir || "", "lib/typescript/components/auth"),
     filename = "OAuthButtons.tsx",
-    content = `import React, { useEffect, useState } from "react";
+    content = `/**
+ * Buttons for the enabled OAuth providers, fetched from the auth app, with an optional privacy note.
+ *
+ * @module components/auth/OAuthButtons
+ * @example
+ * \`\`\`tsx
+ * import { OAuthButtons } from "./OAuthButtons";
+ * <OAuthButtons onSelect={(provider) => initiateOAuth(provider)} showPrivacy />;
+ * \`\`\`
+ */
+import React, { useEffect, useState } from "react";
 import { Button, Popover, Tooltip } from "antd";
 import {
   CheckCircleFilled,

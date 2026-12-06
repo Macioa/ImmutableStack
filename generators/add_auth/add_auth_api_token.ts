@@ -30,6 +30,11 @@ const api_token_module = ({
 
   The signing seed is the api_token keys file (API_TOKEN_SIGNING_SEED),
   32 bytes in url-safe base64.
+
+  ## Examples
+
+      %{"access_token" => token} = ${ApiNameCamel}.Accounts.ApiToken.grant(session_token)
+      ${ApiNameCamel}.Accounts.ApiToken.user_from_token(token)
   """
   alias ${ApiNameCamel}.Accounts
 
@@ -138,6 +143,13 @@ end
 const api_token_controller = ({
   ApiNameCamel,
 }: ApiAppData) => `defmodule ${ApiNameCamel}.ApiTokenJSONController do
+  @moduledoc """
+  Issues a signed-in user a short-lived access token for the API apps.
+
+  ## Examples
+
+      post("/users/token", ApiTokenJSONController, :create)
+  """
   use ${ApiNameCamel}, :controller
 
   alias ${ApiNameCamel}.Accounts.ApiToken

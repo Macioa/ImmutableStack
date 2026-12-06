@@ -25,6 +25,15 @@ const add_auth_router = async ({
     filename = "router.ex",
     routerContent = `# ** IMMUTABLE  ROUTER b12c9b12-eb42-4f84-88b7-90bae1609733 **
 defmodule ${ApiNameCamel}.Router do
+  @moduledoc """
+  Routes the auth app: setup, sign-in, registration, passwords, two-factor, passkeys, OAuth,
+  settings and invitations, as JSON for the UI and as browser pages.
+
+  ## Examples
+
+      post("/users/log_in", UserSessionJSONController, :create)
+      get("/oauth/:provider", OAuthController, :initiate)
+  """
   use ${ApiNameCamel}, :router
 
   import ${ApiNameCamel}.UserAuth

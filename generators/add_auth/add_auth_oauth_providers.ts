@@ -18,7 +18,14 @@ const oauthDir = ({ AppDir, AppNameSnake, ApiNameSnake }: ApiAppData) =>
 
 const providerModule = (ApiNameCamel: string, { key, module, label, spec }: OAuthProvider) =>
   `defmodule ${ApiNameCamel}.OAuth.Providers.${module} do
-  @moduledoc "${label} sign in. Keys live in config/<env>/external_service_keys/oauth.exs."
+  @moduledoc """
+  ${label} sign in. Keys live in config/<env>/external_service_keys/oauth.exs.
+
+  ## Examples
+
+      {:ok, spec} = ${ApiNameCamel}.OAuth.Adapter.fetch_provider("${key}")
+      ${ApiNameCamel}.OAuth.Adapter.authorization_url(spec, redirect_uri)
+  """
 
   use ${ApiNameCamel}.OAuth.Provider,
     name: :${key},

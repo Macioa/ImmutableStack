@@ -38,6 +38,10 @@ const add_auth_require_access_plug = async ({
       end
 
   Responds 401 without a user and 403 without a matching grant.
+
+  ## Examples
+
+      plug(${ApiNameCamel}.Plugs.RequireAccess, tags: ["billing"], groups: ["admins"])
   """
   @behaviour Plug
 

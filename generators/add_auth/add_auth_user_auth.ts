@@ -22,6 +22,16 @@ const add_auth_user_auth = async ({
     dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`),
     filename = "user_auth.ex",
     content = `defmodule ${ApiNameCamel}.UserAuth do
+  @moduledoc """
+  Session sign-in for the auth app: logs users in and out, loads the current user from the
+  session or remember-me cookie, and guards routes and LiveViews.
+
+  ## Examples
+
+      plug(:fetch_current_user)
+      plug(:require_authenticated_user)
+      ${ApiNameCamel}.UserAuth.log_in_user(conn, user, %{"remember_me" => "true"})
+  """
   use ${ApiNameCamel}, :verified_routes
 
   import Plug.Conn
