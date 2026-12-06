@@ -19,7 +19,8 @@ const inject_router = async (generator: ImmutableGenerator) => {
     { http_controller } = generate || {},
     { name: controller } = http_controller || {},
     file = path.join(WebDir || ".", `lib/${AppNameSnake}_web/router.ex`),
-    apiPipe = /pipe_through[\s\(]{1,3}:api\){0,1}/,
+    codeApiScopeNotTheModuledocExample =
+      /^  scope "\/api", [\w.]+ do\n\s*pipe_through[\s(]{1,3}:api\)?(?=\s*\n)/m,
     alreadyRoutedEvenIfFormatterAddedParens = new RegExp(
       `resources[\\s(]+"/${resource}",\\s*${controller}\\b`,
     ),
@@ -30,11 +31,11 @@ const inject_router = async (generator: ImmutableGenerator) => {
     injections: Injection[] = [
       [
         InjectType.REPLACE,
-        apiPipe,
+        codeApiScopeNotTheModuledocExample,
         (content: string) =>
           alreadyRoutedEvenIfFormatterAddedParens.test(content)
             ? content
-            : content.replace(apiPipe, (match) => `${match}${routes}`),
+            : content.replace(codeApiScopeNotTheModuledocExample, (match) => `${match}${routes}`),
       ],
     ];
 
