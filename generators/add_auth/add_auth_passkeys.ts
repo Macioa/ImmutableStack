@@ -1,3 +1,13 @@
+/**
+ * Passkeys, recovery codes, invitations and the first-account claim (ithibati).
+ *
+ * @module generators/add_auth/add_auth_passkeys
+ * @example
+ * ```ts
+ * import { add_auth_passkey_handler } from "@/generators/add_auth/add_auth_passkeys";
+ * add_auth_passkey_handler(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
@@ -5,15 +15,29 @@ import { ApiAppData } from "../add_api";
 // Passkeys, recovery codes, invitations and the first-account claim (ithibati).
 // Templates mirror a verified sample app; app names are interpolated.
 
-const add_auth_passkey_handler = async ({ AppDir, AppNameSnake, AppNameCamel, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
+const add_auth_passkey_handler = async ({
+  AppDir,
+  AppNameSnake,
+  AppNameCamel,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
   generateFile(
     {
-      dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}`),
+      dir: join(
+        AppDir || "",
+        `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}`,
+      ),
       filename: "passkeys.ex",
       content: `defmodule ${ApiNameCamel}.Passkeys do
   @moduledoc """
   Ithibati handler: passkey ceremonies answer with the same JSON and bearer
   token as password login, so the UI treats every sign-in alike.
+
+  ## Examples
+
+      # config: config :ithibati, handler: ${ApiNameCamel}.Passkeys
+      ${ApiNameCamel}.Passkeys.relying_party()
   """
   @behaviour Ithibati.Web.Handler
 
@@ -135,15 +159,32 @@ const add_auth_passkey_handler = async ({ AppDir, AppNameSnake, AppNameCamel, Ap
 end
 `,
     },
-    "add_auth_passkey_handler"
+    "add_auth_passkey_handler",
   );
 
-const add_auth_invitation_schema = async ({ AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
+const add_auth_invitation_schema = async ({
+  AppDir,
+  AppNameSnake,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
   generateFile(
     {
-      dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`),
+      dir: join(
+        AppDir || "",
+        `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`,
+      ),
       filename: "invitation.ex",
       content: `defmodule ${ApiNameCamel}.Accounts.Invitation do
+  @moduledoc """
+  Ecto schema for an invitation: an emailed, single-use link that lets a new user register
+  (through Ithibati).
+
+  ## Examples
+
+      %${ApiNameCamel}.Accounts.Invitation{}
+      |> ${ApiNameCamel}.Accounts.Invitation.changeset(%{email: "ada@example.com"})
+  """
   use Ecto.Schema
 
   use Ithibati.Schema.Invitation,
@@ -161,15 +202,32 @@ const add_auth_invitation_schema = async ({ AppDir, AppNameSnake, ApiNameSnake, 
 end
 `,
     },
-    "add_auth_invitation_schema"
+    "add_auth_invitation_schema",
   );
 
-const add_auth_passkey_json_controller = async ({ AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
+const add_auth_passkey_json_controller = async ({
+  AppDir,
+  AppNameSnake,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
   generateFile(
     {
-      dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`),
+      dir: join(
+        AppDir || "",
+        `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`,
+      ),
       filename: "passkey_json_controller.ex",
       content: `defmodule ${ApiNameCamel}.PasskeyJSONController do
+  @moduledoc """
+  Lists, renames and removes the signed-in user's passkeys.
+
+  ## Examples
+
+      get("/users/passkeys", PasskeyJSONController, :index)
+      put("/users/passkeys/:id", PasskeyJSONController, :update)
+      delete("/users/passkeys/:id", PasskeyJSONController, :delete)
+  """
   use ${ApiNameCamel}, :controller
 
   alias Ithibati.Identity.Passkeys
@@ -191,15 +249,31 @@ const add_auth_passkey_json_controller = async ({ AppDir, AppNameSnake, ApiNameS
 end
 `,
     },
-    "add_auth_passkey_json_controller"
+    "add_auth_passkey_json_controller",
   );
 
-const add_auth_recovery_code_json_controller = async ({ AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
+const add_auth_recovery_code_json_controller = async ({
+  AppDir,
+  AppNameSnake,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
   generateFile(
     {
-      dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`),
+      dir: join(
+        AppDir || "",
+        `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`,
+      ),
       filename: "recovery_code_json_controller.ex",
       content: `defmodule ${ApiNameCamel}.RecoveryCodeJSONController do
+  @moduledoc """
+  Shows how many recovery codes the signed-in user has left and issues a new batch.
+
+  ## Examples
+
+      get("/users/recovery_codes", RecoveryCodeJSONController, :show)
+      post("/users/recovery_codes", RecoveryCodeJSONController, :create)
+  """
   use ${ApiNameCamel}, :controller
 
   alias Ithibati.Identity.RecoveryCodes
@@ -214,15 +288,33 @@ const add_auth_recovery_code_json_controller = async ({ AppDir, AppNameSnake, Ap
 end
 `,
     },
-    "add_auth_recovery_code_json_controller"
+    "add_auth_recovery_code_json_controller",
   );
 
-const add_auth_invitation_json_controller = async ({ AppDir, AppNameSnake, AppNameCamel, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
+const add_auth_invitation_json_controller = async ({
+  AppDir,
+  AppNameSnake,
+  AppNameCamel,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
   generateFile(
     {
-      dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`),
+      dir: join(
+        AppDir || "",
+        `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`,
+      ),
       filename: "invitation_json_controller.ex",
       content: `defmodule ${ApiNameCamel}.InvitationJSONController do
+  @moduledoc """
+  Lists, sends and withdraws invitations for operators.
+
+  ## Examples
+
+      get("/invitations", InvitationJSONController, :index)
+      post("/invitations", InvitationJSONController, :create)
+      delete("/invitations/:id", InvitationJSONController, :delete)
+  """
   use ${ApiNameCamel}, :controller
 
   alias Ithibati.Identity.Invitations
@@ -269,15 +361,31 @@ const add_auth_invitation_json_controller = async ({ AppDir, AppNameSnake, AppNa
 end
 `,
     },
-    "add_auth_invitation_json_controller"
+    "add_auth_invitation_json_controller",
   );
 
-const add_auth_setup_json_controller = async ({ AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
+const add_auth_setup_json_controller = async ({
+  AppDir,
+  AppNameSnake,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
   generateFile(
     {
-      dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`),
+      dir: join(
+        AppDir || "",
+        `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`,
+      ),
       filename: "setup_json_controller.ex",
       content: `defmodule ${ApiNameCamel}.SetupJSONController do
+  @moduledoc """
+  First-run setup: with the operator's setup code, creates the first user and account.
+
+  ## Examples
+
+      get("/setup", SetupJSONController, :show)
+      post("/setup", SetupJSONController, :create)
+  """
   use ${ApiNameCamel}, :controller
 
   alias Ithibati.Identity.Instance
@@ -294,17 +402,28 @@ const add_auth_setup_json_controller = async ({ AppDir, AppNameSnake, ApiNameSna
 end
 `,
     },
-    "add_auth_setup_json_controller"
+    "add_auth_setup_json_controller",
   );
 
-const add_auth_setup_code_task = async ({ AppDir, AppNameSnake, AppNameCamel, ApiNameSnake }: ApiAppData) =>
+const add_auth_setup_code_task = async ({
+  AppDir,
+  AppNameSnake,
+  AppNameCamel,
+  ApiNameSnake,
+}: ApiAppData) =>
   generateFile(
     {
       dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/lib/mix/tasks`),
       filename: "setup_code.ex",
       content: `defmodule Mix.Tasks.${AppNameCamel}Auth.SetupCode do
   @shortdoc "Prints a one-time operator code for claiming the first account"
-  @moduledoc "Run again to rotate the code. Print it only to the operator's terminal."
+  @moduledoc """
+  Run again to rotate the code. Print it only to the operator's terminal.
+
+  ## Examples
+
+      mix ${AppNameSnake}_auth.setup_code
+  """
   use Mix.Task
 
   @requirements ["app.start"]
@@ -319,7 +438,7 @@ const add_auth_setup_code_task = async ({ AppDir, AppNameSnake, AppNameCamel, Ap
 end
 `,
     },
-    "add_auth_setup_code_task"
+    "add_auth_setup_code_task",
   );
 
 const add_auth_credo = async ({ AppDir, AppNameSnake, ApiNameSnake }: ApiAppData) =>
@@ -345,16 +464,30 @@ const add_auth_credo = async ({ AppDir, AppNameSnake, ApiNameSnake }: ApiAppData
 }
 `,
     },
-    "add_auth_credo"
+    "add_auth_credo",
   );
 
-const add_auth_ithibati_helpers = async ({ AppDir, AppNameSnake, AppNameCamel, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
+const add_auth_ithibati_helpers = async ({
+  AppDir,
+  AppNameSnake,
+  AppNameCamel,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
   generateFile(
     {
       dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/test/support`),
       filename: "ithibati_helpers.ex",
       content: `defmodule ${ApiNameCamel}.IthibatiHelpers do
-  @moduledoc "Claims the instance the way the current initial_claim mode requires."
+  @moduledoc """
+  Test helpers: claims the instance the way the current initial_claim mode
+  requires, and registers users with a unique email.
+
+  ## Examples
+
+      ${ApiNameCamel}.IthibatiHelpers.claim_instance!()
+      user = ${ApiNameCamel}.IthibatiHelpers.register_user!()
+  """
   alias Ecto.Multi
   alias Ithibati.Identity.Instance
   alias ${ApiNameCamel}.Accounts
@@ -370,6 +503,17 @@ const add_auth_ithibati_helpers = async ({ AppDir, AppNameSnake, AppNameCamel, A
     owner
   end
 
+  @doc "Registers a user with a unique email and the given password."
+  def register_user!(password \\\\ "correct horse battery") do
+    {:ok, user} =
+      Accounts.register_user(%{
+        email: "user#{System.unique_integer([:positive])}@example.com",
+        password: password
+      })
+
+    user
+  end
+
   defp operator_proof do
     with true <- Accounts.operator_claim?(),
          {:ok, code} <- Instance.issue_code(),
@@ -380,13 +524,22 @@ const add_auth_ithibati_helpers = async ({ AppDir, AppNameSnake, AppNameCamel, A
 end
 `,
     },
-    "add_auth_ithibati_helpers"
+    "add_auth_ithibati_helpers",
   );
 
-const add_auth_sessions_test = async ({ AppDir, AppNameSnake, AppNameCamel, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
+const add_auth_sessions_test = async ({
+  AppDir,
+  AppNameSnake,
+  AppNameCamel,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
   generateFile(
     {
-      dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/test/${AppNameSnake}_${ApiNameSnake}/ithibati`),
+      dir: join(
+        AppDir || "",
+        `${AppNameSnake}_${ApiNameSnake}/test/${AppNameSnake}_${ApiNameSnake}/ithibati`,
+      ),
       filename: "sessions_test.exs",
       content: `defmodule ${ApiNameCamel}.Ithibati.SessionsTest do
   use ${ApiNameCamel}.ConnCase, async: false
@@ -448,13 +601,22 @@ const add_auth_sessions_test = async ({ AppDir, AppNameSnake, AppNameCamel, ApiN
 end
 `,
     },
-    "add_auth_sessions_test"
+    "add_auth_sessions_test",
   );
 
-const add_auth_ceremony_test = async ({ AppDir, AppNameSnake, AppNameCamel, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
+const add_auth_ceremony_test = async ({
+  AppDir,
+  AppNameSnake,
+  AppNameCamel,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
   generateFile(
     {
-      dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/test/${AppNameSnake}_${ApiNameSnake}/ithibati`),
+      dir: join(
+        AppDir || "",
+        `${AppNameSnake}_${ApiNameSnake}/test/${AppNameSnake}_${ApiNameSnake}/ithibati`,
+      ),
       filename: "ceremony_test.exs",
       content: `defmodule ${ApiNameCamel}.Ithibati.CeremonyTest do
   use ${ApiNameCamel}.ConnCase, async: false
@@ -488,13 +650,22 @@ const add_auth_ceremony_test = async ({ AppDir, AppNameSnake, AppNameCamel, ApiN
 end
 `,
     },
-    "add_auth_ceremony_test"
+    "add_auth_ceremony_test",
   );
 
-const add_auth_passkey_management_test = async ({ AppDir, AppNameSnake, AppNameCamel, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
+const add_auth_passkey_management_test = async ({
+  AppDir,
+  AppNameSnake,
+  AppNameCamel,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
   generateFile(
     {
-      dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/test/${AppNameSnake}_${ApiNameSnake}/ithibati`),
+      dir: join(
+        AppDir || "",
+        `${AppNameSnake}_${ApiNameSnake}/test/${AppNameSnake}_${ApiNameSnake}/ithibati`,
+      ),
       filename: "passkey_management_test.exs",
       content: `defmodule ${ApiNameCamel}.Ithibati.PasskeyManagementTest do
   use ${ApiNameCamel}.ConnCase, async: false
@@ -566,13 +737,22 @@ const add_auth_passkey_management_test = async ({ AppDir, AppNameSnake, AppNameC
 end
 `,
     },
-    "add_auth_passkey_management_test"
+    "add_auth_passkey_management_test",
   );
 
-const add_auth_recovery_codes_test = async ({ AppDir, AppNameSnake, AppNameCamel, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
+const add_auth_recovery_codes_test = async ({
+  AppDir,
+  AppNameSnake,
+  AppNameCamel,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
   generateFile(
     {
-      dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/test/${AppNameSnake}_${ApiNameSnake}/ithibati`),
+      dir: join(
+        AppDir || "",
+        `${AppNameSnake}_${ApiNameSnake}/test/${AppNameSnake}_${ApiNameSnake}/ithibati`,
+      ),
       filename: "recovery_codes_test.exs",
       content: `defmodule ${ApiNameCamel}.Ithibati.RecoveryCodesTest do
   use ${ApiNameCamel}.ConnCase, async: false
@@ -622,13 +802,22 @@ const add_auth_recovery_codes_test = async ({ AppDir, AppNameSnake, AppNameCamel
 end
 `,
     },
-    "add_auth_recovery_codes_test"
+    "add_auth_recovery_codes_test",
   );
 
-const add_auth_invitations_test = async ({ AppDir, AppNameSnake, AppNameCamel, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
+const add_auth_invitations_test = async ({
+  AppDir,
+  AppNameSnake,
+  AppNameCamel,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
   generateFile(
     {
-      dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/test/${AppNameSnake}_${ApiNameSnake}/ithibati`),
+      dir: join(
+        AppDir || "",
+        `${AppNameSnake}_${ApiNameSnake}/test/${AppNameSnake}_${ApiNameSnake}/ithibati`,
+      ),
       filename: "invitations_test.exs",
       content: `defmodule ${ApiNameCamel}.Ithibati.InvitationsTest do
   use ${ApiNameCamel}.ConnCase, async: false
@@ -718,13 +907,22 @@ const add_auth_invitations_test = async ({ AppDir, AppNameSnake, AppNameCamel, A
 end
 `,
     },
-    "add_auth_invitations_test"
+    "add_auth_invitations_test",
   );
 
-const add_auth_operator_guard_test = async ({ AppDir, AppNameSnake, AppNameCamel, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
+const add_auth_operator_guard_test = async ({
+  AppDir,
+  AppNameSnake,
+  AppNameCamel,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
   generateFile(
     {
-      dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/test/${AppNameSnake}_${ApiNameSnake}/ithibati`),
+      dir: join(
+        AppDir || "",
+        `${AppNameSnake}_${ApiNameSnake}/test/${AppNameSnake}_${ApiNameSnake}/ithibati`,
+      ),
       filename: "operator_guard_test.exs",
       content: `defmodule ${ApiNameCamel}.Ithibati.OperatorGuardTest do
   use ${ApiNameCamel}.ConnCase, async: false
@@ -783,7 +981,7 @@ const add_auth_operator_guard_test = async ({ AppDir, AppNameSnake, AppNameCamel
 end
 `,
     },
-    "add_auth_operator_guard_test"
+    "add_auth_operator_guard_test",
   );
 
 const add_auth_browser_test = async ({ WebDir, AppNameCamel, ApiNameCamel }: ApiAppData) =>
@@ -983,7 +1181,7 @@ const add_auth_browser_test = async ({ WebDir, AppNameCamel, ApiNameCamel }: Api
 end
 `,
     },
-    "add_auth_browser_test"
+    "add_auth_browser_test",
   );
 
 const add_auth_web_test_helper = async ({ WebDir, AppNameCamel }: ApiAppData) =>
@@ -1027,7 +1225,7 @@ if browser_tests? do
 end
 `,
     },
-    "add_auth_web_test_helper"
+    "add_auth_web_test_helper",
   );
 
 const add_auth_passkey_requests = async ({ LibDir, AppNameSnake, ApiNameSnake }: ApiAppData) =>
@@ -1035,7 +1233,17 @@ const add_auth_passkey_requests = async ({ LibDir, AppNameSnake, ApiNameSnake }:
     {
       dir: join(LibDir || "", `lib/typescript/requests`),
       filename: "Passkeys.tsx",
-      content: `/// <reference path="./ithibati.d.ts" />
+      content: `/**
+ * Requests for passkeys (registering, signing in, listing, renaming, removing), recovery codes
+ * and invitations, through Ithibati's browser ceremonies.
+ *
+ * @module requests/Passkeys
+ * @example
+ * \`\`\`ts
+ * import { registerPasskey, listPasskeys } from "@requests/Passkeys";
+ * await registerPasskey(dispatch);
+ * \`\`\`
+ */
 import type { Dispatch } from "redux";
 import { register, authenticate } from "ithibati";
 import { setUserdata, setToken } from "../state/User";
@@ -1175,7 +1383,7 @@ export {
 export type { Passkey, Invitation };
 `,
     },
-    "add_auth_passkey_requests"
+    "add_auth_passkey_requests",
   );
 
 const add_auth_ithibati_types = async ({ LibDir }: ApiAppData) =>
@@ -1189,7 +1397,7 @@ const add_auth_ithibati_types = async ({ LibDir }: ApiAppData) =>
 }
 `,
     },
-    "add_auth_ithibati_types"
+    "add_auth_ithibati_types",
   );
 
 const add_auth_recovery_codes = async ({ LibDir }: ApiAppData) =>
@@ -1197,20 +1405,29 @@ const add_auth_recovery_codes = async ({ LibDir }: ApiAppData) =>
     {
       dir: join(LibDir || "", `lib/typescript/components/auth`),
       filename: "RecoveryCodes.tsx",
-      content: `import { useState } from "react";
+      content: `/**
+ * Shows a new batch of recovery codes once, with copy and download.
+ *
+ * @module components/auth/RecoveryCodes
+ * @example
+ * \`\`\`tsx
+ * import { showRecoveryCodes, RecoveryCodeList } from "./RecoveryCodes";
+ * showRecoveryCodes(codes);
+ * <RecoveryCodeList codes={codes} />;
+ * \`\`\`
+ */
+import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Button, Space, Typography, message } from "antd";
 import { CopyOutlined, DownloadOutlined } from "@ant-design/icons";
 import { AuthModal } from "./AuthModal";
 
 const download = (codes: string[]) => {
-  const url = URL.createObjectURL(
-    new Blob([codes.join("\\n") + "\\n"], { type: "text/plain" }),
-  );
-  const link = Object.assign(document.createElement("a"), {
-    href: url,
-    download: "recovery-codes.txt",
-  });
+  const url = URL.createObjectURL(new Blob([codes.join("\\n") + "\\n"], { type: "text/plain" })),
+    link = Object.assign(document.createElement("a"), {
+      href: url,
+      download: "recovery-codes.txt",
+    });
   link.click();
   URL.revokeObjectURL(url);
 };
@@ -1256,11 +1473,11 @@ const RecoveryCodesModal = ({
   codes: string[];
   onClose: () => void;
 }) => {
-  const [open, setOpen] = useState(true);
-  const close = () => {
-    setOpen(false);
-    onClose();
-  };
+  const [open, setOpen] = useState(true),
+    close = () => {
+      setOpen(false);
+      onClose();
+    };
 
   return (
     <AuthModal title="Recovery codes" visible={open} onCancel={close}>
@@ -1286,19 +1503,19 @@ const RecoveryCodesModal = ({
 // so callers can show it from a request callback, with the same theme as the auth modals.
 export const showRecoveryCodes = (codes?: string[]) => {
   if (!codes?.length) return;
-  const host = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(host);
-  // Unmount after the close animation
-  const onClose = () =>
-    setTimeout(() => {
-      root.unmount();
-      host.remove();
-    }, 300);
+  const host = document.body.appendChild(document.createElement("div")),
+    root = createRoot(host),
+    // Unmount after the close animation
+    onClose = () =>
+      setTimeout(() => {
+        root.unmount();
+        host.remove();
+      }, 300);
   root.render(<RecoveryCodesModal codes={codes} onClose={onClose} />);
 };
 `,
     },
-    "add_auth_recovery_codes"
+    "add_auth_recovery_codes",
   );
 
 export {

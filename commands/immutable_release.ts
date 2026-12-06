@@ -1,11 +1,24 @@
+/**
+ * Writes release files for an environment: docker/build/<env>/<env>__<components>.dockerfile,
+ * plus terraform with -cloud. Existing release files are left as they are. Mobile apps are
+ * released on their own, for android (the default) or ios. Run from the umbrella root.
+ *
+ * Usage: immutable -release <env> [component,...] [android|ios] [-cloud gcp|aws|azure]
+ *
+ * @module commands/immutable_release
+ * @example
+ * ```sh
+ * immutable -release prod
+ * immutable -release staging web,auth,auth_db -cloud gcp
+ * immutable -release prod mobile ios
+ * ```
+ */
 import { exitOnError } from "@/utils/exit";
-import { release, PLATFORMS, type Platform } from "@/composite/release/release";
-import { CLOUDS, type Cloud, timeSeriesUnsupported, timeSeriesWarning } from "@/generators/release/terraform/tf_common";
-import { getAppData, AppData } from "@/readers/get_app_data";
-import { setUmbrellaDirCache, writeLog } from "@/utils/history_cache";
-import { log, setLogLevel } from "@/utils/logger";
+import { setLogLevel } from "@/utils/logger";
 import { applyPinnedVersions } from "@/utils/versions";
 import { parseFlags, positionalArgs } from "@/utils/flags";
+import { requireUmbrella } from "@/utils/command";
+import { exit_if_bad_release_args, run_release } from "@/composite/release/command";
 
 setLogLevel(3);
 applyPinnedVersions(__dirname);
@@ -18,39 +31,16 @@ const USAGE = [
   "Example: immutable -release prod mobile ios           # the steps to build it for iOS on a Mac",
 ];
 
-const fail = (message: string) => (console.error(message), process.exit(1));
+// Args: flags can go anywhere on the command line
+const argv = process.argv.slice(2),
+  { cloud } = parseFlags(argv),
+  [env, names = "", platform = "android"] = positionalArgs(argv).map((arg) => arg.toLowerCase());
 
 const main = async () => {
-  const argv = process.argv.slice(2);
-  const { cloud } = parseFlags(argv);
-  const [env, names = "", platform = "android"] = positionalArgs(argv).map((arg) => arg.toLowerCase());
-  if (!env || !/^[a-z0-9_]+$/.test(env)) return fail(USAGE.join("\n"));
-  if (cloud && !CLOUDS.includes(cloud as Cloud)) return fail(`-cloud must be one of: ${CLOUDS.join(", ")}`);
-  if (!PLATFORMS.includes(platform as Platform)) return fail(`The platform must be one of: ${PLATFORMS.join(", ")}`);
-
-  const appData = (await getAppData()) as AppData;
-  if (!appData) return fail("Could not find umbrella project. Please run this command from the umbrella root directory.");
-  setUmbrellaDirCache(appData.UmbrellaDir);
-
-  const { releaseData, files, error, notes } = await release(appData, env, {
-    names: names.split(",").filter(Boolean),
-    cloud: cloud as Cloud,
-    platform: platform as Platform,
-  });
-  if (!releaseData.components.length) return fail(`No components match: ${names}`);
-  if (error) return fail(error);
-  if (notes.length) return log({ level: 1, color: "GREEN" }, `\n${notes.join("\n")}\n`);
-  writeLog(appData.UmbrellaDir, `release_${env}`);
-  timeSeriesUnsupported(cloud as Cloud, releaseData.components).forEach((db) =>
-    log({ level: 1, color: "YELLOW" }, `\nWARNING: ${timeSeriesWarning(cloud as Cloud, db)}`)
-  );
-
-  log(
-    { level: 1, color: "GREEN" },
-    files.length
-      ? `\n\nRelease written:\n${files.map((f) => `  ${f}`).join("\n")}\n`
-      : `\n\nRelease files already exist for ${env}: left as they are.\n`
-  );
+  const args = { env, names, cloud, platform },
+    _valid = exit_if_bad_release_args(args, USAGE),
+    appData = await requireUmbrella();
+  return run_release(appData, args);
 };
 
 main().catch(exitOnError);

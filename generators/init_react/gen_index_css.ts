@@ -1,3 +1,13 @@
+/**
+ * Writes index.css, the base styles of a UI.
+ *
+ * @module generators/init_react/gen_index_css
+ * @example
+ * ```ts
+ * import { gen_index_css } from "@/generators/init_react/gen_index_css";
+ * gen_index_css(appData, "ui");
+ * ```
+ */
 import path from "path";
 import { join } from "../../utils/path";
 import { generateFile } from "..";
@@ -5,10 +15,10 @@ import { AppData } from "../../readers/get_app_data";
 
 // Page base for a UI. The shared --imm-* tokens live in components/styles.css.
 const gen_index_css = async ({ AppNameSnake, AppDir }: AppData, uiName: string = "ui") => {
-  const UiDir = path.join(AppDir, `${AppNameSnake}_${uiName}`);
-  const filename = "index.css";
-  const dir = join(UiDir, "/src/");
-  const content = `/* Page base. Shared tokens (--imm-*) live in components/styles.css. */
+  const UiDir = path.join(AppDir, `${AppNameSnake}_${uiName}`),
+    filename = "index.css",
+    dir = join(UiDir, "/src/"),
+    content = `/* Page base. Shared tokens (--imm-*) live in components/styles.css. */
 :root {
   color-scheme: dark;
   font: 400 16px/1.5 var(--imm-font-body);

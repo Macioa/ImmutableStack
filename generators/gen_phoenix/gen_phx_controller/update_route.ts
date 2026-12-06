@@ -1,13 +1,18 @@
+/**
+ * Defines the update controller routes (single and list).
+ *
+ * @module generators/gen_phoenix/gen_phx_controller/update_route
+ * @example
+ * ```ts
+ * import { routes } from "@/generators/gen_phoenix/gen_phx_controller/update_route";
+ * const code = routes.map(({ fn }) => fn(dict));
+ * ```
+ */
 import { StringOnlyMap, validate } from "@/utils/map";
 import { ImmRoute } from ".";
 import { compute_header } from "@/utils/gen_header";
 
-const update_list = ({
-  pluralNameSnake,
-  context,
-  genName,
-  AppNameCamel,
-}: StringOnlyMap) => {
+const update_list = ({ pluralNameSnake, context, genName, AppNameCamel }: StringOnlyMap) => {
   validate({ pluralNameSnake, context, genName, AppNameCamel }, "update_list");
   return `
     def update(conn, ${genName}_list) when is_list(${genName}_list) do

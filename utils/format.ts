@@ -1,10 +1,16 @@
-/*
-** Format **
-    Formats generated Elixir (mix format) and TypeScript (oxfmt, Prettier compatible)
-      - per file by default, since injectors match against formatted code
-      - deferred mode (init) queues files and formats them in one pass with flushFormat;
-        injectors that need formatted input pass formatFirst to inject_file
-*/
+/**
+ * Format: Formats generated Elixir (mix format) and TypeScript (oxfmt, Prettier compatible)
+ * - per file by default, since injectors match against formatted code
+ * - deferred mode (init) queues files and formats them in one pass with flushFormat;
+ * injectors that need formatted input pass formatFirst to inject_file
+ *
+ * @module utils/format
+ * @example
+ * ```ts
+ * import { format } from "@/utils/format";
+ * await format("apps/my_app/lib/my_app/posts.ex");
+ * ```
+ */
 import { exec, execFileSync } from "child_process";
 import { existsSync } from "fs";
 import { basename, dirname, join, resolve as resolvePath } from "path";
@@ -27,13 +33,20 @@ const formatElixirInDocker = (file: string) =>
   execFileSync(
     "docker",
     [
-      "run", "--rm",
-      "-v", `${dirname(resolvePath(file))}:/format`,
-      "-w", "/format",
+      "run",
+      "--rm",
+      "-v",
+      `${dirname(resolvePath(file))}:/format`,
+      "-w",
+      "/format",
       FORMAT_IMAGE,
-      "elixir", "-e", FORMAT_SCRIPT, "--", basename(file),
+      "elixir",
+      "-e",
+      FORMAT_SCRIPT,
+      "--",
+      basename(file),
     ],
-    { stdio: "ignore" }
+    { stdio: "ignore" },
   );
 
 const quote = (files: string[]) => files.map((f) => `"${f}"`).join(" ");
@@ -45,15 +58,15 @@ const MAX_ARGS_LENGTH = 6000;
 
 const batchByLength = (files: string[]) =>
   files.reduce<string[][]>((batches, file) => {
-    const last = batches[batches.length - 1];
-    const fits = last && quote([...last, file]).length <= MAX_ARGS_LENGTH;
+    const last = batches[batches.length - 1],
+      fits = last && quote([...last, file]).length <= MAX_ARGS_LENGTH;
     return fits ? [...batches.slice(0, -1), [...last, file]] : [...batches, [file]];
   }, []);
 
 const runBatches = (command: string, files: string[], options: { cwd?: string } = {}) =>
   batchByLength(files).reduce<Promise<unknown>>(
     (previous, batch) => previous.then(() => run(`${command} ${quote(batch)}`, options)),
-    Promise.resolve()
+    Promise.resolve(),
   );
 
 const formatElixirFiles = async (files: string[], nomix: boolean) =>
@@ -61,16 +74,21 @@ const formatElixirFiles = async (files: string[], nomix: boolean) =>
 
 // The project's own oxfmt, found by searching up from the file, skips npx resolution
 const localOxfmt = (dir: string): string | null => {
-  const bin = join(dir, "node_modules", ".bin", process.platform === "win32" ? "oxfmt.cmd" : "oxfmt");
+  const bin = join(
+      dir,
+      "node_modules",
+      ".bin",
+      process.platform === "win32" ? "oxfmt.cmd" : "oxfmt",
+    ),
+    parent = dirname(dir);
   if (existsSync(bin)) return bin;
-  const parent = dirname(dir);
   return parent === dir ? null : localOxfmt(parent);
 };
 
 // oxfmt finds apps/.oxfmtrc.json by searching up from cwd
 const formatTypescriptFiles = (files: string[]) => {
-  const cwd = dirname(files[0]);
-  const bin = localOxfmt(cwd);
+  const cwd = dirname(files[0]),
+    bin = localOxfmt(cwd);
   return runBatches(bin ? `"${bin}"` : `npx --yes --prefer-offline ${OXFMT}`, files, { cwd });
 };
 
@@ -85,9 +103,9 @@ const skipMissingDependency = (error: unknown) => {
 
 // Elixir and TypeScript format in parallel
 const formatNow = async (files: string[]) => {
-  const nomix = (await getSetting("nomix")) == "true";
-  const elixir = files.filter(isElixir);
-  const typescript = files.filter(isTypescript);
+  const nomix = (await getSetting("nomix")) == "true",
+    elixir = files.filter(isElixir),
+    typescript = files.filter(isTypescript);
   files.forEach((file) => pending.delete(file));
   await Promise.all([
     typescript.length ? formatTypescriptFiles(typescript) : null,

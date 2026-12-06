@@ -1,10 +1,20 @@
+/**
+ * Writes the umbrella project's root .gitignore.
+ *
+ * @module generators/init_configs/gen_gitignore
+ * @example
+ * ```ts
+ * import { gen_gitignore } from "@/generators/init_configs/gen_gitignore";
+ * await gen_gitignore(appData);
+ * ```
+ */
 import { AppData } from "../../readers/get_app_data";
 import { generateFile } from "../index";
 
 const gen_gitignore = async ({ UmbrellaDir }: AppData) => {
   let dir = UmbrellaDir || "";
-  const filename = ".gitignore";
-  const content = `# Phoenix/Elixir
+  const filename = ".gitignore",
+    content = `# Phoenix/Elixir
 /_build/
 /cover/
 /deps/

@@ -1,7 +1,17 @@
+/**
+ * Writes the shared Elixir (and mobile) build and runtime stage dockerfiles in docker/shared that every component builds from.
+ *
+ * @module generators/init_docker/gen_docker_shared
+ * @example
+ * ```ts
+ * import { gen_docker_shared } from "@/generators/init_docker/gen_docker_shared";
+ * await gen_docker_shared(appData);
+ * ```
+ */
 import { generateFile, generateFileOnce } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { MAILPIT_VERSION } from "@/generators/add_auth/add_auth_mailpit";
-import { IMAGES, CONTAINER_PORT, SYNTAX, sharedDir } from "./docker_names";
+import { IMAGES, CONTAINER_PORT, SYNTAX } from "./docker_names";
 
 // Built once and shared by every Elixir component: each one only adds `mix release <name>`
 const elixirShared = () => `${SYNTAX}
@@ -128,11 +138,16 @@ const SHARED: [string, () => string][] = [
 
 const gen_docker_shared = (appData: AppData) =>
   Promise.all(
-    SHARED.map(([filename, content]) => generateFile({ dir: sharedDir(appData), filename, content: content() }, "gen_docker_shared"))
+    SHARED.map(([filename, content]) =>
+      generateFile({ dir: appData.SharedDir, filename, content: content() }, "gen_docker_shared"),
+    ),
   ).then((files) => files.flat());
 
 // Once: a project's copy may hold changes
 const gen_docker_shared_mobile = (appData: AppData) =>
-  generateFileOnce({ dir: sharedDir(appData), filename: MOBILE_SHARED[0], content: MOBILE_SHARED[1]() }, "gen_docker_shared_mobile");
+  generateFileOnce(
+    { dir: appData.SharedDir, filename: MOBILE_SHARED[0], content: MOBILE_SHARED[1]() },
+    "gen_docker_shared_mobile",
+  );
 
 export { gen_docker_shared, gen_docker_shared_mobile, SHARED, MOBILE_SHARED };

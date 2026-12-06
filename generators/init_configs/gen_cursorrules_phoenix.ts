@@ -1,11 +1,19 @@
+/**
+ * Writes .cursorrules files for the Phoenix lib and web apps.
+ *
+ * @module generators/init_configs/gen_cursorrules_phoenix
+ * @example
+ * ```ts
+ * import { gen_cursorrules_phoenix } from "@/generators/init_configs/gen_cursorrules_phoenix";
+ * await gen_cursorrules_phoenix(appData);
+ * ```
+ */
 import { AppData } from "../../readers/get_app_data";
 import { generateFile } from "../index";
 
 const gen_cursorrules_phoenix = async ({ LibDir, WebDir }: AppData) => {
-  const filename = ".cursorrules";
-  
-  // Phoenix lib app cursor rules
-  const libContent = `# Phoenix Application Rules
+  const filename = ".cursorrules",
+    libAppCursorRules = `# Phoenix Application Rules
 
 ## Project Type
 Elixir/Phoenix application with shared functionality and data layer.
@@ -27,6 +35,7 @@ Elixir/Phoenix application with shared functionality and data layer.
 - Keep shared functionality in contexts, not controllers
 
 ## Code Style
+- Every module has a \`@moduledoc\` with a purpose sentence and an \`## Examples\` section (see Module docs in the umbrella root .cursorrules; \`mix lint\` enforces it)
 - Use \`defmodule\` with proper nesting
 - Prefer \`|>\` for function composition
 - Use pattern matching extensively
@@ -36,10 +45,8 @@ Elixir/Phoenix application with shared functionality and data layer.
 - Use ExUnit for testing
 - Test files in \`test/\` directory
 - Use \`mix test\` to run tests
-- Mock external dependencies appropriately`;
-
-  // Phoenix web app cursor rules  
-  const webContent = `# Phoenix Web Interface Rules
+- Mock external dependencies appropriately`,
+    webAppCursorRules = `# Phoenix Web Interface Rules
 
 ## Project Type
 Phoenix web interface handling HTTP requests, WebSocket connections, and static assets.
@@ -60,6 +67,7 @@ Phoenix web interface handling HTTP requests, WebSocket connections, and static 
 - Follow RESTful conventions for API endpoints
 
 ## Code Style
+- Every module has a \`@moduledoc\` with a purpose sentence and an \`## Examples\` section (see Module docs in the umbrella root .cursorrules; \`mix lint\` enforces it)
 - Use \`defmodule\` with proper Phoenix web module structure
 - Use \`conn\` for request/response handling
 - Prefer \`render/3\` for JSON responses
@@ -72,8 +80,14 @@ Phoenix web interface handling HTTP requests, WebSocket connections, and static 
 - Test both success and error scenarios`;
 
   return Promise.all([
-    generateFile({ filename, dir: LibDir, content: libContent }, "gen_cursorrules_phoenix_lib"),
-    generateFile({ filename, dir: WebDir, content: webContent }, "gen_cursorrules_phoenix_web")
+    generateFile(
+      { filename, dir: LibDir, content: libAppCursorRules },
+      "gen_cursorrules_phoenix_lib",
+    ),
+    generateFile(
+      { filename, dir: WebDir, content: webAppCursorRules },
+      "gen_cursorrules_phoenix_web",
+    ),
   ]);
 };
 

@@ -1,18 +1,34 @@
+/**
+ * Writes the custom Mix compiler task that builds the React UI alongside the Phoenix app.
+ *
+ * @module generators/init_phoenix/gen_custom_compiler
+ * @example
+ * ```ts
+ * import { gen_custom_compiler } from "@/generators/init_phoenix/gen_custom_compiler";
+ * await gen_custom_compiler(appData, "ui");
+ * ```
+ */
 import { join } from "@/utils/path";
 import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { elixirLinkDir, elixirRunCmd } from "@/generators/init_phoenix/elixir_os_helpers";
 
-const gen_custom_compiler = async ({
-  AppNameSnake,
-  AppNameCamel,
-  LibDir,
-  AppDir
-}: AppData, uiName: string = 'ui') => {
-  const compilerPath = join(LibDir, `/lib/mix/tasks`);
-
-  const content = `
+const gen_custom_compiler = async (
+  { AppNameSnake, AppNameCamel, LibDir, AppDir: _AppDir }: AppData,
+  uiName: string = "ui",
+) => {
+  const compilerPath = join(LibDir, `/lib/mix/tasks`),
+    content = `
 defmodule Mix.Tasks.Compile.CustomCompiler do
+  @moduledoc """
+  Mix compiler that runs after the Elixir compilers: prunes stale files from the _build priv copy,
+  exports the :ui config to each UI's .env, and builds the UIs a release holds.
+
+  ## Examples
+
+      # umbrella mix.exs
+      compilers: Mix.compilers() ++ [:custom_compiler]
+  """
   use Mix.Task.Compiler
 
   @impl Mix.Task.Compiler
@@ -148,7 +164,7 @@ end
       filename: "custom_compiler.ex",
       content,
     },
-    "gen_custom_compiler"
+    "gen_custom_compiler",
   );
 };
 

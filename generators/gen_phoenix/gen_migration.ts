@@ -1,25 +1,28 @@
+/**
+ * Creates an Ecto migration file and fills it from the generator's database table types, then formats it.
+ *
+ * @module generators/gen_phoenix/gen_migration
+ * @example
+ * ```ts
+ * import { createMigration } from "@/generators/gen_phoenix/gen_migration";
+ * await createMigration(generator, typeDict);
+ * ```
+ */
 import { exec } from "child_process";
 import { readFile, writeFile } from "fs/promises";
 
-const updateMigration = (
-  path: string,
-  generator: any,
-  typeDict: any,
-): Promise<boolean> => {
-  const source = (typeDict.DatabaseTable || typeDict.ImmutableGlobal)["ex"];
-  const nameStr = generator.generate.databaseTable;
-  const addStr = Object.keys(source)
-    .map((k) => `add :${k}, :${source[k]}`)
-    .join("\n");
+const updateMigration = (path: string, generator: any, typeDict: any): Promise<boolean> => {
+  const source = (typeDict.DatabaseTable || typeDict.ImmutableGlobal)["ex"],
+    nameStr = generator.generate.databaseTable,
+    addStr = Object.keys(source)
+      .map((k) => `add :${k}, :${source[k]}`)
+      .join("\n");
 
-  return new Promise(async (resolve, reject) => {
-    if (!path) reject(false);
-    try {
-      const migrationFile = await readFile(path as string, "utf-8");
-      const updatedFile = migrationFile.replace(
-        /def\s+change\s+do\s*\n{0,10}\s*end/g,
-        (_) => {
-          const updatedContent = `
+  if (!path) return Promise.reject(false);
+  return readFile(path, "utf-8")
+    .then((migrationFile) => {
+      const updatedFile = migrationFile.replace(/def\s+change\s+do\s*\n{0,10}\s*end/g, (_) => {
+        const updatedContent = `
   def up do
     create table(:${nameStr}) do
       ${addStr}
@@ -31,17 +34,16 @@ const updateMigration = (
   def down do
     drop table(:${nameStr})
   end`;
-          return updatedContent;
-        },
-      );
+        return updatedContent;
+      });
 
-      await writeFile(path as string, updatedFile, "utf-8");
-      resolve(true);
-    } catch (error) {
+      return writeFile(path, updatedFile, "utf-8");
+    })
+    .then(() => true)
+    .catch((error) => {
       console.log("Could not update migration: ", error);
-      reject(new Error(`Could not update migration: ${error}`));
-    }
-  });
+      throw new Error(`Could not update migration: ${error}`);
+    });
 };
 
 const createMigrationFile = (generator: any): Promise<string | null> => {

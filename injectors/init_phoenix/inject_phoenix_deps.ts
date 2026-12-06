@@ -1,38 +1,44 @@
+/**
+ * Adds the Phoenix, Ecto, Scrivener and database dependencies to the core app's mix.exs and CORSPlug to the web app's mix.exs, and pins dns_cluster and phoenix_live_dashboard.
+ *
+ * @module injectors/init_phoenix/inject_phoenix_deps
+ * @example
+ * ```ts
+ * import { inject_phoenix_deps } from "@/injectors/init_phoenix/inject_phoenix_deps";
+ * await inject_phoenix_deps(appData, "web");
+ * ```
+ */
 import path from "path";
 import { inject_file, Injection, InjectType as T } from "../index";
 import { AppData } from "../../readers/get_app_data";
 import { db } from "../../utils/database";
 
-const inject_web_app_deps = async ({ AppDir, AppNameSnake }: AppData, webName: string = 'web') => {
-  const WebDir = path.join(AppDir, `${AppNameSnake}_${webName}`);
-  const file = path.join(WebDir, "mix.exs");
-  const injections: Injection[] = [
-    [
-      T.AFTER,
-      /defp\sdeps\sdo\s*\n{0,5}\s*\[/,
-      `\n      {:cors_plug, "~> 3.0"},\n`,
-    ],
-    [T.REPLACE, /\{:phoenix_live_dashboard, "[^"]*"\}/, `{:phoenix_live_dashboard, "~> 0.9.1"}`],
-  ];
+const inject_web_app_deps = async ({ AppDir, AppNameSnake }: AppData, webName: string = "web") => {
+  const WebDir = path.join(AppDir, `${AppNameSnake}_${webName}`),
+    file = path.join(WebDir, "mix.exs"),
+    injections: Injection[] = [
+      [T.AFTER, /defp\sdeps\sdo\s*\n{0,5}\s*\[/, `\n      {:cors_plug, "~> 3.0"},\n`],
+      [T.REPLACE, /\{:phoenix_live_dashboard, "[^"]*"\}/, `{:phoenix_live_dashboard, "~> 0.9.1"}`],
+    ];
 
   return inject_file({ file, injections }, "inject_web_app_deps");
 };
 
 const inject_umbrella_deps = async ({ UmbrellaDir }: AppData) => {
-  const file = path.join(UmbrellaDir, "mix.exs");
-  const injections: Injection[] = [];
+  const file = path.join(UmbrellaDir, "mix.exs"),
+    injections: Injection[] = [];
 
   return inject_file({ file, injections }, "inject_app_deps");
 };
 
 const inject_app_deps = async ({ LibDir, Database }: AppData) => {
-  const { deps, ectoSql } = db(Database);
-  const file = path.join(LibDir, "mix.exs");
-  const injections: Injection[] = [
-    [
-      T.AFTER,
-      /defp\sdeps\sdo\s*\n{0,5}\s*\[/,
-      `\n      {:scrivener, "~> 2.7"},
+  const { deps, ectoSql } = db(Database),
+    file = path.join(LibDir, "mix.exs"),
+    injections: Injection[] = [
+      [
+        T.AFTER,
+        /defp\sdeps\sdo\s*\n{0,5}\s*\[/,
+        `\n      {:scrivener, "~> 2.7"},
       {:scrivener_ecto, "~> 3.1"},
       {:phoenix, "~> 1.8.17"},
       {:jason, "~> 1.2"},
@@ -41,14 +47,14 @@ const inject_app_deps = async ({ LibDir, Database }: AppData) => {
       {:ecto_sql, "${ectoSql}"},
       {:postgrex, ">= 0.0.0"},${deps}
 `,
-    ],
-    [T.REPLACE, /\{:dns_cluster, "[^"]*"\}/, `{:dns_cluster, "~> 0.3.1"}`],
-  ];
+      ],
+      [T.REPLACE, /\{:dns_cluster, "[^"]*"\}/, `{:dns_cluster, "~> 0.3.1"}`],
+    ];
 
   return inject_file({ file, injections }, "inject_app_deps");
 };
 
-const inject_phoenix_deps = async (appdata: AppData, webName: string = 'web') => {
+const inject_phoenix_deps = async (appdata: AppData, webName: string = "web") => {
   return Promise.all([
     inject_web_app_deps(appdata, webName),
     inject_app_deps(appdata),

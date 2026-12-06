@@ -1,21 +1,37 @@
+/**
+ * Writes the OAuth adapter module listing every provider, and the provider behaviour.
+ *
+ * @module generators/add_auth/add_auth_oauth_adapter
+ * @example
+ * ```ts
+ * import { add_auth_oauth_adapter } from "@/generators/add_auth/add_auth_oauth_adapter";
+ * add_auth_oauth_adapter(apiAppData);
+ * ```
+ */
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 import { OAUTH_PROVIDERS } from "./oauth_providers";
 import { oauthDir } from "./add_auth_oauth_providers";
 
-const providerList = () => OAUTH_PROVIDERS.map(({ module }) => `    Providers.${module}`).join(",\n");
+const providerList = () =>
+  OAUTH_PROVIDERS.map(({ module }) => `    Providers.${module}`).join(",\n");
 
 // Runs the OAuth flow for every provider; providers themselves are data-only modules
 const add_auth_oauth_adapter = async (apiAppData: ApiAppData) => {
-  const { AppNameSnake, ApiNameSnake, ApiNameCamel } = apiAppData;
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const content = `defmodule ${ApiNameCamel}.OAuth.Adapter do
+  const { AppNameSnake, ApiNameSnake, ApiNameCamel } = apiAppData,
+    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    content = `defmodule ${ApiNameCamel}.OAuth.Adapter do
   @moduledoc """
   Runs the OAuth2 authorization code flow for any \`${ApiNameCamel}.OAuth.Provider\`.
 
   Credentials come from \`config :${apiAppName}, :oauth\` (see \`config/<env>/external_service_keys/oauth.exs\`).
   A provider without both a client ID and secret is treated as switched off:
   it is left out of \`enabled_providers/0\` and \`fetch_provider/1\` refuses it.
+
+  ## Examples
+
+      {:ok, spec} = ${ApiNameCamel}.OAuth.Adapter.fetch_provider("github")
+      ${ApiNameCamel}.OAuth.Adapter.authorization_url(spec, redirect_uri)
   """
 
   alias ${ApiNameCamel}.Accounts
@@ -187,13 +203,16 @@ ${providerList()}
 end
 `;
 
-  return generateFile({ dir: oauthDir(apiAppData), filename: "adapter.ex", content }, "add_auth_oauth_adapter");
+  return generateFile(
+    { dir: oauthDir(apiAppData), filename: "adapter.ex", content },
+    "add_auth_oauth_adapter",
+  );
 };
 
 // Behaviour each provider module implements through `use ...OAuth.Provider`
 const add_auth_oauth_provider_behaviour = async (apiAppData: ApiAppData) => {
-  const { ApiNameCamel } = apiAppData;
-  const content = `defmodule ${ApiNameCamel}.OAuth.Provider do
+  const { ApiNameCamel } = apiAppData,
+    content = `defmodule ${ApiNameCamel}.OAuth.Provider do
   @moduledoc """
   Behaviour for OAuth providers.
 
@@ -219,6 +238,17 @@ const add_auth_oauth_provider_behaviour = async (apiAppData: ApiAppData) => {
     * \`:emails_url\` - endpoint listing the user's emails, used when the profile has none
     * \`:fields\` - where \`id\`, \`email\`, \`name\` and \`picture\` live in the profile.
       Each is a list of dotted paths tried in order, e.g. \`email: ["mail", "upn"]\`
+
+  ## Examples
+
+      defmodule ${ApiNameCamel}.OAuth.Providers.Gitea do
+        use ${ApiNameCamel}.OAuth.Provider,
+          name: :gitea,
+          label: "Gitea",
+          authorize_url: "https://gitea.example.com/login/oauth/authorize",
+          token_url: "https://gitea.example.com/login/oauth/access_token",
+          user_url: "https://gitea.example.com/api/v1/user"
+      end
   """
 
   @callback spec() :: map()
@@ -244,7 +274,10 @@ const add_auth_oauth_provider_behaviour = async (apiAppData: ApiAppData) => {
 end
 `;
 
-  return generateFile({ dir: oauthDir(apiAppData), filename: "provider.ex", content }, "add_auth_oauth_provider_behaviour");
+  return generateFile(
+    { dir: oauthDir(apiAppData), filename: "provider.ex", content },
+    "add_auth_oauth_provider_behaviour",
+  );
 };
 
 export { add_auth_oauth_adapter, add_auth_oauth_provider_behaviour };

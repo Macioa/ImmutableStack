@@ -1,15 +1,35 @@
+/**
+ * Writes the auth TypeScript requests and Redux user state.
+ *
+ * @module generators/add_auth/add_auth_typescript
+ * @example
+ * ```ts
+ * import { add_auth_user_requests } from "@/generators/add_auth/add_auth_typescript";
+ * add_auth_user_requests(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 
 const add_auth_user_requests = async ({
   LibDir,
-  ApiNameSnake,
+  ApiNameSnake: _ApiNameSnake,
   ApiPort,
 }: ApiAppData) => {
-  const dir = join(LibDir || "", "lib/typescript/requests");
-  const filename = "User.tsx";
-  const content = `import type { Dispatch } from "redux";
+  const dir = join(LibDir || "", "lib/typescript/requests"),
+    filename = "User.tsx",
+    content = `/**
+ * Requests to the auth app for the current user: sign in, register, sign out, update and OAuth.
+ *
+ * @module requests/User
+ * @example
+ * \`\`\`ts
+ * import { loginUser, requestCurrentUser } from "@requests/User";
+ * await loginUser({ email, password }, dispatch);
+ * \`\`\`
+ */
+import type { Dispatch } from "redux";
 import { setUserdata, setToken } from "../state/User";
 import { storeToken, withSlash, Request } from "./index";
 import type { requestAPIinterface } from "./index";
@@ -156,34 +176,30 @@ const initiateOAuth = (
   redirectTo?: string,
   link?: string,
 ) => {
-  const redirectUrl =
-    redirectTo || window.location.origin + window.location.pathname;
-  const params = new URLSearchParams({
-    redirect_to: redirectUrl,
-    popup: "true",
-    ...(link ? { link } : {}),
-  });
-  const oauthUrl = new URL(\`oauth/\${provider}?\${params.toString()}\`, AUTH_URL)
-    .href;
-
-  const width = 600;
-  const height = 700;
-  const left = Math.round((window.screen.width - width) / 2);
-  const top = Math.round((window.screen.height - height) / 2);
-  const features = [
-    \`width=\${width}\`,
-    \`height=\${height}\`,
-    \`left=\${left}\`,
-    \`top=\${top}\`,
-    \`toolbar=no\`,
-    \`menubar=no\`,
-    \`location=no\`,
-    \`status=no\`,
-    \`resizable=yes\`,
-    \`scrollbars=yes\`,
-  ].join(",");
-
-  const popup = window.open(oauthUrl, "oauth_popup", features);
+  const redirectUrl = redirectTo || window.location.origin + window.location.pathname,
+    params = new URLSearchParams({
+      redirect_to: redirectUrl,
+      popup: "true",
+      ...(link ? { link } : {}),
+    }),
+    oauthUrl = new URL(\`oauth/\${provider}?\${params.toString()}\`, AUTH_URL).href,
+    width = 600,
+    height = 700,
+    left = Math.round((window.screen.width - width) / 2),
+    top = Math.round((window.screen.height - height) / 2),
+    features = [
+      \`width=\${width}\`,
+      \`height=\${height}\`,
+      \`left=\${left}\`,
+      \`top=\${top}\`,
+      \`toolbar=no\`,
+      \`menubar=no\`,
+      \`location=no\`,
+      \`status=no\`,
+      \`resizable=yes\`,
+      \`scrollbars=yes\`,
+    ].join(","),
+    popup = window.open(oauthUrl, "oauth_popup", features);
 
   if (popup) {
     const checkClosed = setInterval(() => {
@@ -219,12 +235,20 @@ export type { OAuthProvider };
   return generateFile({ dir, filename, content }, "add_auth_user_requests");
 };
 
-const add_auth_user_response = async ({
-  LibDir,
-}: ApiAppData) => {
-  const dir = join(LibDir || "", "lib/typescript/requests");
-  const filename = "UserResponse.tsx";
-  const content = `// ** IMMUTABLE User API_RESPONSE cd4e6565-45ea-4e2b-b332-81a692d67add **
+const add_auth_user_response = async ({ LibDir }: ApiAppData) => {
+  const dir = join(LibDir || "", "lib/typescript/requests"),
+    filename = "UserResponse.tsx",
+    content = `/**
+ * Types for the auth app's user responses.
+ *
+ * @module requests/UserResponse
+ * @example
+ * \`\`\`ts
+ * import type { UserResponse } from "@requests/UserResponse";
+ * const user: UserResponse = await res.json();
+ * \`\`\`
+ */
+// ** IMMUTABLE User API_RESPONSE cd4e6565-45ea-4e2b-b332-81a692d67add **
 import type { User } from "../state/User";
 
 type BaseQuery = { query?: Record<string, any> };
@@ -249,12 +273,20 @@ export type { UserResponse, CountUserResponse, PartialUserResponse, AllUserRespo
   return generateFile({ dir, filename, content }, "add_auth_user_response");
 };
 
-const add_auth_user_state = async ({
-  LibDir,
-}: ApiAppData) => {
-  const dir = join(LibDir || "", "lib/typescript/state");
-  const filename = "User.tsx";
-  const content = `import { createSlice } from "@reduxjs/toolkit";
+const add_auth_user_state = async ({ LibDir }: ApiAppData) => {
+  const dir = join(LibDir || "", "lib/typescript/state"),
+    filename = "User.tsx",
+    content = `/**
+ * Redux slice for the signed-in user: the user data and the auth token, with their selectors.
+ *
+ * @module state/User
+ * @example
+ * \`\`\`ts
+ * import { UserReducer, selectUserdata } from "@state/User";
+ * const user = selectUserdata(store.getState());
+ * \`\`\`
+ */
+import { createSlice } from "@reduxjs/toolkit";
 import type { PayloadAction } from "@reduxjs/toolkit";
 
 // ** IMMUTABLE Account TYPEDEF a7c32642-db39-4182-b0b6-fbbe96ce9785 **
@@ -342,12 +374,10 @@ export default userSlice;
   return generateFile({ dir, filename, content }, "add_auth_user_state");
 };
 
-const add_auth_user_state_test = async ({
-  LibDir,
-}: ApiAppData) => {
-  const dir = join(LibDir || "", "lib/typescript/state");
-  const filename = "User.test.tsx";
-  const content = `import userSlice, {
+const add_auth_user_state_test = async ({ LibDir }: ApiAppData) => {
+  const dir = join(LibDir || "", "lib/typescript/state"),
+    filename = "User.test.tsx",
+    content = `import userSlice, {
   setUserdata,
   setToken,
   selectUserdata,
@@ -359,23 +389,23 @@ const add_auth_user_state_test = async ({
 // ** IMMUTABLE User REDUCER TEST f343e76a-d7db-4ece-bf87-36883c03c149 **
 it("setUserdata(state: UserStoreState, action: PayloadAction<User>", () => {
   const user: User = {
-    id: "test-id",
-    email: "test@example.com",
-    confirmed_at: null,
-    access_tags: [],
-    accounts: [],
-    inserted_at: null,
-    updated_at: null,
-  };
-  const state = userSlice.reducer(initialUserStoreStateState, setUserdata(user));
+      id: "test-id",
+      email: "test@example.com",
+      confirmed_at: null,
+      access_tags: [],
+      accounts: [],
+      inserted_at: null,
+      updated_at: null,
+    },
+    state = userSlice.reducer(initialUserStoreStateState, setUserdata(user));
   expect(state.userdata).toEqual(user);
 });
 // ** IMMUTABLE User REDUCER TEST f343e76a-d7db-4ece-bf87-36883c03c149 **
 
 // ** IMMUTABLE User REDUCER TEST f1b784e1-cd6e-49c9-9ba7-9a1dd12e4a96 **
 it("setToken(state: UserStoreState, action: PayloadAction<string>", () => {
-  const token = "test-token-123";
-  const state = userSlice.reducer(initialUserStoreStateState, setToken(token));
+  const token = "test-token-123",
+    state = userSlice.reducer(initialUserStoreStateState, setToken(token));
   expect(state.token).toEqual(token);
 });
 // ** IMMUTABLE User REDUCER TEST f1b784e1-cd6e-49c9-9ba7-9a1dd12e4a96 **
@@ -383,25 +413,25 @@ it("setToken(state: UserStoreState, action: PayloadAction<string>", () => {
 // ** IMMUTABLE User SELECTOR TEST 82c1b7e6-2f10-43c0-a09e-c0fdeed85c01 **
 it("selectUserdata = (state: GenericAppState)", () => {
   const user: User = {
-    id: "test-id",
-    email: "test@example.com",
-    confirmed_at: null,
-    access_tags: [],
-    accounts: [],
-    inserted_at: null,
-    updated_at: null,
-  };
-  const state = userSlice.reducer(initialUserStoreStateState, setUserdata(user));
-  const selectedUserdata = selectUserdata({ UserStore: state });
+      id: "test-id",
+      email: "test@example.com",
+      confirmed_at: null,
+      access_tags: [],
+      accounts: [],
+      inserted_at: null,
+      updated_at: null,
+    },
+    state = userSlice.reducer(initialUserStoreStateState, setUserdata(user)),
+    selectedUserdata = selectUserdata({ UserStore: state });
   expect(selectedUserdata).toEqual(user);
 });
 // ** IMMUTABLE User SELECTOR TEST 82c1b7e6-2f10-43c0-a09e-c0fdeed85c01 **
 
 // ** IMMUTABLE User SELECTOR TEST 8349ac8b-9808-472f-b528-59589fe2e732 **
 it("selectToken", () => {
-  const token = "test-token-456";
-  const state = userSlice.reducer(initialUserStoreStateState, setToken(token));
-  const selectedToken = selectToken({ UserStore: state });
+  const token = "test-token-456",
+    state = userSlice.reducer(initialUserStoreStateState, setToken(token)),
+    selectedToken = selectToken({ UserStore: state });
   expect(selectedToken).toEqual(token);
 });
 // ** IMMUTABLE User SELECTOR TEST 8349ac8b-9808-472f-b528-59589fe2e732 **
@@ -416,5 +446,3 @@ export {
   add_auth_user_state,
   add_auth_user_state_test,
 };
-
-

@@ -1,20 +1,45 @@
+/**
+ * Writes the docker compose file for all components, with their servers, databases and Mailpit.
+ *
+ * @module generators/init_docker/gen_dockercompose
+ * @example
+ * ```ts
+ * import { gen_docker_compose } from "@/generators/init_docker/gen_dockercompose";
+ * await gen_docker_compose(appData);
+ * ```
+ */
 import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { get_components, type Component } from "@/readers/get_components";
-import { CONTAINER_PORT, dockerDir, pgStage, databases, portEnvs } from "./docker_names";
-import { HEADER, indent, yamlEnv, sharedBuild, MIX_ENV_ARG, APP_ENV, POSTGRES_ENV, mailpitService } from "./compose_parts";
+import { CONTAINER_PORT, pgStage, databases, portEnvs } from "./docker_names";
+import {
+  HEADER,
+  indent,
+  yamlEnv,
+  sharedBuild,
+  MIX_ENV_ARG,
+  APP_ENV,
+  POSTGRES_ENV,
+  mailpitService,
+} from "./compose_parts";
 
 // One server holds every endpoint: each Elixir component gets its own port in the one container
 const endpointPorts = (components: Component[]) =>
-  components.filter(({ kind }) => kind === "elixir").map((component, i) => ({ component, port: CONTAINER_PORT + i }));
+  components
+    .filter(({ kind }) => kind === "elixir")
+    .map((component, i) => ({ component, port: CONTAINER_PORT + i }));
+
+const endpointPortEnvsButPortSinceOneServerHoldsAll = (components: Component[]) =>
+  endpointPorts(components).flatMap(({ component, port }) =>
+    portEnvs(component)
+      .filter((env) => env !== "PORT")
+      .map((env): [string, string] => [env, `${port}`]),
+  );
 
 const serverEnv = (db: string, components: Component[]): [string, string][] => [
   ...APP_ENV,
   ["DATABASE_HOST", db],
-  // Every name the endpoint reads but PORT (the one server holds them all): <NAME>_PORT, PORT<n> for a numbered API
-  ...endpointPorts(components).flatMap(({ component, port }) =>
-    portEnvs(component).filter((env) => env !== "PORT").map((env): [string, string] => [env, `${port}`])
-  ),
+  ...endpointPortEnvsButPortSinceOneServerHoldsAll(components),
 ];
 
 const serverService = (app: string, db: string, components: Component[]) => `${app}_server:
@@ -23,7 +48,11 @@ ${indent(2)(sharedBuild("elixir.dockerfile", "elixir_server", MIX_ENV_ARG))}
   environment:
 ${indent(4)(yamlEnv(serverEnv(db, components)))}
   ports:
-${endpointPorts(components).map(({ port }) => `    - "${port}:${port}"`).join("\n") || `    - "${CONTAINER_PORT}:${CONTAINER_PORT}"`}
+${
+  endpointPorts(components)
+    .map(({ port }) => `    - "${port}:${port}"`)
+    .join("\n") || `    - "${CONTAINER_PORT}:${CONTAINER_PORT}"`
+}
   depends_on:
     ${db}:
       condition: service_healthy`;
@@ -33,7 +62,17 @@ const dbService = (db: string, components: Component[]) => `${db}:
 ${indent(2)(sharedBuild("postgres.dockerfile", pgStage(databases(components).flatMap(({ aspects }) => aspects))))}
   restart: unless-stopped
   environment:
-${indent(4)(yamlEnv([...POSTGRES_ENV, ["POSTGRES_DATABASES", databases(components).map(({ app }) => app).join(",")]]))}
+${indent(4)(
+  yamlEnv([
+    ...POSTGRES_ENV,
+    [
+      "POSTGRES_DATABASES",
+      databases(components)
+        .map(({ app }) => app)
+        .join(","),
+    ],
+  ]),
+)}
   volumes:
     - ${db}_data:/var/lib/postgresql/data
   ports:
@@ -57,9 +96,14 @@ ${indent(4)(yamlEnv([["MIX_ENV", "docker"], ["NODE_ENV", "development"], ["DATAB
   stdin_open: true`;
 
 const singleCompose = (appData: AppData, components: Component[]) => {
-  const app = appData.AppNameSnake;
-  const db = `${app}_db`;
-  const services = [serverService(app, db, components), dbService(db, components), mailpitService(appData), devService(app, db)];
+  const app = appData.AppNameSnake,
+    db = `${app}_db`,
+    services = [
+      serverService(app, db, components),
+      dbService(db, components),
+      mailpitService(appData),
+      devService(app, db),
+    ];
   return `${HEADER("Single server: the whole umbrella in one container, one Postgres holding every database.")}
 services:
 ${services.map(indent(2)).join("\n\n")}
@@ -71,6 +115,13 @@ volumes:
 };
 
 const gen_docker_compose = (appData: AppData, components: Component[] = get_components(appData)) =>
-  generateFile({ dir: dockerDir(appData), filename: "compose.yaml", content: singleCompose(appData, components) }, "gen_docker_compose");
+  generateFile(
+    {
+      dir: appData.DockerDir,
+      filename: "compose.yaml",
+      content: singleCompose(appData, components),
+    },
+    "gen_docker_compose",
+  );
 
 export { gen_docker_compose, serverEnv, endpointPorts, dbService };

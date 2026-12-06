@@ -1,16 +1,25 @@
+/**
+ * Writes the API app's mix.exs with its deps and database settings.
+ *
+ * @module generators/add_api/add_api_mix_exs
+ * @example
+ * ```ts
+ * import { add_api_mix_exs } from "@/generators/add_api/add_api_mix_exs";
+ * add_api_mix_exs(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "./add_api_endpoint";
 import { dbNames } from "@/utils/db_names";
 
 const add_api_mix_exs = async (apiAppData: ApiAppData) => {
-  const { AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel } = apiAppData;
-  // The API uses the main database: its test alias names that repo (only the database app lists it in ecto_repos)
-  const { Repo } = dbNames(apiAppData, AppNameSnake);
-  const filename = "mix.exs";
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}`);
-  const content = `defmodule ${ApiNameCamel}.MixProject do
+  const { AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel } = apiAppData,
+    { Repo: mainDbRepoForTestAliasSinceOnlyDbAppListsIt } = dbNames(apiAppData, AppNameSnake),
+    filename = "mix.exs",
+    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}`),
+    content = `defmodule ${ApiNameCamel}.MixProject do
   use Mix.Project
 
   def project do
@@ -58,7 +67,7 @@ const add_api_mix_exs = async (apiAppData: ApiAppData) => {
   defp aliases do
     [
       setup: ["deps.get"],
-      test: ["ecto.create --quiet -r ${Repo}", "ecto.migrate --quiet -r ${Repo}", "test"]
+      test: ["ecto.create --quiet -r ${mainDbRepoForTestAliasSinceOnlyDbAppListsIt}", "ecto.migrate --quiet -r ${mainDbRepoForTestAliasSinceOnlyDbAppListsIt}", "test"]
     ]
   end
 end`;
@@ -67,4 +76,3 @@ end`;
 };
 
 export { add_api_mix_exs };
-

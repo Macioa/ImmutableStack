@@ -1,12 +1,21 @@
-import { join } from "../../utils/path";
+/**
+ * Writes test_cluster.sh in the umbrella root, a script that tests Phoenix clustering with libcluster.
+ *
+ * @module generators/init_phoenix/gen_cluster_test_script
+ * @example
+ * ```ts
+ * import { gen_cluster_test_script } from "@/generators/init_phoenix/gen_cluster_test_script";
+ * await gen_cluster_test_script(appData);
+ * ```
+ */
 import { generateFile } from "..";
 import { AppData } from "../../readers/get_app_data";
 import { stopPhoenixServers } from "../../utils/os_adapter";
 
-const gen_cluster_test_script = async ({ UmbrellaDir, AppNameSnake }: AppData) => {
-  const filename = "test_cluster.sh";
-  const dir = UmbrellaDir || "";
-  const content = `#!/bin/bash
+const gen_cluster_test_script = async ({ UmbrellaDir, AppNameSnake: _AppNameSnake }: AppData) => {
+  const filename = "test_cluster.sh",
+    dir = UmbrellaDir || "",
+    content = `#!/bin/bash
 
 echo "=== Testing Phoenix Clustering with libcluster ==="
 echo ""

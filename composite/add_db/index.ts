@@ -1,3 +1,13 @@
+/**
+ * Adds a database app <app>_<name>_db holding its Repo to the umbrella, with optional aspects such as time series or vector.
+ *
+ * @module composite/add_db/index
+ * @example
+ * ```ts
+ * import { add_db } from "@/composite/add_db";
+ * await add_db(appData, "events", { aspects: ["time_series"], usedBy: [] });
+ * ```
+ */
 import { AppData } from "@/readers/get_app_data";
 import { dbAppData, DbAspect, DB_ASPECTS } from "@/utils/db_names";
 import {
@@ -17,6 +27,7 @@ import {
   inject_db_component,
   inject_db_env_configs,
   inject_db_runtime_config,
+  inject_db_connections,
   inject_main_db_extras,
 } from "@/injectors/add_db";
 import { inject_packages_to_dep_manager } from "@/injectors/release";
@@ -35,52 +46,71 @@ type AddDbOptions = {
 const ADAPTERS = { time_series: add_db_time_series_adapter, vector: add_db_vector_adapter };
 
 const checkAspects = ({ Database }: AppData, aspects: DbAspect[]) => {
-  const unknown = aspects.filter((a) => !DB_ASPECTS.includes(a));
-  if (unknown.length) throw new Error(`Unknown database aspect: ${unknown.join(", ")}. Known: ${DB_ASPECTS.join(", ")}`);
-  // SQLite serves standard databases only
-  if (aspects.length && Database === "sqlite")
-    throw new Error(`-${aspects.join(" -")} needs Postgres; SQLite projects support standard databases only`);
+  const unknown = aspects.filter((a) => !DB_ASPECTS.includes(a)),
+    sqliteOnlyServesStandardDbs = Database === "sqlite";
+  if (unknown.length)
+    throw new Error(
+      `Unknown database aspect: ${unknown.join(", ")}. Known: ${DB_ASPECTS.join(", ")}`,
+    );
+  if (aspects.length && sqliteOnlyServesStandardDbs)
+    throw new Error(
+      `-${aspects.join(" -")} needs Postgres; SQLite projects support standard databases only`,
+    );
 };
 
 // immutable -add_db <name> [-time_series] [-vector]: a database as its own umbrella app and component,
 // <app>_<name>_db holding <App>.<Name>Repo. Running it again over the same project adds only what is missing.
-const add_db = async (appData: AppData, name: string, { aspects = [], usedBy = [], movePackages = true }: AddDbOptions = {}) => {
-  checkAspects(appData, aspects);
-  const dbData = dbAppData(appData, name, aspects);
-  const { OtpApp, Repo, Main, LibDir } = dbData;
-
-  log({ level: 2, color: "BLUE" }, `\nAdding database ${OtpApp} (${Repo})${aspects.length ? ` with ${aspects.join(", ")}` : ""}...`);
-
-  const generators = await timed("db generators", () =>
-    Promise.all([
-      add_db_mix_exs(dbData),
-      add_db_application(dbData),
-      add_db_repo(dbData),
-      add_db_project_files(dbData),
-      add_db_aspect_migrations(dbData),
-      Main ? add_db_data_case(dbData) : Promise.resolve([]),
-      ...aspects.map((aspect) => ADAPTERS[aspect](dbData)),
-    ])
-  );
-
-  // config.exs takes several injections in turn; the others are separate files
-  const config = [await inject_db_config_root(dbData), await inject_db_component(dbData)];
-  const injectors = await timed("db injectors", () =>
-    Promise.all([
-      inject_db_to_umbrella_mix(dbData),
-      inject_db_env_configs(dbData),
-      inject_db_runtime_config(dbData),
-      ...[...(Main ? [LibDir] : []), ...usedBy].map((dir) => inject_db_dep(dbData, dir)),
-    ])
-  );
-  const extras = Main ? await inject_main_db_extras(dbData) : [];
-  // The new app's packages (and phoenix_ecto for the web app) join config :imm_dep_manager
-  const packages = movePackages ? await inject_packages_to_dep_manager(appData) : [];
-  // Its Postgres dockerfile, and every compose file with it
-  const docker = await sync_docker(appData);
+const add_db = async (
+  appData: AppData,
+  name: string,
+  { aspects = [], usedBy = [], movePackages = true }: AddDbOptions = {},
+) => {
+  const _checked = checkAspects(appData, aspects),
+    dbData = dbAppData(appData, name, aspects),
+    { OtpApp, Repo, Main, LibDir } = dbData,
+    _logged = log(
+      { level: 2, color: "BLUE" },
+      `\nAdding database ${OtpApp} (${Repo})${aspects.length ? ` with ${aspects.join(", ")}` : ""}...`,
+    ),
+    generators = await timed("db generators", () =>
+      Promise.all([
+        add_db_mix_exs(dbData),
+        add_db_application(dbData),
+        add_db_repo(dbData),
+        add_db_project_files(dbData),
+        add_db_aspect_migrations(dbData),
+        Main ? add_db_data_case(dbData) : Promise.resolve([]),
+        ...aspects.map((aspect) => ADAPTERS[aspect](dbData)),
+      ]),
+    ),
+    configExsInjectedSequentially = [
+      await inject_db_config_root(dbData),
+      await inject_db_component(dbData),
+    ],
+    separateFileInjectors = await timed("db injectors", () =>
+      Promise.all([
+        inject_db_to_umbrella_mix(dbData),
+        inject_db_env_configs(dbData),
+        inject_db_runtime_config(dbData),
+        inject_db_connections(dbData),
+        ...[...(Main ? [LibDir] : []), ...usedBy].map((dir) => inject_db_dep(dbData, dir)),
+      ]),
+    ),
+    extras = Main ? await inject_main_db_extras(dbData) : [],
+    appAndPhoenixEctoPackagesToDepManager = movePackages
+      ? await inject_packages_to_dep_manager(appData)
+      : [],
+    postgresDockerfileAndComposeFiles = await sync_docker(appData);
 
   log({ level: 2, color: "GREEN" }, `\nDatabase ${OtpApp} added.`);
-  return [...generators, ...config, ...injectors, ...extras, ...packages, ...docker].flat(3);
+  return [
+    ...generators,
+    ...configExsInjectedSequentially,
+    ...separateFileInjectors,
+    ...extras,
+    ...appAndPhoenixEctoPackagesToDepManager,
+    ...postgresDockerfileAndComposeFiles,
+  ].flat(3);
 };
 
 export { add_db };

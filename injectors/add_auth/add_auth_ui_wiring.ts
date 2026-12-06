@@ -1,9 +1,23 @@
+/**
+ * Wires auth into the UIs and mobile apps: dependencies, store, app and main entry changes.
+ *
+ * @module injectors/add_auth/add_auth_ui_wiring
+ * @example
+ * ```ts
+ * import { add_auth_to_all_uis } from "@/injectors/add_auth/add_auth_ui_wiring";
+ * add_auth_to_all_uis(appData);
+ * ```
+ */
 import { existsSync, readFileSync, writeFileSync } from "fs";
 import { join } from "@/utils/path";
-import { inject_file, Injection, InjectType } from "..";
+import { inject_once, InjectType } from "..";
 import { AppData } from "@/readers/get_app_data";
 import { add_auth_fake_auth_server } from "@/generators/add_auth/add_auth_account";
-import { find_mobile_dirs, is_mobile_dir, add_auth_mobile_sign_in, add_auth_mobile_app, add_auth_mobile_env } from "./add_auth_mobile_wiring";
+import {
+  add_auth_mobile_sign_in,
+  add_auth_mobile_app,
+  add_auth_mobile_env,
+} from "./add_auth_mobile_wiring";
 
 const AUTH_UI_DEPENDENCIES = {
   antd: "^5.29.3",
@@ -20,21 +34,22 @@ const sorted = (deps: Record<string, string>) =>
   Object.fromEntries(Object.entries(deps).sort(([a], [b]) => a.localeCompare(b)));
 
 // add_auth generates the UserMenu into the shared TypeScript lib; its presence means auth exists
-const has_auth_ui = ({ LibDir }: AppData) => existsSync(join(LibDir, "lib/typescript/components/UserMenu.tsx"));
+const has_auth_ui = ({ TypescriptDir }: AppData) =>
+  existsSync(join(TypescriptDir, "components/UserMenu.tsx"));
 
 // The auth components use antd; add it before dependencies are installed for the apps workspace
 const add_auth_ui_dependencies = async ({ AppDir }: AppData) => {
-  const file = join(AppDir, "package.json");
-  const pkg = JSON.parse(readFileSync(file, "utf8"));
-  const dependencies = sorted({ ...pkg.dependencies, ...AUTH_UI_DEPENDENCIES });
-  const devDependencies = sorted({ ...pkg.devDependencies, ...AUTH_UI_DEV_DEPENDENCIES });
-  writeFileSync(file, `${JSON.stringify({ ...pkg, dependencies, devDependencies }, null, 2)}\n`, "utf8");
+  const file = join(AppDir, "package.json"),
+    pkg = JSON.parse(readFileSync(file, "utf8")),
+    dependencies = sorted({ ...pkg.dependencies, ...AUTH_UI_DEPENDENCIES }),
+    devDependencies = sorted({ ...pkg.devDependencies, ...AUTH_UI_DEV_DEPENDENCIES });
+  writeFileSync(
+    file,
+    `${JSON.stringify({ ...pkg, dependencies, devDependencies }, null, 2)}\n`,
+    "utf8",
+  );
   return [file];
 };
-
-// Applies the injections only once, so wiring a UI twice changes nothing
-const inject_once = (file: string, marker: string, injections: Injection[], caller: string) =>
-  readFileSync(file, "utf8").includes(marker) ? Promise.resolve([file]) : inject_file({ file, injections }, caller);
 
 // UserMenu reads the signed in user from the UserStore slice
 const add_auth_ui_store = (uiDir: string) =>
@@ -50,7 +65,7 @@ const add_auth_ui_store = (uiDir: string) =>
       [InjectType.AFTER, /requestsStore: RequestsStoreState;/, `\n  UserStore: UserStoreState;`],
       [InjectType.AFTER, /requestsStore: requestReducer,/, `\n    UserStore: UserReducer,`],
     ],
-    "add_auth_ui_store"
+    "add_auth_ui_store",
   );
 
 // Account icon with sign in / register in the top right of the UI's main page.
@@ -76,7 +91,7 @@ const add_auth_ui_app = (uiDir: string) =>
         `\n<Suspense fallback={<span className="user-menu user-menu-placeholder" />}>\n  <UserMenu />\n</Suspense>`,
       ],
     ],
-    "add_auth_ui_app"
+    "add_auth_ui_app",
   );
 
 // The recovery-code dialog and toasts are antd statics, which React 19 needs patched
@@ -91,7 +106,7 @@ const add_auth_ui_main = (uiDir: string) =>
         `\n// antd 5 static Modal/message need this to render under React 19.\nimport '@ant-design/v5-patch-for-react-19'`,
       ],
     ],
-    "add_auth_ui_main"
+    "add_auth_ui_main",
   );
 
 // A UI already wired for auth renders the UserMenu in its App
@@ -111,8 +126,15 @@ const add_auth_to_mobile = async (dir: string, { ApiPort }: { ApiPort?: number }
   ].flat(2);
 
 // Adds the auth component to one UI or mobile app, given its folder (apps/<app>_<ui>)
-const add_auth_to_ui = async (uiDir: string, { AppNameCamel, ApiPort }: Pick<AppData, "AppNameCamel"> & { ApiPort?: number }) =>
-  is_mobile_dir(uiDir)
+const add_auth_to_ui = async (
+  uiDir: string,
+  {
+    AppNameCamel,
+    MobileDirs,
+    ApiPort,
+  }: Pick<AppData, "AppNameCamel" | "MobileDirs"> & { ApiPort?: number },
+) =>
+  MobileDirs.includes(uiDir)
     ? add_auth_to_mobile(uiDir, { ApiPort })
     : [
         await add_auth_ui_store(uiDir),
@@ -124,7 +146,7 @@ const add_auth_to_ui = async (uiDir: string, { AppNameCamel, ApiPort }: Pick<App
 // Adds the auth component to the given UIs (default: every UI and mobile app in the project)
 const add_auth_to_all_uis = async (
   appData: AppData & { ApiPort?: number },
-  { uiDirs = [...appData.UiDirs, ...find_mobile_dirs(appData)] }: { uiDirs?: string[] } = {}
+  { uiDirs = [...appData.UiDirs, ...appData.MobileDirs] }: { uiDirs?: string[] } = {},
 ) => (await Promise.all(uiDirs.map((uiDir) => add_auth_to_ui(uiDir, appData)))).flat();
 
 export { add_auth_ui_dependencies, add_auth_to_ui, add_auth_to_all_uis, has_auth_ui, ui_has_auth };

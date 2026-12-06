@@ -1,3 +1,13 @@
+/**
+ * Writes the hero animation component and styles; assets/ writes its evolution.riv.br.
+ *
+ * @module composite/init_react/init_evolution
+ * @example
+ * ```ts
+ * import { init_evolution } from "@/composite/init_react/init_evolution";
+ * await init_evolution(appData, "ui");
+ * ```
+ */
 import { gen_evolution_tsx } from "../../generators/init_react/evolution/gen_evolution_tsx";
 import { gen_evolution_css } from "../../generators/init_react/evolution/gen_evolution_css";
 import { gen_evolution_player } from "../../generators/init_react/evolution/gen_evolution_player";

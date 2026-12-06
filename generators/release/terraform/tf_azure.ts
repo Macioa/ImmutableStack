@@ -1,3 +1,13 @@
+/**
+ * Builds the Azure Terraform for a release: Postgres flexible servers, containers and their env.
+ *
+ * @module generators/release/terraform/tf_azure
+ * @example
+ * ```ts
+ * import { tf_azure } from "@/generators/release/terraform/tf_azure";
+ * const tf = tf_azure(appData, release, "prod__web");
+ * ```
+ */
 import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
 import { CONTAINER_PORT, runnable, databases } from "@/generators/init_docker/docker_names";
@@ -17,16 +27,21 @@ resource "azurerm_postgresql_flexible_server_configuration" "${db.app}_extension
   name      = "azure.extensions"
   server_id = azurerm_postgresql_flexible_server.${db.app}.id
   value     = "${db.aspects.map((a) => EXTENSIONS[a]).join(",")}"
-}${db.aspects.includes("time_series") ? `
+}${
+        db.aspects.includes("time_series")
+          ? `
 
 resource "azurerm_postgresql_flexible_server_configuration" "${db.app}_preload" {
   name      = "shared_preload_libraries"
   server_id = azurerm_postgresql_flexible_server.${db.app}.id
   value     = "timescaledb"
-}` : ""}`
+}`
+          : ""
+      }`
     : "";
 
-const database = (env: string) => (db: Component) => `resource "azurerm_postgresql_flexible_server" "${db.app}" {
+const database = (env: string) => (db: Component) =>
+  `resource "azurerm_postgresql_flexible_server" "${db.app}" {
   name                   = "${cloudName(env, db.app)}"
   resource_group_name    = azurerm_resource_group.app.name
   location               = azurerm_resource_group.app.location
@@ -48,9 +63,17 @@ resource "azurerm_postgresql_flexible_server_database" "${db.app}" {
 }${extensions(db)}`;
 
 const envBlocks = (pairs: [string, string][]) =>
-  pairs.map(([name, value]) => `      env {\n        name  = "${name}"\n        value = ${value}\n      }`).join("\n");
+  pairs
+    .map(
+      ([name, value]) =>
+        `      env {\n        name  = "${name}"\n        value = ${value}\n      }`,
+    )
+    .join("\n");
 
-const app = (appData: AppData, { env, components }: Release) => (component: Component) => `resource "azurerm_container_app" "${component.name}" {
+const app =
+  (appData: AppData, { env, components }: Release) =>
+  (component: Component) =>
+    `resource "azurerm_container_app" "${component.name}" {
   name                         = "${cloudName(env, component.name)}"
   container_app_environment_id = azurerm_container_app_environment.app.id
   resource_group_name          = azurerm_resource_group.app.name

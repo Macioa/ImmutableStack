@@ -1,12 +1,29 @@
+/**
+ * Writes the PaginateUtil Elixir module for paginated Ecto queries.
+ *
+ * @module generators/init_phoenix/phx_utils/gen_paginate_util
+ * @example
+ * ```ts
+ * import { gen_paginate_util } from "@/generators/init_phoenix/phx_utils/gen_paginate_util";
+ * gen_paginate_util(appData);
+ * ```
+ */
 import { join } from "../../../utils/path";
 import { generateFile } from "../../index";
 import { AppData } from "../../../readers/get_app_data";
 
 const gen_paginate_util = async ({ AppNameCamel, LibDir }: AppData) => {
-  const utilsPath = join(LibDir || "", "/lib/utils");
-
-  const content = `
+  const utilsPath = join(LibDir || "", "/lib/utils"),
+    content = `
 defmodule ${AppNameCamel}.Utils.Paginate do
+  @moduledoc """
+  Pagination through Scrivener: runs a query a page at a time and returns the entries with the
+  page details.
+
+  ## Examples
+
+      {:ok, posts, page} = ${AppNameCamel}.Utils.Paginate.apply(Post, Repo, %{page: 2, page_size: 20})
+  """
   @doc """
   Utility functions for pagination with Scriniver Lib.
   """
@@ -36,10 +53,7 @@ defmodule ${AppNameCamel}.Utils.Paginate do
 end
 `;
 
-  return generateFile(
-    { dir: utilsPath, filename: "paginate.ex", content },
-    "gen_paginate_util"
-  );
+  return generateFile({ dir: utilsPath, filename: "paginate.ex", content }, "gen_paginate_util");
 };
 
 export { gen_paginate_util };

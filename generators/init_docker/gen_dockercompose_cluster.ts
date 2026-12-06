@@ -1,7 +1,16 @@
+/**
+ * Writes a docker compose file that runs the app as a three node libcluster cluster.
+ *
+ * @module generators/init_docker/gen_dockercompose_cluster
+ * @example
+ * ```ts
+ * import { gen_docker_compose_cluster } from "@/generators/init_docker/gen_dockercompose_cluster";
+ * await gen_docker_compose_cluster(appData);
+ * ```
+ */
 import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { get_components, type Component } from "@/readers/get_components";
-import { dockerDir } from "./docker_names";
 import { HEADER, indent, yamlEnv, sharedBuild, MIX_ENV_ARG, mailpitService } from "./compose_parts";
 import { serverEnv, endpointPorts, dbService } from "./gen_dockercompose";
 
@@ -12,7 +21,8 @@ const nodeName = (node: number) => `node${node}`;
 const clusterHosts = () => NODES.map((node) => `app@${nodeName(node)}`).join(",");
 
 // The single server as one node: every node gets the same endpoints, 100 host ports apart
-const nodeService = (app: string, db: string, components: Component[]) => (node: number) => `${app}_${nodeName(node)}:
+const nodeService = (app: string, db: string, components: Component[]) => (node: number) =>
+  `${app}_${nodeName(node)}:
   image: ${app}/server
   pull_policy: never
   hostname: ${nodeName(node)}
@@ -21,7 +31,9 @@ const nodeService = (app: string, db: string, components: Component[]) => (node:
   environment:
 ${indent(4)(yamlEnv([...serverEnv(db, components), ["CLUSTER_HOSTS", clusterHosts()]]))}
   ports:
-${endpointPorts(components).map(({ port }) => `    - "${port + (node - 1) * 100}:${port}"`).join("\n")}
+${endpointPorts(components)
+  .map(({ port }) => `    - "${port + (node - 1) * 100}:${port}"`)
+  .join("\n")}
   depends_on:
     ${app}_migrate:
       condition: service_completed_successfully`;
@@ -38,14 +50,14 @@ ${indent(4)(yamlEnv(serverEnv(db, components)))}
       condition: service_healthy`;
 
 const clusterCompose = (appData: AppData, components: Component[]) => {
-  const app = appData.AppNameSnake;
-  const db = `${app}_db`;
-  const services = [
-    migrateService(app, db, components),
-    ...NODES.map(nodeService(app, db, components)),
-    dbService(db, components),
-    mailpitService(appData),
-  ];
+  const app = appData.AppNameSnake,
+    db = `${app}_db`,
+    services = [
+      migrateService(app, db, components),
+      ...NODES.map(nodeService(app, db, components)),
+      dbService(db, components),
+      mailpitService(appData),
+    ];
   return `${HEADER(`Cluster: the single server as ${NODES.length} clustered nodes, one Postgres holding every database.`)}
 services:
 ${services.map(indent(2)).join("\n\n")}
@@ -55,7 +67,17 @@ volumes:
 `;
 };
 
-const gen_docker_compose_cluster = (appData: AppData, components: Component[] = get_components(appData)) =>
-  generateFile({ dir: dockerDir(appData), filename: "compose.cluster.yaml", content: clusterCompose(appData, components) }, "gen_docker_compose_cluster");
+const gen_docker_compose_cluster = (
+  appData: AppData,
+  components: Component[] = get_components(appData),
+) =>
+  generateFile(
+    {
+      dir: appData.DockerDir,
+      filename: "compose.cluster.yaml",
+      content: clusterCompose(appData, components),
+    },
+    "gen_docker_compose_cluster",
+  );
 
 export { gen_docker_compose_cluster };

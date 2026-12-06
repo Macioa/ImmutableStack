@@ -1,29 +1,27 @@
+/**
+ * Repairs code in a file with AI: rewrites the targets (REDUCER, SELECTOR, ...) or the whole
+ * file, with the given context entities, then shows the git diff and how to revert it.
+ *
+ * Usage: immutable -repair <file> [entity] [-p prompt] [-t targets..] [-c context..] [-f contexttargets..] [-o options..]
+ *
+ * @module commands/immutable_repair
+ * @example
+ * ```sh
+ * immutable -repair apps/my_app/lib/my_app/posts.ex
+ * ```
+ */
 import { exitOnError } from "@/utils/exit";
-import { spawn } from 'child_process';
 import { existsSync } from "fs";
 import { resolve } from "@/utils/path";
 import yargs from "yargs";
 import { hideBin } from "yargs/helpers";
-import repair, {
-  marked,
-  TARGET_ROUTES,
-  TARGETS
-} from "@/repair";
 import { log, setLogLevel } from "@/utils/logger";
+import { run_repair, ARGS } from "@/composite/repair/command";
 
 setLogLevel(5);
 
 process.argv.splice(2, 1);
-interface ARGS {
-  file: string;
-  entity: string;
-  targets: TARGETS[];
-  context: string[];
-  contexttargets: TARGETS[];
-  options: string[];
-  [key: string]: any;
-}
-
+// Args: yargs parses the file, entity and options
 const argv = yargs(hideBin(process.argv))
   .command(
     "$0 <file> [entity]",
@@ -35,8 +33,7 @@ const argv = yargs(hideBin(process.argv))
           type: "string",
           coerce: (arg) => {
             const fullPath = resolve(arg);
-            if (!existsSync(fullPath))
-              throw new Error(`File not found: ${fullPath}`);
+            if (!existsSync(fullPath)) throw new Error(`File not found: ${fullPath}`);
             return fullPath;
           },
         })
@@ -46,7 +43,7 @@ const argv = yargs(hideBin(process.argv))
         }),
     (argv) => {
       log({ level: 11 }, "Parsed Args", argv);
-    }
+    },
   )
   .option("prompt", {
     alias: "p",
@@ -80,77 +77,6 @@ const argv = yargs(hideBin(process.argv))
   .strict()
   .parse() as unknown as ARGS;
 
-const main = async () => {
-  //@ts-ignore
-  const { file, entity, prompt, targets, context, contexttargets, options } = argv;
-  log({ level: 8 }, "Processed Args", {
-    file,
-    targets,
-    context,
-    contexttargets,
-    options,
-    prompt
-  });
-  const result = await repair({
-    filename: "",
-    prompt: prompt || "Fix the target code in this file.",
-    context: (await contextsFromArgs(argv)) || [],
-    target: (await targetsFromArgs(argv)) || "",
-    dir: file,
-    output: [
-      "Return the full contents of the file with changes made",
-      "do not alter any code except in targets",
-      "minimal changes for working code",
-    ],
-  });
-
-  log({ level: 4, color: "GREEN" }, "Repair complete");
-  log({ level: 4, color: "BLUE" }, `           in ${file}`);
-  spawn('git', ['--paginate', 'diff', file], {
-    stdio: 'inherit',
-  });
-  log({ level: 4, color: "GREEN" }, "Revert changes with");
-  log({ level: 4, color: "BLUE" }, `           git checkout -- ${file}`);
-};
-
-const contextsFromArgs = async (args: ARGS) => {
-  const { context = [], contexttargets = [] } = args;
-  const result: any[] = [];
-
-  for (const entity of context) {
-    if (contexttargets.length) {
-      for (const t of contexttargets) {
-        const dir = (await TARGET_ROUTES(entity))[t] as string;
-        result.push({
-          name: `${entity} ${t}`,
-          filename: "",
-          dir,
-          targets: [marked({ type: t })],
-          desc: `${entity} ${t} Context`,
-        });
-      }
-    } else {
-      const dirs = await TARGET_ROUTES(entity);
-      result.push({
-        name: entity,
-        filename: "",
-        dir: Object.values(dirs)[0],
-        targets: [/.*/gms],
-        desc: `${entity} State Context`,
-      });
-    }
-  }
-
-  return result;
-};
-
-const targetsFromArgs = async (args: ARGS) => {
-  const { targets = [] } = args;
-  return (
-    targets?.filter((t) => !!t).map((t: string) => marked({ type: t })) || [
-      /.*/gms,
-    ]
-  );
-};
+const main = async () => run_repair(argv);
 
 main().catch(exitOnError);

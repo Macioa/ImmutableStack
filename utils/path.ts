@@ -1,3 +1,13 @@
+/**
+ * path.join and path.resolve that log an error when any segment is empty.
+ *
+ * @module utils/path
+ * @example
+ * ```ts
+ * import { join } from "@/utils/path";
+ * const file = join(appData.UmbrellaDir, "config", "config.exs");
+ * ```
+ */
 import path from "path";
 
 const validatePath = (...args: string[]) => {

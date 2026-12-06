@@ -1,3 +1,13 @@
+/**
+ * Writes the dev-only Mailpit module that runs a local mail catcher, and exports its UI port and version.
+ *
+ * @module generators/add_auth/add_auth_mailpit
+ * @example
+ * ```ts
+ * import { add_auth_mailpit } from "@/generators/add_auth/add_auth_mailpit";
+ * add_auth_mailpit(apiAppData);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { generateFile } from "@/generators/index";
 import { ApiAppData } from "@/generators/add_api";
@@ -15,6 +25,11 @@ const mailpitModule = ({ AppNameCamel }: ApiAppData) => `if Mix.env() == :dev do
     Local email inbox for dev. The web endpoint runs \`install_and_run/0\` as a watcher:
     it downloads Mailpit ${MAILPIT_VERSION} for this OS into _build/mailpit once, then runs it.
     Inbox: http://localhost:${MAILPIT_UI_PORT}. Never installed or started outside dev.
+
+    ## Examples
+
+        # config/dev.exs, under the web endpoint
+        watchers: [mailpit: {${AppNameCamel}.Mailpit, :install_and_run, []}]
     """
     require Logger
 
@@ -107,8 +122,12 @@ end
 
 const add_auth_mailpit = async (apiAppData: ApiAppData) =>
   generateFile(
-    { dir: join(apiAppData.LibDir, "lib/mix/processes"), filename: "mailpit.ex", content: mailpitModule(apiAppData) },
-    "add_auth_mailpit"
+    {
+      dir: join(apiAppData.LibDir, "lib/mix/processes"),
+      filename: "mailpit.ex",
+      content: mailpitModule(apiAppData),
+    },
+    "add_auth_mailpit",
   );
 
 export { add_auth_mailpit, MAILPIT_UI_PORT, MAILPIT_VERSION };

@@ -1,5 +1,15 @@
+/**
+ * Wires email into auth: the mailer module, Mailpit for dev, email keys and the runtime and dev email config.
+ *
+ * @module injectors/add_auth/add_auth_email
+ * @example
+ * ```ts
+ * import { add_auth_email } from "@/injectors/add_auth/add_auth_email";
+ * add_auth_email(apiAppData);
+ * ```
+ */
 import { join } from "@/utils/path";
-import { inject_file, InjectType } from "..";
+import { inject_once, InjectType } from "..";
 import { generateFile } from "@/generators/index";
 import { ApiAppData } from "@/generators/add_api";
 import { EMAIL_KEYS } from "@/generators/add_auth/email_providers";
@@ -11,26 +21,37 @@ const RUNTIME_MARKER = "# Email (external_service_keys/email.exs)";
 
 // Appends a block once, keyed by a marker string
 const appendOnce = (file: string, marker: string, block: string) =>
-  inject_file(
-    {
-      file,
-      injections: [
-        [InjectType.REPLACE, /[\s\S]*/, (content: string) => (content.includes(marker) ? content : `${content.trimEnd()}\n${block}`)],
-      ],
-    },
-    "add_auth_email"
+  inject_once(
+    file,
+    marker,
+    [[InjectType.REPLACE, /[\s\S]*/, (content: string) => `${content.trimEnd()}\n${block}`]],
+    "add_auth_email",
   );
 
-const mailerModule = ({ AppNameCamel, AppNameSnake }: ApiAppData) => `defmodule ${AppNameCamel}.Mailer do
-  @moduledoc "Sends email. The adapter is chosen in config/runtime.exs from external_service_keys/email.exs."
+const mailerModule = ({
+  AppNameCamel,
+  AppNameSnake,
+}: ApiAppData) => `defmodule ${AppNameCamel}.Mailer do
+  @moduledoc """
+  Sends email. The adapter is chosen in config/runtime.exs from external_service_keys/email.exs.
+
+  ## Examples
+
+      import Swoosh.Email
+      new() |> to("ada@example.com") |> from("app@example.com") |> subject("Hi") |> ${AppNameCamel}.Mailer.deliver()
+  """
   use Swoosh.Mailer, otp_app: :${AppNameSnake}
 end
 `;
 
 const add_auth_mailer = (apiAppData: ApiAppData) =>
   generateFile(
-    { dir: join(apiAppData.LibDir, `lib/${apiAppData.AppNameSnake}`), filename: "mailer.ex", content: mailerModule(apiAppData) },
-    "add_auth_email"
+    {
+      dir: join(apiAppData.LibDir, `lib/${apiAppData.AppNameSnake}`),
+      filename: "mailer.ex",
+      content: mailerModule(apiAppData),
+    },
+    "add_auth_email",
   );
 
 // A provider key wins in every env but test; without one dev and docker use Mailpit, prod only logs
@@ -68,21 +89,21 @@ config :${app}, :email,
 `;
 
 const add_runtime_email = ({ UmbrellaDir, AppNameSnake, AppNameCamel }: ApiAppData) =>
-  inject_file(
-    {
-      file: join(UmbrellaDir, "config", "runtime.exs"),
-      injections: [
-        [
-          InjectType.REPLACE,
-          /[\s\S]*/,
-          (content: string) =>
-            content.includes(RUNTIME_MARKER)
-              ? content
-              : content.replace(/(_ = \{key, keys\}\n)/, `$1${runtimeEmail(AppNameSnake, AppNameCamel)}`),
-        ],
+  inject_once(
+    join(UmbrellaDir, "config", "runtime.exs"),
+    RUNTIME_MARKER,
+    [
+      [
+        InjectType.REPLACE,
+        /[\s\S]*/,
+        (content: string) =>
+          content.replace(
+            /(_ = \{key, keys[^}]*\}\n)/,
+            `$1${runtimeEmail(AppNameSnake, AppNameCamel)}`,
+          ),
       ],
-    },
-    "add_auth_email"
+    ],
+    "add_auth_email",
   );
 
 // Dev: the web endpoint installs and runs Mailpit (see lib/mix/processes/mailpit.ex)
@@ -116,7 +137,9 @@ const envBlocks: [ConfigEnv, (apiAppData: ApiAppData) => string][] = [
 
 const add_env_email = (apiAppData: ApiAppData) =>
   Promise.all(
-    envBlocks.map(([env, block]) => appendOnce(envConfigFile(apiAppData.UmbrellaDir, env), "# Email:", block(apiAppData)))
+    envBlocks.map(([env, block]) =>
+      appendOnce(envConfigFile(apiAppData.UmbrellaDir, env), "# Email:", block(apiAppData)),
+    ),
   );
 
 // Sequential: several of these files are also edited by other add_auth injectors

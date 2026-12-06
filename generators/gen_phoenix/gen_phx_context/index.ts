@@ -1,3 +1,13 @@
+/**
+ * Writes a Phoenix context module by combining the requested create, get, list, update, delete and custom APIs.
+ *
+ * @module generators/gen_phoenix/gen_phx_context/index
+ * @example
+ * ```ts
+ * import { gen_phx_context } from "@/generators/gen_phoenix/gen_phx_context/index";
+ * await gen_phx_context(generator, typeDict);
+ * ```
+ */
 import { generateFile } from "@/generators/index";
 import { ImmutableContext, ImmutableGenerator } from "@/commands/immutable_gen";
 import { CommentType, mark } from "@/repair";
@@ -14,86 +24,77 @@ import { gen_update_apis } from "./update";
 const gen_apis = (requested_apis: string[], gen_ref_data: StringOnlyMap) => {
   log({ level: 7 }, "Requested Apis: ", requested_apis);
   const gen_apis: ApiGenFunction[] = [
-    gen_create_apis,
-    gen_delete_apis,
-    gen_get_apis,
-    gen_list_apis,
-    gen_update_apis,
-  ];
-  const { computed, remaining_apis } = gen_apis.reduce(
-    (acc, apiFn) => {
-      log({ level: 8 }, "APIFN REDUCER", acc, apiFn);
-      const { computed, remaining_apis } = acc;
-      log({ level: 8 }, "APIFN COM", computed);
-      log({ level: 8 }, "APIFN REM", remaining_apis);
-      log({ level: 8 }, "APIFN RES", apiFn(remaining_apis, gen_ref_data));
-      const { result, remaining_apis: new_remaining } = apiFn(
-        remaining_apis,
-        gen_ref_data
-      );
+      gen_create_apis,
+      gen_delete_apis,
+      gen_get_apis,
+      gen_list_apis,
+      gen_update_apis,
+    ],
+    { computed, remaining_apis } = gen_apis.reduce(
+      (acc, apiFn) => {
+        log({ level: 8 }, "APIFN REDUCER", acc, apiFn);
+        const { computed, remaining_apis } = acc,
+          _loggedCom = log({ level: 8 }, "APIFN COM", computed),
+          _loggedRem = log({ level: 8 }, "APIFN REM", remaining_apis),
+          _loggedRes = log({ level: 8 }, "APIFN RES", apiFn(remaining_apis, gen_ref_data)),
+          { result, remaining_apis: new_remaining } = apiFn(remaining_apis, gen_ref_data);
 
-      return {
-        computed:
-          computed +
-          mark(
-            { str: result, entity: gen_ref_data.genCamelName, type: "CONTEXT" },
-            "EX" as CommentType
-          ),
-        remaining_apis: new_remaining,
-      };
-    },
-    { computed: "", remaining_apis: requested_apis }
-  );
-  log({ level: 7 }, "Computed Apis: ", computed);
-  const custom_apis = remaining_apis
-    .map((api) => custom_api.fn({ header: api }))
-    .map((api) =>
-      mark(
-        { str: api, entity: gen_ref_data.genCamelName, type: "CONTEXT" },
-        "EX" as CommentType
+        return {
+          computed:
+            computed +
+            mark(
+              { str: result, entity: gen_ref_data.genCamelName, type: "CONTEXT" },
+              "EX" as CommentType,
+            ),
+          remaining_apis: new_remaining,
+        };
+      },
+      { computed: "", remaining_apis: requested_apis },
+    ),
+    custom_apis = remaining_apis
+      .map((api) => custom_api.fn({ header: api }))
+      .map((api) =>
+        mark({ str: api, entity: gen_ref_data.genCamelName, type: "CONTEXT" }, "EX" as CommentType),
       )
-    )
-    .join("\n");
+      .join("\n");
+  log({ level: 7 }, "Computed Apis: ", computed);
   return computed + "\n" + custom_apis;
 };
 
-const gen_phx_context = async (
-  generator: ImmutableGenerator,
-  _typeDict: any
-) => {
-  const {
-    AppData: { AppNameCamel, LibDir },
-    generate,
-    name,
-  } = generator;
-  const {
-    singleSnake: genName,
-    singleUpperCamel: genCamelName,
-    pluralUpperCamel: genPluralCamel,
-    pluralSnake: genPluralSnake,
-  } = name;
-  const { name: camelName, apiFunctions } =
-    generate.context as ImmutableContext;
-  const contextPath = join(LibDir, `/lib/`);
-  const snakeController = camelName
-    .replace(/([a-z0-9]|(?=[A-Z]))([A-Z])/g, "$1_$2")
-    .replace(/^_/, "")
-    .toLowerCase();
-
-  const dict: StringOnlyMap = {
-    camelName: camelName || "",
-    genName,
-    context: camelName || "",
-    pluralNameSnake: genPluralSnake || "",
-    pluralNameCamel: genPluralCamel || "",
-    AppNameCamel: AppNameCamel || "",
-    genCamelName: genCamelName || "",
-  };
-
-  const content = `
+const gen_phx_context = async (generator: ImmutableGenerator, _typeDict: any) => {
+  const { AppData, generate, name } = generator,
+    { AppNameCamel, LibDir } = AppData,
+    {
+      singleSnake: genName,
+      singleUpperCamel: genCamelName,
+      pluralUpperCamel: genPluralCamel,
+      pluralSnake: genPluralSnake,
+    } = name,
+    { name: camelName, apiFunctions } = generate.context as ImmutableContext,
+    contextPath = join(LibDir, `/lib/`),
+    snakeController = camelName
+      .replace(/([a-z0-9]|(?=[A-Z]))([A-Z])/g, "$1_$2")
+      .replace(/^_/, "")
+      .toLowerCase(),
+    dict: StringOnlyMap = {
+      camelName: camelName || "",
+      genName,
+      context: camelName || "",
+      pluralNameSnake: genPluralSnake || "",
+      pluralNameCamel: genPluralCamel || "",
+      AppNameCamel: AppNameCamel || "",
+      genCamelName: genCamelName || "",
+    },
+    content = `
 defmodule ${AppNameCamel}.${camelName} do
   @moduledoc """
-  The ${camelName} context.
+  The ${camelName} context: create, get, list, update and delete ${genPluralSnake}, one or many.
+
+  ## Examples
+
+      ${AppNameCamel}.${camelName}.create_${genName}(%{})
+      ${AppNameCamel}.${camelName}.list_${genPluralSnake}(%{"page" => 1})
+      ${AppNameCamel}.${camelName}.get_${genName}(id)
   """
 
   import Ecto.Query, warn: false
@@ -143,7 +144,7 @@ end
       filename: `${snakeController}.ex`,
       content,
     },
-    "gen_phx_context"
+    "gen_phx_context",
   );
 };
 
@@ -158,7 +159,10 @@ interface ApiIdMap {
 }
 
 interface ApiGenFunction {
-  (api_list: string[], dict: StringOnlyMap): {
+  (
+    api_list: string[],
+    dict: StringOnlyMap,
+  ): {
     result: string;
     remaining_apis: string[];
   };

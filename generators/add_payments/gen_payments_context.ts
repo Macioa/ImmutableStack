@@ -1,3 +1,13 @@
+/**
+ * Writes the Payments Elixir context.
+ *
+ * @module generators/add_payments/gen_payments_context
+ * @example
+ * ```ts
+ * import { gen_payments_context } from "@/generators/add_payments/gen_payments_context";
+ * gen_payments_context(paymentsAppData(appData));
+ * ```
+ */
 import { join } from "@/utils/path";
 import { generateFile } from "..";
 import type { PaymentsAppData } from "./payments_app_data";
@@ -17,6 +27,12 @@ const context = ({ Web, Repo, AuthWeb, AuthRepo }: PaymentsAppData) => `defmodul
 
   A user may buy for, or add plans to, an account they own or that sits below one they own.
   Provider state is read back, never trusted from a webhook (mishka_pay's rule).
+
+  ## Examples
+
+      ${Web}.Payments.list_subscription_plans(account_id)
+      ${Web}.Payments.entitlements(account_id)
+      ${Web}.Payments.checkout(user, %{"kind" => "subscription", "plan_id" => plan_id, "account_id" => account_id})
   """
   import Ecto.Query
 
@@ -341,6 +357,9 @@ end
 `;
 
 const gen_payments_context = async (data: PaymentsAppData) =>
-  generateFile({ dir: join(data.PaymentsDir, ".."), filename: "payments.ex", content: context(data) }, "gen_payments_context");
+  generateFile(
+    { dir: join(data.PaymentsDir, ".."), filename: "payments.ex", content: context(data) },
+    "gen_payments_context",
+  );
 
 export { gen_payments_context };

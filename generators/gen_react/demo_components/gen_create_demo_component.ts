@@ -1,3 +1,13 @@
+/**
+ * Writes the React create form demo component for an entity.
+ *
+ * @module generators/gen_react/demo_components/gen_create_demo_component
+ * @example
+ * ```ts
+ * import { gen_create_demo_component } from "@/generators/gen_react/demo_components/gen_create_demo_component";
+ * await gen_create_demo_component(generator, genTypes);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { ImmutableGenerator, GenTypes } from "@/commands/immutable_gen";
 import { generateFile } from "@/generators/gen_react";
@@ -12,11 +22,7 @@ enum JsToInputType {
   password = "password",
 }
 
-const createPropertyField = (
-  name: string,
-  type: string,
-  singleLowerCamel: string
-) => {
+const createPropertyField = (name: string, type: string, singleLowerCamel: string) => {
   return `
       <label htmlFor="${singleLowerCamel}-${name}">${name}</label>
       <input
@@ -28,32 +34,29 @@ const createPropertyField = (
       />`;
 };
 
-const gen_create_demo_component = async (
-  generator: ImmutableGenerator,
-  genTypes: GenTypes
-) => {
-  const {
-    name: { singleUpperCamel, singleLowerCamel },
-    AppData: { LibDir },
-  } = generator;
-  const sourceType = genTypes.TsType || genTypes.ImmutableGlobal;
-  const source = sourceType?.ts || {};
-  const filedir = join(
-    LibDir || "",
-    `lib/typescript/components/${singleLowerCamel}/`
-  );
-
-  const propertyFields = Object.keys(source)
-    .map((k) => {
-      return createPropertyField(
-        k,
-        (source as StringOnlyMap)[k],
-        singleLowerCamel
-      );
-    })
-    .join("\n");
-
-  const content = `import React, { useState } from "react";
+const gen_create_demo_component = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
+  const { name, AppData } = generator,
+    { singleUpperCamel, singleLowerCamel } = name,
+    { LibDir } = AppData,
+    sourceType = genTypes.TsType || genTypes.ImmutableGlobal,
+    source = sourceType?.ts || {},
+    filedir = join(LibDir || "", `lib/typescript/components/${singleLowerCamel}/`),
+    propertyFields = Object.keys(source)
+      .map((k) => {
+        return createPropertyField(k, (source as StringOnlyMap)[k], singleLowerCamel);
+      })
+      .join("\n"),
+    content = `/**
+ * Demo form that creates a ${singleUpperCamel}.
+ *
+ * @module components/${singleLowerCamel}/create
+ * @example
+ * \`\`\`tsx
+ * import { Create${singleUpperCamel} } from "./components/${singleLowerCamel}/create";
+ * <Create${singleUpperCamel} onSubmit={save} />;
+ * \`\`\`
+ */
+import React, { useState } from "react";
 import { useDispatch } from "react-redux";
 import type { Dispatch } from "redux";
 import type { ${singleUpperCamel} as ${singleUpperCamel}T } from "../../state/${singleUpperCamel}";
@@ -73,14 +76,13 @@ const fieldValue = ({ type, value }: HTMLInputElement) =>
   type === "number" && value !== "" ? Number(value) : value;
 
 export const ${singleUpperCamel}Form = ({ onSubmit, submitText }: CreateProps) => {
-  const dispatch = useDispatch();
-  const [${singleLowerCamel}, set${singleUpperCamel}] = useState<${singleUpperCamel}T | null>(null);
-
-  const onChange = (e: React.ChangeEvent<HTMLInputElement>) =>
-    set${singleUpperCamel}(
-      (prev${singleUpperCamel}) =>
-        ({ ...prev${singleUpperCamel}, [e.target.name]: fieldValue(e.target) }) as ${singleUpperCamel}T,
-    );
+  const dispatch = useDispatch(),
+    [${singleLowerCamel}, set${singleUpperCamel}] = useState<${singleUpperCamel}T | null>(null),
+    onChange = (e: React.ChangeEvent<HTMLInputElement>) =>
+      set${singleUpperCamel}(
+        (prev${singleUpperCamel}) =>
+          ({ ...prev${singleUpperCamel}, [e.target.name]: fieldValue(e.target) }) as ${singleUpperCamel}T,
+      );
 
   return (
     <form className="form-container"
@@ -104,7 +106,7 @@ export const Create${singleUpperCamel} = ({ onSubmit }: CreateProps) => (
 
   return generateFile(
     { dir: filedir, filename: `create.tsx`, content },
-    "gen_create_demo_component"
+    "gen_create_demo_component",
   );
 };
 

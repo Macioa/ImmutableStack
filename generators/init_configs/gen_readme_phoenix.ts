@@ -1,11 +1,24 @@
+/**
+ * Writes README.md files for the Phoenix lib and web apps.
+ *
+ * @module generators/init_configs/gen_readme_phoenix
+ * @example
+ * ```ts
+ * import { gen_readme_phoenix } from "@/generators/init_configs/gen_readme_phoenix";
+ * await gen_readme_phoenix(appData);
+ * ```
+ */
 import { AppData } from "../../readers/get_app_data";
 import { generateFile } from "../index";
 
-const gen_readme_phoenix = async ({ LibDir, WebDir, AppNameCamel, AppNameSnake }: AppData) => {
-  const filename = "README.md";
-  
-  // Phoenix lib app README
-  const libContent = `# ${AppNameCamel}
+const gen_readme_phoenix = async ({
+  LibDir,
+  WebDir,
+  AppNameCamel,
+  AppNameSnake: _AppNameSnake,
+}: AppData) => {
+  const filename = "README.md",
+    libAppReadme = `# ${AppNameCamel}
 
 Phoenix application with shared functionality and data layer.
 
@@ -43,10 +56,8 @@ Part of [${AppNameCamel}.Umbrella](../..)
 
 ---
 
-*Generated with [ImmutableStack](https://www.immutablestack.com)*`;
-
-  // Phoenix web app README
-  const webContent = `# ${AppNameCamel}API
+*Generated with [ImmutableStack](https://www.immutablestack.com)*`,
+    webAppReadme = `# ${AppNameCamel}API
 
 Phoenix API interface with controllers, channels, and views.
 
@@ -89,8 +100,8 @@ Part of [${AppNameCamel}.Umbrella](../..)
 *Generated with [ImmutableStack](https://www.immutablestack.com)*`;
 
   return Promise.all([
-    generateFile({ filename, dir: LibDir, content: libContent }, "gen_readme_phoenix_lib"),
-    generateFile({ filename, dir: WebDir, content: webContent }, "gen_readme_phoenix_web")
+    generateFile({ filename, dir: LibDir, content: libAppReadme }, "gen_readme_phoenix_lib"),
+    generateFile({ filename, dir: WebDir, content: webAppReadme }, "gen_readme_phoenix_web"),
   ]);
 };
 

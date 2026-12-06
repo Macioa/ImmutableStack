@@ -1,15 +1,29 @@
+/**
+ * Writes the ExportConfig mix task, which passes config groups such as :ui to React as environment variables.
+ *
+ * @module generators/init_phoenix/gen_config_export
+ * @example
+ * ```ts
+ * import { gen_config_export } from "@/generators/init_phoenix/gen_config_export";
+ * await gen_config_export(appData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { AppData } from "../../readers/get_app_data";
 import { generateFile } from "../index";
 
-const gen_config_export = async ({
-  AppNameCamel,
-  AppNameSnake,
-  LibDir,
-}: AppData) => {
-  const compilerPath = join(LibDir, `/lib/mix/tasks`);
+const gen_config_export = async ({ AppNameCamel, AppNameSnake, LibDir }: AppData) => {
+  const compilerPath = join(LibDir, `/lib/mix/tasks`),
+    content = `defmodule ${AppNameCamel}.Tasks.ExportConfig do
+  @moduledoc """
+  Writes the :ui config groups to a UI's .env as VITE_<GROUP>_<KEY> variables, so the React app
+  reads them through import.meta.env.
 
-  const content = `defmodule ${AppNameCamel}.Tasks.ExportConfig do
+  ## Examples
+
+      ${AppNameCamel}.Tasks.ExportConfig.generate_env_file("apps/${AppNameSnake}_ui")
+      # writes apps/${AppNameSnake}_ui/.env with lines like VITE_UI_API_URL=...
+  """
   # Values in these config groups will be passed to React as environment variables
   @configs [:ui]
 
@@ -49,7 +63,7 @@ end`;
       filename: "export_config.ex",
       content,
     },
-    "gen_config_export"
+    "gen_config_export",
   );
 };
 

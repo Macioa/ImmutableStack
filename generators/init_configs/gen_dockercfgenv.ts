@@ -1,17 +1,23 @@
+/**
+ * Writes the docker environment config.exs with UI variables, CORS and the allowed env keys.
+ *
+ * @module generators/init_configs/gen_dockercfgenv
+ * @example
+ * ```ts
+ * import { gen_docker_config_env } from "@/generators/init_configs/gen_dockercfgenv";
+ * await gen_docker_config_env(appData);
+ * ```
+ */
 import { allowEnvKeys } from "@/generators/init_configs/gen_keys";
 import { envConfigDir } from "@/utils/config_paths";
 import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { devCorsConfig } from "@/utils/cors";
 
-const gen_docker_config_env = async ({
-  UmbrellaDir,
-  AppNameCamel,
-  AppNameSnake,
-}: AppData) => {
-  const filename = "config.exs";
-  const dir = envConfigDir(UmbrellaDir, "docker");
-  const content = `import Config
+const gen_docker_config_env = async ({ UmbrellaDir, AppNameCamel, AppNameSnake }: AppData) => {
+  const filename = "config.exs",
+    dir = envConfigDir(UmbrellaDir, "docker"),
+    content = `import Config
 
 # Set UI variables
 config :${AppNameSnake}, :ui,
@@ -82,7 +88,7 @@ ${allowEnvKeys(AppNameSnake, "docker")}`;
       dir,
       content,
     },
-    "gen_docker_config_env"
+    "gen_docker_config_env",
   );
 };
 

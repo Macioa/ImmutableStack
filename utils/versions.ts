@@ -1,3 +1,13 @@
+/**
+ * Reads the pinned tool versions (versions.sh) and puts them and mise shims on the process env.
+ *
+ * @module utils/versions
+ * @example
+ * ```ts
+ * import { applyPinnedVersions } from "@/utils/versions";
+ * applyPinnedVersions(__dirname);
+ * ```
+ */
 import { existsSync, readFileSync } from "fs";
 import { delimiter, join } from "path";
 import { isWindows } from "./os_adapter";
@@ -28,7 +38,9 @@ const pinnedEnv = ({ ERLANG_VERSION, ELIXIR_VERSION, NODE_VERSION }: Versions) =
 });
 
 const miseShims = ({ LOCALAPPDATA, HOME, USERPROFILE }: NodeJS.ProcessEnv) =>
-  isWindows ? LOCALAPPDATA && join(LOCALAPPDATA, "mise", "shims") : join(HOME || USERPROFILE || "", ".local", "share", "mise", "shims");
+  isWindows
+    ? LOCALAPPDATA && join(LOCALAPPDATA, "mise", "shims")
+    : join(HOME || USERPROFILE || "", ".local", "share", "mise", "shims");
 
 // Run commands through the mise shims so pinned versions apply
 const miseShimEnv = (env: NodeJS.ProcessEnv) => {

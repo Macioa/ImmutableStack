@@ -1,12 +1,29 @@
+/**
+ * Writes the ChunkUtil Elixir module, which processes lists in chunks and reports succeeded and failed results.
+ *
+ * @module generators/init_phoenix/phx_utils/gen_chunk_util
+ * @example
+ * ```ts
+ * import { gen_chunk_util } from "@/generators/init_phoenix/phx_utils/gen_chunk_util";
+ * gen_chunk_util(appData);
+ * ```
+ */
 import { join } from "../../../utils/path";
 import { generateFile } from "../../index";
 import { AppData } from "../../../readers/get_app_data";
 
 const gen_chunk_util = async ({ AppNameCamel, LibDir }: AppData) => {
-  const utilsPath = join(LibDir || "", "/lib/utils");
-
-  const content = `
+  const utilsPath = join(LibDir || "", "/lib/utils"),
+    content = `
 defmodule ${AppNameCamel}.Utils.Chunk do
+  @moduledoc """
+  Runs work over a list in chunks (1000 by default) and merges chunked results, so batch
+  inserts and updates stay under the database's parameter limits.
+
+  ## Examples
+
+      ${AppNameCamel}.Utils.Chunk.apply(changesets, &Repo.insert_all(Post, &1))
+  """
   @size 1000
 
   @doc """
@@ -78,10 +95,7 @@ defmodule ${AppNameCamel}.Utils.Chunk do
 end
 `;
 
-  return generateFile(
-    { dir: utilsPath, filename: "chunk.ex", content },
-    "gen_chunk_util"
-  );
+  return generateFile({ dir: utilsPath, filename: "chunk.ex", content }, "gen_chunk_util");
 };
 
 export { gen_chunk_util };

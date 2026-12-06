@@ -1,11 +1,24 @@
+/**
+ * Writes the README.md for a React UI app.
+ *
+ * @module generators/init_configs/gen_readme_react
+ * @example
+ * ```ts
+ * import { gen_readme_react } from "@/generators/init_configs/gen_readme_react";
+ * await gen_readme_react(appData, "ui");
+ * ```
+ */
 import path from "path";
 import { AppData } from "../../readers/get_app_data";
 import { generateFile } from "../index";
 
-const gen_readme_react = async ({ AppNameSnake, AppDir, AppNameCamel }: AppData, uiName: string = 'ui') => {
-  const dir = path.join(AppDir, `${AppNameSnake}_${uiName}`);
-  const filename = "README.md";
-  const content = `# ${AppNameCamel} UI
+const gen_readme_react = async (
+  { AppNameSnake, AppDir, AppNameCamel }: AppData,
+  uiName: string = "ui",
+) => {
+  const dir = path.join(AppDir, `${AppNameSnake}_${uiName}`),
+    filename = "README.md",
+    content = `# ${AppNameCamel} UI
 
 React/TypeScript frontend with Vite.
 

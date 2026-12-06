@@ -1,3 +1,13 @@
+/**
+ * Runs the build-tool independent setup tasks (package.json and config files) for a UI added with add_ui.
+ *
+ * @module composite/add_ui/build_tool_agnostic_init_tasks_for_add_ui
+ * @example
+ * ```ts
+ * import { build_tool_agnostic_init_tasks_for_add_ui } from "@/composite/add_ui/build_tool_agnostic_init_tasks_for_add_ui";
+ * await build_tool_agnostic_init_tasks_for_add_ui(appData, "admin");
+ * ```
+ */
 import { gen_demo_component_styles } from "../../generators/gen_react/demo_components/gen_demo_component_styles";
 import { gen_index_html } from "../../generators/init_react/gen_index.html";
 import {

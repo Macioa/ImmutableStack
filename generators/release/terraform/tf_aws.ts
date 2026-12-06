@@ -1,13 +1,31 @@
+/**
+ * Builds the AWS Terraform for a release: databases, containers and their env.
+ *
+ * @module generators/release/terraform/tf_aws
+ * @example
+ * ```ts
+ * import { tf_aws } from "@/generators/release/terraform/tf_aws";
+ * const tf = tf_aws(appData, release, "prod__web");
+ * ```
+ */
 import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
 import { CONTAINER_PORT, runnable, databases } from "@/generators/init_docker/docker_names";
-import { COMMON_VARIABLES, INGRESS_VARIABLE, cloudName, appEnv, header, timeSeriesComment } from "./tf_common";
+import {
+  COMMON_VARIABLES,
+  INGRESS_VARIABLE,
+  cloudName,
+  appEnv,
+  header,
+  timeSeriesComment,
+} from "./tf_common";
 import type { Release } from "../gen_release_dockerfile";
 
 const dbHost = (db: Component) => `aws_db_instance.${db.app}.address`;
 
 // RDS has pgvector; TimescaleDB is not offered, so time series databases need another server
-const database = (env: string) => (db: Component) => `${timeSeriesComment("aws", db)}resource "aws_db_instance" "${db.app}" {
+const database = (env: string) => (db: Component) =>
+  `${timeSeriesComment("aws", db)}resource "aws_db_instance" "${db.app}" {
   identifier                = "${cloudName(env, db.app)}"
   engine                    = "postgres"
   engine_version            = "17"
@@ -24,7 +42,10 @@ const database = (env: string) => (db: Component) => `${timeSeriesComment("aws",
 const containerEnv = (pairs: [string, string][]) =>
   pairs.map(([name, value]) => `        { name = "${name}", value = ${value} }`).join(",\n");
 
-const service = (appData: AppData, { env, components }: Release) => (component: Component) => `resource "aws_ecr_repository" "${component.name}" {
+const service =
+  (appData: AppData, { env, components }: Release) =>
+  (component: Component) =>
+    `resource "aws_ecr_repository" "${component.name}" {
   name = "${cloudName(env, appData.AppNameSnake, component.name)}"
 }
 

@@ -1,12 +1,27 @@
+/**
+ * Writes the API app's web module with the controller, router and channel macros.
+ *
+ * @module generators/add_api/add_api_web_module
+ * @example
+ * ```ts
+ * import { add_api_web_module } from "@/generators/add_api/add_api_web_module";
+ * add_api_web_module(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "./add_api_endpoint";
 
-const add_api_web_module = async ({ AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const filename = `${apiAppName}.ex`;
-  const dir = join(AppDir || "", `${apiAppName}/lib`);
-  const content = `defmodule ${ApiNameCamel} do
+const add_api_web_module = async ({
+  AppDir,
+  AppNameSnake,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) => {
+  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    filename = `${apiAppName}.ex`,
+    dir = join(AppDir || "", `${apiAppName}/lib`),
+    content = `defmodule ${ApiNameCamel} do
   @moduledoc """
   The entrypoint for defining your web interface, such
   as controllers, components, channels, and so on.
@@ -23,6 +38,14 @@ const add_api_web_module = async ({ AppDir, AppNameSnake, ApiNameSnake, ApiNameC
   Do NOT define functions inside the quoted expressions
   below. Instead, define additional modules and import
   those modules here.
+
+  ## Examples
+
+      defmodule ${ApiNameCamel}.NoteController do
+        use ${ApiNameCamel}, :controller
+
+        def index(conn, _params), do: json(conn, %{notes: []})
+      end
   """
 
   def static_paths, do: ~w(assets fonts images favicon.ico robots.txt)
@@ -49,7 +72,7 @@ const add_api_web_module = async ({ AppDir, AppNameSnake, ApiNameSnake, ApiNameC
         layouts: [html: ${ApiNameCamel}.Layouts]
 
       import Plug.Conn
-      import ${ApiNameCamel}.Gettext
+      use Gettext, backend: ${ApiNameCamel}.Gettext
 
       unquote(verified_routes())
     end
@@ -76,4 +99,3 @@ end`;
 };
 
 export { add_api_web_module };
-

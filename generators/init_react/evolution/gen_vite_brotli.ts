@@ -1,3 +1,13 @@
+/**
+ * Writes the Vite plugin that serves ?brotli imports as brotli compressed assets.
+ *
+ * @module generators/init_react/evolution/gen_vite_brotli
+ * @example
+ * ```ts
+ * import { gen_vite_brotli } from "@/generators/init_react/evolution/gen_vite_brotli";
+ * gen_vite_brotli(appData, "ui");
+ * ```
+ */
 import path from "path";
 import { join } from "@/utils/path";
 import { generateFile } from "@/generators/index";
@@ -5,9 +15,20 @@ import { AppData } from "@/readers/get_app_data";
 
 // Vite plugin that serves stored .br assets compressed, in dev and in builds
 const gen_vite_brotli = async ({ AppNameSnake, AppDir }: AppData, uiName: string = "ui") => {
-  const filename = "vite_brotli.ts";
-  const dir = join(path.join(AppDir, `${AppNameSnake}_${uiName}`), "");
-  const content = `import { readFileSync } from "node:fs";
+  const filename = "vite_brotli.ts",
+    dir = join(path.join(AppDir, `${AppNameSnake}_${uiName}`), ""),
+    content = `/**
+ * Vite plugin for ?brotli imports: serves the file in dev and emits a brotli-compressed asset in
+ * builds, so large assets ship small.
+ *
+ * @module vite_brotli
+ * @example
+ * \`\`\`ts
+ * import { brotliAssets } from "./vite_brotli.ts";
+ * export default defineConfig({ plugins: [brotliAssets()] });
+ * \`\`\`
+ */
+import { readFileSync } from "node:fs";
 import { brotliDecompressSync } from "node:zlib";
 import type { Plugin } from "vite";
 
@@ -37,22 +58,19 @@ export const brotliAssets = (): Plugin => {
       files.set(name, filePath(id));
       if (dev)
         return \`export default \${JSON.stringify(\`\${base}\${DEV_PREFIX}\${name}\`)}\`;
-      const ref = this.emitFile({
+      return \`export default import.meta.ROLLUP_FILE_URL_\${this.emitFile({
         type: "asset",
         name,
         source: brotliDecompressSync(readFileSync(filePath(id))),
-      });
-      return \`export default import.meta.ROLLUP_FILE_URL_\${ref}\`;
+      })}\`;
     },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        const name = req.url?.split(DEV_PREFIX)[1]?.split("?")[0] ?? "";
-        const path = files.get(name);
-        if (!path) return next();
-        const bytes = readFileSync(path);
-        const accepts = /\\bbr\\b/.test(
-          String(req.headers["accept-encoding"] ?? ""),
-        );
+        const name = req.url?.split(DEV_PREFIX)[1]?.split("?")[0] ?? "",
+          path = files.get(name),
+          bytes = path && readFileSync(path),
+          accepts = /\\bbr\\b/.test(String(req.headers["accept-encoding"] ?? ""));
+        if (!bytes) return next();
         if (accepts) res.setHeader("Content-Encoding", "br");
         res.setHeader("Vary", "Accept-Encoding");
         res.setHeader("Content-Type", "application/octet-stream");
@@ -65,11 +83,10 @@ export const brotliAssets = (): Plugin => {
           out.type === "asset" &&
           out.names.map((n) => files.get(n)).find(Boolean);
         if (!path) return;
-        const source = readFileSync(path);
         this.emitFile({
           type: "asset",
           fileName: \`\${out.fileName}.br\`,
-          source,
+          source: readFileSync(path),
         });
       });
     },

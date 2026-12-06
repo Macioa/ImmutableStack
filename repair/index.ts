@@ -1,3 +1,13 @@
+/**
+ * Shared pieces of AI repair: the adapter chosen by the llm setting, repair targets and their routes, and reading the context and target code to send.
+ *
+ * @module repair/index
+ * @example
+ * ```ts
+ * import { repairFn, getContext } from "@/repair";
+ * const query = await repairFn;
+ * ```
+ */
 import { readFile } from "fs/promises";
 import { join } from "@/utils/path";
 import { getAppData } from "@/readers/get_app_data";
@@ -88,9 +98,8 @@ type TARGET_DICT = {
 };
 
 const TARGET_ROUTES = async function (entity: string): Promise<TARGET_DICT> {
-  const { AppNameSnake } = (await APP_DATA) || {};
-  const { singleUpperCamel, singleSnake } =
-    getNamesFromSingularSnakeCase(entity) || {};
+  const { AppNameSnake } = (await APP_DATA) || {},
+    { singleUpperCamel, singleSnake } = getNamesFromSingularSnakeCase(entity) || {};
   return {
     APPSTATE: `apps/${AppNameSnake}/lib/typescript/state/${singleUpperCamel}.tsx`,
     INITIAL_APPSTATE: `apps/${AppNameSnake}/lib/typescript/state/${singleUpperCamel}.tsx`,
@@ -102,9 +111,7 @@ const TARGET_ROUTES = async function (entity: string): Promise<TARGET_DICT> {
     TYPEDEF: `apps/${AppNameSnake}/lib/typescript/state/${singleUpperCamel}.tsx`,
     FACTORY: `apps/${AppNameSnake}/lib/typescript/state/${singleUpperCamel}.tsx`,
     REQUEST_API: `apps/${AppNameSnake}/lib/typescript/requests/${singleUpperCamel}.tsx`,
-    //
     API_RESPONSE: `apps/${AppNameSnake}/lib/typescript/requests/${singleUpperCamel}Response.tsx`,
-    //
     SCHEMA: `apps/${AppNameSnake}/lib/${AppNameSnake}/${singleSnake}.ex`,
     CONTEXT: `apps/${AppNameSnake}/lib/${singleSnake}_context.ex`,
     CONTEXT_TEST: `apps/${AppNameSnake}/test/${singleSnake}_context_test.exs`,
@@ -139,6 +146,30 @@ const repair = async (params: RepairI, type = "FULL") => {
   if (type == "FULL") return fullFileRepair(await repairFn, params);
 };
 
+// Reads one context file and keeps the sections its targets match
+const contextSection = async (
+  dir: string,
+  { name, filename, targets, desc }: Omit<Repair["context"][number], "dir">,
+) => {
+  const filePath = join(dir, filename || ""),
+    fileContent = await readFile(filePath, "utf8"),
+    matchedSections = targets
+      ?.filter((regex: Function | RegExp | null) => !!regex)
+      .map((regex) => {
+        regex ||= /.*/gms;
+        if (typeof regex === "function") return regex(fileContent);
+        const match = fileContent.match(regex);
+        return match || [];
+      })
+      .flat();
+
+  return {
+    name,
+    body: JSON.stringify(matchedSections),
+    desc,
+  };
+};
+
 const getContext = async ({
   context = [],
 }: RepairI): Promise<{ name: string; body: string; desc: string }[]> => {
@@ -153,24 +184,7 @@ const getContext = async ({
     .map(async (con) => {
       const { name, filename, dir, targets, desc } = await con;
       if (!dir) return Promise.resolve(null);
-      const filePath = join(dir, filename || "");
-      const fileContent = await readFile(filePath, "utf8");
-
-      const matchedSections = targets
-        ?.filter((regex: Function | RegExp | null) => !!regex)
-        .map((regex) => {
-          regex ||= /.*/gms;
-          if (typeof regex === "function") return regex(fileContent);
-          const match = fileContent.match(regex);
-          return match || [];
-        })
-        .flat();
-
-      return {
-        name,
-        body: JSON.stringify(matchedSections),
-        desc,
-      };
+      return contextSection(dir, { name, filename, targets, desc });
     });
 
   log({ level: 7 }, "getting context", await context, await contexts);
@@ -180,11 +194,11 @@ const getContext = async ({
 const getTarget = async ({
   filename = "",
   dir = "",
-  target = [/.+/gsm],
+  target = [/.+/gms],
 }: RepairI): Promise<string[]> => {
-  target = target.length ? target : [/.+/gsm]
-  const filePath = join(dir, filename);
-  const fileContent = await readFile(filePath, "utf8");
+  target = target.length ? target : [/.+/gms];
+  const filePath = join(dir, filename),
+    fileContent = await readFile(filePath, "utf8");
   log({ level: 7 }, "getting target", { filename, dir, target, fileContent });
 
   return target.map((regex: RegExp | Function) => {
@@ -203,16 +217,16 @@ const mark = (
     type: string;
     entity?: string;
   },
-  lang = CommentType.TS
+  lang = CommentType.TS,
 ) => {
-  const id = crypto.randomUUID();
-  const tag = `${COMMENT_TYPES[lang]} ** IMMUTABLE ${entity} ${type} ${id} **`;
+  const id = crypto.randomUUID(),
+    tag = `${COMMENT_TYPES[lang]} ** IMMUTABLE ${entity} ${type} ${id} **`;
   return ["", tag, str, tag, ""].join("\n");
 };
 
 const marked = (
   { entity, type, regX }: { [key: string]: RegExp | string },
-  lang = CommentType.TS
+  lang = CommentType.TS,
 ) => {
   let {
     entity: e,
@@ -240,44 +254,19 @@ const marked = (
     .map((v) => v.replace(/(\()(?!\?)/g, "(?:"))
     // Recapture
     .map((v) => `(${v})`);
-  const id = new RegExp("([a-z\\d\\-]{36})", "g").source;
-  const commentType = new RegExp(`[\\s\\${COMMENT_TYPES[lang]}]{3}`, "g")
-    .source;
-  const prefix = new RegExp(
-    `${commentType}\\*\\*\\sIMMUTABLE\\s${e}\\s${t}\\s${id}\\s\\*\\*\\n`,
-    "gsm"
-  );
-  const suffix = new RegExp(
-    `[\\s\\/]{3}\\*\\*\\s+IMMUTABLE\\s${e}\\s${t}\\s\\3\\s\\*\\*`,
-    "gsm"
-  );
-  const pattern = new RegExp(
-    `(?<=${prefix.source})(.*)(?=${suffix.source})`,
-    "gsm"
-  );
-  return (str: string) => {
-    // // High computational debugging
-    // console.log({ prefix, suffix, pattern });
-    // console.log({
-    //   id: str.match(id),
-    //   prefix: str.match(prefix),
-    //   suffix: str.match(suffix),
-    //   pattern: str.match(pattern),
-    // });
-    return str.match(pattern)?.[0];
-  };
+  const id = new RegExp("([a-z\\d\\-]{36})", "g").source,
+    commentType = new RegExp(`[\\s\\${COMMENT_TYPES[lang]}]{3}`, "g").source,
+    prefix = new RegExp(
+      `${commentType}\\*\\*\\sIMMUTABLE\\s${e}\\s${t}\\s${id}\\s\\*\\*\\n`,
+      "gsm",
+    ),
+    suffix = new RegExp(`[\\s\\/]{3}\\*\\*\\s+IMMUTABLE\\s${e}\\s${t}\\s\\3\\s\\*\\*`, "gsm"),
+    pattern = new RegExp(`(?<=${prefix.source})(.*)(?=${suffix.source})`, "gsm");
+  return (str: string) => str.match(pattern)?.[0];
 };
 
 export default repair;
-export {
-  get_target_routes,
-  getContext,
-  getTarget,
-  mark,
-  marked,
-  repairFn,
-  TARGET_ROUTES,
-};
+export { get_target_routes, getContext, getTarget, mark, marked, repairFn, TARGET_ROUTES };
 export type {
   API_Fn,
   CommentType,

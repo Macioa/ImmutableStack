@@ -1,5 +1,5 @@
 import { StringOnlyMap, validate } from "@/utils/map";
-import { compute_header } from "@/utils/gen_header";
+
 import { ImmAPI, ApiIdMap, ApiGenFunction } from ".";
 
 const list_standard_test = ({
@@ -8,10 +8,7 @@ const list_standard_test = ({
   camelName,
   genUpperCamel,
 }: StringOnlyMap) => {
-  validate(
-    { genLowerSnakePlural, genLowerSnake, camelName, genUpperCamel },
-    "list_standard_test"
-  );
+  validate({ genLowerSnakePlural, genLowerSnake, camelName, genUpperCamel }, "list_standard_test");
   return `
   test "list_${genLowerSnakePlural}/0 returns all ${genLowerSnakePlural}" do
     {:ok, _${genLowerSnakePlural}} = ${camelName}.create_${genLowerSnake}(@valid_attrs)
@@ -33,7 +30,7 @@ const list_dynamic_test = ({
 }: StringOnlyMap) => {
   validate(
     { genLowerSnakePlural, genLowerSnake, camelName, genUpperCamel, filterQuery },
-    "list_dynamic_test"
+    "list_dynamic_test",
   );
   return `
   test "list_${genLowerSnakePlural}_by/2 returns all ${genLowerSnakePlural} by field" do
@@ -83,14 +80,12 @@ const definition_map: ApiIdMap = {
 
 const gen_list_api_tests: ApiGenFunction = (apis, dict) => {
   const computed_apis = list_api_tests
-    .map(({ id, fn, header }) => ({ id, def: fn(dict), header: header(dict) }))
-    .filter(({ header }) => apis.includes(header));
-  const requested_ids = computed_apis.map(({ id }) => id || "");
+      .map(({ id, fn, header }) => ({ id, def: fn(dict), header: header(dict) }))
+      .filter(({ header }) => apis.includes(header)),
+    requested_ids = computed_apis.map(({ id }) => id || "");
   return {
     result: requested_ids.map((id) => definition_map[id](dict)).join("\n"),
-    remaining_apis: apis.filter(
-      (api) => !computed_apis.map(({ header }) => header).includes(api)
-    ),
+    remaining_apis: apis.filter((api) => !computed_apis.map(({ header }) => header).includes(api)),
   };
 };
 

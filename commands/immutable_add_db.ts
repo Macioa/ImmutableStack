@@ -1,13 +1,23 @@
-import { exit_if_name_in_use } from "@/utils/name_in_use";
+/**
+ * Adds a database to the umbrella project: a new <app>_<name>_db app holding <App>.<Name>Repo,
+ * wired into the umbrella's config, deps and release. -time_series and -vector add those
+ * aspects (TimescaleDB, pgvector) to the database. Run from the umbrella root.
+ *
+ * Usage: immutable -add_db <name> [-time_series] [-vector] [-quick]
+ *
+ * @module commands/immutable_add_db
+ * @example
+ * ```sh
+ * immutable -add_db events -time_series
+ * immutable -add_db search -vector
+ * ```
+ */
 import { exitOnError } from "@/utils/exit";
-import { add_db } from "@/composite/add_db";
-import { getAppData, AppData } from "@/readers/get_app_data";
-import { setUmbrellaDirCache, writeLog } from "@/utils/history_cache";
-import { log, setLogLevel } from "@/utils/logger";
+import { setLogLevel } from "@/utils/logger";
 import { applyPinnedVersions } from "@/utils/versions";
 import { parseFlags, positionalArgs } from "@/utils/flags";
-import { run_command, start_quick_mode } from "@/utils/quick";
-import { dbNames } from "@/utils/db_names";
+import { requireArg, requireUmbrella, toSnakeName } from "@/utils/command";
+import { run_add_db } from "@/composite/add_db/command";
 
 setLogLevel(3);
 applyPinnedVersions(__dirname);
@@ -19,40 +29,15 @@ const USAGE = [
   "Example: immutable -add_db analytics -time_series -vector",
 ];
 
+// Args: flags can go anywhere on the command line
+const argv = process.argv.slice(2),
+  { quick, aspects } = parseFlags(argv),
+  [nameArg] = positionalArgs(argv);
+
 const main = async () => {
-  const argv = process.argv.slice(2);
-  const { quick, aspects } = parseFlags(argv);
-  const [nameArg] = positionalArgs(argv);
-
-  if (!nameArg) {
-    USAGE.forEach((line) => console.error(line));
-    process.exit(1);
-  }
-
-  const appData = (await getAppData()) as AppData;
-  if (!appData) {
-    console.error("Could not find umbrella project. Please run this command from the umbrella root directory.");
-    process.exit(1);
-  }
-
-  const name = nameArg.toLowerCase().replace(/[^a-z0-9_]/g, "");
-  const { AppNameSnake, UmbrellaDir } = appData;
-  const { OtpApp, Repo, DbDir } = dbNames(appData, name, aspects);
-  exit_if_name_in_use([DbDir], { label: "Database", name });
-  start_quick_mode(AppNameSnake, "add_db", { quick });
-  setUmbrellaDirCache(UmbrellaDir);
-
-  log({ level: 1, color: "GREEN" }, `\n\n Adding database ${OtpApp}\n\n`);
-
-  await run_command(async () => {
-    await add_db(appData, name, { aspects });
-    writeLog(UmbrellaDir, `add_db_${name}`);
-  });
-
-  log(
-    { level: 1, color: "GREEN" },
-    `\n\nDatabase added: ${OtpApp} holding ${Repo}.\nRun mix deps.get, then mix ecto.create && mix ecto.migrate.\n`
-  );
+  const name = toSnakeName(requireArg(nameArg, USAGE)),
+    appData = await requireUmbrella();
+  return run_add_db(appData, name, { quick, aspects });
 };
 
 main().catch(exitOnError);

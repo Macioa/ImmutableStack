@@ -51,7 +51,10 @@ export {
   add_auth_two_factor_migration,
 } from "./add_auth_migration";
 export { add_auth_oauth_controller } from "./add_auth_oauth_controller";
-export { add_auth_oauth_adapter, add_auth_oauth_provider_behaviour } from "./add_auth_oauth_adapter";
+export {
+  add_auth_oauth_adapter,
+  add_auth_oauth_provider_behaviour,
+} from "./add_auth_oauth_adapter";
 export { add_auth_oauth_providers } from "./add_auth_oauth_providers";
 export {
   add_auth_user_menu,
@@ -65,8 +68,6 @@ export {
   add_auth_user_state,
   add_auth_user_state_test,
 } from "./add_auth_typescript";
-
-
 
 export { add_auth_oauth_buttons } from "./add_auth_oauth_buttons";
 export { add_auth_modal, add_auth_styles } from "./add_auth_modal";

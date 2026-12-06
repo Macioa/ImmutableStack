@@ -1,0 +1,180 @@
+/**
+ * Writes config/<env>/connections/<type>.exs files, each holding a connection type's groups whose env var fallback is <GROUP>_<KEY>. Existing files are left alone.
+ *
+ * @module generators/init_configs/gen_connections
+ * @example
+ * ```ts
+ * import { gen_all_env_connections } from "@/generators/init_configs/gen_connections";
+ * await gen_all_env_connections(appData);
+ * ```
+ */
+import { existsSync } from "fs";
+import { generateFile } from "@/generators/index";
+import { AppData } from "@/readers/get_app_data";
+import { groupBlock, KeyGroup } from "@/generators/init_configs/gen_keys";
+import { CONFIG_ENVS, ConfigEnv, envConnectionFile, envConnectionsDir } from "@/utils/config_paths";
+
+// A connection type: config/<env>/connections/<type>.exs holds config :app, :connections, <type>: [...]
+// Its groups name the same env vars as before, <GROUP>_<KEY>, e.g. cluster.hosts -> CLUSTER_HOSTS
+type ConnectionType = {
+  type: string;
+  title: string;
+  groups: (appData: AppData, env: ConfigEnv) => KeyGroup[];
+};
+
+const connectionsHeader = (env: ConfigEnv, title: string) => `import Config
+
+# ${title} connection settings for the ${env} environment.
+#
+# A value written here always wins. A blank value is filled from Infisical on start, as
+# <GROUP>_<KEY> (e.g. cluster: [hosts: ""] -> CLUSTER_HOSTS), then from the environment
+# variable of the same name, then from the built-in default. Pulled values stay in memory.
+# mix infisical.add_local_keys pushes the values written here. Never commit real passwords.
+`;
+
+const connectionsFile = (
+  appName: string,
+  env: ConfigEnv,
+  type: string,
+  title: string,
+  groups: KeyGroup[],
+) =>
+  `${connectionsHeader(env, title)}
+config :${appName}, :connections,
+  ${type}: [
+${groups.map(groupBlock).join(",\n\n")}
+  ]
+`;
+
+// Never overwrite a connections file: it may already hold pasted settings
+const gen_connection_file = (
+  appData: AppData,
+  env: ConfigEnv,
+  { type, title, groups }: ConnectionType,
+) =>
+  existsSync(envConnectionFile(appData.UmbrellaDir, env, type))
+    ? [envConnectionFile(appData.UmbrellaDir, env, type)]
+    : generateFile(
+        {
+          dir: envConnectionsDir(appData.UmbrellaDir, env),
+          filename: `${type}.exs`,
+          content: connectionsFile(appData.AppNameSnake, env, type, title, groups(appData, env)),
+        },
+        "gen_connections",
+      );
+
+// Adds a group before the type's closing bracket, unless the file already has it
+const withConnectionGroup = (group: KeyGroup) => (content: string) =>
+  new RegExp(`\\n\\s*${group.group}: \\[`).test(content)
+    ? content
+    : `${content.trimEnd().replace(/\n\s*\]$/, "")},\n\n${groupBlock(group)}\n  ]\n`;
+
+// Infisical slug per env: only prod reads the prod environment
+const infisicalSlug = (env: ConfigEnv) => (env === "prod" ? "prod" : "dev");
+
+const infisicalAuth = (env: ConfigEnv) =>
+  env === "dev"
+    ? `# Auth: the Infisical login page opens on start when there is no saved session.`
+    : `# Auth: INFISICAL_CLIENT_ID, INFISICAL_CLIENT_SECRET and INFISICAL_PROJECT_ID, injected by
+# the host (Docker Compose, Kubernetes, Fly.io, ECS...). Unset means nothing is pulled.`;
+
+const infisicalFile = (AppNameSnake: string, env: ConfigEnv) => `import Config
+
+# Infisical connection for the ${env} environment. Every blank key in external_service_keys/ and
+# every blank setting in the other connections/ files is pulled from Infisical on start, as
+# <GROUP>_<KEY> (e.g. email: [api_key: ""] -> EMAIL_API_KEY). Pulled values stay in memory.
+${infisicalAuth(env)}
+infisical_base_url = System.get_env("INFISICAL_API_URL", "https://app.infisical.com")
+
+config :${AppNameSnake}, :infisical,
+  base_url: infisical_base_url,
+  # Filled in on the first dev server start: the project named after this app, found or created
+  # in Infisical (or set INFISICAL_PROJECT_ID)
+  project_id: System.get_env("INFISICAL_PROJECT_ID", ""),
+  # Infisical environment slug (or set INFISICAL_ENVIRONMENT)
+  environment: "${infisicalSlug(env)}"
+`;
+
+// Never overwrite: the project id may already be pasted in
+const gen_infisical_connection = ({ UmbrellaDir, AppNameSnake }: AppData, env: ConfigEnv) =>
+  existsSync(envConnectionFile(UmbrellaDir, env, "infisical"))
+    ? [envConnectionFile(UmbrellaDir, env, "infisical")]
+    : generateFile(
+        {
+          dir: envConnectionsDir(UmbrellaDir, env),
+          filename: "infisical.exs",
+          content: infisicalFile(AppNameSnake, env),
+        },
+        "gen_connections",
+      );
+
+// libcluster's node list, read in the core app's application.ex
+const CLUSTER: ConnectionType = {
+  type: "cluster",
+  title: "Cluster",
+  groups: () => [
+    {
+      group: "cluster",
+      comment: [
+        "Nodes to join, comma separated (e.g. a@host1,b@host2). Blank: a@localhost,b@localhost",
+      ],
+      keys: [["hosts", ""]],
+    },
+  ],
+};
+
+// The options ImmReleaseManager.Db reads, as DATABASE_<OPTION> or <NAME>_DATABASE_<OPTION>
+const DATABASE_OPTIONS = [
+  "host",
+  "port",
+  "user",
+  "password",
+  "name",
+  "pool_size",
+  "ssl",
+  "ipv6",
+  "url",
+];
+
+const SHARED_DATABASE_GROUP: KeyGroup = {
+  group: "database",
+  comment: [
+    "Shared by every database (DATABASE_<OPTION>); a database's own group overrides it.",
+    "No name: a shared name would merge databases on one server.",
+  ],
+  keys: DATABASE_OPTIONS.filter((option) => option !== "name").map((option) => [option, ""]),
+};
+
+// AUTH -> auth_database: [host: ""] -> AUTH_DATABASE_HOST
+const databaseGroup = (EnvPrefix: string): KeyGroup => ({
+  group: `${EnvPrefix.toLowerCase()}_database`,
+  comment: [
+    `${EnvPrefix}_DATABASE_<OPTION>: overrides the shared database group for this database`,
+  ],
+  keys: DATABASE_OPTIONS.map((option) => [option, ""]),
+});
+
+const databasesConnection = (EnvPrefix: string): ConnectionType => ({
+  type: "databases",
+  title: "Database",
+  groups: () => [SHARED_DATABASE_GROUP, databaseGroup(EnvPrefix)],
+});
+
+const gen_all_env_connections = (appData: AppData) =>
+  Promise.all(
+    CONFIG_ENVS.flatMap((env) => [
+      gen_infisical_connection(appData, env),
+      gen_connection_file(appData, env, CLUSTER),
+    ]),
+  );
+
+export {
+  ConnectionType,
+  connectionsFile,
+  databaseGroup,
+  databasesConnection,
+  gen_all_env_connections,
+  gen_connection_file,
+  SHARED_DATABASE_GROUP,
+  withConnectionGroup,
+};

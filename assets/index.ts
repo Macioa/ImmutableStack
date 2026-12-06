@@ -1,3 +1,13 @@
+/**
+ * Writes the bundled logo, animation and icon assets (inlined by esbuild's binary loader) into a UI app's folders.
+ *
+ * @module assets/index
+ * @example
+ * ```ts
+ * import { write_assets } from "@/assets";
+ * await write_assets(appData, "ui");
+ * ```
+ */
 import fs from "fs";
 import path from "path";
 import { join } from "@/utils/path";
@@ -23,7 +33,7 @@ const write_assets = async ({ AppDir, AppNameSnake }: AppData, uiName: string = 
       await fs.promises.mkdir(outDir, { recursive: true });
       await fs.promises.writeFile(join(outDir, name), content);
       return name;
-    })
+    }),
   );
 };
 

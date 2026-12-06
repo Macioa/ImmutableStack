@@ -1,3 +1,13 @@
+/**
+ * Writes the API token module, its JSON controller and their tests.
+ *
+ * @module generators/add_auth/add_auth_api_token
+ * @example
+ * ```ts
+ * import { add_auth_api_token } from "@/generators/add_auth/add_auth_api_token";
+ * add_auth_api_token(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
@@ -5,10 +15,11 @@ import { ApiAppData } from "../add_api";
 // Short-lived PASETO v4.public access tokens for API nodes. The session token stays the
 // refresh token (database-backed, revocable); POST /api/users/token trades it for a new one.
 
-const authApp = ({ AppDir, AppNameSnake, ApiNameSnake }: ApiAppData, sub: string) =>
-  join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/${sub}/${AppNameSnake}_${ApiNameSnake}`);
-
-const api_token_module = ({ AppNameCamel, AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) => `defmodule ${ApiNameCamel}.Accounts.ApiToken do
+const api_token_module = ({
+  AppNameCamel,
+  AuthAppAtom,
+  ApiNameCamel,
+}: ApiAppData) => `defmodule ${ApiNameCamel}.Accounts.ApiToken do
   @moduledoc """
   Short-lived PASETO v4.public access tokens for API nodes.
 
@@ -19,6 +30,11 @@ const api_token_module = ({ AppNameCamel, AppNameSnake, ApiNameSnake, ApiNameCam
 
   The signing seed is the api_token keys file (API_TOKEN_SIGNING_SEED),
   32 bytes in url-safe base64.
+
+  ## Examples
+
+      %{"access_token" => token} = ${ApiNameCamel}.Accounts.ApiToken.grant(session_token)
+      ${ApiNameCamel}.Accounts.ApiToken.user_from_token(token)
   """
   alias ${ApiNameCamel}.Accounts
 
@@ -35,14 +51,21 @@ const api_token_module = ({ AppNameCamel, AppNameSnake, ApiNameSnake, ApiNameCam
   def grant(_session_token), do: %{}
 
   @doc "Grants an access token for a url-safe base64 session token."
-  def grant_encoded(encoded) when is_binary(encoded) do
+  def grant_encoded(encoded), do: encoded |> decode_session() |> grant()
+
+  @doc """
+  Decodes a url-safe base64 session token, or returns nil.
+
+      ${ApiNameCamel}.Accounts.ApiToken.decode_session(Base.url_encode64(session_token))
+  """
+  def decode_session(encoded) when is_binary(encoded) do
     case Base.url_decode64(encoded) do
-      {:ok, session_token} -> grant(session_token)
-      :error -> %{}
+      {:ok, session_token} -> session_token
+      :error -> nil
     end
   end
 
-  def grant_encoded(_encoded), do: %{}
+  def decode_session(_encoded), do: nil
 
   @doc "Signs an access token for the user and the session it came from."
   def issue(user, session_token, now \\\\ DateTime.utc_now()) do
@@ -120,11 +143,20 @@ const api_token_module = ({ AppNameCamel, AppNameSnake, ApiNameSnake, ApiNameCam
   defp decode_seed(nil), do: nil
   defp decode_seed(seed), do: Base.url_decode64!(seed, padding: false)
 
-  defp config, do: Application.get_env(:${AppNameSnake}_${ApiNameSnake}, __MODULE__, [])
+  defp config, do: Application.get_env(${AuthAppAtom}, __MODULE__, [])
 end
 `;
 
-const api_token_controller = ({ ApiNameCamel }: ApiAppData) => `defmodule ${ApiNameCamel}.ApiTokenJSONController do
+const api_token_controller = ({
+  ApiNameCamel,
+}: ApiAppData) => `defmodule ${ApiNameCamel}.ApiTokenJSONController do
+  @moduledoc """
+  Issues a signed-in user a short-lived access token for the API apps.
+
+  ## Examples
+
+      post("/users/token", ApiTokenJSONController, :create)
+  """
   use ${ApiNameCamel}, :controller
 
   alias ${ApiNameCamel}.Accounts.ApiToken
@@ -139,17 +171,17 @@ const api_token_controller = ({ ApiNameCamel }: ApiAppData) => `defmodule ${ApiN
 
   defp session_token(conn) do
     case get_req_header(conn, "authorization") do
-      ["Bearer " <> encoded] -> encoded |> Base.url_decode64() |> elem_ok()
+      ["Bearer " <> encoded] -> ApiToken.decode_session(encoded)
       _none -> get_session(conn, :user_token)
     end
   end
-
-  defp elem_ok({:ok, token}), do: token
-  defp elem_ok(:error), do: nil
 end
 `;
 
-const api_token_test = ({ AppNameCamel, ApiNameCamel }: ApiAppData) => `defmodule ${ApiNameCamel}.ApiTokenTest do
+const api_token_test = ({
+  AppNameCamel,
+  ApiNameCamel,
+}: ApiAppData) => `defmodule ${ApiNameCamel}.ApiTokenTest do
   use ${ApiNameCamel}.ConnCase, async: false
 
   alias Ithibati.Identity.Sessions
@@ -163,13 +195,7 @@ const api_token_test = ({ AppNameCamel, ApiNameCamel }: ApiAppData) => `defmodul
     :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
     ${ApiNameCamel}.IthibatiHelpers.claim_instance!()
 
-    {:ok, user} =
-      Accounts.register_user(%{
-        email: "user#{System.unique_integer([:positive])}@example.com",
-        password: @password
-      })
-
-    {:ok, user: user}
+    {:ok, user: ${ApiNameCamel}.IthibatiHelpers.register_user!(@password)}
   end
 
   defp bearer(token), do: put_req_header(build_conn(), "authorization", "Bearer " <> token)
@@ -253,7 +279,10 @@ const api_token_test = ({ AppNameCamel, ApiNameCamel }: ApiAppData) => `defmodul
 end
 `;
 
-const api_auth_test = ({ AppNameCamel, ApiNameCamel }: ApiAppData) => `defmodule ${AppNameCamel}Web.Plugs.ApiAuthTest do
+const api_auth_test = ({
+  AppNameCamel,
+  ApiNameCamel,
+}: ApiAppData) => `defmodule ${AppNameCamel}Web.Plugs.ApiAuthTest do
   use ExUnit.Case, async: false
 
   import Plug.Conn
@@ -266,12 +295,7 @@ const api_auth_test = ({ AppNameCamel, ApiNameCamel }: ApiAppData) => `defmodule
 
   setup do
     :ok = Ecto.Adapters.SQL.Sandbox.checkout(${AppNameCamel}.AuthRepo)
-
-    {:ok, user} =
-      Accounts.register_user(%{
-        email: "user#{System.unique_integer([:positive])}@example.com",
-        password: "correct horse battery"
-      })
+    user = ${ApiNameCamel}.IthibatiHelpers.register_user!()
 
     {:ok, user: user, session: Sessions.generate_session_token(user)}
   end
@@ -308,20 +332,36 @@ end
 const add_auth_api_token = (apiAppData: ApiAppData) =>
   Promise.all([
     generateFile(
-      { dir: join(authApp(apiAppData, "lib"), "accounts"), filename: "api_token.ex", content: api_token_module(apiAppData) },
-      "add_auth_api_token"
+      {
+        dir: join(apiAppData.AuthLibDir, "accounts"),
+        filename: "api_token.ex",
+        content: api_token_module(apiAppData),
+      },
+      "add_auth_api_token",
     ),
     generateFile(
-      { dir: join(authApp(apiAppData, "lib"), "controllers"), filename: "api_token_json_controller.ex", content: api_token_controller(apiAppData) },
-      "add_auth_api_token"
+      {
+        dir: join(apiAppData.AuthLibDir, "controllers"),
+        filename: "api_token_json_controller.ex",
+        content: api_token_controller(apiAppData),
+      },
+      "add_auth_api_token",
     ),
     generateFile(
-      { dir: authApp(apiAppData, "test"), filename: "api_token_test.exs", content: api_token_test(apiAppData) },
-      "add_auth_api_token"
+      {
+        dir: apiAppData.AuthTestDir,
+        filename: "api_token_test.exs",
+        content: api_token_test(apiAppData),
+      },
+      "add_auth_api_token",
     ),
     generateFile(
-      { dir: join(apiAppData.WebDir || "", `test/${apiAppData.AppNameSnake}_web/plugs`), filename: "api_auth_test.exs", content: api_auth_test(apiAppData) },
-      "add_auth_api_token"
+      {
+        dir: join(apiAppData.WebDir || "", `test/${apiAppData.AppNameSnake}_web/plugs`),
+        filename: "api_auth_test.exs",
+        content: api_auth_test(apiAppData),
+      },
+      "add_auth_api_token",
     ),
   ]);
 

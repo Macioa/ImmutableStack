@@ -1,3 +1,13 @@
+/**
+ * Writes the state test file for an entity, covering its generated reducers and selectors.
+ *
+ * @module generators/gen_react/state/test
+ * @example
+ * ```ts
+ * import { generate_entity_state_tests } from "@/generators/gen_react/state/test";
+ * await generate_entity_state_tests(generator, reducers, selectors);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { ImmutableGenerator } from "@/commands/immutable_gen";
 import { mark } from "@/repair/index";
@@ -9,21 +19,19 @@ import { get_selector_exports, get_selector_tests } from "./selectors";
 const generate_entity_state_tests = async (
   generator: ImmutableGenerator,
   reducers: string[],
-  selectors: string[]
+  selectors: string[],
 ) => {
-  const {
-    name: { singleUpperCamel },
-    generate: { stateSlice, factory, test },
-    AppData: { LibDir },
-  } = generator;
+  const { name, generate, AppData } = generator,
+    { singleUpperCamel } = name,
+    { stateSlice, factory, test } = generate,
+    { LibDir } = AppData;
   if (test) {
-    const reducerTests = await get_reducer_tests(generator);
-    const selectorTests = await get_selector_tests(generator);
-    const reducerExports = get_reducer_exports(reducers);
-    const selectorExports = get_selector_exports(selectors);
-
-    const content =
-      `
+    const reducerTests = await get_reducer_tests(generator),
+      selectorTests = await get_selector_tests(generator),
+      reducerExports = get_reducer_exports(reducers),
+      selectorExports = get_selector_exports(selectors),
+      content =
+        `
     import ${stateSlice?.name || ""}, {
   ${reducerExports.join(", ")},
   ${selectorExports.join(", ")},
@@ -31,18 +39,14 @@ const generate_entity_state_tests = async (
   initial${singleUpperCamel}StoreStateState,
 } from "./${singleUpperCamel}";
     ` +
-      "\n\n" +
-      reducerTests
-        .map((test) =>
-          mark({ str: test, entity: singleUpperCamel, type: "REDUCER TEST" })
-        )
-        .join("\n") +
-      "\n\n" +
-      selectorTests
-        ?.map((test) =>
-          mark({ str: test, entity: singleUpperCamel, type: "SELECTOR TEST" })
-        )
-        ?.join("\n");
+        "\n\n" +
+        reducerTests
+          .map((test) => mark({ str: test, entity: singleUpperCamel, type: "REDUCER TEST" }))
+          .join("\n") +
+        "\n\n" +
+        selectorTests
+          ?.map((test) => mark({ str: test, entity: singleUpperCamel, type: "SELECTOR TEST" }))
+          ?.join("\n");
 
     return generateFile({
       filename: `${singleUpperCamel}.test.tsx`,

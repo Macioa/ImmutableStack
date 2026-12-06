@@ -1,8 +1,23 @@
+/**
+ * Writes the payments context and controller tests.
+ *
+ * @module generators/add_payments/gen_payments_tests
+ * @example
+ * ```ts
+ * import { gen_payments_tests } from "@/generators/add_payments/gen_payments_tests";
+ * gen_payments_tests(paymentsAppData(appData));
+ * ```
+ */
 import { generateFile } from "..";
 import type { PaymentsAppData } from "./payments_app_data";
 
 // Runs on the Fake gateway (config/test.exs): no keys, no network. Users and accounts live in auth
-const setup = ({ Web, Repo, AuthWeb, AuthRepo }: PaymentsAppData) => `  alias ${AuthWeb}.Accounts.{Account, User}
+const setup = ({
+  Web,
+  Repo,
+  AuthWeb,
+  AuthRepo,
+}: PaymentsAppData) => `  alias ${AuthWeb}.Accounts.{Account, User}
   alias ${Web}.Payments
   alias ${Web}.Payments.Gateway.Fake
   alias ${AuthRepo}, as: AuthRepo
@@ -156,7 +171,9 @@ ${setup(data)}
 end
 `;
 
-const controller_test = (data: PaymentsAppData) => `defmodule ${data.Web}.PaymentsJSONControllerTest do
+const controller_test = (
+  data: PaymentsAppData,
+) => `defmodule ${data.Web}.PaymentsJSONControllerTest do
   use ${data.Web}.ConnCase, async: false
 
   alias Ithibati.Identity.Sessions
@@ -206,8 +223,18 @@ end
 
 const gen_payments_tests = async (data: PaymentsAppData) =>
   Promise.all([
-    generateFile({ dir: data.TestDir, filename: "payments_test.exs", content: context_test(data) }, "gen_payments_tests"),
-    generateFile({ dir: data.TestDir, filename: "payments_json_controller_test.exs", content: controller_test(data) }, "gen_payments_tests"),
+    generateFile(
+      { dir: data.TestDir, filename: "payments_test.exs", content: context_test(data) },
+      "gen_payments_tests",
+    ),
+    generateFile(
+      {
+        dir: data.TestDir,
+        filename: "payments_json_controller_test.exs",
+        content: controller_test(data),
+      },
+      "gen_payments_tests",
+    ),
   ]).then((files) => files.flat());
 
 export { gen_payments_tests };

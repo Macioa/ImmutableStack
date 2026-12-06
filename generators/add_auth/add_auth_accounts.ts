@@ -1,30 +1,38 @@
+/**
+ * Writes the auth Elixir context and its schemas: accounts, users, tokens, notifier, email templates, email change, OAuth accounts and recovery.
+ *
+ * @module generators/add_auth/add_auth_accounts
+ * @example
+ * ```ts
+ * import { add_auth_accounts_context } from "@/generators/add_auth/add_auth_accounts";
+ * add_auth_accounts_context(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 
 const add_auth_accounts_context = async ({
-  AppDir,
-  AppNameSnake,
+  AuthLibDir,
   AppNameCamel,
-  ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`);
-  const filename = "accounts.ex";
-  const content = `defmodule ${ApiNameCamel}.Accounts do
+  const dir = AuthLibDir,
+    filename = "accounts.ex",
+    content = `defmodule ${ApiNameCamel}.Accounts do
   @moduledoc """
   The Accounts context.
+
+  ## Examples
+
+      {:ok, user} = ${ApiNameCamel}.Accounts.register_user(%{email: "ada@example.com", password: "a long password"})
+      ${ApiNameCamel}.Accounts.get_user_by_email_and_password("ada@example.com", "a long password")
   """
 
   import Ecto.Query, warn: false
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
   alias ${ApiNameCamel}.Accounts.{
-    Account,
-    AccountAccess,
-    AccessGroup,
-    AccessTag,
     GroupTag,
     OAuthState,
     OAuthToken,
@@ -544,17 +552,20 @@ end`;
   return generateFile({ dir, filename, content }, "add_auth_accounts_context");
 };
 
-const add_auth_user_schema = async ({
-  AppDir,
-  AppNameSnake,
-  AppNameCamel,
-  ApiNameSnake,
-  ApiNameCamel,
-}: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`);
-  const filename = "user.ex";
-  const content = `defmodule ${ApiNameCamel}.Accounts.User do
+const add_auth_user_schema = async ({ AuthLibDir, AppNameCamel, ApiNameCamel }: ApiAppData) => {
+  const dir = join(AuthLibDir, "accounts"),
+    filename = "user.ex",
+    content = `defmodule ${ApiNameCamel}.Accounts.User do
+  @moduledoc """
+  Ecto schema for a user (through Ithibati): email, hashed password, confirmation and the
+  changesets for registering and changing them.
+
+  ## Examples
+
+      %${ApiNameCamel}.Accounts.User{}
+      |> ${ApiNameCamel}.Accounts.User.registration_changeset(%{email: "ada@example.com", password: "a long password"})
+      ${ApiNameCamel}.Accounts.User.valid_password?(user, "a long password")
+  """
   use Ecto.Schema
   use Ithibati.Schema.User,
     identifier: :email,
@@ -757,16 +768,18 @@ end`;
   return generateFile({ dir, filename, content }, "add_auth_user_schema");
 };
 
-const add_auth_user_token = async ({
-  AppDir,
-  AppNameSnake,
-  ApiNameSnake,
-  ApiNameCamel,
-}: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`);
-  const filename = "user_token.ex";
-  const content = `defmodule ${ApiNameCamel}.Accounts.UserToken do
+const add_auth_user_token = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
+  const dir = join(AuthLibDir, "accounts"),
+    filename = "user_token.ex",
+    content = `defmodule ${ApiNameCamel}.Accounts.UserToken do
+  @moduledoc """
+  Ecto schema for session and email tokens: builds them and the queries that verify them.
+
+  ## Examples
+
+      {token, user_token} = ${ApiNameCamel}.Accounts.UserToken.build_session_token(user)
+      {:ok, query} = ${ApiNameCamel}.Accounts.UserToken.verify_session_token_query(token)
+  """
   use Ecto.Schema
   import Ecto.Query
   alias ${ApiNameCamel}.Accounts.UserToken
@@ -951,12 +964,11 @@ end`;
   return generateFile({ dir, filename, content }, "add_auth_user_token");
 };
 
-
 // Themed HTML and plain-text bodies for every auth email
-const add_auth_email_template = async ({ AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
+const add_auth_email_template = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) =>
   generateFile(
     {
-      dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`),
+      dir: join(AuthLibDir, "accounts"),
       filename: "email_template.ex",
       content: `defmodule ${ApiNameCamel}.Accounts.EmailTemplate do
   @moduledoc """
@@ -970,6 +982,11 @@ const add_auth_email_template = async ({ AppDir, AppNameSnake, ApiNameSnake, Api
     * \`:action\` - \`{label, url}\` for a button, or nil
     * \`:code\` - a one-time code shown large, or nil
     * \`:footer\` - the small print under the card
+
+  ## Examples
+
+      ${ApiNameCamel}.Accounts.EmailTemplate.html("My App", "Your code is 123456")
+      ${ApiNameCamel}.Accounts.EmailTemplate.text("My App", "Your code is 123456")
   """
 
   @navy "#0d0d1a"
@@ -1067,17 +1084,25 @@ const add_auth_email_template = async ({ AppDir, AppNameSnake, ApiNameSnake, Api
 end
 `,
     },
-    "add_auth_email_template"
+    "add_auth_email_template",
   );
 
-
 // Changing email, verified with a code while require_2fa is on
-const add_auth_email_change = async ({ AppDir, AppNameCamel, AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
-  generateFile({ dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`), filename: "email_change.ex", content: `defmodule ${ApiNameCamel}.Accounts.EmailChange do
+const add_auth_email_change = async ({ AuthLibDir, AppNameCamel, ApiNameCamel }: ApiAppData) =>
+  generateFile(
+    {
+      dir: join(AuthLibDir, "accounts"),
+      filename: "email_change.ex",
+      content: `defmodule ${ApiNameCamel}.Accounts.EmailChange do
   @moduledoc """
   Changing a signed-in user's email. Every account has one. While the server requires
   two-factor (\`require_2fa\`), a new email is only saved once the code sent to it comes
   back; otherwise it changes right away.
+
+  ## Examples
+
+      {:ok, _} = ${ApiNameCamel}.Accounts.EmailChange.request(user, "new@example.com")
+      ${ApiNameCamel}.Accounts.EmailChange.confirm(user, "new@example.com", "123456")
   """
   import Ecto.Query, warn: false
 
@@ -1135,11 +1160,18 @@ const add_auth_email_change = async ({ AppDir, AppNameCamel, AppNameSnake, ApiNa
     end
   end
 end
-` }, "add_auth_email_change");
+`,
+    },
+    "add_auth_email_change",
+  );
 
 // OAuth accounts: link many, sign up with a chosen email
-const add_auth_oauth_accounts = async ({ AppDir, AppNameCamel, AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
-  generateFile({ dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`), filename: "oauth_accounts.ex", content: `defmodule ${ApiNameCamel}.Accounts.OAuthAccounts do
+const add_auth_oauth_accounts = async ({ AuthLibDir, AppNameCamel, ApiNameCamel }: ApiAppData) =>
+  generateFile(
+    {
+      dir: join(AuthLibDir, "accounts"),
+      filename: "oauth_accounts.ex",
+      content: `defmodule ${ApiNameCamel}.Accounts.OAuthAccounts do
   @moduledoc """
   OAuth accounts linked to users. A user can link any number of them, several from the
   same provider too; each provider account belongs to one user.
@@ -1149,6 +1181,11 @@ const add_auth_oauth_accounts = async ({ AppDir, AppNameCamel, AppNameSnake, Api
   does not have to match the provider's. While \`require_2fa\` is on, that email is
   verified with a code first. The code is derived from the token and the email, so
   nothing is stored before the account exists.
+
+  ## Examples
+
+      ${ApiNameCamel}.Accounts.OAuthAccounts.list(user)
+      ${ApiNameCamel}.Accounts.OAuthAccounts.user_for("github", "12345")
   """
   import Ecto.Query, warn: false
 
@@ -1299,14 +1336,31 @@ const add_auth_oauth_accounts = async ({ AppDir, AppNameCamel, AppNameSnake, Api
   defp expires_at(seconds),
     do: DateTime.utc_now() |> DateTime.add(seconds, :second) |> DateTime.truncate(:second)
 end
-` }, "add_auth_oauth_accounts");
+`,
+    },
+    "add_auth_oauth_accounts",
+  );
 
 // Recovery codes in the configured batch size (config :app, recovery_code_count)
-const add_auth_recovery = async ({ AppDir, AppNameCamel, AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) =>
-  generateFile({ dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`), filename: "recovery.ex", content: `defmodule ${ApiNameCamel}.Accounts.Recovery do
+const add_auth_recovery = async ({
+  AuthLibDir,
+  AppNameCamel: _AppNameCamel,
+  AppNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
+  generateFile(
+    {
+      dir: join(AuthLibDir, "accounts"),
+      filename: "recovery.ex",
+      content: `defmodule ${ApiNameCamel}.Accounts.Recovery do
   @moduledoc """
   Issues recovery codes in the configured batch size:
   \`config :${AppNameSnake}, recovery_code_count: 12\` (config/config.exs).
+
+  ## Examples
+
+      codes = ${ApiNameCamel}.Accounts.Recovery.issue(user)
+      ${ApiNameCamel}.Accounts.Recovery.count()
   """
   alias Ithibati.Identity.RecoveryCodes
 
@@ -1315,21 +1369,29 @@ const add_auth_recovery = async ({ AppDir, AppNameCamel, AppNameSnake, ApiNameSn
   @doc "A fresh batch for the user; earlier codes stop working."
   def issue(user), do: RecoveryCodes.regenerate(user, count: count())
 end
-` }, "add_auth_recovery");
+`,
+    },
+    "add_auth_recovery",
+  );
 
 const add_auth_user_notifier = async ({
-  AppDir,
+  AuthLibDir,
   AppNameSnake,
   AppNameCamel,
-  ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`);
-  const filename = "user_notifier.ex";
-  const displayName = ApiNameCamel.replace(/Web$/, "");
-  const content = `defmodule ${ApiNameCamel}.Accounts.UserNotifier do
-  @moduledoc "Every email the auth app sends, as themed HTML with a plain-text part."
+  const dir = join(AuthLibDir, "accounts"),
+    filename = "user_notifier.ex",
+    _displayName = ApiNameCamel.replace(/Web$/, ""),
+    content = `defmodule ${ApiNameCamel}.Accounts.UserNotifier do
+  @moduledoc """
+  Every email the auth app sends, as themed HTML with a plain-text part.
+
+  ## Examples
+
+      ${ApiNameCamel}.Accounts.UserNotifier.deliver_confirmation_instructions(user, url)
+      ${ApiNameCamel}.Accounts.UserNotifier.deliver_two_factor_code(user, "123456")
+  """
   import Swoosh.Email
 
   alias ${ApiNameCamel}.Accounts.EmailTemplate
@@ -1420,16 +1482,19 @@ end
   return generateFile({ dir, filename, content }, "add_auth_user_notifier");
 };
 
-const add_auth_oauth_state = async ({
-  AppDir,
-  AppNameSnake,
-  ApiNameSnake,
-  ApiNameCamel,
-}: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`);
-  const filename = "oauth_state.ex";
-  const content = `defmodule ${ApiNameCamel}.Accounts.OAuthState do
+const add_auth_oauth_state = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
+  const dir = join(AuthLibDir, "accounts"),
+    filename = "oauth_state.ex",
+    content = `defmodule ${ApiNameCamel}.Accounts.OAuthState do
+  @moduledoc """
+  Ecto schema for a pending OAuth sign-in: the state value sent to the provider, checked on its
+  callback and removed once expired.
+
+  ## Examples
+
+      %${ApiNameCamel}.Accounts.OAuthState{}
+      |> ${ApiNameCamel}.Accounts.OAuthState.changeset(%{state: state, provider: "github"})
+  """
   use Ecto.Schema
   import Ecto.Changeset
 
@@ -1462,16 +1527,18 @@ end`;
   return generateFile({ dir, filename, content }, "add_auth_oauth_state");
 };
 
-const add_auth_oauth_token = async ({
-  AppDir,
-  AppNameSnake,
-  ApiNameSnake,
-  ApiNameCamel,
-}: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`);
-  const filename = "oauth_token.ex";
-  const content = `defmodule ${ApiNameCamel}.Accounts.OAuthToken do
+const add_auth_oauth_token = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
+  const dir = join(AuthLibDir, "accounts"),
+    filename = "oauth_token.ex",
+    content = `defmodule ${ApiNameCamel}.Accounts.OAuthToken do
+  @moduledoc """
+  Ecto schema for a provider's tokens on a linked OAuth account.
+
+  ## Examples
+
+      %${ApiNameCamel}.Accounts.OAuthToken{}
+      |> ${ApiNameCamel}.Accounts.OAuthToken.changeset(%{access_token: token, provider: "github"})
+  """
   use Ecto.Schema
   import Ecto.Changeset
 
@@ -1529,17 +1596,20 @@ end
   return generateFile({ dir, filename, content }, "add_auth_oauth_token");
 };
 
-const add_auth_account_schema = async ({
-  AppDir,
-  AppNameSnake,
-  ApiNameSnake,
-  ApiNameCamel,
-  AppNameCamel,
-}: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`);
-  const filename = "account.ex";
-  const content = `defmodule ${ApiNameCamel}.Accounts.Account do
+const add_auth_account_schema = async ({ AuthLibDir, ApiNameCamel, AppNameCamel }: ApiAppData) => {
+  const dir = join(AuthLibDir, "accounts"),
+    filename = "account.ex",
+    content = `defmodule ${ApiNameCamel}.Accounts.Account do
+  @moduledoc """
+  Ecto schema for an account: the space users belong to, with an optional master account
+  above it, and the query for an account's hierarchy.
+
+  ## Examples
+
+      %${ApiNameCamel}.Accounts.Account{}
+      |> ${ApiNameCamel}.Accounts.Account.changeset(%{name: "Acme"})
+      ${ApiNameCamel}.Accounts.Account.build_account_hierarchy_query(user.id)
+  """
   use Ecto.Schema
   import Ecto.Changeset
   import Ecto.Query
@@ -1672,16 +1742,18 @@ end`;
   return generateFile({ dir, filename, content }, "add_auth_account_schema");
 };
 
-const add_auth_access_group = async ({
-  AppDir,
-  AppNameSnake,
-  ApiNameSnake,
-  ApiNameCamel,
-}: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`);
-  const filename = "access_group.ex";
-  const content = `defmodule ${ApiNameCamel}.Accounts.AccessGroup do
+const add_auth_access_group = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
+  const dir = join(AuthLibDir, "accounts"),
+    filename = "access_group.ex",
+    content = `defmodule ${ApiNameCamel}.Accounts.AccessGroup do
+  @moduledoc """
+  Ecto schema for an access group: a named set of access tags given to users together.
+
+  ## Examples
+
+      %${ApiNameCamel}.Accounts.AccessGroup{}
+      |> ${ApiNameCamel}.Accounts.AccessGroup.changeset(%{name: "admins"})
+  """
   use Ecto.Schema
   import Ecto.Changeset
 
@@ -1717,16 +1789,18 @@ end`;
   return generateFile({ dir, filename, content }, "add_auth_access_group");
 };
 
-const add_auth_access_tag = async ({
-  AppDir,
-  AppNameSnake,
-  ApiNameSnake,
-  ApiNameCamel,
-}: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`);
-  const filename = "access_tag.ex";
-  const content = `defmodule ${ApiNameCamel}.Accounts.AccessTag do
+const add_auth_access_tag = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
+  const dir = join(AuthLibDir, "accounts"),
+    filename = "access_tag.ex",
+    content = `defmodule ${ApiNameCamel}.Accounts.AccessTag do
+  @moduledoc """
+  Ecto schema for an access tag: one permission that routes can require.
+
+  ## Examples
+
+      %${ApiNameCamel}.Accounts.AccessTag{}
+      |> ${ApiNameCamel}.Accounts.AccessTag.changeset(%{name: "billing"})
+  """
   use Ecto.Schema
   import Ecto.Changeset
 
@@ -1762,16 +1836,18 @@ end`;
   return generateFile({ dir, filename, content }, "add_auth_access_tag");
 };
 
-const add_auth_account_access = async ({
-  AppDir,
-  AppNameSnake,
-  ApiNameSnake,
-  ApiNameCamel,
-}: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`);
-  const filename = "account_access.ex";
-  const content = `defmodule ${ApiNameCamel}.Accounts.AccountAccess do
+const add_auth_account_access = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
+  const dir = join(AuthLibDir, "accounts"),
+    filename = "account_access.ex",
+    content = `defmodule ${ApiNameCamel}.Accounts.AccountAccess do
+  @moduledoc """
+  Ecto schema joining a user to an account they can reach.
+
+  ## Examples
+
+      %${ApiNameCamel}.Accounts.AccountAccess{}
+      |> ${ApiNameCamel}.Accounts.AccountAccess.changeset(%{user_id: user.id, account_id: account.id})
+  """
   use Ecto.Schema
   import Ecto.Changeset
 
@@ -1814,16 +1890,18 @@ end`;
   return generateFile({ dir, filename, content }, "add_auth_account_access");
 };
 
-const add_auth_user_access = async ({
-  AppDir,
-  AppNameSnake,
-  ApiNameSnake,
-  ApiNameCamel,
-}: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`);
-  const filename = "user_access.ex";
-  const content = `defmodule ${ApiNameCamel}.Accounts.UserAccess do
+const add_auth_user_access = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
+  const dir = join(AuthLibDir, "accounts"),
+    filename = "user_access.ex",
+    content = `defmodule ${ApiNameCamel}.Accounts.UserAccess do
+  @moduledoc """
+  Ecto schema giving a user an access tag or group.
+
+  ## Examples
+
+      %${ApiNameCamel}.Accounts.UserAccess{}
+      |> ${ApiNameCamel}.Accounts.UserAccess.changeset(%{user_id: user.id, access_tag_id: tag.id})
+  """
   use Ecto.Schema
   import Ecto.Changeset
 
@@ -1870,16 +1948,18 @@ end`;
   return generateFile({ dir, filename, content }, "add_auth_user_access");
 };
 
-const add_auth_group_tag = async ({
-  AppDir,
-  AppNameSnake,
-  ApiNameSnake,
-  ApiNameCamel,
-}: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`);
-  const filename = "group_tag.ex";
-  const content = `defmodule ${ApiNameCamel}.Accounts.GroupTag do
+const add_auth_group_tag = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
+  const dir = join(AuthLibDir, "accounts"),
+    filename = "group_tag.ex",
+    content = `defmodule ${ApiNameCamel}.Accounts.GroupTag do
+  @moduledoc """
+  Ecto schema joining an access group to the access tags it grants.
+
+  ## Examples
+
+      %${ApiNameCamel}.Accounts.GroupTag{}
+      |> ${ApiNameCamel}.Accounts.GroupTag.changeset(%{access_group_id: group.id, access_tag_id: tag.id})
+  """
   use Ecto.Schema
   import Ecto.Changeset
 
@@ -1939,4 +2019,3 @@ export {
   add_auth_user_access,
   add_auth_group_tag,
 };
-

@@ -1,105 +1,39 @@
-import { exit_if_name_in_use } from "@/utils/name_in_use";
+/**
+ * Adds a React UI app <app>_<ui_name>_ui to the umbrella project (names always end in _ui),
+ * registers it as a release component, syncs docker and installs its pnpm deps. Projects that
+ * already ran add_auth get the sign in menu too. Run from the umbrella root.
+ *
+ * Usage: immutable -add_ui <ui_name> [-quick]
+ *
+ * @module commands/immutable_add_ui
+ * @example
+ * ```sh
+ * immutable -add_ui admin
+ * ```
+ */
 import { exitOnError } from "@/utils/exit";
-import { inject_component_to_config } from "@/injectors/release";
-import { sync_docker } from "@/composite/init_docker";
-import { write_assets } from "@/assets";
-import { gen_gitignore_react } from "@/generators/init_configs/gen_gitignore_react";
-import { build_tool_agnostic_init_tasks_for_add_ui } from "@/composite/add_ui/build_tool_agnostic_init_tasks_for_add_ui";
-import { init_react_app_for_add_ui } from "@/composite/add_ui/init_react_app_for_add_ui";
-import { add_auth_to_ui, has_auth_ui } from "@/injectors/add_auth";
-import { getAppData } from "@/readers/get_app_data";
-import { join } from "@/utils/path";
-import { execute as exec } from "@/runners";
-import { log, setLogLevel } from "@/utils/logger";
+import { setLogLevel } from "@/utils/logger";
 import { applyPinnedVersions } from "@/utils/versions";
 import { parseFlags, positionalArgs } from "@/utils/flags";
-import { run_command, start_quick_mode } from "@/utils/quick";
-import { timed } from "@/utils/profile";
-import { uses_dep_cache } from "@/utils/dep_cache";
+import { requireArg } from "@/utils/command";
+import { requireUiProject, run_add_ui, toUiName } from "@/composite/add_ui/command";
 
 setLogLevel(5);
 applyPinnedVersions(__dirname);
 
-const argv = process.argv.slice(2);
-const { quick } = parseFlags(argv);
-const args = positionalArgs(argv);
+const USAGE = [
+  "Usage: immutable -add_ui <ui_name> [-quick]\n\nExample: immutable -add_ui admin (creates <app>_admin_ui)",
+];
 
-async function main() {
-  if (args.length < 1) {
-    console.error(
-      "Usage: immutable -add_ui <ui_name> [-quick]\n\nExample: immutable -add_ui admin (creates <app>_admin_ui)"
-    );
-    process.exit(1);
-  }
+// Args: flags can go anywhere on the command line
+const argv = process.argv.slice(2),
+  { quick } = parseFlags(argv),
+  [nameArg] = positionalArgs(argv);
 
-  // Every UI's name ends in _ui: add_ui admin creates <app>_admin_ui (component admin_ui)
-  const cleanName = args[0]
-    .toLowerCase()
-    .replace(/[\s-]/g, "_")
-    .replace(/[^a-z0-9_]/g, "");
-  let uiName = cleanName.endsWith("_ui") ? cleanName : `${cleanName}_ui`;
-
-  const AppData = await getAppData();
-
-  if (!AppData) {
-    console.error(
-      "Error: Could not find mix.exs in current directory.\n" +
-      "Please run this command from the root of your Phoenix umbrella project."
-    );
-    process.exit(1);
-  }
-
-  const { AppNameSnake, UmbrellaDir } = AppData;
-  exit_if_name_in_use([join(AppData.AppDir, `${AppNameSnake}_${uiName}`)], { label: "UI", name: uiName });
-  start_quick_mode(AppNameSnake, "add_ui", { quick });
-  // Projects initialized with -cache reuse the cache for assets and create-vite
-  const cached = uses_dep_cache(AppData);
-
-  log(
-    { level: 1, color: "GREEN" },
-    `\n\n Adding new UI: ${AppNameSnake}_${uiName}\n\n`
-  );
-
-  await run_command(async () => {
-    const _react = await timed("scaffold + configure ui", () =>
-      init_react_app_for_add_ui(AppData, uiName, { offline: cached })
-    );
-    const _assets = await timed("assets", () =>
-      write_assets(AppData, uiName)
-    );
-    const _build_tools = await timed("ui build tools", () => build_tool_agnostic_init_tasks_for_add_ui(AppData, uiName));
-    const _gitignore = await gen_gitignore_react(AppData, uiName);
-    // The UI is a component like the rest: mix release <uiName>, or with web
-    const _component = await inject_component_to_config(AppData, { name: uiName, app: `${AppNameSnake}_${uiName}` });
-    const _docker = await sync_docker(AppData);
-
-    log(
-      { level: 2, color: "BLUE" },
-      `\n\n Installing React dependencies from centralized apps/package.json...\n\n`
-    );
-
-    const _deps = await timed("pnpm install", () =>
-      exec(
-        {
-          command: `pnpm install`,
-          dir: `${UmbrellaDir}/apps`,
-        },
-        "add_ui"
-      )
-    );
-
-    // Projects that already ran add_auth get the sign in menu in the new UI too
-    const _auth = await timed("auth ui wiring", async () =>
-      has_auth_ui(AppData)
-        ? await add_auth_to_ui(join(AppData.AppDir, `${AppNameSnake}_${uiName}`), AppData)
-        : []
-    );
-  });
-
-  log(
-    { level: 2, color: "GREEN" },
-    `\n\nNew UI added: ${AppNameSnake}_${uiName}\n\n`
-  );
-}
+const main = async () => {
+  const uiName = toUiName(requireArg(nameArg, USAGE)),
+    AppData = await requireUiProject();
+  return run_add_ui(AppData, uiName, { quick });
+};
 
 main().catch(exitOnError);

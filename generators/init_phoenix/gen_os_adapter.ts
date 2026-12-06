@@ -1,14 +1,31 @@
+/**
+ * Writes the OS adapter Elixir module into the app lib dir, wrapping operating system and shell calls behind one interface.
+ *
+ * @module generators/init_phoenix/gen_os_adapter
+ * @example
+ * ```ts
+ * import { gen_os_adapter } from "@/generators/init_phoenix/gen_os_adapter";
+ * gen_os_adapter(appData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "../index";
 import { AppData } from "../../readers/get_app_data";
 
 const gen_os_adapter = async ({ AppNameCamel, LibDir }: AppData) => {
-  const dir = join(LibDir, `/lib/mix/processes/`);
-
-  const content = `
+  const dir = join(LibDir, `/lib/mix/processes/`),
+    content = `
 if Mix.env() == :dev do
 defmodule ${AppNameCamel}.OSAdapter do
-  @moduledoc "Simple OS commands with Windows and Unix versions."
+  @moduledoc """
+  Simple OS commands with Windows and Unix versions.
+
+  ## Examples
+
+      ${AppNameCamel}.OSAdapter.os_name()
+      # => :windows, :darwin or :linux
+      ${AppNameCamel}.OSAdapter.vite_pids()
+  """
 
   # Umbrella root, since the VM's working directory can change during compile
   @root Path.expand("../../../../..", __DIR__)
@@ -220,10 +237,7 @@ end
 end
 `;
 
-  return generateFile(
-    { dir, filename: "os_adapter.ex", content },
-    "gen_os_adapter"
-  );
+  return generateFile({ dir, filename: "os_adapter.ex", content }, "gen_os_adapter");
 };
 
 export { gen_os_adapter };

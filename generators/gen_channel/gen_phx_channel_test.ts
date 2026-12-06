@@ -1,3 +1,13 @@
+/**
+ * Writes the ExUnit test for a Phoenix channel.
+ *
+ * @module generators/gen_channel/gen_phx_channel_test
+ * @example
+ * ```ts
+ * import { gen_phx_channel_test } from "@/generators/gen_channel/gen_phx_channel_test";
+ * gen_phx_channel_test(names, appData);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { AppData } from "@/readers/get_app_data";
 import { generateFile } from "@/generators/index";
@@ -5,11 +15,11 @@ import { Names } from "@/commands/immutable_gen";
 
 const gen_phx_channel_test = (
   { singleSnake, singleUpperCamel }: Names,
-  { WebDir, AppNameCamel }: AppData
+  { WebDir, AppNameCamel }: AppData,
 ) => {
-  const filename = `${singleSnake}_channel_test.exs`;
-  const dir = join(WebDir, "test/channels");
-  const content = `defmodule ${AppNameCamel}Web.${singleUpperCamel}ChannelTest do
+  const filename = `${singleSnake}_channel_test.exs`,
+    dir = join(WebDir, "test/channels"),
+    content = `defmodule ${AppNameCamel}Web.${singleUpperCamel}ChannelTest do
   use ${AppNameCamel}Web.ChannelCase
 
   alias ${AppNameCamel}Web.${singleUpperCamel}Channel

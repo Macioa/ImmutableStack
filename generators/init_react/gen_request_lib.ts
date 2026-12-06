@@ -1,3 +1,13 @@
+/**
+ * Writes the shared request library: Request.API and the requests slice that tracks each request and its loading state.
+ *
+ * @module generators/init_react/gen_request_lib
+ * @example
+ * ```ts
+ * import { gen_request_lib } from "@/generators/init_react/gen_request_lib";
+ * gen_request_lib(appData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "../index";
 import { AppData } from "../../readers/get_app_data";
@@ -5,12 +15,21 @@ import { AppData } from "../../readers/get_app_data";
 // Request.API is the one path for UI requests: the requests store tracks each
 // call, it resolves the full typed response body, and failures reject with the server error.
 const gen_request_lib = async ({ LibDir }: AppData) => {
-  const dir = join(LibDir, "lib/typescript/requests");
-  const content = `
+  const dir = join(LibDir, "lib/typescript/requests"),
+    content = `/**
+ * The request library every generated request uses: the API URL, the auth token, fetch options
+ * and errors, and a Redux slice that tracks each request while it loads.
+ *
+ * @module requests
+ * @example
+ * \`\`\`ts
+ * import { Request, isLoading } from "@requests/index";
+ * const loading = isLoading(state, "getPosts");
+ * \`\`\`
+ */
 import type { Dispatch } from "redux";
 import { createSlice } from "@reduxjs/toolkit";
 import type { PayloadAction } from "@reduxjs/toolkit";
-import merge from "deepmerge";
 
 const env = (import.meta as any).env || {};
 
@@ -49,10 +68,7 @@ const requestSlice = createSlice({
       state: RequestsStoreState,
       { payload }: PayloadAction<AppRequest>,
     ) {
-      state.activeRequests = {
-        ...state.activeRequests,
-        [payload.name]: payload.request,
-      };
+      state.activeRequests[payload.name] = payload.request;
     },
     completeRequest(
       state: RequestsStoreState,
@@ -112,20 +128,22 @@ const defaultOptions = {
   },
 };
 
-const requestOptions = (options: RequestInit = {}): RequestInit =>
-  merge(
-    {
-      ...defaultOptions,
-      headers: { ...defaultOptions.headers, ...authHeaders() },
-    },
-    options,
-  );
+// A shallow merge: only headers nest, and a deep merge would copy every request body
+const requestOptions = (options: RequestInit = {}): RequestInit => ({
+  ...defaultOptions,
+  ...options,
+  headers: {
+    ...defaultOptions.headers,
+    ...authHeaders(),
+    ...(options.headers as Record<string, string>),
+  },
+});
 
 // Validation errors arrive as { field: [messages] }; show the first as "field message"
 const fieldError = (errors?: Record<string, string[]>) =>
   errors &&
   Object.entries(errors)
-    .map(([field, [first]]) => \`\${field.replace(/_/g, " ")} \${first}\`)
+    .map(([field, messages]) => \`\${field.replace(/_/g, " ")} \${messages[0]}\`)
     .shift();
 
 const parseBody = (res: Response) =>
@@ -156,8 +174,8 @@ const checked = (res: Response) =>
 // Every request runs through here so the requests store can track it.
 // Resolves the full response body, which the generated *Response types describe.
 const API = <T = any,>(details: requestAPIinterface, dispatch?: Dispatch) => {
-  const { name, route, options, callback, baseUrl = API_URL } = details;
-  const request: Promise<T> = fetch(
+  const { name, route, options, callback, baseUrl = API_URL } = details,
+    request: Promise<T> = fetch(
     new URL(route, baseUrl),
     requestOptions(options),
   )
@@ -188,10 +206,7 @@ export { initialRequestsState, requestReducer, isLoading, Request };
 export default requestSlice;
 `;
 
-  return generateFile(
-    { dir, filename: "index.tsx", content },
-    "gen_request_lib"
-  );
+  return generateFile({ dir, filename: "index.tsx", content }, "gen_request_lib");
 };
 
 export { gen_request_lib };

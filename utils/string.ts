@@ -1,3 +1,13 @@
+/**
+ * Name conversions: singular/plural snake, camel and caps names from a singular snake name, and clean snake names.
+ *
+ * @module utils/string
+ * @example
+ * ```ts
+ * import { getNamesFromSingularSnakeCase } from "@/utils/string";
+ * const names = getNamesFromSingularSnakeCase("blog_post");
+ * ```
+ */
 import pluralize from "pluralize";
 
 interface Names {
@@ -11,17 +21,15 @@ interface Names {
   singleChar?: string;
 }
 
-const getNamesFromSingularSnakeCase = (
-  singularSnakeStr: string
-): Names | null => {
+const getNamesFromSingularSnakeCase = (singularSnakeStr: string): Names | null => {
   if (!singularSnakeStr) return null;
-  const pluralSnake = pluralizeSnakeCase(singularSnakeStr);
-  const singleUpperCamel = toUpperCamel(singularSnakeStr);
-  const singleLowerCamel = toLowerCamel(singleUpperCamel);
-  const pluralUpperCamel = toUpperCamel(pluralSnake);
-  const pluralLowerCamel = toLowerCamel(pluralUpperCamel);
-  const singleChar = singularSnakeStr[0];
-  const singleCAPS = singularSnakeStr.toUpperCase();
+  const pluralSnake = pluralizeSnakeCase(singularSnakeStr),
+    singleUpperCamel = toUpperCamel(singularSnakeStr),
+    singleLowerCamel = toLowerCamel(singleUpperCamel),
+    pluralUpperCamel = toUpperCamel(pluralSnake),
+    pluralLowerCamel = toLowerCamel(pluralUpperCamel),
+    singleChar = singularSnakeStr[0],
+    singleCAPS = toCAPS(singularSnakeStr);
 
   return {
     singleSnake: singularSnakeStr,
@@ -36,8 +44,8 @@ const getNamesFromSingularSnakeCase = (
 };
 
 const pluralizeSnakeCase = (str: string): string => {
-  const parts = str.split("_");
-  const lastPartPlural = pluralize(parts.pop() || "");
+  const parts = str.split("_"),
+    lastPartPlural = pluralize(parts.pop() || "");
   return [...parts, lastPartPlural].join("_");
 };
 
@@ -50,10 +58,22 @@ const toUpperCamel = (snakeStr: string): string =>
 const toLowerCamel = (upperCamel: string): string =>
   upperCamel.replace(upperCamel[0], upperCamel[0].toLowerCase());
 
+// A snake name in capitals as typed, not singularized: auth_db -> AUTH_DB, orders -> ORDERS
+const toCAPS = (snakeStr: string): string => snakeStr.toUpperCase();
+
+// A user-typed name as snake case: lower case, spaces and dashes to _, anything else dropped
+const toCleanSnake = (raw: string): string =>
+  raw
+    .toLowerCase()
+    .replace(/[\s-]/g, "_")
+    .replace(/[^a-z0-9_]/g, "");
+
 export type { Names };
 export {
   getNamesFromSingularSnakeCase,
   pluralizeSnakeCase,
   toUpperCamel,
   toLowerCamel,
+  toCleanSnake,
+  toCAPS,
 };

@@ -1,14 +1,32 @@
+/**
+ * Writes the ValidateBinaryId plug, which rejects requests whose id params are not valid binary ids.
+ *
+ * @module generators/init_phoenix/gen_id_validation_plug
+ * @example
+ * ```ts
+ * import { gen_id_validation_plug } from "@/generators/init_phoenix/gen_id_validation_plug";
+ * await gen_id_validation_plug(appData);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 
 const gen_id_validation_plug = async ({ AppNameCamel, AppNameSnake, LibDir }: AppData) => {
-  // App code, not lib/mix: a component release copies all of lib/mix (mix tasks), and this
-  // needs Plug, which a component without Phoenix (a worker) never has
-  const plug_path = join(LibDir, `/lib/${AppNameSnake}/plugs/`);
-
-  const content = `
+  const appPlugPathOutsideLibMixSinceWorkerReleasesLackPlug = join(
+      LibDir,
+      `/lib/${AppNameSnake}/plugs/`,
+    ),
+    content = `
 defmodule ${AppNameCamel}.Plugs.ValidateBinaryId do
+  @moduledoc """
+  Plug that answers 400 through the fallback controller when the request's "id" param is not a
+  UUID. Requires a :fallback controller.
+
+  ## Examples
+
+      plug(${AppNameCamel}.Plugs.ValidateBinaryId, fallback: ${AppNameCamel}Web.FallbackController)
+  """
   import Plug.Conn
   alias Ecto.UUID
 
@@ -25,7 +43,7 @@ defmodule ${AppNameCamel}.Plugs.ValidateBinaryId do
   end
 
   def call(conn, opts) do
-    with id when not is_nil(id) <- Map.get(conn.params, "id"),
+    with id when not is_nil(id) <- id_param(conn.params),
          {:ok, _} <- UUID.cast(id) do
       conn
     else
@@ -41,16 +59,20 @@ defmodule ${AppNameCamel}.Plugs.ValidateBinaryId do
         |> controller.call
     end
   end
+
+  # A batch body (a JSON list) carries no id
+  defp id_param(%{"id" => id}), do: id
+  defp id_param(_params), do: nil
 end
 `;
 
   return generateFile(
     {
-      dir: plug_path,
+      dir: appPlugPathOutsideLibMixSinceWorkerReleasesLackPlug,
       filename: "validate_uuid.ex",
       content,
     },
-    "gen_id_validation_plug"
+    "gen_id_validation_plug",
   );
 };
 

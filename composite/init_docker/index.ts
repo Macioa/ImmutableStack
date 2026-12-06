@@ -1,3 +1,14 @@
+/**
+ * Writes the project's Docker files; sync_docker regenerates them for the current components.
+ *
+ * @module composite/init_docker/index
+ * @example
+ * ```ts
+ * import { init_docker, sync_docker } from "@/composite/init_docker";
+ * await init_docker(appData);
+ * await sync_docker(appData);
+ * ```
+ */
 import { gen_docker_shared } from "@/generators/init_docker/gen_docker_shared";
 import { gen_docker_component } from "@/generators/init_docker/gen_docker_component";
 import { gen_docker_compose } from "@/generators/init_docker/gen_dockercompose";
@@ -18,30 +29,29 @@ const init_package_json = async ({ UmbrellaDir }: AppData) =>
 // Every component's dockerfile (new ones only) and all three compose files, from the components list.
 // Each generator that adds a component runs it after declaring the component.
 const sync_docker = async (appData: AppData) => {
-  const components = get_components(appData);
-  const services = servable(components);
-  const files = await Promise.all([
-    ...components.map((component) => gen_docker_component(appData, component)),
-    gen_docker_compose(appData, services),
-    gen_docker_compose_cluster(appData, services),
-    gen_docker_compose_isolated(appData, services),
-  ]);
+  const components = get_components(appData),
+    services = servable(components),
+    files = await Promise.all([
+      ...components.map((component) => gen_docker_component(appData, component)),
+      gen_docker_compose(appData, services),
+      gen_docker_compose_cluster(appData, services),
+      gen_docker_compose_isolated(appData, services),
+    ]);
   return files.flat();
 };
 
 // The shared stages, settings and build/<env> folders, then the compose files (sync_docker)
 const init_docker = async (appData: AppData) => {
   const init = await Promise.all([
-    gen_docker_shared(appData),
-    gen_docker_env(appData),
-    gen_docker_ignore(appData),
-    gen_build_envs(appData),
-    init_package_json(appData),
-  ]);
-  const scripts = await inject_docker_scripts_package(appData);
-  // compose.yaml is there from the start: mix runs through its dev service when mix is not installed
-  const compose = await sync_docker(appData);
-  return init.flat().concat(scripts as string[], compose);
+      gen_docker_shared(appData),
+      gen_docker_env(appData),
+      gen_docker_ignore(appData),
+      gen_build_envs(appData),
+      init_package_json(appData),
+    ]),
+    scripts = await inject_docker_scripts_package(appData),
+    composeFromStartForMixlessDevService = await sync_docker(appData);
+  return init.flat().concat(scripts as string[], composeFromStartForMixlessDevService);
 };
 
 export { init_docker, sync_docker };

@@ -1,3 +1,13 @@
+/**
+ * Writes the key file for a mobile app's external service keys.
+ *
+ * @module generators/add_mobile/gen_mobile_keys
+ * @example
+ * ```ts
+ * import { gen_mobile_keys } from "@/generators/add_mobile/gen_mobile_keys";
+ * gen_mobile_keys(appData, names);
+ * ```
+ */
 import { AppData } from "@/readers/get_app_data";
 import { gen_key_file, KeyCategory } from "@/generators/init_configs/gen_keys";
 import type { MobileNames } from "@/utils/mobile_names";
@@ -28,6 +38,7 @@ const mobileKeys = ({ name, app }: MobileNames): KeyCategory => ({
 
 // Prod only: only the prod Android build reads them, and a blank key in dev would make the dev
 // server pull from Infisical (and open its login page) for keys Phoenix never uses
-const gen_mobile_keys = (appData: AppData, names: MobileNames) => gen_key_file(appData, "prod", mobileKeys(names));
+const gen_mobile_keys = (appData: AppData, names: MobileNames) =>
+  gen_key_file(appData, "prod", mobileKeys(names));
 
 export { gen_mobile_keys };

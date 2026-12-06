@@ -1,16 +1,37 @@
+/**
+ * Writes the auth React components: user menu, login and register modals, and the auth index.
+ *
+ * @module generators/add_auth/add_auth_react_components
+ * @example
+ * ```ts
+ * import { add_auth_login_modal } from "@/generators/add_auth/add_auth_react_components";
+ * add_auth_login_modal(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 
 const add_auth_user_menu = async ({
-  AppDir,
-  AppNameSnake,
+  AppDir: _AppDir,
+  AppNameSnake: _AppNameSnake,
   LibDir,
-  ApiNameSnake,
+  ApiNameSnake: _ApiNameSnake,
 }: ApiAppData) => {
-  const dir = join(LibDir || "", "lib/typescript/components");
-  const filename = "UserMenu.tsx";
-  const content = `import React, { useState, useEffect, useCallback } from "react";
+  const dir = join(LibDir || "", "lib/typescript/components"),
+    filename = "UserMenu.tsx",
+    content = `/**
+ * The header's user menu: sign in and register when signed out; the account modal and sign out
+ * when signed in.
+ *
+ * @module components/UserMenu
+ * @example
+ * \`\`\`tsx
+ * import { UserMenu } from "@components/auth";
+ * <UserMenu />;
+ * \`\`\`
+ */
+import React, { useState, useEffect, useCallback } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import type { Dispatch } from "redux";
 import { pipe } from "mincurrypipe";
@@ -74,32 +95,97 @@ interface UserMenuProps {
 }
 
 export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
-  const dispatch = useDispatch<Dispatch>();
-  const userdata = useSelector(selectUserdata);
-  const [loginModalVisible, setLoginModalVisible] = useState(false);
-  const [registerModalVisible, setRegisterModalVisible] = useState(false);
-  const [accountModalVisible, setAccountModalVisible] = useState(false);
-  // A reset link from the password email carries ?reset=<token>.
-  const [resetToken, setResetToken] = useState<string | null>(() =>
-    new URLSearchParams(window.location.search).get("reset"),
-  );
-  const closeReset = () => {
-    setResetToken(null);
-    window.history.replaceState({}, document.title, window.location.pathname);
-  };
+  const dispatch = useDispatch<Dispatch>(),
+    userdata = useSelector(selectUserdata),
+    [loginModalVisible, setLoginModalVisible] = useState(false),
+    [registerModalVisible, setRegisterModalVisible] = useState(false),
+    [accountModalVisible, setAccountModalVisible] = useState(false),
+    // A reset link from the password email carries ?reset=<token>.
+    [resetToken, setResetToken] = useState<string | null>(() =>
+      new URLSearchParams(window.location.search).get("reset"),
+    ),
+    closeReset = () => {
+      setResetToken(null);
+      window.history.replaceState({}, document.title, window.location.pathname);
+    },
+    // A new OAuth account picks its email before it is created (see OAuthSignupModal).
+    [oauthSignup, setOAuthSignup] = useState<OAuthSignup | null>(null),
+    isSignedIn = !!userdata,
+    processOAuthSuccess = useCallback(
+      (data: any) => {
+        if (data.type === "oauth_success" && data.userData) {
+          if (data.userData.data) {
+            dispatch(setUserdata(data.userData.data));
+          }
+          if (data.userData.token) {
+            dispatch(setToken(data.userData.token));
+          }
+          localStorage.removeItem("oauth_success");
+        }
+      },
+      [dispatch],
+    ),
+    handleSignOut = () => {
+      pipe(
+        () => logoutUser(dispatch),
+        () => setLoginModalVisible(false),
+      )();
+    },
+    menuItems: MenuProps["items"] = [
+      ...(isSignedIn && userdata?.email
+        ? [
+            {
+              key: "user-email",
+              label: userdata.email,
+              disabled: true,
+              style: { cursor: "default" },
+            },
+            {
+              type: "divider" as const,
+            },
+          ]
+        : []),
+      ...(isSignedIn
+        ? []
+        : [
+            {
+              key: "sign-in",
+              label: "Sign In",
+              onClick: () => setLoginModalVisible(true),
+            },
+            {
+              key: "register",
+              label: "Register",
+              onClick: () => setRegisterModalVisible(true),
+            },
+          ]),
+      ...(isSignedIn
+        ? [
+            {
+              key: "account",
+              label: "Account",
+              onClick: () => setAccountModalVisible(true),
+            },
+            {
+              key: "sign-out",
+              label: "Sign Out",
+              onClick: handleSignOut,
+            },
+          ]
+        : []),
+    ],
+    avatarState = isSignedIn ? "signed-in" : "signed-out";
 
-  // A new OAuth account picks its email before it is created (see OAuthSignupModal).
-  const [oauthSignup, setOAuthSignup] = useState<OAuthSignup | null>(null);
   useEffect(() => {
-    const authOrigin = new URL(AUTH_URL).origin;
-    const onMessage = (event: MessageEvent) => {
-      if (event.origin !== authOrigin) return;
-      if (event.data?.type === "oauth_signup") {
-        setLoginModalVisible(false);
-        setRegisterModalVisible(false);
-        setOAuthSignup(event.data);
-      }
-    };
+    const authOrigin = new URL(AUTH_URL).origin,
+      onMessage = (event: MessageEvent) => {
+        if (event.origin !== authOrigin) return;
+        if (event.data?.type === "oauth_signup") {
+          setLoginModalVisible(false);
+          setRegisterModalVisible(false);
+          setOAuthSignup(event.data);
+        }
+      };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, []);
@@ -111,49 +197,25 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
     window.history.replaceState({}, document.title, window.location.pathname);
     confirmAccount(token)
       .then(() => message.success("Your account is confirmed"))
-      .catch(() =>
-        message.error("That confirmation link is invalid or has expired"),
-      );
+      .catch(() => message.error("That confirmation link is invalid or has expired"));
   }, []);
 
   // An invitation link opens registration straight away.
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).has("invite"))
-      setRegisterModalVisible(true);
+    if (new URLSearchParams(window.location.search).has("invite")) setRegisterModalVisible(true);
   }, []);
-  const isSignedIn = !!userdata;
-
-  const processOAuthSuccess = useCallback(
-    (data: any) => {
-      if (data.type === "oauth_success" && data.userData) {
-        if (data.userData.data) {
-          dispatch(setUserdata(data.userData.data));
-        }
-        if (data.userData.token) {
-          dispatch(setToken(data.userData.token));
-        }
-        localStorage.removeItem("oauth_success");
-      }
-    },
-    [dispatch],
-  );
 
   useEffect(() => {
-    const urlParams = new URLSearchParams(window.location.search);
-    const hashParams = new URLSearchParams(window.location.hash.substring(1));
-    const oauthSuccessParam =
-      urlParams.get("oauth_success") || hashParams.get("oauth_success");
+    const urlParams = new URLSearchParams(window.location.search),
+      hashParams = new URLSearchParams(window.location.hash.substring(1)),
+      oauthSuccessParam = urlParams.get("oauth_success") || hashParams.get("oauth_success");
 
     if (oauthSuccessParam) {
       try {
         const data = JSON.parse(decodeURIComponent(oauthSuccessParam));
         processOAuthSuccess(data);
-        window.history.replaceState(
-          {},
-          document.title,
-          window.location.pathname,
-        );
-      } catch (e) {}
+        window.history.replaceState({}, document.title, window.location.pathname);
+      } catch {}
     }
   }, [processOAuthSuccess]);
 
@@ -166,19 +228,17 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
       return;
     }
 
-    const pollForSignIn = setInterval(() => {
-      requestCurrentUser(dispatch)
-        .then((userData) => {
-          if (userData?.data) {
-            clearInterval(pollForSignIn);
-          }
-        })
-        .catch(() => {});
-    }, 5000);
-
-    const timeoutId = setTimeout(() => {
-      clearInterval(pollForSignIn);
-    }, 30000);
+    const ignore = () => {},
+      stopWhenSignedIn = (userData?: { data?: unknown }) => {
+        if (userData?.data) clearInterval(pollForSignIn);
+      },
+      pollForSignIn = setInterval(
+        () => requestCurrentUser(dispatch).then(stopWhenSignedIn).catch(ignore),
+        5000,
+      ),
+      timeoutId = setTimeout(() => {
+        clearInterval(pollForSignIn);
+      }, 30000);
 
     return () => {
       clearInterval(pollForSignIn);
@@ -195,7 +255,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
           processOAuthSuccess(event.data);
         }
       };
-    } catch (e) {}
+    } catch {}
 
     return () => {
       if (broadcastChannel) {
@@ -213,17 +273,15 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
         return;
       }
 
-      const authOrigin = new URL(AUTH_URL).origin;
-      const uiOrigin = window.location.origin;
-
-      const isValidOrigin =
-        event.origin === authOrigin || event.origin === uiOrigin;
-      const messageData = event.data;
-      const isValidMessage =
-        messageData &&
-        typeof messageData === "object" &&
-        messageData.type === "oauth_success" &&
-        messageData.userData;
+      const authOrigin = new URL(AUTH_URL).origin,
+        uiOrigin = window.location.origin,
+        isValidOrigin = event.origin === authOrigin || event.origin === uiOrigin,
+        messageData = event.data,
+        isValidMessage =
+          messageData &&
+          typeof messageData === "object" &&
+          messageData.type === "oauth_success" &&
+          messageData.userData;
 
       if (!isValidOrigin && !isValidMessage) {
         return;
@@ -255,59 +313,6 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, [userdata, processOAuthSuccess]);
-
-  const handleSignOut = () => {
-    pipe(
-      () => logoutUser(dispatch),
-      () => setLoginModalVisible(false),
-    )();
-  };
-
-  const menuItems: MenuProps["items"] = [
-    ...(isSignedIn && userdata?.email
-      ? [
-          {
-            key: "user-email",
-            label: userdata.email,
-            disabled: true,
-            style: { cursor: "default" },
-          },
-          {
-            type: "divider" as const,
-          },
-        ]
-      : []),
-    ...(isSignedIn
-      ? []
-      : [
-          {
-            key: "sign-in",
-            label: "Sign In",
-            onClick: () => setLoginModalVisible(true),
-          },
-          {
-            key: "register",
-            label: "Register",
-            onClick: () => setRegisterModalVisible(true),
-          },
-        ]),
-    ...(isSignedIn
-      ? [
-          {
-            key: "account",
-            label: "Account",
-            onClick: () => setAccountModalVisible(true),
-          },
-          {
-            key: "sign-out",
-            label: "Sign Out",
-            onClick: handleSignOut,
-          },
-        ]
-      : []),
-  ];
-
-  const avatarState = isSignedIn ? "signed-in" : "signed-out";
 
   return (
     <>
@@ -369,12 +374,21 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
   return generateFile({ dir, filename, content }, "add_auth_user_menu");
 };
 
-const add_auth_login_modal = async ({
-  LibDir,
-}: ApiAppData) => {
-  const dir = join(LibDir || "", "lib/typescript/components/auth");
-  const filename = "LoginModal.tsx";
-  const content = `import React, { useState, useEffect } from "react";
+const add_auth_login_modal = async ({ LibDir }: ApiAppData) => {
+  const dir = join(LibDir || "", "lib/typescript/components/auth"),
+    filename = "LoginModal.tsx",
+    content = `/**
+ * Sign-in modal: passkey, password and OAuth sign-in, with views for a second factor, a
+ * forgotten password and account recovery.
+ *
+ * @module components/auth/LoginModal
+ * @example
+ * \`\`\`tsx
+ * import { LoginModal } from "@components/auth/LoginModal";
+ * <LoginModal visible={open} onCancel={() => setOpen(false)} />;
+ * \`\`\`
+ */
+import React, { useState, useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import type { Dispatch } from "redux";
 import { Form, Input, Button, message } from "antd";
@@ -413,15 +427,110 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   visible,
   onCancel,
 }) => {
-  const dispatch = useDispatch<Dispatch>();
-  const userdata = useSelector(selectUserdata);
-  const [form] = Form.useForm();
-  const [loading, setLoading] = useState(false);
-  const [view, setView] = useState<View>("sign-in");
-  const [pending, setPending] = useState<TwoFactorChallenge | null>(null);
-  const [userdataWhenModalOpened, setUserdataWhenModalOpened] =
-    useState<User | null>(null);
-  const [oauthInProgress, setOauthInProgress] = useState(false);
+  const dispatch = useDispatch<Dispatch>(),
+    userdata = useSelector(selectUserdata),
+    [form] = Form.useForm(),
+    [loading, setLoading] = useState(false),
+    [view, setView] = useState<View>("sign-in"),
+    [pending, setPending] = useState<TwoFactorChallenge | null>(null),
+    [userdataWhenModalOpened, setUserdataWhenModalOpened] = useState<User | null>(null),
+    [oauthInProgress, setOauthInProgress] = useState(false),
+    finish = () =>
+      requestCurrentUser(dispatch)
+        .catch(() => null)
+        .then(() => {
+          form.resetFields();
+          onCancel();
+        }),
+    askForSecondFactor = (challenge: TwoFactorChallenge) => {
+      setPending(challenge);
+      setView("two-factor");
+    },
+    // Accounts that require two factors answer with a challenge instead of a token.
+    handleEmailLogin = (values: { email: string; password: string }) => {
+      setLoading(true);
+      passwordSignIn(values, dispatch)
+        .then(({ two_factor }) => (two_factor ? askForSecondFactor(two_factor) : finish()))
+        .catch((error) =>
+          message.error(
+            error.message === "Invalid email or password" ? error.message : "Sign in failed",
+          ),
+        )
+        .finally(() => setLoading(false));
+    },
+    handlePasskeyLogin = () =>
+      signInWithPasskey(dispatch)
+        .then((res) => (res?.two_factor ? askForSecondFactor(res.two_factor) : onCancel()))
+        .catch((error) => message.error(error.message)),
+    handleOAuthLogin = (provider: string) => {
+      setOauthInProgress(true);
+      initiateOAuth(provider, window.location.origin + window.location.pathname);
+    },
+    back = () => setView("sign-in"),
+    body = () => {
+      switch (view) {
+        case "two-factor":
+          return pending && <TwoFactorForm pending={pending} onSignedIn={finish} onBack={back} />;
+        case "forgot-password":
+          return <ForgotPasswordForm onBack={back} />;
+        case "recover":
+          return (
+            <RecoverAccountForm
+              onSignedIn={onCancel}
+              onForgotPassword={() => setView("forgot-password")}
+              onBack={back}
+            />
+          );
+        default:
+          return (
+            <>
+              <Form
+                form={form}
+                name="login"
+                onFinish={handleEmailLogin}
+                layout="vertical"
+                autoComplete="off"
+              >
+                <Form.Item
+                  name="email"
+                  rules={[
+                    { required: true, message: "Please input your email!" },
+                    { type: "email", message: "Please enter a valid email!" },
+                  ]}
+                >
+                  <Input prefix={<UserOutlined />} placeholder="Email" size="large" />
+                </Form.Item>
+
+                <Form.Item
+                  name="password"
+                  rules={[{ required: true, message: "Please input your password!" }]}
+                >
+                  <Input.Password prefix={<LockOutlined />} placeholder="Password" size="large" />
+                </Form.Item>
+
+                <Form.Item>
+                  <Button type="primary" htmlType="submit" block size="large" loading={loading}>
+                    Sign In
+                  </Button>
+                </Form.Item>
+
+                <Form.Item>
+                  <Button block size="large" onClick={handlePasskeyLogin}>
+                    Sign in with a passkey
+                  </Button>
+                </Form.Item>
+
+                <div className="auth-links">
+                  <a onClick={() => setView("forgot-password")}>Forgot password?</a>
+                  <a onClick={() => setView("recover")}>Recover account</a>
+                </div>
+              </Form>
+
+              <OAuthButtons onSelect={handleOAuthLogin} />
+            </>
+          );
+      }
+    };
 
   // Track userdata when modal opens to detect new logins; every opening starts at sign in.
   useEffect(() => {
@@ -439,8 +548,8 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   useEffect(() => {
     if (!visible || !userdata) return;
 
-    const currentUserId = userdata.id;
-    const previousUserId = userdataWhenModalOpened?.id || null;
+    const currentUserId = userdata.id,
+      previousUserId = userdataWhenModalOpened?.id || null;
 
     if (currentUserId && currentUserId !== previousUserId) {
       setOauthInProgress(false);
@@ -450,141 +559,6 @@ export const LoginModal: React.FC<LoginModalProps> = ({
       onCancel();
     }
   }, [visible, userdata, userdataWhenModalOpened, oauthInProgress, onCancel]);
-
-  const finish = () =>
-    requestCurrentUser(dispatch)
-      .catch(() => null)
-      .then(() => {
-        form.resetFields();
-        onCancel();
-      });
-
-  const askForSecondFactor = (challenge: TwoFactorChallenge) => {
-    setPending(challenge);
-    setView("two-factor");
-  };
-
-  // Accounts that require two factors answer with a challenge instead of a token.
-  const handleEmailLogin = (values: { email: string; password: string }) => {
-    setLoading(true);
-    passwordSignIn(values, dispatch)
-      .then(({ two_factor }) =>
-        two_factor ? askForSecondFactor(two_factor) : finish(),
-      )
-      .catch((error) =>
-        message.error(
-          error.message === "Invalid email or password"
-            ? error.message
-            : "Sign in failed",
-        ),
-      )
-      .finally(() => setLoading(false));
-  };
-
-  const handlePasskeyLogin = () =>
-    signInWithPasskey(dispatch)
-      .then((res) =>
-        res?.two_factor ? askForSecondFactor(res.two_factor) : onCancel(),
-      )
-      .catch((error) => message.error(error.message));
-
-  const handleOAuthLogin = (provider: string) => {
-    setOauthInProgress(true);
-    initiateOAuth(provider, window.location.origin + window.location.pathname);
-  };
-
-  const back = () => setView("sign-in");
-
-  const body = () => {
-    switch (view) {
-      case "two-factor":
-        return (
-          pending && (
-            <TwoFactorForm
-              pending={pending}
-              onSignedIn={finish}
-              onBack={back}
-            />
-          )
-        );
-      case "forgot-password":
-        return <ForgotPasswordForm onBack={back} />;
-      case "recover":
-        return (
-          <RecoverAccountForm
-            onSignedIn={onCancel}
-            onForgotPassword={() => setView("forgot-password")}
-            onBack={back}
-          />
-        );
-      default:
-        return (
-          <>
-            <Form
-              form={form}
-              name="login"
-              onFinish={handleEmailLogin}
-              layout="vertical"
-              autoComplete="off"
-            >
-              <Form.Item
-                name="email"
-                rules={[
-                  { required: true, message: "Please input your email!" },
-                  { type: "email", message: "Please enter a valid email!" },
-                ]}
-              >
-                <Input
-                  prefix={<UserOutlined />}
-                  placeholder="Email"
-                  size="large"
-                />
-              </Form.Item>
-
-              <Form.Item
-                name="password"
-                rules={[
-                  { required: true, message: "Please input your password!" },
-                ]}
-              >
-                <Input.Password
-                  prefix={<LockOutlined />}
-                  placeholder="Password"
-                  size="large"
-                />
-              </Form.Item>
-
-              <Form.Item>
-                <Button
-                  type="primary"
-                  htmlType="submit"
-                  block
-                  size="large"
-                  loading={loading}
-                >
-                  Sign In
-                </Button>
-              </Form.Item>
-
-              <Form.Item>
-                <Button block size="large" onClick={handlePasskeyLogin}>
-                  Sign in with a passkey
-                </Button>
-              </Form.Item>
-
-              <div className="auth-links">
-                <a onClick={() => setView("forgot-password")}>
-                  Forgot password?
-                </a>
-                <a onClick={() => setView("recover")}>Recover account</a>
-              </div>
-            </Form>
-
-            <OAuthButtons onSelect={handleOAuthLogin} />
-          </>
-        );
-    }
-  };
 
   return (
     <AuthModal title={titles[view]} visible={visible} onCancel={onCancel}>
@@ -597,12 +571,20 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   return generateFile({ dir, filename, content }, "add_auth_login_modal");
 };
 
-const add_auth_register_modal = async ({
-  LibDir,
-}: ApiAppData) => {
-  const dir = join(LibDir || "", "lib/typescript/components/auth");
-  const filename = "RegisterModal.tsx";
-  const content = `import React, { useState, useEffect } from "react";
+const add_auth_register_modal = async ({ LibDir }: ApiAppData) => {
+  const dir = join(LibDir || "", "lib/typescript/components/auth"),
+    filename = "RegisterModal.tsx",
+    content = `/**
+ * Registration modal: creates an account with a passkey or a password, or through OAuth.
+ *
+ * @module components/auth/RegisterModal
+ * @example
+ * \`\`\`tsx
+ * import { RegisterModal } from "@components/auth/RegisterModal";
+ * <RegisterModal visible={open} onCancel={() => setOpen(false)} />;
+ * \`\`\`
+ */
+import React, { useState, useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import type { Dispatch } from "redux";
 import { Form, Input, Button, message } from "antd";
@@ -623,134 +605,105 @@ interface RegisterModalProps {
   onCancel: () => void;
 }
 
+// Field errors go on the form; anything else becomes one message
+const fieldsOf = (errors: Record<string, string | string[]>) =>
+  Object.keys(errors).map((field) => ({
+    name: field,
+    errors: Array.isArray(errors[field]) ? errors[field] : [errors[field]],
+  }));
+
+const statusMessage = (error: any) => {
+  switch (error?.status) {
+    case 422:
+      return "Validation failed. Please check your input.";
+    case 500:
+      return "Server error. Please try again later.";
+    default:
+      return error?.message || "Registration failed. Please try again.";
+  }
+};
+
+const showRegisterError = (error: any, form: ReturnType<typeof Form.useForm>[0]) => {
+  const data = error?.data,
+    fields = data?.errors ? fieldsOf(data.errors) : [];
+  switch (true) {
+    case !!data && typeof data === "string":
+      return void message.error(data);
+    case fields.length > 0:
+      form.setFields(fields);
+      return void (fields[0].errors[0] && message.error(fields[0].errors[0]));
+    case !!data?.errors:
+      return void message.error("Registration failed. Please check your input.");
+    case !!(data?.error || data?.message):
+      return void message.error(data.error || data.message);
+    default:
+      return void message.error(statusMessage(error));
+  }
+};
+
 export const RegisterModal: React.FC<RegisterModalProps> = ({
   visible,
   onCancel,
 }) => {
-  const dispatch = useDispatch<Dispatch>();
-  const [form] = Form.useForm();
-  const [loading, setLoading] = useState(false);
-  // require_2fa: the new account's email is verified before it is signed in
-  const [pending, setPending] = useState<TwoFactorChallenge | null>(null);
-  const userdata = useSelector(selectUserdata);
+  const dispatch = useDispatch<Dispatch>(),
+    [form] = Form.useForm(),
+    [loading, setLoading] = useState(false),
+    // require_2fa: the new account's email is verified before it is signed in
+    [pending, setPending] = useState<TwoFactorChallenge | null>(null),
+    userdata = useSelector(selectUserdata),
+    // Passkey sign-up needs only the email field, no password.
+    passkeySignup = (email: string) =>
+      registerPasskey(email, dispatch, new URLSearchParams(window.location.search).get("invite")),
+    // The first account on a fresh instance needs the operator's setup code.
+    withSetupCode = (email: string) => (error: Error) => {
+      const code =
+        error.message === "setup_authorization_required" && window.prompt("Operator setup code");
+      return code ? authorizeSetup(code).then(() => passkeySignup(email)) : Promise.reject(error);
+    },
+    handlePasskeyRegister = () =>
+      form
+        .validateFields(["email"])
+        .then(({ email }) => passkeySignup(email).catch(withSetupCode(email)))
+        .then((res) => {
+          if (res.two_factor) return setPending(res.two_factor);
+          showRecoveryCodes(res.recovery_codes);
+          form.resetFields();
+          message.success("Registration successful!");
+          onCancel();
+        })
+        .catch((error) => error?.message && message.error(error.message)),
+    handleEmailRegister = async (values: {
+      email: string;
+      password: string;
+      password_confirmation?: string;
+    }) => {
+      setLoading(true);
+      try {
+        const res = await registerUser(
+            { email: values.email, password: values.password },
+            dispatch,
+          ),
+          challenge = (res as { two_factor?: TwoFactorChallenge }).two_factor;
+        setLoading(false);
+        if (challenge) return setPending(challenge);
+        await requestCurrentUser(dispatch);
+        form.resetFields();
+        showRecoveryCodes((res as { recovery_codes?: string[] }).recovery_codes);
+        message.success("Registration successful!");
+        onCancel();
+      } catch (error: any) {
+        setLoading(false);
+        console.error("Registration failed:", error);
+        showRegisterError(error, form);
+      }
+    },
+    handleOAuthLogin = (provider: string) =>
+      initiateOAuth(provider, window.location.origin + window.location.pathname);
 
   // Close once a user is signed in, e.g. after OAuth completes in the popup
   useEffect(() => {
     if (visible && userdata?.id) onCancel();
   }, [visible, userdata?.id, onCancel]);
-
-  // Passkey sign-up needs only the email field, no password.
-  const passkeySignup = (email: string) =>
-    registerPasskey(
-      email,
-      dispatch,
-      new URLSearchParams(window.location.search).get("invite"),
-    );
-
-  // The first account on a fresh instance needs the operator's setup code.
-  const withSetupCode = (email: string) => (error: Error) => {
-    const code =
-      error.message === "setup_authorization_required" &&
-      window.prompt("Operator setup code");
-    return code
-      ? authorizeSetup(code).then(() => passkeySignup(email))
-      : Promise.reject(error);
-  };
-
-  const handlePasskeyRegister = () =>
-    form
-      .validateFields(["email"])
-      .then(({ email }) => passkeySignup(email).catch(withSetupCode(email)))
-      .then((res) => {
-        if (res.two_factor) return setPending(res.two_factor);
-        showRecoveryCodes(res.recovery_codes);
-        form.resetFields();
-        message.success("Registration successful!");
-        onCancel();
-      })
-      .catch((error) => error?.message && message.error(error.message));
-
-  const handleEmailRegister = async (values: {
-    email: string;
-    password: string;
-    password_confirmation?: string;
-  }) => {
-    setLoading(true);
-    try {
-      const res = await registerUser(
-        { email: values.email, password: values.password },
-        dispatch,
-      );
-      setLoading(false);
-      const challenge = (res as { two_factor?: TwoFactorChallenge }).two_factor;
-      if (challenge) return setPending(challenge);
-      await requestCurrentUser(dispatch);
-      form.resetFields();
-      showRecoveryCodes((res as { recovery_codes?: string[] }).recovery_codes);
-      message.success("Registration successful!");
-      onCancel();
-    } catch (error: any) {
-      setLoading(false);
-      console.error("Registration failed:", error);
-
-      if (error?.data) {
-        if (typeof error.data === "string") {
-          message.error(error.data);
-          return;
-        }
-
-        if (error.data.errors) {
-          const errors = error.data.errors;
-          const fields: any[] = [];
-
-          Object.keys(errors).forEach((field) => {
-            const fieldErrors = Array.isArray(errors[field])
-              ? errors[field]
-              : [errors[field]];
-            const fieldName =
-              field === "email"
-                ? "email"
-                : field === "password"
-                  ? "password"
-                  : field;
-            fields.push({
-              name: fieldName,
-              errors: fieldErrors,
-            });
-          });
-
-          if (fields.length > 0) {
-            form.setFields(fields);
-            const firstError = fields[0]?.errors?.[0];
-            if (firstError) {
-              message.error(firstError);
-            }
-          } else {
-            message.error("Registration failed. Please check your input.");
-          }
-          return;
-        }
-
-        if (error.data.error || error.data.message) {
-          message.error(error.data.error || error.data.message);
-          return;
-        }
-      }
-
-      if (error?.status === 422) {
-        message.error("Validation failed. Please check your input.");
-      } else if (error?.status === 500) {
-        message.error("Server error. Please try again later.");
-      } else {
-        message.error(
-          error?.message || "Registration failed. Please try again.",
-        );
-      }
-    }
-  };
-
-  const handleOAuthLogin = (provider: string) =>
-    initiateOAuth(provider, window.location.origin + window.location.pathname);
 
   return (
     <AuthModal
@@ -852,12 +805,10 @@ export const RegisterModal: React.FC<RegisterModalProps> = ({
   return generateFile({ dir, filename, content }, "add_auth_register_modal");
 };
 
-const add_auth_index = async ({
-  LibDir,
-}: ApiAppData) => {
-  const dir = join(LibDir || "", "lib/typescript/components/auth");
-  const filename = "index.tsx";
-  const content = `export { UserMenu } from "../UserMenu";
+const add_auth_index = async ({ LibDir }: ApiAppData) => {
+  const dir = join(LibDir || "", "lib/typescript/components/auth"),
+    filename = "index.tsx",
+    content = `export { UserMenu } from "../UserMenu";
 export { AccountModal } from "./account/AccountModal";
 export { showRecoveryCodes } from "./RecoveryCodes";
 export { LoginModal } from "./LoginModal";
@@ -869,11 +820,4 @@ export { OAuthButtons } from "./OAuthButtons";
   return generateFile({ dir, filename, content }, "add_auth_index");
 };
 
-export {
-  add_auth_user_menu,
-  add_auth_login_modal,
-  add_auth_register_modal,
-  add_auth_index,
-};
-
-
+export { add_auth_user_menu, add_auth_login_modal, add_auth_register_modal, add_auth_index };

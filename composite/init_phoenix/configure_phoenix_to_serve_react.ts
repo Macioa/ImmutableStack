@@ -1,3 +1,13 @@
+/**
+ * Configures the Phoenix web app to serve the React UI.
+ *
+ * @module composite/init_phoenix/configure_phoenix_to_serve_react
+ * @example
+ * ```ts
+ * import { configure_phoenix_to_serve_react } from "@/composite/init_phoenix/configure_phoenix_to_serve_react";
+ * await configure_phoenix_to_serve_react(appData, "ui", "web");
+ * ```
+ */
 import { gen_config_export } from "@/generators/init_phoenix/gen_config_export";
 import { gen_custom_compiler } from "@/generators/init_phoenix/gen_custom_compiler";
 import { gen_page_controller } from "@/generators/init_phoenix/gen_page_handler";
@@ -6,22 +16,19 @@ import { inject_page_to_router } from "@/injectors/init_phoenix/inject_page_to_r
 import { inject_static_output_to_endpoint } from "@/injectors/init_phoenix/inject_static_ouput_to_endpoint";
 import { AppData } from "@/readers/get_app_data";
 
-const configure_phoenix_to_serve_react = async (appdata: AppData, uiName: string = 'ui', webName: string = 'web') => {
-  const page_controller = await gen_page_controller(appdata, uiName, webName);
-  const endpoint = await inject_static_output_to_endpoint(appdata, uiName, webName);
-  const router = await inject_page_to_router(appdata, webName);
-  const custom_compile = await gen_custom_compiler(appdata, uiName);
-  const export_config = await gen_config_export(appdata);
-  const mix = await inject_custom_compile_to_mix_exs(appdata, webName);
+const configure_phoenix_to_serve_react = async (
+  appdata: AppData,
+  uiName: string = "ui",
+  webName: string = "web",
+) => {
+  const page_controller = await gen_page_controller(appdata, uiName, webName),
+    endpoint = await inject_static_output_to_endpoint(appdata, uiName, webName),
+    router = await inject_page_to_router(appdata, webName),
+    custom_compile = await gen_custom_compiler(appdata, uiName),
+    export_config = await gen_config_export(appdata),
+    mix = await inject_custom_compile_to_mix_exs(appdata, webName);
 
-  return [
-    page_controller,
-    endpoint,
-    router,
-    custom_compile,
-    export_config,
-    mix,
-  ].flat();
+  return [page_controller, endpoint, router, custom_compile, export_config, mix].flat();
 };
 
 export { configure_phoenix_to_serve_react };

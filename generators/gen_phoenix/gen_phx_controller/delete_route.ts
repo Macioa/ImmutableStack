@@ -1,12 +1,18 @@
+/**
+ * Defines the delete controller routes (single and list).
+ *
+ * @module generators/gen_phoenix/gen_phx_controller/delete_route
+ * @example
+ * ```ts
+ * import { routes } from "@/generators/gen_phoenix/gen_phx_controller/delete_route";
+ * const code = routes.map(({ fn }) => fn(dict));
+ * ```
+ */
 import { StringOnlyMap, validate } from "@/utils/map";
 import { ImmRoute } from ".";
 import { compute_header } from "@/utils/gen_header";
 
-const delete_list = ({
-  context,
-  genName,
-  AppNameCamel,
-}: StringOnlyMap) => {
+const delete_list = ({ context, genName, AppNameCamel }: StringOnlyMap) => {
   validate({ context, genName, AppNameCamel }, "delete_list");
   return `
     def delete(conn, ${genName}_list) when is_list(${genName}_list) do

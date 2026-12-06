@@ -1,3 +1,13 @@
+/**
+ * Writes a Phoenix controller by combining the requested index, show, create, update, delete and custom routes.
+ *
+ * @module generators/gen_phoenix/gen_phx_controller/index
+ * @example
+ * ```ts
+ * import { gen_phx_controller } from "@/generators/gen_phoenix/gen_phx_controller/index";
+ * await gen_phx_controller(generator, typeDict);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { generateFile } from "@/generators/index";
 import {
@@ -16,26 +26,17 @@ import { routes as index_routes } from "./index_route";
 import { routes as show_routes } from "./show_route";
 import { routes as update_routes } from "./update_route";
 
-const route_data = [
-  show_routes,
-  index_routes,
-  create_routes,
-  update_routes,
-  delete_routes,
-].flat();
+const route_data = [show_routes, index_routes, create_routes, update_routes, delete_routes].flat();
 
 const gen_routes = (
   requested_routes: string[],
   route_data: ImmRoute[],
-  gen_ref_data: StringOnlyMap
+  gen_ref_data: StringOnlyMap,
 ) => {
   log({ level: 7 }, "Requested Routes: ", requested_routes);
-  const route_data_computed: { [key: string]: string } = route_data.reduce(
-    (acc, route) => {
-      return { ...acc, [route.header(gen_ref_data)]: route.fn(gen_ref_data) };
-    },
-    {}
-  );
+  const route_data_computed: { [key: string]: string } = route_data.reduce((acc, route) => {
+    return { ...acc, [route.header(gen_ref_data)]: route.fn(gen_ref_data) };
+  }, {});
   log({ level: 7 }, "Route Data Computed: ", route_data_computed);
   return requested_routes
     .map((header) => {
@@ -43,52 +44,44 @@ const gen_routes = (
       return route_data_computed[header] || custom_route.fn({ header });
     })
     .map((route) =>
-      mark(
-        { str: route, type: "CONTROLLER", entity: gen_ref_data.genName },
-        "EX" as CommentType
-      )
+      mark({ str: route, type: "CONTROLLER", entity: gen_ref_data.genName }, "EX" as CommentType),
     )
     .join("\n\n");
 };
 
-const gen_phx_controller = async (
-  generator: ImmutableGenerator,
-  _typeDict: any
-) => {
-  const {
-    AppData: { AppNameSnake, AppNameCamel, WebDir },
-    generate: { http_controller, context },
-    name: { singleSnake: genName, singleUpperCamel: camelName, pluralSnake },
-  } = generator;
-
-  const { name, routes } = http_controller as ImmutableController;
-  const { name: contextName } = context as ImmutableContext;
-  const controllerPath = join(
-    WebDir || "",
-    `/lib/${AppNameSnake}_web/controllers/`
-  );
-  const snakeController = name
-    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
-    .toLowerCase();
-
-  const dict: StringOnlyMap = {
-    camelName: camelName || "",
-    genName,
-    context: contextName,
-    pluralNameSnake: pluralSnake || "",
-    AppNameCamel: AppNameCamel || "",
-    camelUpperName: camelName || "",
-  };
-  log({ level: 7 }, "Generating controller: ", name, snakeController, dict);
-
-  const content = `
+const gen_phx_controller = async (generator: ImmutableGenerator, _typeDict: any) => {
+  const { AppData, generate, name: genNames } = generator,
+    { AppNameSnake, AppNameCamel, WebDir } = AppData,
+    { http_controller, context } = generate,
+    { singleSnake: genName, singleUpperCamel: camelName, pluralSnake } = genNames,
+    { name, routes } = http_controller as ImmutableController,
+    { name: contextName } = context as ImmutableContext,
+    controllerPath = join(WebDir || "", `/lib/${AppNameSnake}_web/controllers/`),
+    snakeController = name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase(),
+    dict: StringOnlyMap = {
+      camelName: camelName || "",
+      genName,
+      context: contextName,
+      pluralNameSnake: pluralSnake || "",
+      AppNameCamel: AppNameCamel || "",
+      camelUpperName: camelName || "",
+    },
+    _logged = log({ level: 7 }, "Generating controller: ", name, snakeController, dict),
+    content = `
 defmodule ${AppNameCamel}Web.${name} do
+@moduledoc """
+JSON endpoints for ${pluralSnake}: index, create, show, update and delete, one or many.
+
+## Examples
+
+    GET /api/${genName}
+    POST /api/${genName}
+"""
 use ${AppNameCamel}Web, :controller
 plug ${AppNameCamel}.Plugs.ListAsJSON
 plug ${AppNameCamel}.Plugs.ValidateBinaryId, fallback: ${AppNameCamel}Web.FallbackController
 
 alias ${AppNameCamel}.Utils.Paginate
-alias ${AppNameCamel}.Utils.MapUtil
 
 alias ${AppNameCamel}.${contextName}
 alias ${AppNameCamel}.${camelName}
@@ -111,7 +104,7 @@ end
       filename: `${snakeController}.ex`,
       content,
     },
-    "gen_phx_controller"
+    "gen_phx_controller",
   );
 };
 

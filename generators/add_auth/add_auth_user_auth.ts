@@ -1,3 +1,13 @@
+/**
+ * Writes the UserAuth module that manages sessions and tokens for requests.
+ *
+ * @module generators/add_auth/add_auth_user_auth
+ * @example
+ * ```ts
+ * import { add_auth_user_auth } from "@/generators/add_auth/add_auth_user_auth";
+ * add_auth_user_auth(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
@@ -8,10 +18,20 @@ const add_auth_user_auth = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`);
-  const filename = "user_auth.ex";
-  const content = `defmodule ${ApiNameCamel}.UserAuth do
+  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`),
+    filename = "user_auth.ex",
+    content = `defmodule ${ApiNameCamel}.UserAuth do
+  @moduledoc """
+  Session sign-in for the auth app: logs users in and out, loads the current user from the
+  session or remember-me cookie, and guards routes and LiveViews.
+
+  ## Examples
+
+      plug(:fetch_current_user)
+      plug(:require_authenticated_user)
+      ${ApiNameCamel}.UserAuth.log_in_user(conn, user, %{"remember_me" => "true"})
+  """
   use ${ApiNameCamel}, :verified_routes
 
   import Plug.Conn
@@ -311,4 +331,3 @@ end`;
 };
 
 export { add_auth_user_auth };
-

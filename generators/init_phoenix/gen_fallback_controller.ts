@@ -1,25 +1,34 @@
+/**
+ * Writes the web app's FallbackController, which turns error tuples into HTTP responses.
+ *
+ * @module generators/init_phoenix/gen_fallback_controller
+ * @example
+ * ```ts
+ * import { gen_fallback_controller } from "@/generators/init_phoenix/gen_fallback_controller";
+ * await gen_fallback_controller(appData, "web");
+ * ```
+ */
 import { join } from "../../utils/path";
 import { AppData } from "../../readers/get_app_data";
 import { CommentType, mark } from "../../repair";
 import { generateFile } from "../index";
 
-const gen_fallback_controller = async ({
-  AppDir,
-  AppNameCamel,
-  AppNameSnake,
-}: AppData, webName: string = 'web') => {
-  const WebDir = join(AppDir, `${AppNameSnake}_${webName}`);
-  const fallbackControllerPath = join(
-    WebDir || ".",
-    `lib/${AppNameSnake}_web/controllers`
-  );
-
-  const contentInit = `
+const gen_fallback_controller = async (
+  { AppDir, AppNameCamel, AppNameSnake }: AppData,
+  webName: string = "web",
+) => {
+  const WebDir = join(AppDir, `${AppNameSnake}_${webName}`),
+    fallbackControllerPath = join(WebDir || ".", `lib/${AppNameSnake}_web/controllers`),
+    contentInit = `
 defmodule ${AppNameCamel}Web.FallbackController do
   @moduledoc """
   Translates controller action results into valid \`Plug.Conn\` responses.
 
   See \`Phoenix.Controller.action_fallback/1\` for more details.
+
+  ## Examples
+
+      action_fallback(${AppNameCamel}Web.FallbackController)
   """
   use ${AppNameCamel}Web, :controller
 
@@ -68,12 +77,8 @@ defmodule ${AppNameCamel}Web.FallbackController do
     Map.put(cs.changes, :errors, errors)
   end
 end
-`;
-
-  const content = mark(
-    { str: contentInit, type: "FALLBACK_CONTROLLER" },
-    "EX" as CommentType
-  );
+`,
+    content = mark({ str: contentInit, type: "FALLBACK_CONTROLLER" }, "EX" as CommentType);
 
   return generateFile(
     {
@@ -81,7 +86,7 @@ end
       filename: "fallback_controller.ex",
       content,
     },
-    "gen_fallback_controller"
+    "gen_fallback_controller",
   );
 };
 

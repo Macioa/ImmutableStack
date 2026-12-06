@@ -1,27 +1,33 @@
+/**
+ * Writes the React list demo component for an entity.
+ *
+ * @module generators/gen_react/demo_components/gen_list_demo_component
+ * @example
+ * ```ts
+ * import { gen_list_demo_component } from "@/generators/gen_react/demo_components/gen_list_demo_component";
+ * await gen_list_demo_component(generator, genTypes);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { ImmutableGenerator, GenTypes } from "@/commands/immutable_gen";
 import { generateFile } from "@/generators/gen_react";
 
-const gen_list_demo_component = async (
-  generator: ImmutableGenerator,
-  genTypes: GenTypes
-) => {
-  const {
-    name: {
-      singleUpperCamel,
-      singleLowerCamel,
-      pluralLowerCamel,
-      pluralUpperCamel,
-    },
-    AppData: { LibDir },
-  } = generator;
-
-  const filedir = join(
-    LibDir || "",
-    `lib/typescript/components/${singleLowerCamel}/`
-  );
-
-  const content = `import { useEffect } from "react";
+const gen_list_demo_component = async (generator: ImmutableGenerator, _genTypes: GenTypes) => {
+  const { name, AppData } = generator,
+    { singleUpperCamel, singleLowerCamel, pluralLowerCamel, pluralUpperCamel } = name,
+    { LibDir } = AppData,
+    filedir = join(LibDir || "", `lib/typescript/components/${singleLowerCamel}/`),
+    content = `/**
+ * Demo list of ${pluralUpperCamel} with select and delete.
+ *
+ * @module components/${singleLowerCamel}/list
+ * @example
+ * \`\`\`tsx
+ * import { ${pluralUpperCamel} } from "./components/${singleLowerCamel}/list";
+ * <${pluralUpperCamel} ${pluralLowerCamel}={items} effect={load} />;
+ * \`\`\`
+ */
+import { useEffect } from "react";
 import { useDispatch } from "react-redux";
 import type { Dispatch } from "redux";
 import type { ${singleUpperCamel} as ${singleUpperCamel}T } from "../../state/${singleUpperCamel}";
@@ -87,10 +93,7 @@ export const ${pluralUpperCamel} = ({ ${pluralLowerCamel}, effect, onSelect, onD
 };
 `;
 
-  return generateFile(
-    { dir: filedir, filename: `list.tsx`, content },
-    "gen_list_demo_component"
-  );
+  return generateFile({ dir: filedir, filename: `list.tsx`, content }, "gen_list_demo_component");
 };
 
 export { gen_list_demo_component };

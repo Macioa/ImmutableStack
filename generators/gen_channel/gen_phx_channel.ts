@@ -1,3 +1,13 @@
+/**
+ * Writes the Phoenix channel module for a named channel.
+ *
+ * @module generators/gen_channel/gen_phx_channel
+ * @example
+ * ```ts
+ * import { gen_phx_channel } from "@/generators/gen_channel/gen_phx_channel";
+ * gen_phx_channel(names, appData);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { AppData } from "@/readers/get_app_data";
 import { generateFile } from "@/generators/index";
@@ -5,11 +15,19 @@ import { Names } from "@/commands/immutable_gen";
 
 const gen_phx_channel = (
   { singleSnake, singleUpperCamel }: Names,
-  { WebDir, AppNameCamel }: AppData
+  { WebDir, AppNameCamel }: AppData,
 ) => {
-  const filename = `${singleSnake}_channel.ex`;
-  const dir = join(WebDir, "lib/channels");
-  const content = `defmodule ${AppNameCamel}Web.${singleUpperCamel}Channel do
+  const filename = `${singleSnake}_channel.ex`,
+    dir = join(WebDir, "lib/channels"),
+    content = `defmodule ${AppNameCamel}Web.${singleUpperCamel}Channel do
+  @moduledoc """
+  The "${singleSnake}:<room_id>" Phoenix channel: joins a room and answers its messages.
+
+  ## Examples
+
+      socket.channel("${singleSnake}:lobby", {}).join()
+      channel.push("message", {body: "hello"})
+  """
   use ${AppNameCamel}Web, :channel
 
   def join("${singleSnake}:" <> room_id, params, socket) do

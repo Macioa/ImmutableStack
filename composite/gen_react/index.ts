@@ -1,3 +1,13 @@
+/**
+ * Runs the React generators selected in a genfile for one entity, writing into lib/typescript/state.
+ *
+ * @module composite/gen_react/index
+ * @example
+ * ```ts
+ * import { gen_react } from "@/composite/gen_react";
+ * await gen_react(generator, genTypes);
+ * ```
+ */
 import { ImmutableGenerator, GenTypes } from "@/commands/immutable_gen";
 import { gen_entity_store } from "@/generators/gen_react/state";
 import { addReducerToGlobal } from "@/injectors/gen_react/add_reducer_to_global";
@@ -7,13 +17,13 @@ import { gen_demo_components } from "@/generators/gen_react/demo_components";
 import { join } from "@/utils/path";
 import { execute as exec } from "@/runners";
 
-
 const gen_react = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
-  // Ensure state directory exists before any generators try to use it
-  const stateDir = join(generator.AppData.LibDir, "lib/typescript/state");
-  await exec({ dir: generator.AppData.LibDir, command: `mkdir -p lib/typescript/state` }, "gen_react");
-
-  const { stateSlice, requests, demoComponents } = generator.generate;
+  const _stateDir = join(generator.AppData.LibDir, "lib/typescript/state"),
+    _stateDirMadeBeforeGenerators = await exec(
+      { dir: generator.AppData.LibDir, command: `mkdir -p lib/typescript/state` },
+      "gen_react",
+    ),
+    { stateSlice, requests, demoComponents } = generator.generate;
 
   return Promise.all([
     stateSlice && addReducerToGlobal(generator),

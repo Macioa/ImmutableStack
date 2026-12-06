@@ -1,3 +1,13 @@
+/**
+ * Builds the update functions (single and many) for a generated Phoenix context.
+ *
+ * @module generators/gen_phoenix/gen_phx_context/update
+ * @example
+ * ```ts
+ * import { gen_update_apis } from "@/generators/gen_phoenix/gen_phx_context/update";
+ * const code = gen_update_apis(apis, dict);
+ * ```
+ */
 import { StringOnlyMap, validate } from "@/utils/map";
 import { compute_header } from "@/utils/gen_header";
 import { ImmAPI, ApiIdMap, ApiGenFunction } from ".";
@@ -49,16 +59,18 @@ def update_${genName}(${pluralNameSnake}) when is_list(${pluralNameSnake}) do
       |> Multi.run(:initial_query, fn repo, _ ->
         requested_ids = Enum.map(${genName}_chunk, &MapUtil.get(&1, :id))
 
-        found_${pluralNameSnake} = from(b in ${genCamelName}, where: b.id in ^requested_ids) |> repo.all()
-        found_ids = Enum.map(found_${pluralNameSnake}, & &1.id)
-        unfound_ids = requested_ids -- found_ids
+        # Looked up by id: the database returns rows in any order, and a map keeps this O(n)
+        found_${pluralNameSnake} =
+          from(b in ${genCamelName}, where: b.id in ^requested_ids)
+          |> repo.all()
+          |> Map.new(&{&1.id, &1})
 
         {matched_attrs, unmatched_attrs} =
-          Enum.split_with(${genName}_chunk, fn attrs -> MapUtil.get(attrs, :id) not in unfound_ids end)
+          Enum.split_with(${genName}_chunk, &Map.has_key?(found_${pluralNameSnake}, MapUtil.get(&1, :id)))
 
         changesets =
-          Enum.zip(found_${pluralNameSnake}, matched_attrs)
-          |> Enum.map(fn {${genName}, attrs} -> change_${genName}(${genName}, attrs) end)
+          matched_attrs
+          |> Enum.map(&change_${genName}(Map.fetch!(found_${pluralNameSnake}, MapUtil.get(&1, :id)), &1))
           |> Enum.filter(& &1.valid?)
 
         {:ok, %{changesets: changesets, unmatched: unmatched_attrs}}
@@ -74,7 +86,7 @@ def update_${genName}(${pluralNameSnake}) when is_list(${pluralNameSnake}) do
           |> Enum.map(&repo.update/1)
           |> Enum.reduce({[], []}, fn
             {:ok, ${genName}}, {s, f} -> {[${genName} | s], f}
-            {_, changeset}, {s, f} -> [s, changeset | f]
+            {_, changeset}, {s, f} -> {s, [changeset | f]}
           end)
 
         {:ok, %{succeeded: succeeded, failed: failed_updates ++ unmatched_attrs}}
@@ -141,20 +153,16 @@ const definition_map: ApiIdMap = {
 
 const gen_update_apis: ApiGenFunction = (apis, dict) => {
   const computed_apis = update_apis
-    .map(({ id, fn, header }) => ({ id, def: fn(dict), header: header(dict) }))
-    .filter(({ header }) => apis.includes(header));
-  const requested_ids = computed_apis.map(({ id }) => id || "");
-  const examples = requested_ids.map((id) => comment_map[id](dict)).join("\n");
-  const comments = comment_main(dict, examples);
-  const definitions = requested_ids
-    .map((id) => definition_map[id](dict))
-    .join("\n");
+      .map(({ id, fn, header }) => ({ id, def: fn(dict), header: header(dict) }))
+      .filter(({ header }) => apis.includes(header)),
+    requested_ids = computed_apis.map(({ id }) => id || ""),
+    examples = requested_ids.map((id) => comment_map[id](dict)).join("\n"),
+    comments = comment_main(dict, examples),
+    definitions = requested_ids.map((id) => definition_map[id](dict)).join("\n");
 
   return {
     result: comments + "\n" + definitions,
-    remaining_apis: apis.filter(
-      (api) => !computed_apis.map(({ header }) => header).includes(api),
-    ),
+    remaining_apis: apis.filter((api) => !computed_apis.map(({ header }) => header).includes(api)),
   };
 };
 

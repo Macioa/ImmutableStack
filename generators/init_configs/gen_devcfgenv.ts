@@ -1,20 +1,29 @@
+/**
+ * Writes the dev environment config.exs with UI variables, CORS and the allowed env keys.
+ *
+ * @module generators/init_configs/gen_devcfgenv
+ * @example
+ * ```ts
+ * import { gen_dev_config_env } from "@/generators/init_configs/gen_devcfgenv";
+ * await gen_dev_config_env(appData);
+ * ```
+ */
 import { allowEnvKeys } from "@/generators/init_configs/gen_keys";
 import { envConfigDir } from "@/utils/config_paths";
-import { ImmutableGenerator } from "@/commands/immutable_gen";
+
 import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { devCorsConfig } from "@/utils/cors";
-import { db } from "@/utils/database";
 
 const gen_dev_config_env = async ({
   UmbrellaDir,
   AppNameCamel,
   AppNameSnake,
-  Database,
+  Database: _Database,
 }: AppData) => {
-  const filename = "config.exs";
-  const dir = envConfigDir(UmbrellaDir, "dev");
-  const content = `import Config
+  const filename = "config.exs",
+    dir = envConfigDir(UmbrellaDir, "dev"),
+    content = `import Config
 
 # The UI calls the server on PORT, so a project on another port talks to its own server
 web_port = System.get_env("PORT", "4000")
@@ -88,7 +97,7 @@ ${allowEnvKeys(AppNameSnake, "dev")}`;
       dir,
       content,
     },
-    "gen_dev_config_env"
+    "gen_dev_config_env",
   );
 };
 

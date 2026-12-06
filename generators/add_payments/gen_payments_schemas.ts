@@ -1,14 +1,30 @@
+/**
+ * Writes the payments Ecto schemas: billing account, plans, subscriptions, purchases and payments.
+ *
+ * @module generators/add_payments/gen_payments_schemas
+ * @example
+ * ```ts
+ * import { gen_payments_schemas } from "@/generators/add_payments/gen_payments_schemas";
+ * gen_payments_schemas(paymentsAppData(appData));
+ * ```
+ */
 import { generateFile } from "..";
 import type { PaymentsAppData } from "./payments_app_data";
 
 // Statuses follow mishka_pay's MishkaPay.Subscription and MishkaPay.Payment
-const SUBSCRIPTION_STATUSES = "~w(incomplete incomplete_expired trialing active past_due unpaid paused canceled)";
+const SUBSCRIPTION_STATUSES =
+  "~w(incomplete incomplete_expired trialing active past_due unpaid paused canceled)";
 const PURCHASE_STATUSES = "~w(pending paid refunded canceled)";
-const PAYMENT_STATUSES = "~w(pending requires_action authorized paid partially_refunded refunded failed canceled)";
+const PAYMENT_STATUSES =
+  "~w(pending requires_action authorized paid partially_refunded refunded failed canceled)";
 
 const header = (Web: string, name: string, doc: string) => `defmodule ${Web}.Payments.${name} do
   @moduledoc """
   ${doc}
+
+  ## Examples
+
+      ${Web}.Payments.${name}.changeset(%${Web}.Payments.${name}{}, attrs)
   """
   use Ecto.Schema
   import Ecto.Changeset
@@ -22,7 +38,7 @@ const header = (Web: string, name: string, doc: string) => `defmodule ${Web}.Pay
 const billing_account = ({ Web }: PaymentsAppData) => `${header(
   Web,
   "BillingAccount",
-  "Billing for one auth account: its provider customer ids. account_id is the auth account's id;\n  the account tree is read from auth when needed, never copied here."
+  "Billing for one auth account: its provider customer ids. account_id is the auth account's id;\n  the account tree is read from auth when needed, never copied here.",
 )}
   schema "billing_accounts" do
     field :account_id, :binary_id
@@ -49,7 +65,13 @@ end
 `;
 
 // Plans: billing_account_id nil is offered to every account. coverage "subtree" reaches subaccounts
-const plan = (Web: string, name: string, table: string, doc: string, extra: { fields: string; cast: string; validate: string }) => `${header(Web, name, doc)}
+const plan = (
+  Web: string,
+  name: string,
+  table: string,
+  doc: string,
+  extra: { fields: string; cast: string; validate: string },
+) => `${header(Web, name, doc)}
   @coverages ~w(self subtree)
 
   schema "${table}" do
@@ -81,24 +103,36 @@ end
 `;
 
 const subscription_plan = ({ Web }: PaymentsAppData) =>
-  plan(Web, "SubscriptionPlan", "subscription_plans", "A recurring plan. coverage \"self\" covers the subscribing account, \"subtree\" its subaccounts too.", {
-    fields: `    field :interval, :string, default: "month"\n    field :interval_count, :integer, default: 1\n    field :trial_days, :integer, default: 0\n`,
-    cast: ", :interval, :interval_count, :trial_days",
-    validate: `    |> validate_inclusion(:interval, ~w(day week month year))\n    |> validate_number(:interval_count, greater_than: 0)\n    |> validate_number(:trial_days, greater_than_or_equal_to: 0)\n`,
-  });
+  plan(
+    Web,
+    "SubscriptionPlan",
+    "subscription_plans",
+    'A recurring plan. coverage "self" covers the subscribing account, "subtree" its subaccounts too.',
+    {
+      fields: `    field :interval, :string, default: "month"\n    field :interval_count, :integer, default: 1\n    field :trial_days, :integer, default: 0\n`,
+      cast: ", :interval, :interval_count, :trial_days",
+      validate: `    |> validate_inclusion(:interval, ~w(day week month year))\n    |> validate_number(:interval_count, greater_than: 0)\n    |> validate_number(:trial_days, greater_than_or_equal_to: 0)\n`,
+    },
+  );
 
 const purchase_plan = ({ Web }: PaymentsAppData) =>
-  plan(Web, "PurchasePlan", "purchase_plans", "A one-time purchase. coverage \"self\" covers the buying account, \"subtree\" its subaccounts too.", {
-    fields: "",
-    cast: "",
-    validate: "",
-  });
+  plan(
+    Web,
+    "PurchasePlan",
+    "purchase_plans",
+    'A one-time purchase. coverage "self" covers the buying account, "subtree" its subaccounts too.',
+    {
+      fields: "",
+      cast: "",
+      validate: "",
+    },
+  );
 
 // What an account subscribes to; its fields follow MishkaPay.Subscription
 const subscription = ({ Web }: PaymentsAppData) => `${header(
   Web,
   "Subscription",
-  "An account's subscription to a plan. Status and periods are what the provider last answered\n  (MishkaPay.Subscription); user_id is the auth user who subscribed."
+  "An account's subscription to a plan. Status and periods are what the provider last answered\n  (MishkaPay.Subscription); user_id is the auth user who subscribed.",
 )}
   @statuses ${SUBSCRIPTION_STATUSES}
 
@@ -133,7 +167,9 @@ const subscription = ({ Web }: PaymentsAppData) => `${header(
 end
 `;
 
-const purchase = ({ Web }: PaymentsAppData) => `${header(Web, "Purchase", "What an account bought once. Refunding its payment refunds the purchase.")}
+const purchase = ({
+  Web,
+}: PaymentsAppData) => `${header(Web, "Purchase", "What an account bought once. Refunding its payment refunds the purchase.")}
   @statuses ${PURCHASE_STATUSES}
 
   schema "purchases" do
@@ -165,7 +201,7 @@ end
 const payment = ({ Web }: PaymentsAppData) => `${header(
   Web,
   "Payment",
-  "One charge or refund through a provider, for a subscription or a purchase. Its id is the\n  reference the provider echoes back."
+  "One charge or refund through a provider, for a subscription or a purchase. Its id is the\n  reference the provider echoes back.",
 )}
   @statuses ${PAYMENT_STATUSES}
 
@@ -211,16 +247,20 @@ end
 `;
 
 const gen_payments_schemas = async (data: PaymentsAppData) => {
-  const { PaymentsDir: dir } = data;
-  const files: [string, (d: PaymentsAppData) => string][] = [
-    ["billing_account.ex", billing_account],
-    ["subscription_plan.ex", subscription_plan],
-    ["purchase_plan.ex", purchase_plan],
-    ["subscription.ex", subscription],
-    ["purchase.ex", purchase],
-    ["payment.ex", payment],
-  ];
-  return Promise.all(files.map(([filename, content]) => generateFile({ dir, filename, content: content(data) }, "gen_payments_schemas"))).then((all) => all.flat());
+  const { PaymentsDir: dir } = data,
+    files: [string, (d: PaymentsAppData) => string][] = [
+      ["billing_account.ex", billing_account],
+      ["subscription_plan.ex", subscription_plan],
+      ["purchase_plan.ex", purchase_plan],
+      ["subscription.ex", subscription],
+      ["purchase.ex", purchase],
+      ["payment.ex", payment],
+    ];
+  return Promise.all(
+    files.map(([filename, content]) =>
+      generateFile({ dir, filename, content: content(data) }, "gen_payments_schemas"),
+    ),
+  ).then((all) => all.flat());
 };
 
 export { gen_payments_schemas };

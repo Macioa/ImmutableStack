@@ -1,3 +1,13 @@
+/**
+ * Writes a database's own umbrella app: mix.exs, application, repo, project files, aspect migrations and DataCase.
+ *
+ * @module generators/add_db/index
+ * @example
+ * ```ts
+ * import { add_db_repo } from "@/generators/add_db/index";
+ * add_db_repo(dbData);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { existsSync, readdirSync } from "fs";
 import { generateFileOnce } from "@/generators";
@@ -6,9 +16,9 @@ import { DbAppData, DbAspect } from "@/utils/db_names";
 
 // The database's own umbrella app: holds its repo, migrations and packages
 const add_db_mix_exs = ({ DbDir, OtpApp, OtpAppCamel, Database, Main, PrivDir }: DbAppData) => {
-  const { deps, ectoSql } = db(Database);
-  const scrivener = Main ? `\n      {:scrivener, "~> 2.7"},\n      {:scrivener_ecto, "~> 3.1"},` : "";
-  const content = `defmodule ${OtpAppCamel}.MixProject do
+  const { deps, ectoSql } = db(Database),
+    scrivener = Main ? `\n      {:scrivener, "~> 2.7"},\n      {:scrivener_ecto, "~> 3.1"},` : "",
+    content = `defmodule ${OtpAppCamel}.MixProject do
   use Mix.Project
 
   def project do
@@ -51,7 +61,15 @@ end
 
 const add_db_application = ({ DbDir, OtpApp, OtpAppCamel, Repo }: DbAppData) => {
   const content = `defmodule ${OtpAppCamel}.Application do
-  @moduledoc false
+  @moduledoc """
+  Starts the database app's repo. Apps that use this database depend on its app, so it starts
+  first.
+
+  ## Examples
+
+      # Started by OTP from the database app's mix.exs
+      Supervisor.which_children(${OtpAppCamel}.Supervisor)
+  """
   use Application
 
   # Starts ${Repo}. Apps that use this database depend on :${OtpApp}, so it starts first,
@@ -61,34 +79,76 @@ const add_db_application = ({ DbDir, OtpApp, OtpAppCamel, Repo }: DbAppData) => 
     do: Supervisor.start_link([${Repo}], strategy: :one_for_one, name: ${OtpAppCamel}.Supervisor)
 end
 `;
-  return generateFileOnce({ dir: join(DbDir, `lib/${OtpApp}`), filename: "application.ex", content }, "add_db_application");
+  return generateFileOnce(
+    { dir: join(DbDir, `lib/${OtpApp}`), filename: "application.ex", content },
+    "add_db_application",
+  );
 };
 
-const add_db_repo = ({ DbDir, AppNameSnake, OtpApp, Repo, RepoFile, Database, Main }: DbAppData) => {
-  const { adapter } = db(Database);
-  const content = `defmodule ${Repo} do
+const add_db_repo = ({
+  DbDir,
+  AppNameSnake,
+  OtpApp,
+  Repo,
+  RepoFile,
+  Database,
+  Main,
+}: DbAppData) => {
+  const { adapter } = db(Database),
+    content = `defmodule ${Repo} do
+  @moduledoc """
+  The Ecto repo for this database: SQLite in dev and test when the project uses SQLite,
+  Postgres otherwise.
+
+  ## Examples
+
+      ${Repo}.all(Post)
+      ${Repo}.insert(%Post{title: "hello"})
+  """
   use Ecto.Repo,
     otp_app: :${OtpApp},
     adapter: ${adapter}
 ${Main ? "\n  use Scrivener\n" : ""}end
 `;
-  return generateFileOnce({ dir: join(DbDir, `lib/${AppNameSnake}`), filename: RepoFile, content }, "add_db_repo");
+  return generateFileOnce(
+    { dir: join(DbDir, `lib/${AppNameSnake}`), filename: RepoFile, content },
+    "add_db_repo",
+  );
 };
 
 const add_db_project_files = ({ DbDir, PrivDir }: DbAppData) =>
   Promise.all([
     generateFileOnce(
-      { dir: DbDir, filename: ".formatter.exs", content: `[\n  import_deps: [:ecto, :ecto_sql],\n  subdirectories: ["priv/*/migrations"],\n  inputs: ["*.{ex,exs}", "{config,lib,test}/**/*.{ex,exs}", "priv/*/seeds.exs"]\n]\n` },
-      "add_db_formatter"
+      {
+        dir: DbDir,
+        filename: ".formatter.exs",
+        content: `[\n  import_deps: [:ecto, :ecto_sql],\n  subdirectories: ["priv/*/migrations"],\n  inputs: ["*.{ex,exs}", "{config,lib,test}/**/*.{ex,exs}", "priv/*/seeds.exs"]\n]\n`,
+      },
+      "add_db_formatter",
     ),
-    generateFileOnce({ dir: DbDir, filename: ".gitignore", content: `/_build/\n/cover/\n/deps/\n/doc/\nerl_crash.dump\n*.ez\n/tmp/\n` }, "add_db_gitignore"),
     generateFileOnce(
-      { dir: join(DbDir, PrivDir, "migrations"), filename: ".formatter.exs", content: `[\n  import_deps: [:ecto_sql],\n  inputs: ["*.exs"]\n]\n` },
-      "add_db_migrations_formatter"
+      {
+        dir: DbDir,
+        filename: ".gitignore",
+        content: `/_build/\n/cover/\n/deps/\n/doc/\nerl_crash.dump\n*.ez\n/tmp/\n`,
+      },
+      "add_db_gitignore",
     ),
     generateFileOnce(
-      { dir: join(DbDir, PrivDir), filename: "seeds.exs", content: `# Script for populating the database. Run it with:\n#\n#     mix run priv/repo/seeds.exs\n` },
-      "add_db_seeds"
+      {
+        dir: join(DbDir, PrivDir, "migrations"),
+        filename: ".formatter.exs",
+        content: `[\n  import_deps: [:ecto_sql],\n  inputs: ["*.exs"]\n]\n`,
+      },
+      "add_db_migrations_formatter",
+    ),
+    generateFileOnce(
+      {
+        dir: join(DbDir, PrivDir),
+        filename: "seeds.exs",
+        content: `# Script for populating the database. Run it with:\n#\n#     mix run priv/repo/seeds.exs\n`,
+      },
+      "add_db_seeds",
     ),
   ]).then((files) => files.flat());
 
@@ -97,30 +157,25 @@ const EXTENSIONS: Record<DbAspect, { extension: string; module: string; version:
   vector: { extension: "vector", module: "EnableVector", version: "20000101000002" },
 };
 
-// The aspect's Postgres extension, first among the migrations; once per database
-const add_db_aspect_migration = ({ DbDir, Repo, PrivDir, EnvPrefix }: DbAppData, aspect: DbAspect) => {
-  const { extension, module, version } = EXTENSIONS[aspect];
-  const dir = join(DbDir, PrivDir, "migrations");
-  const exists = existsSync(dir) && readdirSync(dir).some((f) => f.endsWith(`_enable_${aspect}.exs`));
-  if (exists) return Promise.resolve([]);
-  // TimescaleDB is optional: the adapter falls back to plain Postgres (date_bin) without it.
-  // pgvector is required: a server without it stops the migration with what to install.
-  const missing =
-    aspect === "time_series"
-      ? ""
-      : `
+// Writes the migration that enables the aspect's Postgres extension
+const write_aspect_migration = ({ Repo, EnvPrefix }: DbAppData, aspect: DbAspect, dir: string) => {
+  const { extension, module, version } = EXTENSIONS[aspect],
+    raiseUnlessOptionalTimescaleFallsBackToDateBin =
+      aspect === "time_series"
+        ? ""
+        : `
       ELSE
-        RAISE EXCEPTION 'The ${extension} extension is not installed on this database server. Install pgvector on the server, or point this database at a server that has it with ${EnvPrefix}_DATABASE_HOST or ${EnvPrefix}_DATABASE_URL.';`;
-  const up = `    execute """
+        RAISE EXCEPTION 'The ${extension} extension is not installed on this database server. Install pgvector on the server, or point this database at a server that has it with ${EnvPrefix}_DATABASE_HOST or ${EnvPrefix}_DATABASE_URL.';`,
+    up = `    execute """
     DO $$
     BEGIN
       IF EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = '${extension}') THEN
-        CREATE EXTENSION IF NOT EXISTS ${extension};${missing}
+        CREATE EXTENSION IF NOT EXISTS ${extension};${raiseUnlessOptionalTimescaleFallsBackToDateBin}
       END IF;
     END
     $$;
-    """`;
-  const content = `defmodule ${Repo}.Migrations.${module} do
+    """`,
+    content = `defmodule ${Repo}.Migrations.${module} do
   use Ecto.Migration
 
   def up do
@@ -130,11 +185,25 @@ ${up}
   def down, do: execute("DROP EXTENSION IF EXISTS ${extension}")
 end
 `;
-  return generateFileOnce({ dir, filename: `${version}_enable_${aspect}.exs`, content }, "add_db_aspect_migration");
+  return generateFileOnce(
+    { dir, filename: `${version}_enable_${aspect}.exs`, content },
+    "add_db_aspect_migration",
+  );
+};
+
+// The aspect's Postgres extension, first among the migrations; once per database
+const add_db_aspect_migration = (dbData: DbAppData, aspect: DbAspect) => {
+  const { DbDir, PrivDir } = dbData,
+    dir = join(DbDir, PrivDir, "migrations"),
+    exists = existsSync(dir) && readdirSync(dir).some((f) => f.endsWith(`_enable_${aspect}.exs`));
+  if (exists) return Promise.resolve([]);
+  return write_aspect_migration(dbData, aspect, dir);
 };
 
 const add_db_aspect_migrations = (dbData: DbAppData) =>
-  Promise.all(dbData.Aspects.map((aspect) => add_db_aspect_migration(dbData, aspect))).then((files) => files.flat());
+  Promise.all(dbData.Aspects.map((aspect) => add_db_aspect_migration(dbData, aspect))).then(
+    (files) => files.flat(),
+  );
 
 // The main database's test case, where phx.new would have put it
 const add_db_data_case = ({ LibDir, AppNameCamel, Repo }: DbAppData) => {
@@ -186,7 +255,10 @@ const add_db_data_case = ({ LibDir, AppNameCamel, Repo }: DbAppData) => {
   end
 end
 `;
-  return generateFileOnce({ dir: join(LibDir, "test/support"), filename: "data_case.ex", content }, "add_db_data_case");
+  return generateFileOnce(
+    { dir: join(LibDir, "test/support"), filename: "data_case.ex", content },
+    "add_db_data_case",
+  );
 };
 
 export {

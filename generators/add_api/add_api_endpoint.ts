@@ -1,17 +1,46 @@
+/**
+ * Writes the API app's Phoenix endpoint module and defines the ApiAppData type shared by the add_api generators.
+ *
+ * @module generators/add_api/add_api_endpoint
+ * @example
+ * ```ts
+ * import { add_api_endpoint } from "@/generators/add_api/add_api_endpoint";
+ * add_api_endpoint(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { AppData } from "../../readers/get_app_data";
 import crypto from "crypto";
 
 // ApiPortEnv: the env var that overrides ApiPort in dev, set with ApiPort by resolve_api_port
-type ApiAppData = AppData & { ApiNameSnake: string; ApiNameCamel: string; ApiPort?: number; ApiPortEnv?: string };
+type ApiAppData = AppData & {
+  ApiNameSnake: string;
+  ApiNameCamel: string;
+  ApiPort?: number;
+  ApiPortEnv?: string;
+};
 
-const add_api_endpoint = async ({ AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) => {
-  const filename = "endpoint.ex";
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`);
-  const signingKey = crypto.randomBytes(8).toString("hex");
-  const content = `defmodule ${ApiNameCamel}.Endpoint do
+const add_api_endpoint = async ({
+  AppDir,
+  AppNameSnake,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) => {
+  const filename = "endpoint.ex",
+    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`),
+    signingKey = crypto.randomBytes(8).toString("hex"),
+    content = `defmodule ${ApiNameCamel}.Endpoint do
+  @moduledoc """
+  The API app's HTTP endpoint: static files, the /socket channels and the router, with the
+  session and request plugs in front.
+
+  ## Examples
+
+      ${ApiNameCamel}.Endpoint.url()
+      ${ApiNameCamel}.Endpoint.broadcast("room:lobby", "new_msg", %{body: "hi"})
+  """
   use Phoenix.Endpoint, otp_app: :${apiAppName}
 
   socket("/socket", ${ApiNameCamel}.UserSocket,
@@ -72,4 +101,3 @@ end`;
 
 export { add_api_endpoint };
 export type { ApiAppData };
-

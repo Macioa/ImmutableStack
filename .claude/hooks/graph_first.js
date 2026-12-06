@@ -1,23 +1,34 @@
-// Graph first: blocks Grep (and grep/rg in shell commands) until a graphify
-// query, explain, path or section has run since the user's last message.
-//   node graph_first.js reset   (UserPromptSubmit) clears the marker
-//   node graph_first.js check   (PreToolUse: Bash|PowerShell|Grep) sets or enforces it
-// Logs, temp files and tool output are exempt: the graph does not cover them.
+/**
+ * Graph first: blocks Grep (and grep/rg in shell commands) until a graphify query, explain, path or section has run since the user's last message. `reset` (UserPromptSubmit) clears the marker; `check` (PreToolUse: Bash|PowerShell|Grep) sets or enforces it. Logs, temp files and tool output are exempt: the graph does not cover them.
+ *
+ * @module .claude/hooks/graph_first
+ * @example
+ * ```sh
+ * node .claude/hooks/graph_first.js reset
+ * node .claude/hooks/graph_first.js check
+ * ```
+ */
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
 const GRAPH_CMD = /\bgraphify(\.exe)?\s+(query|explain|path|section)\b/i;
 const SEARCH_CMD = /(^|[|;&(\s])(grep|egrep|fgrep|rg|findstr|Select-String|sls)(\s|$)/i;
-const EXEMPT = /\.log\b|tool-results|[\\/]tasks[\\/]|AppData[\\/]Local[\\/]Temp|scratchpad|graphify-out|GENERATOR_INDEX/i;
+const EXEMPT =
+  /\.log\b|tool-results|[\\/]tasks[\\/]|AppData[\\/]Local[\\/]Temp|scratchpad|graphify-out|GENERATOR_INDEX/i;
 
-const marker = (session) => path.join(os.tmpdir(), "claude-graph-first", `${session || "default"}.ok`);
+const marker = (session) =>
+  path.join(os.tmpdir(), "claude-graph-first", `${session || "default"}.ok`);
 
 const deny = (reason) =>
   process.stdout.write(
     JSON.stringify({
-      hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason },
-    })
+      hookSpecificOutput: {
+        hookEventName: "PreToolUse",
+        permissionDecision: "deny",
+        permissionDecisionReason: reason,
+      },
+    }),
   );
 
 const REASON =
@@ -38,8 +49,8 @@ const searched = ({ tool_name, tool_input = {} }) => {
 };
 
 const check = (input) => {
-  const file = marker(input.session_id);
-  const command = (input.tool_input && input.tool_input.command) || "";
+  const file = marker(input.session_id),
+    command = (input.tool_input && input.tool_input.command) || "";
   if (GRAPH_CMD.test(command)) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     return fs.writeFileSync(file, "");

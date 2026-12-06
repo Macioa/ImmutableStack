@@ -1,3 +1,13 @@
+/**
+ * Builds the list functions (standard and dynamic) for a generated Phoenix context.
+ *
+ * @module generators/gen_phoenix/gen_phx_context/list
+ * @example
+ * ```ts
+ * import { gen_list_apis } from "@/generators/gen_phoenix/gen_phx_context/list";
+ * const code = gen_list_apis(apis, dict);
+ * ```
+ */
 import { StringOnlyMap, validate } from "@/utils/map";
 import { compute_header } from "@/utils/gen_header";
 import { ImmAPI, ApiIdMap, ApiGenFunction } from ".";
@@ -69,16 +79,14 @@ const definition_map: ApiIdMap = {
 
 const gen_list_apis: ApiGenFunction = (apis, dict) => {
   const computed_apis = list_apis
-    .map(({ id, fn, header }) => ({ id, def: fn(dict), header: header(dict) }))
-    .filter(({ header }) => apis.includes(header));
-  const requested_ids = computed_apis.map(({ id }) => id || "");
+      .map(({ id, fn, header }) => ({ id, def: fn(dict), header: header(dict) }))
+      .filter(({ header }) => apis.includes(header)),
+    requested_ids = computed_apis.map(({ id }) => id || "");
   return {
     result: requested_ids
       .map((id) => comment_map[id](dict) + "\n" + definition_map[id](dict))
       .join("\n"),
-    remaining_apis: apis.filter(
-      (api) => !computed_apis.map(({ header }) => header).includes(api),
-    ),
+    remaining_apis: apis.filter((api) => !computed_apis.map(({ header }) => header).includes(api)),
   };
 };
 

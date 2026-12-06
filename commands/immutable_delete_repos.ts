@@ -1,47 +1,34 @@
+/**
+ * Deletes all git repositories for the given app name on the git domain saved in settings
+ * (gitDom). Set the domain first with immutable -settings. Run from any directory.
+ *
+ * Usage: immutable -delete_repos <app_name>
+ *
+ * @module commands/immutable_delete_repos
+ * @example
+ * ```sh
+ * immutable -delete_repos <app_name>
+ * ```
+ */
 import { exitOnError } from "@/utils/exit";
-/*
-** Immutable Delete Repos **
-    Delete all repositories for a given app name
-      - requires an app name as an argument    
-*/
-import { log, setLogLevel } from "@/utils/logger";
-import { getSetting } from "@/utils/settings";
-import { deleteAppRepositories } from "@/utils/git";
+import { setLogLevel } from "@/utils/logger";
+import { requireArg, toProjectName } from "@/utils/command";
+import { requireGitDomain, run_delete_repos } from "@/composite/delete_repos/command";
 
 setLogLevel(5);
 
-const args = process.argv.slice(2);
+const USAGE = [
+  "Usage: node immutable_delete_repos.ts <app_name>\n   Or: immutable -delete_repos <app_name>",
+];
 
-async function main() {
-  if (args.length < 1) {
-    console.error(
-      "Usage: node immutable_delete_repos.ts <app_name>\n   Or: immutable -delete_repos <app_name>"
-    );
-    process.exit(1);
-  }
+// Args: the app name is the first arg
+const argv = process.argv.slice(2),
+  [appArg] = argv;
 
-  const appName = args[0]
-    .toLowerCase()
-    .replace(/[\s-]/g, "_")
-    .replace(/[^a-z0-9_]/g, "");
-
-  // Get git domain from settings
-  const gitDomain = await getSetting("gitDom");
-  if (!gitDomain) {
-    console.error("Git domain not found in settings. Please set it first with: immutable -settings gitDomain: <your_git_domain>");
-    process.exit(1);
-  }
-
-  try {
-    await deleteAppRepositories(appName, gitDomain);
-    log(
-      { level: 1, color: "GREEN" },
-      `\n\nSuccessfully deleted all repositories for ${appName}\n\n`
-    );
-  } catch (error) {
-    log({ level: 1, color: "RED" }, `Failed to delete repositories: ${error}`);
-    process.exit(1);
-  }
-}
+const main = async () => {
+  const appName = toProjectName(requireArg(appArg, USAGE)),
+    gitDomain = await requireGitDomain();
+  return run_delete_repos(appName, gitDomain);
+};
 
 main().catch(exitOnError);

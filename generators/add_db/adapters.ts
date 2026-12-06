@@ -1,3 +1,13 @@
+/**
+ * Writes the time-series and vector adapter facades for a database app.
+ *
+ * @module generators/add_db/adapters
+ * @example
+ * ```ts
+ * import { add_db_time_series_adapter } from "@/generators/add_db/adapters";
+ * add_db_time_series_adapter(dbData);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { generateFileOnce } from "@/generators";
 import { DbAppData } from "@/utils/db_names";
@@ -11,7 +21,14 @@ const IDENT = `  # Table names go into the SQL, so only plain identifiers
     if Regex.match?(~r/^[a-z_][a-z0-9_]*$/, table), do: table, else: raise(ArgumentError, "invalid table name: #{inspect(table)}")
   end`;
 
-const facade = (app: string, camel: string, module: string, doc: string, callbacks: string, calls: string) => `defmodule ${camel}.${module} do
+const facade = (
+  app: string,
+  camel: string,
+  module: string,
+  doc: string,
+  callbacks: string,
+  calls: string,
+) => `defmodule ${camel}.${module} do
   @moduledoc """
 ${doc}
 
@@ -33,26 +50,26 @@ end
 `;
 
 const add_db_time_series_adapter = ({ LibDir, AppNameSnake, AppNameCamel }: DbAppData) => {
-  const dir = join(LibDir, `lib/${AppNameSnake}`);
-  const api = facade(
-    AppNameSnake,
-    AppNameCamel,
-    "TimeSeries",
-    `  Time series rows in a database added with \`immutable -add_db <name> -time_series\`:
+  const dir = join(LibDir, `lib/${AppNameSnake}`),
+    api = facade(
+      AppNameSnake,
+      AppNameCamel,
+      "TimeSeries",
+      `  Time series rows in a database added with \`immutable -add_db <name> -time_series\`:
   \`time\`, a numeric \`value\` and \`metadata\`, read back in time buckets.`,
-    `  @type row :: %{required(:time) => DateTime.t(), optional(:value) => number(), optional(:metadata) => map()}
+      `  @type row :: %{required(:time) => DateTime.t(), optional(:value) => number(), optional(:metadata) => map()}
   @type bucket :: %{bucket: DateTime.t(), count: non_neg_integer(), avg: float() | nil}
 
   @callback create_table(repo :: module(), table :: String.t()) :: :ok
   @callback insert_all(repo :: module(), table :: String.t(), rows :: [row()]) :: non_neg_integer()
   @callback bucket(repo :: module(), table :: String.t(), interval :: String.t(), from :: DateTime.t(), to :: DateTime.t()) :: [bucket()]`,
-    `  def create_table(table, opts \\\\ []), do: adapter(opts).create_table(repo(opts), table)
+      `  def create_table(table, opts \\\\ []), do: adapter(opts).create_table(repo(opts), table)
   def insert_all(table, rows, opts \\\\ []), do: adapter(opts).insert_all(repo(opts), table, rows)
 
   @doc "Counts and averages per interval (\\"1 hour\\", \\"15 minutes\\") from \`from\` up to \`to\`."
-  def bucket(table, interval, from, to, opts \\\\ []), do: adapter(opts).bucket(repo(opts), table, interval, from, to)`
-  );
-  const postgres = `defmodule ${AppNameCamel}.TimeSeries.Postgres do
+  def bucket(table, interval, from, to, opts \\\\ []), do: adapter(opts).bucket(repo(opts), table, interval, from, to)`,
+    ),
+    postgres = `defmodule ${AppNameCamel}.TimeSeries.Postgres do
   @moduledoc """
   TimeSeries on Postgres: a TimescaleDB hypertable when the extension is installed,
   a plain indexed table otherwise. Buckets use date_bin (Postgres 14+), so the same
@@ -105,35 +122,41 @@ ${IDENT}
 end
 `;
   return Promise.all([
-    generateFileOnce({ dir, filename: "time_series.ex", content: api }, "add_db_time_series_adapter"),
-    generateFileOnce({ dir: join(dir, "time_series"), filename: "postgres.ex", content: postgres }, "add_db_time_series_adapter"),
+    generateFileOnce(
+      { dir, filename: "time_series.ex", content: api },
+      "add_db_time_series_adapter",
+    ),
+    generateFileOnce(
+      { dir: join(dir, "time_series"), filename: "postgres.ex", content: postgres },
+      "add_db_time_series_adapter",
+    ),
   ]).then((files) => files.flat());
 };
 
 const add_db_vector_adapter = ({ LibDir, AppNameSnake, AppNameCamel }: DbAppData) => {
-  const dir = join(LibDir, `lib/${AppNameSnake}`);
-  const api = facade(
-    AppNameSnake,
-    AppNameCamel,
-    "Vector",
-    `  Vectors in a database added with \`immutable -add_db <name> -vector\`: each row an
+  const dir = join(LibDir, `lib/${AppNameSnake}`),
+    api = facade(
+      AppNameSnake,
+      AppNameCamel,
+      "Vector",
+      `  Vectors in a database added with \`immutable -add_db <name> -vector\`: each row an
   \`id\`, its \`embedding\` and \`metadata\`, searched by cosine distance. Turning text into
   vectors (embedding) is a separate step that hands its result here.`,
-    `  @type hit :: %{id: String.t(), distance: float(), metadata: map()}
+      `  @type hit :: %{id: String.t(), distance: float(), metadata: map()}
 
   @callback create_table(repo :: module(), table :: String.t(), dimensions :: pos_integer()) :: :ok
   @callback upsert(repo :: module(), table :: String.t(), id :: String.t(), vector :: [number()], metadata :: map()) :: :ok
   @callback search(repo :: module(), table :: String.t(), vector :: [number()], k :: pos_integer(), filter :: map()) :: [hit()]
   @callback delete(repo :: module(), table :: String.t(), id :: String.t()) :: :ok`,
-    `  def create_table(table, dimensions, opts \\\\ []), do: adapter(opts).create_table(repo(opts), table, dimensions)
+      `  def create_table(table, dimensions, opts \\\\ []), do: adapter(opts).create_table(repo(opts), table, dimensions)
   def upsert(table, id, vector, metadata \\\\ %{}, opts \\\\ []), do: adapter(opts).upsert(repo(opts), table, id, vector, metadata)
 
   @doc "The \`k\` nearest rows; \`filter\` keeps rows whose metadata contains it (%{\\"tenant\\" => \\"a\\"})."
   def search(table, vector, k \\\\ 10, filter \\\\ %{}, opts \\\\ []), do: adapter(opts).search(repo(opts), table, vector, k, filter)
 
-  def delete(table, id, opts \\\\ []), do: adapter(opts).delete(repo(opts), table, id)`
-  );
-  const postgres = `defmodule ${AppNameCamel}.Vector.Postgres do
+  def delete(table, id, opts \\\\ []), do: adapter(opts).delete(repo(opts), table, id)`,
+    ),
+    postgres = `defmodule ${AppNameCamel}.Vector.Postgres do
   @moduledoc """
   Vector on Postgres with pgvector: an HNSW index on cosine distance. Vectors travel
   as text ('[1,2,3]') and are cast in SQL, so the repo needs no extra Postgrex types.
@@ -185,7 +208,10 @@ end
 `;
   return Promise.all([
     generateFileOnce({ dir, filename: "vector.ex", content: api }, "add_db_vector_adapter"),
-    generateFileOnce({ dir: join(dir, "vector"), filename: "postgres.ex", content: postgres }, "add_db_vector_adapter"),
+    generateFileOnce(
+      { dir: join(dir, "vector"), filename: "postgres.ex", content: postgres },
+      "add_db_vector_adapter",
+    ),
   ]).then((files) => files.flat());
 };
 

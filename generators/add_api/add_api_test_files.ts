@@ -1,12 +1,27 @@
+/**
+ * Writes the API app's test support files: ConnCase, test_helper and the error JSON test.
+ *
+ * @module generators/add_api/add_api_test_files
+ * @example
+ * ```ts
+ * import { add_api_conn_case } from "@/generators/add_api/add_api_test_files";
+ * add_api_conn_case(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "./add_api_endpoint";
 
-const add_api_conn_case = async ({ AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) => {
-  const filename = "conn_case.ex";
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/test/support`);
-  const content = `defmodule ${ApiNameCamel}.ConnCase do
+const add_api_conn_case = async ({
+  AppDir,
+  AppNameSnake,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) => {
+  const filename = "conn_case.ex",
+    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/test/support`),
+    content = `defmodule ${ApiNameCamel}.ConnCase do
   use ExUnit.CaseTemplate
 
   using do
@@ -28,19 +43,24 @@ end`;
 };
 
 const add_api_test_helper = async ({ AppDir, AppNameSnake, ApiNameSnake }: ApiAppData) => {
-  const filename = "test_helper.exs";
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/test`);
-  const content = `ExUnit.start()`;
+  const filename = "test_helper.exs",
+    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/test`),
+    content = `ExUnit.start()`;
 
   return generateFile({ filename, dir, content }, "add_api_test_helper");
 };
 
-const add_api_error_json_test = async ({ AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) => {
-  const filename = "error_json_test.exs";
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/test/${AppNameSnake}_${ApiNameSnake}/controllers`);
-  const content = `defmodule ${ApiNameCamel}.ErrorJSONTest do
+const add_api_error_json_test = async ({
+  AppDir,
+  AppNameSnake,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) => {
+  const filename = "error_json_test.exs",
+    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/test/${AppNameSnake}_${ApiNameSnake}/controllers`),
+    content = `defmodule ${ApiNameCamel}.ErrorJSONTest do
   use ${ApiNameCamel}.ConnCase, async: true
 
   test "renders 404" do
@@ -57,4 +77,3 @@ end`;
 };
 
 export { add_api_conn_case, add_api_test_helper, add_api_error_json_test };
-

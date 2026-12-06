@@ -1,7 +1,18 @@
+/**
+ * Writes the files of an Expo mobile app: package.json, app.json, metro config and App.tsx with the shared providers.
+ *
+ * @module generators/add_mobile/gen_mobile_app
+ * @example
+ * ```ts
+ * import { gen_mobile_app } from "@/generators/add_mobile/gen_mobile_app";
+ * gen_mobile_app(appData, names);
+ * ```
+ */
 import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { join } from "@/utils/path";
 import type { MobileNames } from "@/utils/mobile_names";
+import { SHARED_TS_ALIASES, sharedTsPath, sharedTsSegments } from "@/utils/shared_typescript";
 
 type MobileFile = [dir: string, filename: string, content: string];
 
@@ -23,10 +34,19 @@ const packageJson = ({ app }: MobileNames) =>
       },
     },
     null,
-    2
+    2,
   ) + "\n";
 
-const indexTs = () => `import { registerRootComponent } from "expo";
+const indexTs = () => `/**
+ * The Expo entry point: registers App as the root component, the same in a native build and on the web.
+ *
+ * @module index
+ * @example
+ * \`\`\`sh
+ * pnpm run start:mobile    # expo start, which loads index.ts
+ * \`\`\`
+ */
+import { registerRootComponent } from "expo";
 import App from "./src/App";
 
 // AppRegistry.registerComponent('main', () => App), the same in a native build and on the web
@@ -58,17 +78,25 @@ const appJson = ({ app, appId }: MobileNames) =>
       },
     },
     null,
-    2
+    2,
   ) + "\n";
 
-const metroConfig = ({ AppNameSnake }: AppData) => `// Metro sees the whole apps/ workspace: the shared lib/typescript code and the hoisted node_modules
+// "my_app", "lib", "typescript": the shared lib/typescript folder as path.join arguments
+const quotedTsSegments = (appData: AppData) =>
+  sharedTsSegments(appData)
+    .map((segment) => `"${segment}"`)
+    .join(", ");
+
+const metroConfig = (
+  appData: AppData,
+) => `// Metro sees the whole apps/ workspace: the shared lib/typescript code and the hoisted node_modules
 const path = require("path");
 const { getDefaultConfig } = require("expo/metro-config");
 
 const appsDir = path.resolve(__dirname, "..");
 const config = getDefaultConfig(__dirname);
 
-config.watchFolders = [path.join(appsDir, "${AppNameSnake}", "lib", "typescript"), path.join(appsDir, "node_modules")];
+config.watchFolders = [path.join(appsDir, ${quotedTsSegments(appData)}), path.join(appsDir, "node_modules")];
 config.resolver.nodeModulesPaths = [path.join(__dirname, "node_modules"), path.join(appsDir, "node_modules")];
 // One React for the app and the shared code, wherever a file sits
 config.resolver.disableHierarchicalLookup = true;
@@ -76,7 +104,8 @@ config.resolver.disableHierarchicalLookup = true;
 module.exports = config;
 `;
 
-const babelConfig = () => `// The shared lib/typescript code reads import.meta.env (Vite). Here it reads the EXPO_PUBLIC_ variables.
+const babelConfig =
+  () => `// The shared lib/typescript code reads import.meta.env (Vite). Here it reads the EXPO_PUBLIC_ variables.
 module.exports = (api) => {
   api.cache(true);
   return { presets: ["babel-preset-expo"], plugins: ["./babel_import_meta_env"] };
@@ -84,7 +113,18 @@ module.exports = (api) => {
 `;
 
 // The Vite names the shared code reads (requests, PhoenixSocketContext), from EXPO_PUBLIC_ variables
-const babelImportMetaEnv = () => `// import.meta.env -> the Vite names the shared code reads, from EXPO_PUBLIC_ variables Metro inlines.
+const babelImportMetaEnv = () => `/**
+ * Babel plugin that defines import.meta.env with the Vite variable names the shared code reads,
+ * filled from the EXPO_PUBLIC_ variables Metro inlines.
+ *
+ * @module babel_import_meta_env
+ * @example
+ * \`\`\`js
+ * // babel.config.js
+ * plugins: ["./babel_import_meta_env.js"]
+ * \`\`\`
+ */
+// import.meta.env -> the Vite names the shared code reads, from EXPO_PUBLIC_ variables Metro inlines.
 // Runs on Program enter, before babel-preset-expo rewrites import.meta.
 const ENV = \`({
   VITE_UI_API_URL: process.env.EXPO_PUBLIC_API_URL,
@@ -110,13 +150,14 @@ module.exports = ({ template }) => ({
 });
 `;
 
-const dotEnv = () => `# Read at bundle time. An Android emulator reaches the host at 10.0.2.2, a device at the host's LAN address.
+const dotEnv =
+  () => `# Read at bundle time. An Android emulator reaches the host at 10.0.2.2, a device at the host's LAN address.
 EXPO_PUBLIC_API_URL=http://10.0.2.2:4000/api/
 EXPO_PUBLIC_SOCKET_URL=ws://10.0.2.2:4000/socket
 `;
 
 // The same aliases as a UI's tsconfig.app.json, to the same shared lib/typescript folders
-const tsconfig = ({ AppNameSnake }: AppData) =>
+const tsconfig = (appData: AppData) =>
   JSON.stringify(
     {
       extends: "expo/tsconfig.base",
@@ -124,13 +165,13 @@ const tsconfig = ({ AppNameSnake }: AppData) =>
         strict: true,
         skipLibCheck: true,
         paths: Object.fromEntries(
-          ["utils", "state", "requests", "components"].map((dir) => [`@${dir}/*`, [`../${AppNameSnake}/lib/typescript/${dir}/*`]])
+          SHARED_TS_ALIASES.map((dir) => [`@${dir}/*`, [`../${sharedTsPath(appData)}/${dir}/*`]]),
         ),
       },
       include: ["**/*.ts", "**/*.tsx", "expo-env.d.ts"],
     },
     null,
-    2
+    2,
   ) + "\n";
 
 const gitignore = () => `node_modules/
@@ -159,7 +200,17 @@ expo-env.d.ts
 *.tsbuildinfo
 `;
 
-const panelTsx = () => `import type { ReactNode } from "react";
+const panelTsx = () => `/**
+ * A feature panel built from React Native primitives, so it renders on Android, iOS and the web.
+ *
+ * @module components/Panel
+ * @example
+ * \`\`\`tsx
+ * import { Panel } from "./components/Panel";
+ * <Panel title="Status">Connected</Panel>;
+ * \`\`\`
+ */
+import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 // A feature panel: React Native primitives, so it renders on Android, iOS and (react-native-web) the web
@@ -179,7 +230,17 @@ export { Panel };
 `;
 
 // The same providers as a UI's App.tsx: the shared socket and the app's Redux store
-const appTsx = ({ AppNameSnake, AppNameCamel }: AppData) => `import { StatusBar } from "expo-status-bar";
+const appTsx = ({ AppNameSnake, AppNameCamel }: AppData) => `/**
+ * The mobile app's root component: the shared request store and socket, and the feature panels.
+ *
+ * @module App
+ * @example
+ * \`\`\`tsx
+ * import App from "./src/App";
+ * registerRootComponent(App);
+ * \`\`\`
+ */
+import { StatusBar } from "expo-status-bar";
 import { SafeAreaView, ScrollView, StyleSheet, Text } from "react-native";
 import { Provider } from "react-redux";
 // Shared with every UI: the socket and the request store live in apps/${AppNameSnake}/lib/typescript
@@ -240,7 +301,9 @@ const mobileFiles = (appData: AppData, names: MobileNames): MobileFile[] => {
 // They replace the template's own (index.ts, tsconfig.json, package.json, app.json): the name is new, so nothing else is lost
 const gen_mobile_app = (appData: AppData, names: MobileNames) =>
   Promise.all(
-    mobileFiles(appData, names).map(([dir, filename, content]) => generateFile({ dir, filename, content }, "gen_mobile_app"))
+    mobileFiles(appData, names).map(([dir, filename, content]) =>
+      generateFile({ dir, filename, content }, "gen_mobile_app"),
+    ),
   ).then((files) => files.flat());
 
 export { gen_mobile_app };

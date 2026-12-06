@@ -1,4 +1,14 @@
-// Elixir helpers for generated files that also compile in prod
+/**
+ * Elixir helpers for generated files that also compile in prod: run_cmd runs a command on any OS,
+ * and link_dir links a directory (a junction on Windows, which needs no admin rights).
+ *
+ * @module generators/init_phoenix/elixir_os_helpers
+ * @example
+ * ```ts
+ * import { elixirRunCmd } from "@/generators/init_phoenix/elixir_os_helpers";
+ * const content = `defmodule Mix.Tasks.Foo do\n${elixirRunCmd}\nend`;
+ * ```
+ */
 const elixirRunCmd = `  defp run_cmd(cmd, args, opts) do
     case :os.type() do
       {:win32, _} -> System.cmd("cmd", ["/c", cmd | args], opts)

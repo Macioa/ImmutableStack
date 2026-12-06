@@ -1,3 +1,13 @@
+/**
+ * Writes the payments gateway behaviour, its MishkaPay and Fake gateways, keys and webhook listener.
+ *
+ * @module generators/add_payments/gen_payments_gateway
+ * @example
+ * ```ts
+ * import { gen_payments_gateway } from "@/generators/add_payments/gen_payments_gateway";
+ * gen_payments_gateway(paymentsAppData(appData));
+ * ```
+ */
 import { join } from "@/utils/path";
 import { generateFile } from "..";
 import type { PaymentsAppData } from "./payments_app_data";
@@ -13,6 +23,11 @@ const gateway = ({ Web, BillingApp }: PaymentsAppData) => `defmodule ${Web}.Paym
 
   Answers follow mishka_pay's structs: statuses are strings of MishkaPay.Payment's and
   MishkaPay.Subscription's statuses.
+
+  ## Examples
+
+      ${Web}.Payments.Gateway.providers()
+      ${Web}.Payments.Gateway.refund("stripe", payment_id, tenant)
   """
 
   @typedoc "What a checkout sells: built by ${Web}.Payments from a plan and a payment row"
@@ -69,6 +84,11 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
   @moduledoc """
   Gateway adapter over mishka_pay. Keys come from \`${Web}.Payments.Keys\` for each tenant (the
   master account); mishka_pay adds providers beyond Stripe and PayPal as its own plugins.
+
+  ## Examples
+
+      ${Web}.Payments.Gateway.MishkaPay.providers()
+      ${Web}.Payments.Gateway.MishkaPay.fetch_checkout("stripe", checkout_id, tenant)
   """
   @behaviour ${Web}.Payments.Gateway
 
@@ -161,12 +181,20 @@ end
 `;
 
 // Tests and dev without keys: answers every call locally
-const fake_gateway = ({ Web, BillingApp }: PaymentsAppData) => `defmodule ${Web}.Payments.Gateway.Fake do
+const fake_gateway = ({
+  Web,
+  BillingApp,
+}: PaymentsAppData) => `defmodule ${Web}.Payments.Gateway.Fake do
   @moduledoc """
   A gateway that charges nothing: checkouts open at a local URL and complete when \`complete/1\`
   marks them paid. Set it in config/test.exs, or in dev before keys exist:
 
       config :${BillingApp}, :payments_gateway, ${Web}.Payments.Gateway.Fake
+
+  ## Examples
+
+      {:ok, checkout} = ${Web}.Payments.Gateway.Fake.checkout(%{provider: "fake"})
+      ${Web}.Payments.Gateway.Fake.complete(checkout.id)
   """
   @behaviour ${Web}.Payments.Gateway
 
@@ -275,6 +303,10 @@ const keys = ({ Web, BillingApp }: PaymentsAppData) => `defmodule ${Web}.Payment
   config/<env>/external_service_keys/payments.exs, Infisical, or env vars (STRIPE_SECRET_KEY,
   PAYPAL_CLIENT_ID...). Answer per tenant here to give each master account its own.
   A provider whose secret is blank answers nil, so mishka_pay reports MissingCredentials.
+
+  ## Examples
+
+      ${Web}.Payments.Keys.credentials("stripe", tenant)
   """
   use MishkaPay.Credentials
 
@@ -321,7 +353,13 @@ end
 
 // Webhooks only say something changed; the listener reads the object again from the provider (mishka's rule)
 const listener = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.WebhookListener do
-  @moduledoc "Syncs the payments and subscriptions a provider's webhook says changed"
+  @moduledoc """
+  Syncs the payments and subscriptions a provider's webhook says changed.
+
+  ## Examples
+
+      ${Web}.Payments.WebhookListener.call(%{event: %{provider: "stripe", object_id: id, payment_id: nil, subscription_id: nil}})
+  """
   use MishkaInstaller.Event.Hook, event: "mishka_pay:webhook:received"
 
   @impl true
@@ -339,14 +377,23 @@ end
 `;
 
 const gen_payments_gateway = async (data: PaymentsAppData) => {
-  const { PaymentsDir: dir } = data;
-  const gatewayDir = join(dir, "gateway");
+  const { PaymentsDir: dir } = data,
+    gatewayDir = join(dir, "gateway");
   return Promise.all([
     generateFile({ dir, filename: "gateway.ex", content: gateway(data) }, "gen_payments_gateway"),
-    generateFile({ dir: gatewayDir, filename: "mishka_pay.ex", content: mishka_gateway(data) }, "gen_payments_gateway"),
-    generateFile({ dir: gatewayDir, filename: "fake.ex", content: fake_gateway(data) }, "gen_payments_gateway"),
+    generateFile(
+      { dir: gatewayDir, filename: "mishka_pay.ex", content: mishka_gateway(data) },
+      "gen_payments_gateway",
+    ),
+    generateFile(
+      { dir: gatewayDir, filename: "fake.ex", content: fake_gateway(data) },
+      "gen_payments_gateway",
+    ),
     generateFile({ dir, filename: "keys.ex", content: keys(data) }, "gen_payments_gateway"),
-    generateFile({ dir, filename: "webhook_listener.ex", content: listener(data) }, "gen_payments_gateway"),
+    generateFile(
+      { dir, filename: "webhook_listener.ex", content: listener(data) },
+      "gen_payments_gateway",
+    ),
   ]).then((files) => files.flat());
 };
 

@@ -39,6 +39,8 @@ EVENTS_DATABASE_PASSWORD=...
 
 Moving a database to another server, or back, changes only these settings. No code or config file changes.
 
+Each setting also has a line in `config/<env>/connections/databases.exs`: a shared `database` group (`DATABASE_*`) and one `<name>_database` group per database (`events_database: [host: ""]` is `EVENTS_DATABASE_HOST`), added by `add_db`. A value written there wins; a blank one is pulled from Infisical under the same name, then read from the env var. `mix infisical.add_local_keys` pushes the written values to Infisical.
+
 ## References between databases
 
 Databases are separate even when they share a server, and which ones share a server can change per deployment. So a table can't have a foreign key to a table in another database, and a query can't join across databases.

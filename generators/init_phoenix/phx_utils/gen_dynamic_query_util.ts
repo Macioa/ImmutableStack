@@ -1,16 +1,30 @@
+/**
+ * Writes the DynamicQueryUtil Elixir module, which builds Ecto queries from filter params.
+ *
+ * @module generators/init_phoenix/phx_utils/gen_dynamic_query_util
+ * @example
+ * ```ts
+ * import { gen_dynamic_query_util } from "@/generators/init_phoenix/phx_utils/gen_dynamic_query_util";
+ * gen_dynamic_query_util(appData);
+ * ```
+ */
 import { join } from "../../../utils/path";
 import { generateFile } from "../../index";
 import { AppData } from "../../../readers/get_app_data";
 
 const gen_dynamic_query_util = async ({ AppNameCamel, LibDir }: AppData) => {
-  const utilsPath = join(LibDir || "", "/lib/utils");
-
-  const content = `
+  const utilsPath = join(LibDir || "", "/lib/utils"),
+    content = `
 defmodule ${AppNameCamel}.Utils.DynamicQuery do
   import Ecto.Query
   @moduledoc """
   A utility module for building dynamic queries based on controller level restful query params.
   Pass the params and schema to by_schema to convert the restful query to a database query.
+
+  ## Examples
+
+      query = ${AppNameCamel}.Utils.DynamicQuery.by_schema(%{"title" => "hello"}, Post)
+      Repo.all(query)
   """
 
   @doc """
@@ -120,6 +134,10 @@ defmodule ${AppNameCamel}.Plugs.ListAsJSON do
   A plug for controllers that allows lists to be sent as top-level JSON arrays
   without needing to wrap them in an object. It detects the "_json" param and
   elevates it to the top level.
+
+  ## Examples
+
+      plug(${AppNameCamel}.Plugs.ListAsJSON)
   """
 
   def init(options), do: options
@@ -138,7 +156,7 @@ end
       filename: "dynamic_query.ex",
       content,
     },
-    "gen_dynamic_query_util"
+    "gen_dynamic_query_util",
   );
 };
 

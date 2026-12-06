@@ -1,3 +1,13 @@
+/**
+ * Writes an umbrella library app's mix.exs and files; every app depends on imm_dep_manager.
+ *
+ * @module generators/add_queue/gen_lib_app
+ * @example
+ * ```ts
+ * import { gen_lib_app } from "@/generators/add_queue/gen_lib_app";
+ * gen_lib_app(appData, { app: "my_queue", deps: [], caller: "add_queue" });
+ * ```
+ */
 import { join } from "@/utils/path";
 import { immLibDep } from "@/utils/imm_libs";
 import { toUpperCamel } from "@/utils/string";
@@ -43,7 +53,10 @@ const gen_lib_app = ({ AppDir }: AppData, libApp: LibApp) => {
   return Promise.all([
     generateFile({ filename: "mix.exs", dir, content: mixExs(libApp) }, libApp.caller),
     generateFile({ filename: ".formatter.exs", dir, content: FORMATTER }, libApp.caller),
-    generateFile({ filename: "test_helper.exs", dir: join(dir, "test"), content: "ExUnit.start()\n" }, libApp.caller),
+    generateFile(
+      { filename: "test_helper.exs", dir: join(dir, "test"), content: "ExUnit.start()\n" },
+      libApp.caller,
+    ),
   ]);
 };
 

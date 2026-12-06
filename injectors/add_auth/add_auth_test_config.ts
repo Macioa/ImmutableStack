@@ -1,11 +1,28 @@
+/**
+ * Adds the opt-in servers and Playwright config for passkey browser tests, plus the auth endpoint's secret, to test config.
+ *
+ * @module injectors/add_auth/add_auth_test_config
+ * @example
+ * ```ts
+ * import { add_auth_test_config } from "@/injectors/add_auth/add_auth_test_config";
+ * add_auth_test_config(apiAppData);
+ * ```
+ */
 import { envConfigFile } from "@/utils/config_paths";
-import { inject_file, Injection, InjectType } from "..";
+import { inject_once, Injection, InjectType } from "..";
 import { ApiAppData } from "@/generators/add_api";
-import { db } from "@/utils/database";
+
 import crypto from "crypto";
 
 // Opt-in servers and Playwright for the passkey browser tests, plus the auth endpoint's secret
-const browserTestConfig = ({ AppNameSnake, AppNameCamel, ApiNameSnake, ApiNameCamel, ApiPort, ApiPortEnv }: ApiAppData) => `
+const browserTestConfig = ({
+  AppNameSnake,
+  AppNameCamel,
+  ApiNameSnake,
+  ApiNameCamel,
+  ApiPort,
+  ApiPortEnv,
+}: ApiAppData) => `
 # BROWSER_TESTS=1 runs both servers for the Playwright passkey tests. The dev build of the
 # UI calls the auth app on ${ApiPortEnv || "AUTH_PORT"}, so the auth server takes that port then.
 browser_tests? = System.get_env("BROWSER_TESTS") == "1"
@@ -29,37 +46,41 @@ config :phoenix_test,
 `;
 
 const add_auth_test_config = async (apiAppData: ApiAppData) => {
-  // The auth database's test config comes from add_db auth
-  const { UmbrellaDir } = apiAppData;
-  const file = envConfigFile(UmbrellaDir, "test");
-  const marker = "config :pbkdf2_elixir, :rounds, 1";
-
-  const injections: Injection[] = [
-    [
-      InjectType.REPLACE,
-      /import Config\n/,
-      (content: string) => {
-        if (content.includes(marker)) return content;
-
-        return content.replace(
-          /import Config\n/,
-          `import Config\n\n# Only in tests, remove the complexity from the password hashing algorithm\nconfig :pbkdf2_elixir, :rounds, 1\n\n`
-        );
-      },
+  const { UmbrellaDir } = apiAppData,
+    testConfigWhoseAuthDbPartAddDbWrites = envConfigFile(UmbrellaDir, "test"),
+    marker = "config :pbkdf2_elixir, :rounds, 1",
+    fastHashing: Injection[] = [
+      [
+        InjectType.REPLACE,
+        /import Config\n/,
+        (content: string) =>
+          content.replace(
+            /import Config\n/,
+            `import Config\n\n# Only in tests, remove the complexity from the password hashing algorithm\nconfig :pbkdf2_elixir, :rounds, 1\n\n`,
+          ),
+      ],
     ],
-    [
-      InjectType.REPLACE,
-      /[\s\S]*/,
-      (content: string) =>
-        content.includes("config :phoenix_test")
-          ? content
-          : `${content.trimEnd()}\n${browserTestConfig(apiAppData)}`,
+    browserTests: Injection[] = [
+      [
+        InjectType.REPLACE,
+        /[\s\S]*/,
+        (content: string) => `${content.trimEnd()}\n${browserTestConfig(apiAppData)}`,
+      ],
     ],
-  ];
+    _hashed = await inject_once(
+      testConfigWhoseAuthDbPartAddDbWrites,
+      marker,
+      fastHashing,
+      "add_auth_test_config",
+    ),
+    browsed = await inject_once(
+      testConfigWhoseAuthDbPartAddDbWrites,
+      "config :phoenix_test",
+      browserTests,
+      "add_auth_test_config",
+    );
 
-  return inject_file({ file, injections }, "add_auth_test_config");
+  return browsed;
 };
 
 export { add_auth_test_config };
-
-

@@ -2,10 +2,7 @@
 
 type FieldMap = { [field: string]: string };
 
-const UUIDS = [
-  `"6f1d1b8e-2c1a-4b6e-9a3f-1d2c3b4a5e01"`,
-  `"6f1d1b8e-2c1a-4b6e-9a3f-1d2c3b4a5e02"`,
-];
+const UUIDS = [`"6f1d1b8e-2c1a-4b6e-9a3f-1d2c3b4a5e01"`, `"6f1d1b8e-2c1a-4b6e-9a3f-1d2c3b4a5e02"`];
 
 // Elixir literals for a field type: [valid, update]
 const literals = (type: string): [string, string] => {
@@ -56,11 +53,8 @@ const invalid_attrs = (fields: FieldMap) =>
   attrs_map(Object.fromEntries(Object.entries(fields).slice(0, -1)), 0);
 
 const filter_field = (fields: FieldMap) => {
-  const [field, type] =
-    Object.entries(fields).find(([, t]) => FILTERABLE[t]) || [];
-  return field && type
-    ? { field, value: FILTERABLE[type](literals(type)[0]) }
-    : null;
+  const [field, type] = Object.entries(fields).find(([, t]) => FILTERABLE[t]) || [];
+  return field && type ? { field, value: FILTERABLE[type](literals(type)[0]) } : null;
 };
 
 // One assertion per field; decimals compare by value, not representation
@@ -69,7 +63,7 @@ const update_assertions = (fields: FieldMap, entity: string) =>
     .map(([k, t]) =>
       t === "decimal"
         ? `    assert Decimal.equal?(${entity}.${k}, @update_attrs.${k})`
-        : `    assert ${entity}.${k} == @update_attrs.${k}`
+        : `    assert ${entity}.${k} == @update_attrs.${k}`,
     )
     .join("\n");
 

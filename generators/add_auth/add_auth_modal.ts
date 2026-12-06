@@ -1,3 +1,13 @@
+/**
+ * Writes the shared React AuthModal component and its auth styles.
+ *
+ * @module generators/add_auth/add_auth_modal
+ * @example
+ * ```ts
+ * import { add_auth_modal } from "@/generators/add_auth/add_auth_modal";
+ * add_auth_modal(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
@@ -6,7 +16,17 @@ const authDir = (LibDir?: string) => join(LibDir || "", "lib/typescript/componen
 
 // Dark neon shell shared by the sign in and register panels
 const add_auth_modal = async ({ LibDir }: ApiAppData) => {
-  const content = `import React from "react";
+  const content = `/**
+ * The themed modal every auth view opens in, and the antd theme it uses.
+ *
+ * @module components/auth/AuthModal
+ * @example
+ * \`\`\`tsx
+ * import { AuthModal } from "./AuthModal";
+ * <AuthModal title="Sign in" visible={open} onCancel={close}>...</AuthModal>;
+ * \`\`\`
+ */
+import React from "react";
 import { ConfigProvider, Modal, theme } from "antd";
 import "./auth.css";
 
@@ -61,7 +81,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 );
 `;
 
-  return generateFile({ dir: authDir(LibDir), filename: "AuthModal.tsx", content }, "add_auth_modal");
+  return generateFile(
+    { dir: authDir(LibDir), filename: "AuthModal.tsx", content },
+    "add_auth_modal",
+  );
 };
 
 // Styles for the auth panels, OAuth buttons and account menu

@@ -13,12 +13,23 @@ This rule takes priority over every other project rule.
 - Use functional programming techniques.
 - Avoid references, avoid classes, avoid in-memory state outside of single functions.
 - Use const as much as possible.
+- One `const` per function or block body, at the top, with its declarations comma-separated (`const a = 1, b = 2;`), then the statements. Module-level consts (top-level helpers) keep one statement each. oxlint enforces this (`immutable/one-const-per-block`).
+- Unused names follow Elixir conventions: `_` or a `_` prefix (`_uiName`, `const _operations = await ...`, `[_, value]`). Keep the name instead of deleting it, so the code stays easy to extend. oxlint (`.oxlintrc.json`) ignores these.
+- An `await` that isn't strictly needed (e.g. inside `Promise.all([...])`) is fine: it declares intent.
+- Don't rewrite regexes or escapes in strings just to satisfy a linter.
 
 ### Control flow
 - Prioritize switch statements and destructuring to avoid redundant statements.
+- Destructure one layer at a time: `const { a } = thing; const { b } = a;`, not `const { a: { b } } = thing`. Function params too. oxlint enforces this (`immutable/no-nested-destructuring` in `lint/immutable_rules.mjs`).
+- Keep nesting to two layers: block depth, nested callbacks, and no nested ternaries.
 - Prioritize array functions over for loops whenever possible.
 - Prioritize minimal code one or two line if statements.
 - Avoid while loops.
+
+### Module docs
+- Every module starts with a TypeDoc header: a `/** ... */` block (after a shebang, if any) with its purpose in plain words, `@module <path without extension>` and an `@example` showing a real call (or the CLI usage for commands/).
+- Exempt: test files (`*.test.ts`, `*.spec.ts`, `test/`), `*.d.ts`, config files (`*.config.*`) and barrel files that only import and re-export.
+- oxlint enforces it (`immutable/module-doc`). `npm run docs` builds the API docs into `docs/api` (gitignored).
 
 ## Pull Requests and GitHub Actions
 - ALWAYS open pull requests into the `beta` branch, unless specifically asked to use another branch.

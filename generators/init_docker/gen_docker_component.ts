@@ -1,7 +1,18 @@
+/**
+ * Writes a component's dockerfile in docker/components, built from the shared stages in docker/shared. Written once, never overwritten.
+ *
+ * @module generators/init_docker/gen_docker_component
+ * @example
+ * ```ts
+ * import { gen_docker_component } from "@/generators/init_docker/gen_docker_component";
+ * await gen_docker_component(appData, component);
+ * ```
+ */
 import { generateFileOnce } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
+import { toCAPS } from "@/utils/string";
 import type { Component } from "@/readers/get_components";
-import { SYNTAX, componentsDir, componentFile, pgStage } from "./docker_names";
+import { SYNTAX, componentFile, pgStage } from "./docker_names";
 
 const header = ({ name, app }: Component, from: string) => `${SYNTAX}
 # ${name}: ${app} on its own, for every env. Builds FROM the shared stages in docker/shared
@@ -11,7 +22,9 @@ const header = ({ name, app }: Component, from: string) => `${SYNTAX}
 const releaseStage = ({ name }: Component) => `FROM elixir_build AS ${name}_release
 RUN mix release ${name} && mv _build/*-${name}/rel/${name} /release`;
 
-const elixirComponent = (component: Component) => `${header(component, "elixir_build, elixir_runtime")}
+const elixirComponent = (
+  component: Component,
+) => `${header(component, "elixir_build, elixir_runtime")}
 
 ${releaseStage(component)}
 
@@ -36,7 +49,7 @@ ENV POSTGRES_DB=${component.app}
 `;
 
 // Android signing keys: config/<env>/external_service_keys/mobile.exs names them, Infisical holds them
-const signingEnv = ({ name }: Component, key: string) => `${name.toUpperCase()}_ANDROID_${key}`;
+const signingEnv = ({ name }: Component, key: string) => `${toCAPS(name)}_ANDROID_${key}`;
 const SIGNING_SECRETS: [string, string][] = [
   ["keystore", "KEYSTORE_BASE64"],
   ["keystore_password", "KEYSTORE_PASSWORD"],
@@ -45,9 +58,13 @@ const SIGNING_SECRETS: [string, string][] = [
 ];
 // One to a line, in the build command comment and in the RUN
 const secretFlags = (component: Component) =>
-  SIGNING_SECRETS.map(([id, key]) => `--secret id=${id},env=${signingEnv(component, key)}`).join(" \\\n#     ");
+  SIGNING_SECRETS.map(([id, key]) => `--secret id=${id},env=${signingEnv(component, key)}`).join(
+    " \\\n#     ",
+  );
 
-const secretMounts = SIGNING_SECRETS.map(([id]) => `    --mount=type=secret,id=${id}`).join(" \\\n");
+const secretMounts = SIGNING_SECRETS.map(([id]) => `    --mount=type=secret,id=${id}`).join(
+  " \\\n",
+);
 
 const mobileComponent = (component: Component) => `${SYNTAX}
 # ${component.name}: ${component.app}, compiled for Android. Builds FROM the shared stages in docker/shared
@@ -99,8 +116,12 @@ const componentDockerfile = (component: Component) => {
 // Written once: later runs keep what the user changed
 const gen_docker_component = (appData: AppData, component: Component) =>
   generateFileOnce(
-    { dir: componentsDir(appData), filename: componentFile(component), content: componentDockerfile(component) },
-    "gen_docker_component"
+    {
+      dir: appData.ComponentsDir,
+      filename: componentFile(component),
+      content: componentDockerfile(component),
+    },
+    "gen_docker_component",
   );
 
 export { gen_docker_component, componentDockerfile, signingEnv, SIGNING_SECRETS };

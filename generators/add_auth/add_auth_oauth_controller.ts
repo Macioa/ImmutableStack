@@ -1,3 +1,13 @@
+/**
+ * Writes the OAuth controller that runs the provider sign-in and callback flow.
+ *
+ * @module generators/add_auth/add_auth_oauth_controller
+ * @example
+ * ```ts
+ * import { add_auth_oauth_controller } from "@/generators/add_auth/add_auth_oauth_controller";
+ * add_auth_oauth_controller(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
@@ -8,10 +18,20 @@ const add_auth_oauth_controller = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`);
-  const filename = "oauth_controller.ex";
-  const content = `defmodule ${ApiNameCamel}.OAuthController do
+  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`),
+    filename = "oauth_controller.ex",
+    content = `defmodule ${ApiNameCamel}.OAuthController do
+  @moduledoc """
+  Signs in through OAuth providers: lists the enabled ones, sends the user to a provider and
+  handles its callback.
+
+  ## Examples
+
+      get("/oauth/providers", OAuthController, :providers)
+      get("/oauth/:provider", OAuthController, :initiate)
+      get("/oauth/:provider/callback", OAuthController, :callback)
+  """
   use ${ApiNameCamel}, :controller
 
   alias ${ApiNameCamel}.Accounts.OAuthAccounts
@@ -582,5 +602,3 @@ end
 };
 
 export { add_auth_oauth_controller };
-
-

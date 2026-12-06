@@ -1,9 +1,26 @@
+/**
+ * Writes the payments JSON controller and the ApiAuth plug.
+ *
+ * @module generators/add_payments/gen_payments_controller
+ * @example
+ * ```ts
+ * import { gen_payments_controller } from "@/generators/add_payments/gen_payments_controller";
+ * gen_payments_controller(paymentsAppData(appData));
+ * ```
+ */
 import { join } from "@/utils/path";
 import { generateFile } from "..";
 import type { PaymentsAppData } from "./payments_app_data";
 
 const controller = ({ Web }: PaymentsAppData) => `defmodule ${Web}.PaymentsJSONController do
-  @moduledoc "Plans, checkout, payments and entitlements for the signed-in user's accounts"
+  @moduledoc """
+  Plans, checkout, payments and entitlements for the signed-in user's accounts.
+
+  ## Examples
+
+      GET /api/payments/plans?account_id=...
+      POST /api/payments/checkout
+  """
   use ${Web}, :controller
 
   alias ${Web}.Payments
@@ -110,6 +127,11 @@ const api_auth = ({ Web, AuthWeb }: PaymentsAppData) => `defmodule ${Web}.Plugs.
   @moduledoc """
   Requires a bearer token issued by the auth app: a PASETO access token, checked by its
   signature, or a session token, checked in the auth database.
+
+  ## Examples
+
+      plug ${Web}.Plugs.ApiAuth
+      ${Web}.Plugs.ApiAuth.user_from_token(token)
   """
   @behaviour Plug
 
@@ -150,8 +172,22 @@ end
 
 const gen_payments_controller = async (data: PaymentsAppData) =>
   Promise.all([
-    generateFile({ dir: data.ControllersDir, filename: "payments_json_controller.ex", content: controller(data) }, "gen_payments_controller"),
-    generateFile({ dir: join(data.ControllersDir, "../plugs"), filename: "api_auth.ex", content: api_auth(data) }, "gen_payments_controller"),
+    generateFile(
+      {
+        dir: data.ControllersDir,
+        filename: "payments_json_controller.ex",
+        content: controller(data),
+      },
+      "gen_payments_controller",
+    ),
+    generateFile(
+      {
+        dir: join(data.ControllersDir, "../plugs"),
+        filename: "api_auth.ex",
+        content: api_auth(data),
+      },
+      "gen_payments_controller",
+    ),
   ]).then((files) => files.flat());
 
 export { gen_payments_controller };

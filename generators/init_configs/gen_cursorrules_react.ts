@@ -1,11 +1,21 @@
+/**
+ * Writes the .cursorrules file for a React UI app.
+ *
+ * @module generators/init_configs/gen_cursorrules_react
+ * @example
+ * ```ts
+ * import { gen_cursorrules_react } from "@/generators/init_configs/gen_cursorrules_react";
+ * await gen_cursorrules_react(appData, "ui");
+ * ```
+ */
 import path from "path";
 import { AppData } from "../../readers/get_app_data";
 import { generateFile } from "../index";
 
-const gen_cursorrules_react = async ({ AppNameSnake, AppDir }: AppData, uiName: string = 'ui') => {
-  const dir = path.join(AppDir, `${AppNameSnake}_${uiName}`);
-  const filename = ".cursorrules";
-  const content = `# React/TypeScript Frontend Rules
+const gen_cursorrules_react = async ({ AppNameSnake, AppDir }: AppData, uiName: string = "ui") => {
+  const dir = path.join(AppDir, `${AppNameSnake}_${uiName}`),
+    filename = ".cursorrules",
+    content = `# React/TypeScript Frontend Rules
 
 ## Project Type
 React/TypeScript frontend application with Vite build tool.
@@ -28,6 +38,7 @@ React/TypeScript frontend application with Vite build tool.
 - Follow React best practices for performance
 
 ## Code Style
+- Follow the TypeScript Style rules in the umbrella root .cursorrules (apps/.oxlintrc.json enforces them)
 - Use functional components over class components
 - Use \`const\` for component declarations
 - Prefer arrow functions for event handlers

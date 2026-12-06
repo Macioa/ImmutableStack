@@ -1,3 +1,13 @@
+/**
+ * Adds libcluster topologies (hosts from the cluster connection config, CLUSTER_HOSTS or two local nodes), a Cluster.Supervisor and a ClusterMonitor to the core app's application.ex.
+ *
+ * @module injectors/init_phoenix/inject_cluster_to_application
+ * @example
+ * ```ts
+ * import { inject_cluster_to_application } from "@/injectors/init_phoenix/inject_cluster_to_application";
+ * await inject_cluster_to_application(appData);
+ * ```
+ */
 import fs from "fs";
 import path from "path";
 import { inject_file, Injection, InjectType as T } from "../index";
@@ -14,8 +24,14 @@ const clusterChildren = (camel: string) =>
       ${camel}.ClusterMonitor,
 `;
 
+// CLUSTER_HOSTS: config/<env>/connections/cluster.exs (or Infisical, via runtime.exs) first,
+// then the env var, then the two local nodes
 const topologies = (app: string) => `    cluster_hosts =
-      System.get_env("CLUSTER_HOSTS", "a@localhost,b@localhost")
+      [
+        get_in(Application.get_env(:${app}, :connections, []), [:cluster, :cluster, :hosts]),
+        System.get_env("CLUSTER_HOSTS")
+      ]
+      |> Enum.find("a@localhost,b@localhost", &(&1 not in [nil, ""]))
       |> String.split(",", trim: true)
       |> Enum.map(&String.to_atom/1)
 
@@ -35,15 +51,14 @@ const childInjection = (content: string, app: string, camel: string): Injection 
     : [T.AFTER, CHILDREN_START, dnsClusterChild(app) + clusterChildren(camel)];
 
 const inject_cluster_to_application = async ({ LibDir, AppNameCamel, AppNameSnake }: AppData) => {
-  const file = path.join(LibDir, `lib/${AppNameSnake}/application.ex`);
-  const content = fs.readFileSync(file, "utf8");
+  const file = path.join(LibDir, `lib/${AppNameSnake}/application.ex`),
+    content = fs.readFileSync(file, "utf8"),
+    injections: Injection[] = [
+      [T.AFTER, /def start\(_type, _args\) do\s*\n/, topologies(AppNameSnake)],
+      childInjection(content, AppNameSnake, AppNameCamel),
+    ];
 
   if (content.includes("Cluster.Supervisor")) return [file];
-
-  const injections: Injection[] = [
-    [T.AFTER, /def start\(_type, _args\) do\s*\n/, topologies(AppNameSnake)],
-    childInjection(content, AppNameSnake, AppNameCamel),
-  ];
 
   return inject_file({ file, injections }, "inject_cluster_to_application");
 };

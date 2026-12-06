@@ -1,12 +1,34 @@
+/**
+ * Writes the API app's telemetry supervisor and metrics module.
+ *
+ * @module generators/add_api/add_api_telemetry
+ * @example
+ * ```ts
+ * import { add_api_telemetry } from "@/generators/add_api/add_api_telemetry";
+ * add_api_telemetry(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "./add_api_endpoint";
 
-const add_api_telemetry = async ({ AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) => {
-  const filename = "telemetry.ex";
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`);
-  const content = `defmodule ${ApiNameCamel}.Telemetry do
+const add_api_telemetry = async ({
+  AppDir,
+  AppNameSnake,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) => {
+  const filename = "telemetry.ex",
+    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`),
+    content = `defmodule ${ApiNameCamel}.Telemetry do
+  @moduledoc """
+  Supervises the telemetry poller and lists the Phoenix and VM metrics for the API app.
+
+  ## Examples
+
+      ${ApiNameCamel}.Telemetry.metrics()
+  """
   use Supervisor
   import Telemetry.Metrics
 
@@ -92,4 +114,3 @@ end`;
 };
 
 export { add_api_telemetry };
-

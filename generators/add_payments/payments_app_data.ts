@@ -1,3 +1,13 @@
+/**
+ * Builds PaymentsAppData, the names and dirs the payments generators use, from AppData.
+ *
+ * @module generators/add_payments/payments_app_data
+ * @example
+ * ```ts
+ * import { paymentsAppData } from "@/generators/add_payments/payments_app_data";
+ * const data = paymentsAppData(appData);
+ * ```
+ */
 import { join } from "@/utils/path";
 import type { AppData } from "@/readers/get_app_data";
 import type { ApiAppData } from "@/generators/add_api";
@@ -24,10 +34,10 @@ const AUTH_API = { ApiNameSnake: "auth", ApiNameCamel: "AuthWeb" };
 const BILLING_API = { ApiNameSnake: "billing", ApiNameCamel: "BillingWeb" };
 
 const paymentsAppData = (appData: AppData): PaymentsAppData => {
-  const { AppNameSnake, AppNameCamel, AppDir } = appData;
-  const BillingApp = `${AppNameSnake}_billing`;
-  const BillingDir = join(AppDir, BillingApp);
-  const DbDir = join(AppDir, `${AppNameSnake}_billing_db`);
+  const { AppNameSnake, AppNameCamel, AppDir, AuthRepo } = appData,
+    BillingApp = `${AppNameSnake}_billing`,
+    BillingDir = join(AppDir, BillingApp),
+    DbDir = join(AppDir, `${AppNameSnake}_billing_db`);
   return {
     ...(appData as ApiAppData),
     ...BILLING_API,
@@ -35,7 +45,7 @@ const paymentsAppData = (appData: AppData): PaymentsAppData => {
     Web: BILLING_API.ApiNameCamel,
     Repo: `${AppNameCamel}.BillingRepo`,
     AuthWeb: AUTH_API.ApiNameCamel,
-    AuthRepo: `${AppNameCamel}.AuthRepo`,
+    AuthRepo,
     BillingDir,
     PaymentsDir: join(BillingDir, `lib/${BillingApp}/payments`),
     ControllersDir: join(BillingDir, `lib/${BillingApp}/controllers`),

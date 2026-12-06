@@ -1,3 +1,13 @@
+/**
+ * Entry point for the init config generators: gen_all_configs writes the gitignores, cursorrules, readmes, agent rules, tool versions and env configs together.
+ *
+ * @module generators/init_configs/index
+ * @example
+ * ```ts
+ * import { gen_all_configs } from "@/generators/init_configs";
+ * await gen_all_configs(appData, "ui");
+ * ```
+ */
 import { gen_agents_md } from "./gen_agents_md";
 import { gen_cursorrules } from "./gen_cursorrules";
 import { gen_cursorrules_phoenix } from "./gen_cursorrules_phoenix";
@@ -12,7 +22,7 @@ import { gen_tool_versions } from "./gen_tool_versions";
 import { gen_dev_config_env } from "./gen_devcfgenv";
 import { gen_docker_config_env } from "./gen_dockercfgenv";
 
-const gen_all_configs = async (appdata: any, uiName: string = 'ui') =>
+const gen_all_configs = async (appdata: any, uiName: string = "ui") =>
   Promise.all([
     gen_gitignore(appdata),
     gen_gitignore_phoenix(appdata),

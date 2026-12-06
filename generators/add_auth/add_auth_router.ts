@@ -1,3 +1,13 @@
+/**
+ * Writes the auth app's router with its auth, OAuth and passkey routes.
+ *
+ * @module generators/add_auth/add_auth_router
+ * @example
+ * ```ts
+ * import { add_auth_router } from "@/generators/add_auth/add_auth_router";
+ * add_auth_router(apiAppData);
+ * ```
+ */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { mark, CommentType } from "../../repair";
@@ -10,11 +20,20 @@ const add_auth_router = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`;
-  const dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`);
-  const filename = "router.ex";
-  const routerContent = `# ** IMMUTABLE  ROUTER b12c9b12-eb42-4f84-88b7-90bae1609733 **
+  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`),
+    filename = "router.ex",
+    routerContent = `# ** IMMUTABLE  ROUTER b12c9b12-eb42-4f84-88b7-90bae1609733 **
 defmodule ${ApiNameCamel}.Router do
+  @moduledoc """
+  Routes the auth app: setup, sign-in, registration, passwords, two-factor, passkeys, OAuth,
+  settings and invitations, as JSON for the UI and as browser pages.
+
+  ## Examples
+
+      post("/users/log_in", UserSessionJSONController, :create)
+      get("/oauth/:provider", OAuthController, :initiate)
+  """
   use ${ApiNameCamel}, :router
 
   import ${ApiNameCamel}.UserAuth
@@ -173,17 +192,10 @@ defmodule ${ApiNameCamel}.Router do
   end
 end
 # ** IMMUTABLE  ROUTER b12c9b12-eb42-4f84-88b7-90bae1609733 **
-`;
-
-  const content = mark({ str: routerContent, type: "ROUTER" }, "EX" as CommentType);
+`,
+    content = mark({ str: routerContent, type: "ROUTER" }, "EX" as CommentType);
 
   return generateFile({ dir, filename, content }, "add_auth_router");
 };
 
 export { add_auth_router };
-
-
-
-
-
-

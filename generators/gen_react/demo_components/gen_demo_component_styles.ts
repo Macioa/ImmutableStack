@@ -1,11 +1,21 @@
+/**
+ * Writes the shared styles.css used by the demo components.
+ *
+ * @module generators/gen_react/demo_components/gen_demo_component_styles
+ * @example
+ * ```ts
+ * import { gen_demo_component_styles } from "@/generators/gen_react/demo_components/gen_demo_component_styles";
+ * gen_demo_component_styles(appData);
+ * ```
+ */
 import { generateFile } from "@/generators/gen_react";
 import { join } from "@/utils/path";
 import { AppData } from "@/readers/get_app_data";
 
 const gen_demo_component_styles = ({ LibDir }: AppData) => {
-  const filename = "styles.css";
-  const dir = join(LibDir, "lib/typescript/components");
-  const content = `/* Shared design tokens and primitives for every Immutable UI.
+  const filename = "styles.css",
+    dir = join(LibDir, "lib/typescript/components"),
+    content = `/* Shared design tokens and primitives for every Immutable UI.
    Components import this file, so any UI that renders them gets the tokens. */
 :root {
   --imm-cyan: #61dafb;

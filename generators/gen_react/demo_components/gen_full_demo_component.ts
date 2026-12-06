@@ -1,27 +1,33 @@
+/**
+ * Writes the React demo component that combines list, show and create for an entity.
+ *
+ * @module generators/gen_react/demo_components/gen_full_demo_component
+ * @example
+ * ```ts
+ * import { gen_full_demo_component } from "@/generators/gen_react/demo_components/gen_full_demo_component";
+ * await gen_full_demo_component(generator, genTypes);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { ImmutableGenerator, GenTypes } from "@/commands/immutable_gen";
 import { generateFile } from "@/generators/gen_react";
 
-const gen_full_demo_component = async (
-  generator: ImmutableGenerator,
-  genTypes: GenTypes
-) => {
-  const {
-    name: {
-      singleUpperCamel,
-      singleLowerCamel,
-      pluralLowerCamel,
-      pluralUpperCamel,
-    },
-    AppData: { LibDir },
-  } = generator;
-
-  const filedir = join(
-    LibDir || "",
-    `lib/typescript/components/${singleLowerCamel}/`
-  );
-
-  const content = `import React, { useState } from "react";
+const gen_full_demo_component = async (generator: ImmutableGenerator, _genTypes: GenTypes) => {
+  const { name, AppData } = generator,
+    { singleUpperCamel, singleLowerCamel, pluralLowerCamel, pluralUpperCamel } = name,
+    { LibDir } = AppData,
+    filedir = join(LibDir || "", `lib/typescript/components/${singleLowerCamel}/`),
+    content = `/**
+ * Demo page for ${singleUpperCamel}: create, list, show and delete.
+ *
+ * @module components/${singleLowerCamel}
+ * @example
+ * \`\`\`tsx
+ * import { ${singleUpperCamel}Demo } from "./components/${singleLowerCamel}";
+ * <${singleUpperCamel}Demo />;
+ * \`\`\`
+ */
+import React, { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import type { Dispatch } from "redux";
 import type { ${singleUpperCamel} as ${singleUpperCamel}T } from "../../state/${singleUpperCamel}";
@@ -40,30 +46,27 @@ export const prevtDef = (e: React.FormEvent<HTMLFormElement>) =>
 // Requests run through Request.API: their callbacks update the ${singleUpperCamel} slice,
 // and the requests store tracks them for the loading state.
 export const ${singleUpperCamel}Demo = () => {
-  const dispatch = useDispatch<Dispatch>();
-  const ${singleLowerCamel} = useSelector(select${singleUpperCamel});
-  const ${pluralLowerCamel} = useSelector(select${pluralUpperCamel});
-  const loading = useSelector((s: GenericAppState) =>
-    isLoading(s, "fetch${pluralUpperCamel}"),
-  );
-  const [error, setError] = useState<string | null>(null);
-
-  const run = (request: Promise<unknown>) =>
-    request
-      .then(() => setError(null))
-      .then(() => request${pluralUpperCamel}(dispatch))
-      .catch((e: Error) => setError(e.message));
-
-  const onCreate = (
-    e: React.FormEvent<HTMLFormElement>,
-    f: ${singleUpperCamel}T | null,
-    d: Dispatch,
-  ) => {
-    prevtDef(e);
-    if (f) run(create${singleUpperCamel}(f, d));
-  };
-
-  const onDelete = ({ id }: ${singleUpperCamel}T) => run(delete${singleUpperCamel}(String(id), dispatch));
+  const dispatch = useDispatch<Dispatch>(),
+    ${singleLowerCamel} = useSelector(select${singleUpperCamel}),
+    ${pluralLowerCamel} = useSelector(select${pluralUpperCamel}),
+    loading = useSelector((s: GenericAppState) =>
+      isLoading(s, "fetch${pluralUpperCamel}"),
+    ),
+    [error, setError] = useState<string | null>(null),
+    run = (request: Promise<unknown>) =>
+      request
+        .then(() => setError(null))
+        .then(() => request${pluralUpperCamel}(dispatch))
+        .catch((e: Error) => setError(e.message)),
+    onCreate = (
+      e: React.FormEvent<HTMLFormElement>,
+      f: ${singleUpperCamel}T | null,
+      d: Dispatch,
+    ) => {
+      prevtDef(e);
+      if (f) run(create${singleUpperCamel}(f, d));
+    },
+    onDelete = ({ id }: ${singleUpperCamel}T) => run(delete${singleUpperCamel}(String(id), dispatch));
 
   return (
     <div className="demo-grid">
@@ -99,10 +102,7 @@ export const ${singleUpperCamel}Demo = () => {
 };
 `;
 
-  return generateFile(
-    { dir: filedir, filename: `index.tsx`, content },
-    "gen_full_demo_component"
-  );
+  return generateFile({ dir: filedir, filename: `index.tsx`, content }, "gen_full_demo_component");
 };
 
 export { gen_full_demo_component };

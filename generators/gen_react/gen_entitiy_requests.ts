@@ -1,58 +1,67 @@
+/**
+ * Writes the TypeScript request functions (show, list, create, update, delete) for an entity.
+ *
+ * @module generators/gen_react/gen_entitiy_requests
+ * @example
+ * ```ts
+ * import { gen_entity_requests } from "@/generators/gen_react/gen_entitiy_requests";
+ * await gen_entity_requests(generator, typeDict);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { ImmutableGenerator, GenTypes } from "@/commands/immutable_gen";
 import { generateFile } from "@/generators/gen_react";
 import { StringOnlyMap } from "@/utils/map";
 import { CommentType, mark } from "@/repair/index";
 
-const gen_entity_requests = async (
-  generator: ImmutableGenerator,
-  _typeDict: GenTypes
-) => {
-  const {
-    name: { singleUpperCamel, singleLowerCamel, pluralUpperCamel, singleSnake },
-    generate: { requests },
-    AppData: { AppNameCamel, LibDir },
-  } = generator;
-  const filedir = join(LibDir || "", "lib/typescript/requests/");
-
-  const APIS = [
-    gen_request_show,
-    gen_request_list,
-    gen_request_create,
-    gen_request_update,
-    gen_request_delete,
-  ]
-    .map((fn) => {
-      return fn({
-        singleUpperCamel,
-        singleLowerCamel,
-        pluralUpperCamel,
-        AppNameCamel,
-        singleSnake,
-      });
-    })
-    .map((m) =>
-      mark(
-        { str: m, entity: singleUpperCamel, type: "REQUEST_API" },
-        "TS" as CommentType
+const gen_entity_requests = async (generator: ImmutableGenerator, _typeDict: GenTypes) => {
+  const { name, generate, AppData } = generator,
+    { singleUpperCamel, singleLowerCamel, pluralUpperCamel, singleSnake } = name,
+    { requests } = generate,
+    { AppNameCamel, LibDir } = AppData,
+    filedir = join(LibDir || "", "lib/typescript/requests/"),
+    APIS = [
+      gen_request_show,
+      gen_request_list,
+      gen_request_create,
+      gen_request_update,
+      gen_request_delete,
+    ]
+      .map((fn) => {
+        return fn({
+          singleUpperCamel,
+          singleLowerCamel,
+          pluralUpperCamel,
+          AppNameCamel,
+          singleSnake,
+        });
+      })
+      .map((m) =>
+        mark({ str: m, entity: singleUpperCamel, type: "REQUEST_API" }, "TS" as CommentType),
       )
-    )
-    .join("\n");
-
-  const imports = `
+      .join("\n"),
+    imports = `/**
+ * API requests for ${singleUpperCamel}: get, list, create, update and delete, storing results in its slice.
+ *
+ * @module requests/${singleUpperCamel}
+ * @example
+ * \`\`\`ts
+ * import { request${pluralUpperCamel}, create${singleUpperCamel} } from "./requests/${singleUpperCamel}";
+ * request${pluralUpperCamel}(dispatch);
+ * \`\`\`
+ */
 import type { Dispatch } from "redux";
 import { Request } from "./index";
 import { set${singleUpperCamel}, set${pluralUpperCamel} } from "../state/${singleUpperCamel}";
 import type { ${singleUpperCamel} } from "../state/${singleUpperCamel}";
-import type { ${singleUpperCamel}Response, Count${singleUpperCamel}Response } from "./${singleUpperCamel}Response";`;
-
-  const exports = `export { request${singleUpperCamel}, request${pluralUpperCamel}, create${singleUpperCamel}, update${singleUpperCamel}, delete${singleUpperCamel} };
-`;
-  const content = [imports, APIS, exports].join("\n");
+import type { ${singleUpperCamel}Response, Count${singleUpperCamel}Response } from "./${singleUpperCamel}Response";`,
+    exports = `export { request${singleUpperCamel}, request${pluralUpperCamel}, create${singleUpperCamel}, update${singleUpperCamel}, delete${singleUpperCamel} };
+`,
+    content = [imports, APIS, exports].join("\n");
   return requests
     ? generateFile(
         { dir: filedir, filename: `${singleUpperCamel}.tsx`, content },
-        "gen_entity_requests"
+        "gen_entity_requests",
       )
     : null;
 };
@@ -65,11 +74,7 @@ const gen_request_show = ({ singleUpperCamel, singleSnake }: StringOnlyMap) =>
       callback: (res: any) => dispatch(set${singleUpperCamel}(res.data))
     }, dispatch) as Promise<${singleUpperCamel}Response>;`;
 
-const gen_request_list = ({
-  pluralUpperCamel,
-  singleSnake,
-  singleUpperCamel,
-}: StringOnlyMap) =>
+const gen_request_list = ({ pluralUpperCamel, singleSnake, singleUpperCamel }: StringOnlyMap) =>
   `const request${pluralUpperCamel} = (dispatch: Dispatch) => 
     Request.API({
       name: "fetch${pluralUpperCamel}",
@@ -77,11 +82,7 @@ const gen_request_list = ({
       callback: (res: any) => dispatch(set${pluralUpperCamel}(res.data)),
     }, dispatch) as Promise<${singleUpperCamel}Response>;`;
 
-const gen_request_create = ({
-  singleUpperCamel,
-  singleLowerCamel,
-  singleSnake,
-}: StringOnlyMap) =>
+const gen_request_create = ({ singleUpperCamel, singleLowerCamel, singleSnake }: StringOnlyMap) =>
   `const create${singleUpperCamel} = (${singleLowerCamel}: Partial<${singleUpperCamel}>, dispatch: Dispatch) =>
     Request.API({
       name: "create${singleUpperCamel}",
@@ -95,11 +96,7 @@ const gen_request_create = ({
         Array.isArray(res.data) ? null : dispatch(set${singleUpperCamel}(res.data)),
     }, dispatch) as Promise<${singleUpperCamel}Response>;`;
 
-const gen_request_update = ({
-  singleUpperCamel,
-  singleLowerCamel,
-  singleSnake,
-}: StringOnlyMap) =>
+const gen_request_update = ({ singleUpperCamel, singleLowerCamel, singleSnake }: StringOnlyMap) =>
   `const update${singleUpperCamel} = (${singleLowerCamel}: ${singleUpperCamel}, dispatch: Dispatch) => 
     Request.API({
       name: "update${singleUpperCamel}",
