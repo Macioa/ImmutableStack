@@ -25,6 +25,22 @@ import { gen_json_handler } from "./gen_json_handler";
 import { routes as index_routes } from "./index_route";
 import { routes as show_routes } from "./show_route";
 import { routes as update_routes } from "./update_route";
+import { AUTH_API } from "@/generators/add_payments/payments_app_data";
+
+// Atoms by convention, quoted when the name is not a plain identifier (e.g. :"billing:read")
+const access_atom = (tag: string) =>
+  /^[a-z_][a-zA-Z0-9_]*$/.test(tag) ? `:${tag}` : `:${JSON.stringify(tag)}`;
+
+// RequireAccess for the genfile's auth_tags; __auth_tags__/0 lets mix swagger.update document them.
+// The main web app signs users in through its :api pipeline; an add_api app does it here.
+const auth_plug = (tags: string[] = [], { signIn = "" }: { signIn?: string } = {}) =>
+  tags.length
+    ? `${signIn ? `plug ${signIn}\n` : ""}plug ${AUTH_API.ApiNameCamel}.Plugs.RequireAccess, [${tags.map(access_atom).join(", ")}]
+
+@doc false
+def __auth_tags__, do: ${JSON.stringify(tags)}
+`
+    : "";
 
 const route_data = [show_routes, index_routes, create_routes, update_routes, delete_routes].flat();
 
@@ -51,12 +67,13 @@ const gen_routes = (
 
 const gen_phx_controller = async (generator: ImmutableGenerator, _typeDict: any) => {
   const { AppData, generate, name: genNames } = generator,
-    { AppNameSnake, AppNameCamel, WebDir } = AppData,
+    { AppNameCamel } = AppData,
+    { WebDir, WebLib, WebModule } = generator.target,
     { http_controller, context } = generate,
     { singleSnake: genName, singleUpperCamel: camelName, pluralSnake } = genNames,
-    { name, routes } = http_controller as ImmutableController,
+    { name, routes, auth_tags } = http_controller as ImmutableController,
     { name: contextName } = context as ImmutableContext,
-    controllerPath = join(WebDir || "", `/lib/${AppNameSnake}_web/controllers/`),
+    controllerPath = join(WebDir || "", `/lib/${WebLib}/controllers/`),
     snakeController = name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase(),
     dict: StringOnlyMap = {
       camelName: camelName || "",
@@ -64,11 +81,12 @@ const gen_phx_controller = async (generator: ImmutableGenerator, _typeDict: any)
       context: contextName,
       pluralNameSnake: pluralSnake || "",
       AppNameCamel: AppNameCamel || "",
+      WebModule,
       camelUpperName: camelName || "",
     },
     _logged = log({ level: 7 }, "Generating controller: ", name, snakeController, dict),
     content = `
-defmodule ${AppNameCamel}Web.${name} do
+defmodule ${WebModule}.${name} do
 @moduledoc """
 JSON endpoints for ${pluralSnake}: index, create, show, update and delete, one or many.
 
@@ -77,16 +95,16 @@ JSON endpoints for ${pluralSnake}: index, create, show, update and delete, one o
     GET /api/${genName}
     POST /api/${genName}
 """
-use ${AppNameCamel}Web, :controller
+use ${WebModule}, :controller
 plug ${AppNameCamel}.Plugs.ListAsJSON
-plug ${AppNameCamel}.Plugs.ValidateBinaryId, fallback: ${AppNameCamel}Web.FallbackController
-
+plug ${AppNameCamel}.Plugs.ValidateBinaryId, fallback: ${WebModule}.FallbackController
+${auth_plug(auth_tags, { signIn: generator.target.Api === "web" ? "" : `${WebModule}.Plugs.ApiAuth` })}
 alias ${AppNameCamel}.Utils.Paginate
 
 alias ${AppNameCamel}.${contextName}
 alias ${AppNameCamel}.${camelName}
 
-action_fallback ${AppNameCamel}Web.FallbackController
+action_fallback ${WebModule}.FallbackController
 
 def index(conn, params) do
     {entity_queries, page_queries} = Paginate.split_page_opts(params)

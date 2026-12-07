@@ -12,8 +12,8 @@ import { StringOnlyMap, validate } from "@/utils/map";
 import { ImmRoute } from ".";
 import { compute_header } from "@/utils/gen_header";
 
-const update_list = ({ pluralNameSnake, context, genName, AppNameCamel }: StringOnlyMap) => {
-  validate({ pluralNameSnake, context, genName, AppNameCamel }, "update_list");
+const update_list = ({ pluralNameSnake, context, genName, WebModule }: StringOnlyMap) => {
+  validate({ pluralNameSnake, context, genName, WebModule }, "update_list");
   return `
     def update(conn, ${genName}_list) when is_list(${genName}_list) do
       with {:ok, ${pluralNameSnake}, []} <- ${context}.update_${genName}(${genName}_list) do
@@ -25,7 +25,7 @@ const update_list = ({ pluralNameSnake, context, genName, AppNameCamel }: String
           |> render(:show_partial, succeeded: updated_${pluralNameSnake}, failed: failed_${pluralNameSnake}, query_data: ${genName}_list)
   
         error ->
-          ${AppNameCamel}Web.FallbackController.call(conn, error)
+          ${WebModule}.FallbackController.call(conn, error)
       end
     end
     `;

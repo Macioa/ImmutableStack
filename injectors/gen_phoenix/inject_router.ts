@@ -13,12 +13,12 @@ import { inject_file, InjectType, Injection } from "../index";
 import { ImmutableGenerator } from "@/commands/immutable_gen";
 
 const inject_router = async (generator: ImmutableGenerator) => {
-  const { generate, name, AppData } = generator || {},
-    { AppNameSnake, WebDir } = AppData,
+  const { generate, name, target } = generator || {},
+    { WebDir, WebLib } = target,
     { singleSnake: resource } = name || {},
     { http_controller } = generate || {},
     { name: controller } = http_controller || {},
-    file = path.join(WebDir || ".", `lib/${AppNameSnake}_web/router.ex`),
+    file = path.join(WebDir || ".", `lib/${WebLib}/router.ex`),
     codeApiScopeNotTheModuledocExample =
       /^  scope "\/api", [\w.]+ do\n\s*pipe_through[\s(]{1,3}:api\)?(?=\s*\n)/m,
     alreadyRoutedEvenIfFormatterAddedParens = new RegExp(

@@ -12,8 +12,8 @@ import { StringOnlyMap, validate } from "@/utils/map";
 import { ImmRoute } from ".";
 import { compute_header } from "@/utils/gen_header";
 
-const delete_list = ({ context, genName, AppNameCamel }: StringOnlyMap) => {
-  validate({ context, genName, AppNameCamel }, "delete_list");
+const delete_list = ({ context, genName, WebModule }: StringOnlyMap) => {
+  validate({ context, genName, WebModule }, "delete_list");
   return `
     def delete(conn, ${genName}_list) when is_list(${genName}_list) do
       with {:ok, count, _} <- ${context}.delete_${genName}(${genName}_list) do
@@ -25,7 +25,7 @@ const delete_list = ({ context, genName, AppNameCamel }: StringOnlyMap) => {
           |> render(:show_partial, succeess_count: success_count, fail_count: fail_count, query_data: ${genName}_list)
   
         e ->
-          ${AppNameCamel}Web.FallbackController.call(conn, e)
+          ${WebModule}.FallbackController.call(conn, e)
       end
     end
   `;

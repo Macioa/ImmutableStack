@@ -20,7 +20,7 @@ dep or route.
 
 ## composite/add_auth/index.ts
 
-- **Exports:** `add_auth`, `has_auth_system`
+- **Exports:** `add_auth`, `has_auth_app`, `has_auth_system`
 
 ## composite/add_db/command.ts
 
@@ -193,7 +193,7 @@ dep or route.
 
 - **Exports:** `add_api_error_json`, `add_api_fallback_controller`, `add_api_page_controller`, `add_api_status_controller`
 - **Writes:** `error_json.ex`, `fallback_controller.ex`, `page_controller.ex`, `status_controller.ex`
-- **Elixir modules:** `Ecto.Changeset`, `Phoenix.Controller`, `Plug.Conn`
+- **Elixir modules:** `Phoenix.Controller`
 - **Routes:** `/`, `/nodes`
 
 ## generators/add_api/add_api_endpoint.ts
@@ -299,7 +299,7 @@ dep or route.
 
 - **Exports:** `add_auth_migration`, `add_auth_oauth_tokens_migration`, `add_auth_oauth_states_migration`, `add_auth_accounts_migration`, `add_auth_access_control_migration`, `add_auth_ithibati_migration`, `add_auth_invitations_migration`, `add_auth_two_factor_migration`
 - **Writes:** `${migrationVersion(baseName)}_${baseName}`
-- **Elixir modules:** `AuthRepo.Migrations.AddIthibati`, `AuthRepo.Migrations.AddTwoFactorToUsers`, `AuthRepo.Migrations.CreateAccessControlTables`, `AuthRepo.Migrations.CreateAccountsTable`, `AuthRepo.Migrations.CreateInvitations`, `AuthRepo.Migrations.CreateOAuthStates`, `AuthRepo.Migrations.CreateOAuthTokens`, `AuthRepo.Migrations.CreateUsersAuthTables`, `Ecto.Migration`, `Ithibati.Migration`
+- **Elixir modules:** `AuthRepo.Migrations.AddIthibati`, `AuthRepo.Migrations.AddTwoFactorToUsers`, `AuthRepo.Migrations.CreateAccessControlTables`, `AuthRepo.Migrations.CreateAccountsTable`, `AuthRepo.Migrations.CreateInvitations`, `AuthRepo.Migrations.CreateOAuthStates`, `AuthRepo.Migrations.CreateOAuthTokens`, `AuthRepo.Migrations.CreateUsersAuthTables`, `Ecto.Adapters.Postgres`, `Ecto.Migration`, `Ithibati.Migration`
 
 ## generators/add_auth/add_auth_modal.ts
 
@@ -424,7 +424,7 @@ dep or route.
 
 ## generators/add_payments/gen_payments_controller.ts
 
-- **Exports:** `gen_payments_controller`
+- **Exports:** `api_auth`, `gen_payments_controller`
 - **Writes:** `api_auth.ex`, `payments_json_controller.ex`
 - **Elixir modules:** `Accounts.ApiToken`, `Ecto.Changeset`, `Payments.Gateway`, `Phoenix.Controller`, `Plug.Conn`, `Plugs.ApiAuth`
 
@@ -549,7 +549,7 @@ dep or route.
 
 - **Exports:** `gen_phx_context`
 - **Writes:** `${snakeController}.ex`
-- **Elixir modules:** `Ecto.Changeset`, `Ecto.Multi`, `Ecto.Query`, `Utils.Chunk`, `Utils.DynamicQuery`, `Utils.MapUtil`, `Utils.Paginate`
+- **Elixir modules:** `Db.Main`, `Ecto.Changeset`, `Ecto.Multi`, `Ecto.Query`, `Utils.Chunk`, `Utils.DynamicQuery`, `Utils.MapUtil`, `Utils.Paginate`
 
 ## generators/gen_phoenix/gen_phx_context/list.ts
 
@@ -599,7 +599,6 @@ dep or route.
 ## generators/gen_phoenix/gen_phx_controller/create_route.ts
 
 - **Exports:** `routes`
-- **Elixir modules:** `Web.FallbackController`
 
 ## generators/gen_phoenix/gen_phx_controller/custom_route.ts
 
@@ -608,19 +607,17 @@ dep or route.
 ## generators/gen_phoenix/gen_phx_controller/delete_route.ts
 
 - **Exports:** `routes`
-- **Elixir modules:** `Web.FallbackController`
 
 ## generators/gen_phoenix/gen_phx_controller/gen_json_handler.ts
 
 - **Exports:** `gen_json_handler`
 - **Writes:** `${singleSnake}_json.ex`
-- **Elixir modules:** `Web.FallbackController`
 
 ## generators/gen_phoenix/gen_phx_controller/index.ts
 
 - **Exports:** `gen_json_handler`, `gen_phx_controller`
 - **Writes:** `${snakeController}.ex`
-- **Elixir modules:** `Plugs.ListAsJSON`, `Plugs.ValidateBinaryId`, `Utils.Paginate`, `Web.FallbackController`
+- **Elixir modules:** `Plugs.ListAsJSON`, `Plugs.RequireAccess`, `Plugs.ValidateBinaryId`, `Utils.Paginate`
 
 ## generators/gen_phoenix/gen_phx_controller/index_route.ts
 
@@ -633,7 +630,6 @@ dep or route.
 ## generators/gen_phoenix/gen_phx_controller/update_route.ts
 
 - **Exports:** `routes`
-- **Elixir modules:** `Web.FallbackController`
 
 ## generators/gen_phoenix/phx_gen_context.ts
 
@@ -854,6 +850,12 @@ dep or route.
 - **Exports:** `gen_docker_ignore`
 - **Writes:** `.dockerignore`
 
+## generators/init_docker/gen_release_component_task.ts
+
+- **Exports:** `gen_release_component_task`
+- **Writes:** `release.component.ex`
+- **Elixir modules:** `Mix.Task`, `Mix.Tasks.Release.Component`
+
 ## generators/init_phoenix/elixir_os_helpers.ts
 
 - **Exports:** `elixirRunCmd`, `elixirLinkDir`
@@ -894,9 +896,9 @@ dep or route.
 
 ## generators/init_phoenix/gen_fallback_controller.ts
 
-- **Exports:** `gen_fallback_controller`
+- **Exports:** `fallback_controller_content`, `gen_fallback_controller`
 - **Writes:** `fallback_controller.ex`
-- **Elixir modules:** `Ecto.Changeset`, `Plug.Conn`, `Web.ErrorHTML`, `Web.ErrorJSON`, `Web.FallbackController`
+- **Elixir modules:** `Ecto.Changeset`, `Plug.Conn`
 
 ## generators/init_phoenix/gen_id_validation_plug.ts
 
@@ -1311,6 +1313,16 @@ dep or route.
 ## injectors/gen_channel/inject_channel_to_socket.ts
 
 - **Exports:** `inject_channel_to_socket`
+
+## injectors/gen_phoenix/inject_gen_api_auth.ts
+
+- **Exports:** `inject_gen_api_auth`
+- **Writes:** `api_auth.ex`
+
+## injectors/gen_phoenix/inject_gen_db.ts
+
+- **Exports:** `inject_gen_db`
+- **Elixir modules:** `Adapters.SQL.Sandbox`, `Ecto.Adapters.SQL.Sandbox`
 
 ## injectors/gen_phoenix/inject_router.ts
 

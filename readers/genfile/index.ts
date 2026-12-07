@@ -14,6 +14,7 @@ import { getAppData } from "@/readers/get_app_data";
 import { ImmutableGenerator, GenTypes } from "@/commands/immutable_gen";
 import { getGenerator } from "./generator";
 import { getTypeEquivalents, readAllTypes } from "./typedict";
+import { genTarget } from "./gen_target";
 import { getNamesFromSingularSnakeCase as getNames } from "@/utils/string";
 import { log, pause } from "@/utils/logger";
 
@@ -37,7 +38,7 @@ const reportGenFile = async ({
       ...genFileParsed,
       name: getNames(genFileParsed?.name as unknown as string) || {},
       AppData,
-      ui_path: genFileParsed.ui_path || AppData.UiDirs[0] || "",
+      target: genTarget(AppData, genFileParsed),
     } as ImmutableGenerator,
     _found = log({ level: 3, color: "BLUE" }, `Found app:`),
     _app = await log({ level: 3, color: "GREEN" }, `      ${generator.AppData.AppNameCamel}`),

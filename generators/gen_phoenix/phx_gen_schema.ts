@@ -9,7 +9,6 @@
  * ```
  */
 import { basename } from "path";
-import { mainMigrationDirFlag } from "@/utils/db_names";
 import { existsSync } from "fs";
 import { GenTypes, ImmutableGenerator } from "@/commands/immutable_gen";
 import { execute } from "@/runners";
@@ -38,7 +37,7 @@ const run_phx_gen_schema = async (generator: ImmutableGenerator, genTypes: GenTy
       Object.keys(source)
         .map((k) => ` ${k}:${source[k]}`)
         .join("") +
-      mainMigrationDirFlag(generator.AppData) +
+      generator.target.MigrationDirFlag +
       " --no-prompts";
 
   log({ level: 2, color: "BLUE" }, `Generating Phoenix Schema and Migrations for ${schema}`);

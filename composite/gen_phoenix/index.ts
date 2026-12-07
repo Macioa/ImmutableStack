@@ -15,10 +15,12 @@ import { gen_schema, schema_exists } from "@/generators/gen_phoenix/phx_gen_sche
 import { GenTypes, ImmutableGenerator } from "@/commands/immutable_gen";
 import { inject_router } from "@/injectors/gen_phoenix/inject_router";
 import { mark_schema } from "@/injectors/gen_phoenix/mark_schema";
+import { inject_gen_db } from "@/injectors/gen_phoenix/inject_gen_db";
+import { inject_gen_api_auth } from "@/injectors/gen_phoenix/inject_gen_api_auth";
 
 const gen_phx = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
   const gen = generator.generate;
-  let res: any = [];
+  let res: any = [await inject_gen_db(generator), await inject_gen_api_auth(generator)];
 
   if (gen.schema) {
     const keptSchemaMarkedWhenFirstGenerated = schema_exists(generator),
