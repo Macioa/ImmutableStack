@@ -34,7 +34,7 @@ const AUTH_API = { ApiNameSnake: "auth", ApiNameCamel: "AuthWeb" };
 const BILLING_API = { ApiNameSnake: "billing", ApiNameCamel: "BillingWeb" };
 
 const paymentsAppData = (appData: AppData): PaymentsAppData => {
-  const { AppNameSnake, AppNameCamel, AppDir } = appData,
+  const { AppNameSnake, AppNameCamel, AppDir, AuthRepo } = appData,
     BillingApp = `${AppNameSnake}_billing`,
     BillingDir = join(AppDir, BillingApp),
     DbDir = join(AppDir, `${AppNameSnake}_billing_db`);
@@ -45,7 +45,7 @@ const paymentsAppData = (appData: AppData): PaymentsAppData => {
     Web: BILLING_API.ApiNameCamel,
     Repo: `${AppNameCamel}.BillingRepo`,
     AuthWeb: AUTH_API.ApiNameCamel,
-    AuthRepo: `${AppNameCamel}.AuthRepo`,
+    AuthRepo,
     BillingDir,
     PaymentsDir: join(BillingDir, `lib/${BillingApp}/payments`),
     ControllersDir: join(BillingDir, `lib/${BillingApp}/controllers`),

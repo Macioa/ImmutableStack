@@ -10,6 +10,7 @@
  */
 import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
+import { toCAPS } from "@/utils/string";
 import { get_components, type Component } from "@/readers/get_components";
 import {
   CONTAINER_PORT,
@@ -72,7 +73,7 @@ const componentUrls = (components: Component[], { name }: Component): [string, s
     ? []
     : runnable(components).flatMap((c, i): [string, string][] =>
         c.name !== "web"
-          ? [[`${c.name.toUpperCase()}_URL`, `http://localhost:${CONTAINER_PORT + i}`]]
+          ? [[`${toCAPS(c.name)}_URL`, `http://localhost:${CONTAINER_PORT + i}`]]
           : [],
       );
 

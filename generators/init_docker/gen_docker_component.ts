@@ -10,6 +10,7 @@
  */
 import { generateFileOnce } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
+import { toCAPS } from "@/utils/string";
 import type { Component } from "@/readers/get_components";
 import { SYNTAX, componentFile, pgStage } from "./docker_names";
 
@@ -49,7 +50,7 @@ ENV POSTGRES_DB=${component.app}
 `;
 
 // Android signing keys: config/<env>/external_service_keys/mobile.exs names them, Infisical holds them
-const signingEnv = ({ name }: Component, key: string) => `${name.toUpperCase()}_ANDROID_${key}`;
+const signingEnv = ({ name }: Component, key: string) => `${toCAPS(name)}_ANDROID_${key}`;
 const SIGNING_SECRETS: [string, string][] = [
   ["keystore", "KEYSTORE_BASE64"],
   ["keystore_password", "KEYSTORE_PASSWORD"],

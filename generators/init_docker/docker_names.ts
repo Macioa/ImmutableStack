@@ -10,6 +10,7 @@
  */
 import { AppData } from "@/readers/get_app_data";
 import { DB_ASPECTS, type DbAspect } from "@/utils/db_names";
+import { toCAPS } from "@/utils/string";
 import type { Component } from "@/readers/get_components";
 
 // Every image is Alpine (Elixir, Node, Postgres, TimescaleDB, Mailpit) but the mobile one: Android
@@ -52,12 +53,12 @@ const componentFile = ({ app }: Component) => `${app}.dockerfile`;
 
 // Settings a database reads at boot (ImmReleaseManager.Db): AUTH for auth_db, MY_APP for the main db
 const dbEnvPrefix = ({ AppNameCaps }: AppData, { name }: Component) =>
-  name === "db" ? AppNameCaps : name.replace(/_db$/, "").toUpperCase();
+  name === "db" ? AppNameCaps : toCAPS(name.replace(/_db$/, ""));
 
 // web reads PORT; an API reads <NAME>_PORT (or PORT<n> for a numbered one)
 const portEnvs = ({ name }: Component) => [
   "PORT",
-  `${name.toUpperCase()}_PORT`,
+  `${toCAPS(name)}_PORT`,
   ...(name.match(/\d+$/) ? [`PORT${name.match(/\d+$/)![0]}`] : []),
 ];
 
