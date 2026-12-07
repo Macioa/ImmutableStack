@@ -1,0 +1,23 @@
+{
+  "name": "immutable-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MCP server that runs immutable commands",
+  "license": "Apache-2.0",
+  "bin": {
+    "immutable-mcp": ".build/immutable_mcp.js"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "build": "esbuild index.ts --bundle --minify --platform=node --outfile=.build/immutable_mcp.js",
+    "start": "node .build/immutable_mcp.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "esbuild": "^0.23.1",
+    "typescript": "^5.9.3"
+  }
+}
