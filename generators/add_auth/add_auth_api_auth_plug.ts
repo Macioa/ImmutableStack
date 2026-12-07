@@ -65,9 +65,9 @@ const add_auth_api_auth_plug = async ({
   end
 
   defp session_user(encoded) do
-    case Base.url_decode64(encoded) do
-      {:ok, token} -> Accounts.get_user_by_session_token(token)
-      :error -> nil
+    case ApiToken.decode_session(encoded) do
+      nil -> nil
+      token -> Accounts.get_user_by_session_token(token)
     end
   end
 

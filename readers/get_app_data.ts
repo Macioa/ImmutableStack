@@ -34,10 +34,11 @@ type AppDirs = {
   ComponentsDir: string;
   BuildDir: string;
 };
-// The auth API app (<app>_auth, AuthWeb): its folder, lib and test dirs, and its OTP app atom
+// The auth API app (<app>_auth, AuthWeb): its folder, lib and test dirs, its OTP app atom and its repo (<App>.AuthRepo)
 type AppAuth = {
   AuthApp: string;
   AuthAppAtom: string;
+  AuthRepo: string;
   AuthAppDir: string;
   AuthLibDir: string;
   AuthTestDir: string;
@@ -132,19 +133,24 @@ async function findPhoenixWebApis(appsDir: string): Promise<string[]> {
   return sortByBirthtime(results);
 }
 
-const getAuth = (AppDir: string, AppNameSnake: string): AppAuth => {
+const getAuth = ({ AppDir }: AppDirs, { AppNameSnake, AppNameCamel }: AppNames): AppAuth => {
   const AuthApp = `${AppNameSnake}_auth`,
     AuthAppDir = path.join(AppDir, AuthApp);
   return {
     AuthApp,
     AuthAppAtom: `:${AuthApp}`,
+    AuthRepo: `${AppNameCamel}.AuthRepo`,
     AuthAppDir,
     AuthLibDir: path.join(AuthAppDir, "lib", AuthApp),
     AuthTestDir: path.join(AuthAppDir, "test", AuthApp),
   };
 };
 
-const getDirs = async (AppNameSnake: string, home: boolean = true, Database?: Database) => {
+const getDirs = async (
+  AppNameSnake: string,
+  home: boolean = true,
+  Database?: Database,
+): Promise<AppDirs & AppDb> => {
   const curDir = process.cwd(),
     UmbrellaDir = home ? curDir : path.join(curDir, `${AppNameSnake}_umbrella`),
     AppDir = path.join(UmbrellaDir, "apps"),
@@ -169,7 +175,6 @@ const getDirs = async (AppNameSnake: string, home: boolean = true, Database?: Da
     SharedDir: path.join(DockerDir, "shared"),
     ComponentsDir: path.join(DockerDir, "components"),
     BuildDir: path.join(DockerDir, "build"),
-    ...getAuth(AppDir, AppNameSnake),
     Database: Database || getDatabase(path.join(AppDir, AppNameSnake)),
   };
 };
@@ -192,8 +197,9 @@ const getNames = (AppNameCamel: string) => {
 };
 
 const appDataFromAppnNameCamel = async (AppNameCamel: string) => {
-  const names = getNames(AppNameCamel);
-  return { ...names, ...(await getDirs(names.AppNameSnake)) };
+  const names = getNames(AppNameCamel),
+    dirs = await getDirs(names.AppNameSnake);
+  return { ...names, ...dirs, ...getAuth(dirs, names) };
 };
 
 const appDataFromAppnNameSnake = async (
@@ -205,8 +211,9 @@ const appDataFromAppnNameSnake = async (
       /^./,
       (g) => g.toUpperCase(),
     ),
-    names = getNames(AppNameCamel);
-  return { ...names, ...(await getDirs(names.AppNameSnake, home, Database)) };
+    names = getNames(AppNameCamel),
+    dirs = await getDirs(names.AppNameSnake, home, Database);
+  return { ...names, ...dirs, ...getAuth(dirs, names) };
 };
 
 const readAppData = async (): Promise<AppData | null> => {

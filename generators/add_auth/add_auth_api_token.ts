@@ -53,14 +53,21 @@ const api_token_module = ({
   def grant(_session_token), do: %{}
 
   @doc "Grants an access token for a url-safe base64 session token."
-  def grant_encoded(encoded) when is_binary(encoded) do
+  def grant_encoded(encoded), do: encoded |> decode_session() |> grant()
+
+  @doc """
+  Decodes a url-safe base64 session token, or returns nil.
+
+      ${ApiNameCamel}.Accounts.ApiToken.decode_session(Base.url_encode64(session_token))
+  """
+  def decode_session(encoded) when is_binary(encoded) do
     case Base.url_decode64(encoded) do
-      {:ok, session_token} -> grant(session_token)
-      :error -> %{}
+      {:ok, session_token} -> session_token
+      :error -> nil
     end
   end
 
-  def grant_encoded(_encoded), do: %{}
+  def decode_session(_encoded), do: nil
 
   @doc "Signs an access token for the user, their access and the session it came from."
   def issue(user, session_token, now \\\\ DateTime.utc_now()) do
@@ -182,13 +189,10 @@ const api_token_controller = ({
 
   defp session_token(conn) do
     case get_req_header(conn, "authorization") do
-      ["Bearer " <> encoded] -> encoded |> Base.url_decode64() |> elem_ok()
+      ["Bearer " <> encoded] -> ApiToken.decode_session(encoded)
       _none -> get_session(conn, :user_token)
     end
   end
-
-  defp elem_ok({:ok, token}), do: token
-  defp elem_ok(:error), do: nil
 end
 `;
 
@@ -209,13 +213,7 @@ const api_token_test = ({
     :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
     ${ApiNameCamel}.IthibatiHelpers.claim_instance!()
 
-    {:ok, user} =
-      Accounts.register_user(%{
-        email: "user#{System.unique_integer([:positive])}@example.com",
-        password: @password
-      })
-
-    {:ok, user: user}
+    {:ok, user: ${ApiNameCamel}.IthibatiHelpers.register_user!(@password)}
   end
 
   defp bearer(token), do: put_req_header(build_conn(), "authorization", "Bearer " <> token)
@@ -315,12 +313,7 @@ const api_auth_test = ({
 
   setup do
     :ok = Ecto.Adapters.SQL.Sandbox.checkout(${AppNameCamel}.AuthRepo)
-
-    {:ok, user} =
-      Accounts.register_user(%{
-        email: "user#{System.unique_integer([:positive])}@example.com",
-        password: "correct horse battery"
-      })
+    user = ${ApiNameCamel}.IthibatiHelpers.register_user!()
 
     {:ok, user: user, session: Sessions.generate_session_token(user)}
   end
