@@ -32,6 +32,9 @@ const releaseComponentTask = () => `defmodule Mix.Tasks.Release.Component do
   use Mix.Task
   alias ImmReleaseManager.{Ui, Umbrella}
 
+  # imm_release_manager is the umbrella root's dep: loaded when the task runs there, not when this app compiles
+  @compile {:no_warn_undefined, [Ui, Umbrella]}
+
   @impl Mix.Task
   def run([name]), do: Mix.shell().info(Enum.join(components(name), " "))
 
