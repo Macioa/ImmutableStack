@@ -1,5 +1,7 @@
 # ImmutableStack Project Rules
 
+**Operational modes:** every task follows [MODES.md](MODES.md). State the active mode combination before any work.
+
 ## MOST IMPORTANT RULE: Code Style
 This rule takes priority over every other project rule.
 
