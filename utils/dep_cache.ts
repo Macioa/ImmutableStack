@@ -1,7 +1,9 @@
 /**
  * Dependency Cache: Shares one dependency cache across initialized projects
  * - Phoenix: deps and _build are linked into the cache, existing ones are reused
- * - _build is keyed by Elixir/OTP version so toolchains never share binaries
+ * - deps and _build are keyed by database (sqlite, postgres): SQLite pins ecto 3.14 while Postgres
+ *   takes 3.15, and one shared folder can hold only one of them
+ * - _build is also keyed by Elixir/OTP version so toolchains never share binaries
  * - React: pnpm keeps one store in the cache and links packages into node_modules,
  * apps/pnpm-workspace.yaml points the store at the cache with preferOffline
  * - covers sqlite: ecto_sqlite3/exqlite (and its NIF) are cached like any dep
@@ -34,10 +36,10 @@ const toolchainKey = () => {
   }
 };
 
-// Phoenix dependency folders and their cache subfolders
-const mixLinks = ({ UmbrellaDir }: AppData) => [
-  { link: join(UmbrellaDir, "deps"), target: "mix_deps" },
-  { link: join(UmbrellaDir, "_build"), target: join("mix_build", toolchainKey()) },
+// Phoenix dependency folders and their cache subfolders, one set per database
+const mixLinks = ({ UmbrellaDir, Database }: AppData) => [
+  { link: join(UmbrellaDir, "deps"), target: join("mix_deps", Database) },
+  { link: join(UmbrellaDir, "_build"), target: join("mix_build", toolchainKey(), Database) },
 ];
 
 const isLinked = (path: string) => existsSync(path) && lstatSync(path).isSymbolicLink();
