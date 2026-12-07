@@ -4,7 +4,8 @@
  * @module composite/add_auth/index
  * @example
  * ```ts
- * import { add_auth, has_auth_system } from "@/composite/add_auth";
+ * import { add_auth, has_auth_app, has_auth_system } from "@/composite/add_auth";
+ * if (!has_auth_app(appData)) throw new Error("run add_auth first");
  * if (!has_auth_system(apiAppData)) await add_auth(apiAppData, { uiDirs: apiAppData.UiDirs });
  * ```
  */
@@ -139,6 +140,8 @@ import { log } from "../../utils/logger";
 import { timed } from "../../utils/profile";
 import { join } from "../../utils/path";
 import { add_db } from "../add_db";
+import { add_auth_swagger } from "../../generators/add_auth/add_auth_swagger";
+import { inject_swagger_auth, swagger_update } from "../../injectors/add_auth/inject_swagger_auth";
 
 // The auth API app, its database and the backend and frontend auth modules
 const add_auth_modules = async (apiAppData: ApiAppData) => {
@@ -259,6 +262,7 @@ const add_auth_modules = async (apiAppData: ApiAppData) => {
         add_auth_oauth_signup_modal(apiAppData),
         add_auth_two_factor_migration(apiAppData),
         add_auth_api_token(apiAppData),
+        add_auth_swagger(apiAppData),
       ]),
     );
 
@@ -301,7 +305,10 @@ const add_auth_config = async (apiAppData: ApiAppData) => {
     _applied = log({ level: 2, color: "GREEN" }, "\nAuth enhancements applied successfully."),
     authPackagesToDepManager = await timed("auth packages", () =>
       inject_packages_to_dep_manager(apiAppData),
-    );
+    ),
+    _swagger = log({ level: 2, color: "BLUE" }, "\nAdding sign in to Swagger UI..."),
+    swaggerAuth = await timed("swagger auth", () => inject_swagger_auth(apiAppData)),
+    _swaggerSpec = await timed("swagger update", () => swagger_update(apiAppData));
 
   return [
     ...authInjectors.flat(),
@@ -310,6 +317,7 @@ const add_auth_config = async (apiAppData: ApiAppData) => {
     ...authPlug,
     ...webApiAuth,
     ...authPackagesToDepManager,
+    ...[swaggerAuth].flat(),
   ];
 };
 
@@ -320,6 +328,9 @@ const add_auth_system = async (apiAppData: ApiAppData) => {
 
   return [...modules, ...config];
 };
+
+// The auth app exists once add_auth has ever run (works from plain AppData)
+const has_auth_app = ({ AuthAppDir }: { AuthAppDir: string }) => existsSync(AuthAppDir);
 
 // The auth app and the shared UserMenu exist only once add_auth has run
 const has_auth_system = (apiAppData: ApiAppData) =>
@@ -362,4 +373,4 @@ const add_auth = async (
   return [...system, ...uiWiring];
 };
 
-export { add_auth, has_auth_system };
+export { add_auth, has_auth_app, has_auth_system };

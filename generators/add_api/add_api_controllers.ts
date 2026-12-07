@@ -8,6 +8,7 @@
  * add_api_status_controller(apiAppData);
  * ```
  */
+import { fallback_controller_content } from "../init_phoenix/gen_fallback_controller";
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "./add_api_endpoint";
@@ -47,30 +48,7 @@ const add_api_fallback_controller = async ({
   const filename = "fallback_controller.ex",
     apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
     dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`),
-    content = `defmodule ${ApiNameCamel}.FallbackController do
-  @moduledoc """
-  Translates controller action results into valid Plug.Conn responses.
-
-  ## Examples
-
-      action_fallback(${ApiNameCamel}.FallbackController)
-  """
-  use ${ApiNameCamel}, :controller
-
-  def call(conn, {:error, %Ecto.Changeset{} = changeset}) do
-    conn
-    |> put_status(:unprocessable_entity)
-    |> put_view(json: ${ApiNameCamel}.ChangesetJSON)
-    |> render(:error, changeset: changeset)
-  end
-
-  def call(conn, {:error, :not_found}) do
-    conn
-    |> put_status(:not_found)
-    |> put_view(json: ${ApiNameCamel}.ErrorJSON)
-    |> render(:"404")
-  end
-end`;
+    content = fallback_controller_content(ApiNameCamel, { html: false });
 
   return generateFile({ filename, dir, content }, "add_api_fallback_controller");
 };

@@ -14,26 +14,26 @@ import { generateFile } from "@/generators/index";
 import { CommentType, mark } from "@/repair";
 
 const gen_json_handler = async (generator: ImmutableGenerator, typeDict: GenTypes) => {
-  const { AppData, generate, name } = generator,
-    { WebDir, AppNameCamel, AppNameSnake } = AppData,
+  const { target, generate, name } = generator,
+    { WebDir, WebLib, WebModule } = target,
     { http_controller } = generate,
     { singleUpperCamel, pluralSnake, singleSnake } = name,
     { ImmutableGlobal, Schema } = typeDict,
-    jsonHandlerPath = join(WebDir || ".", `lib/${AppNameSnake}_web/controllers`),
+    jsonHandlerPath = join(WebDir || ".", `lib/${WebLib}/controllers`),
     typeSource = (ImmutableGlobal || Schema)?.ex,
     renderKeys = Object.keys(typeSource || {})
       .map((key) => `${key}: Map.get(${singleSnake}, :${key})`)
       .join(",\n      "),
     contentInit = `
-defmodule ${AppNameCamel}Web.${singleUpperCamel}JSON do
+defmodule ${WebModule}.${singleUpperCamel}JSON do
   @moduledoc """
   Renders ${pluralSnake} for the ${singleUpperCamel} JSON controller.
 
   ## Examples
 
-      ${AppNameCamel}Web.${singleUpperCamel}JSON.show(%{${singleSnake}: ${singleSnake}, query_data: %{}})
+      ${WebModule}.${singleUpperCamel}JSON.show(%{${singleSnake}: ${singleSnake}, query_data: %{}})
   """
-  alias ${AppNameCamel}Web.FallbackController
+  alias ${WebModule}.FallbackController
 
   @doc """
   Renders a ${singleSnake} or list of ${pluralSnake}.

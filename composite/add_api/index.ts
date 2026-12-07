@@ -39,6 +39,8 @@ import {
   inject_packages_to_dep_manager,
 } from "../../injectors/release";
 import { sync_docker } from "@/composite/init_docker";
+import { gen_api_spec, apiSwagger } from "@/generators/init_phoenix/gen_swagger";
+import { inject_swagger_route } from "@/injectors/init_phoenix/inject_swagger_route";
 import { log } from "../../utils/logger";
 import { timed } from "../../utils/profile";
 
@@ -82,6 +84,12 @@ const injectApi = (apiAppData: ApiAppData) => {
   );
 };
 
+// Its ApiSpec, and Swagger's routes in its router (add_auth adds them again to its own router)
+const addSwagger = async (apiAppData: ApiAppData) => {
+  const swaggerApp = apiSwagger(apiAppData, apiAppData);
+  return [await gen_api_spec(apiAppData, swaggerApp), await inject_swagger_route(apiAppData, swaggerApp)];
+};
+
 // movePackages: false when the caller adds packages to the new app itself and moves them after (add_auth)
 const add_api = async (
   apiAppData: ApiAppData,
@@ -90,6 +98,7 @@ const add_api = async (
   const { AppNameSnake, ApiNameSnake, UmbrellaDir: _UmbrellaDir } = apiAppData,
     generators = await generateApi(apiAppData),
     injectors = await injectApi(apiAppData),
+    swagger = await addSwagger(apiAppData),
     releaseAfterApiConfigWritesConfigExs = [
       await inject_component_to_config(apiAppData, {
         name: ApiNameSnake,
@@ -104,7 +113,7 @@ const add_api = async (
     `\nWeb API ${AppNameSnake}_${ApiNameSnake} generated successfully!`,
   );
 
-  return [...generators, ...injectors, ...releaseAfterApiConfigWritesConfigExs].flat();
+  return [...generators, ...injectors, ...swagger, ...releaseAfterApiConfigWritesConfigExs].flat();
 };
 
 export { add_api };

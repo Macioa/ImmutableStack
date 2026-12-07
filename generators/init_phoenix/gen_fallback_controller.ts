@@ -13,14 +13,13 @@ import { AppData } from "../../readers/get_app_data";
 import { CommentType, mark } from "../../repair";
 import { generateFile } from "../index";
 
-const gen_fallback_controller = async (
-  { AppDir, AppNameCamel, AppNameSnake }: AppData,
-  webName: string = "web",
-) => {
-  const WebDir = join(AppDir, `${AppNameSnake}_${webName}`),
-    fallbackControllerPath = join(WebDir || ".", `lib/${AppNameSnake}_web/controllers`),
-    contentInit = `
-defmodule ${AppNameCamel}Web.FallbackController do
+// A web app's FallbackController: the main web app (MyAppWeb, with ErrorHTML) or an add_api app (BillingWeb, JSON only).
+// Generated controllers and JSON views rely on its error_transform/1.
+const fallback_controller_content = (WebModule: string, { html = true }: { html?: boolean } = {}) => {
+  const views = html
+    ? `html: ${WebModule}.ErrorHTML, json: ${WebModule}.ErrorJSON`
+    : `json: ${WebModule}.ErrorJSON`;
+  return `defmodule ${WebModule}.FallbackController do
   @moduledoc """
   Translates controller action results into valid \`Plug.Conn\` responses.
 
@@ -28,9 +27,9 @@ defmodule ${AppNameCamel}Web.FallbackController do
 
   ## Examples
 
-      action_fallback(${AppNameCamel}Web.FallbackController)
+      action_fallback(${WebModule}.FallbackController)
   """
-  use ${AppNameCamel}Web, :controller
+  use ${WebModule}, :controller
 
   alias Ecto.Changeset
 
@@ -51,7 +50,7 @@ defmodule ${AppNameCamel}Web.FallbackController do
   def call(conn, {:error, :not_found}) do
     conn
     |> put_status(:not_found)
-    |> put_view(html: ${AppNameCamel}Web.ErrorHTML, json: ${AppNameCamel}Web.ErrorJSON)
+    |> put_view(${views})
     |> render(:"404")
   end
 
@@ -77,7 +76,17 @@ defmodule ${AppNameCamel}Web.FallbackController do
     Map.put(cs.changes, :errors, errors)
   end
 end
-`,
+`;
+};
+
+const gen_fallback_controller = async (
+  { AppDir, AppNameCamel, AppNameSnake }: AppData,
+  webName: string = "web",
+) => {
+  const WebDir = join(AppDir, `${AppNameSnake}_${webName}`),
+    fallbackControllerPath = join(WebDir || ".", `lib/${AppNameSnake}_web/controllers`),
+    contentInit = `
+${fallback_controller_content(`${AppNameCamel}Web`)}`,
     content = mark({ str: contentInit, type: "FALLBACK_CONTROLLER" }, "EX" as CommentType);
 
   return generateFile(
@@ -90,4 +99,4 @@ end
   );
 };
 
-export { gen_fallback_controller };
+export { fallback_controller_content, gen_fallback_controller };

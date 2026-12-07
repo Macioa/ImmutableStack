@@ -52,6 +52,7 @@ const add_api_mix_exs = async (apiAppData: ApiAppData) => {
   defp deps do
     [
       {:cors_plug, "~> 3.0"},
+      {:open_api_spex, "~> 3.22"},
       {:phoenix, "~> 1.8.17"},
       {:phoenix_ecto, "~> 4.5"},
       {:phoenix_live_dashboard, "~> 0.9.1"},

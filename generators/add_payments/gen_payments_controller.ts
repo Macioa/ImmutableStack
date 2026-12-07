@@ -122,8 +122,9 @@ const controller = ({ Web }: PaymentsAppData) => `defmodule ${Web}.PaymentsJSONC
 end
 `;
 
-// Bearer tokens issued by the auth app, as the web app's ApiAuth plug checks them
-const api_auth = ({ Web, AuthWeb }: PaymentsAppData) => `defmodule ${Web}.Plugs.ApiAuth do
+// Bearer tokens issued by the auth app, as the web app's ApiAuth plug checks them; also used by
+// gen for add_api apps whose routes require access tags
+const api_auth = ({ Web, AuthWeb }: Pick<PaymentsAppData, "Web" | "AuthWeb">) => `defmodule ${Web}.Plugs.ApiAuth do
   @moduledoc """
   Requires a bearer token issued by the auth app: a PASETO access token, checked by its
   signature, or a session token, checked in the auth database.
@@ -190,4 +191,4 @@ const gen_payments_controller = async (data: PaymentsAppData) =>
     ),
   ]).then((files) => files.flat());
 
-export { gen_payments_controller };
+export { api_auth, gen_payments_controller };

@@ -12,8 +12,8 @@ import { StringOnlyMap, validate } from "@/utils/map";
 import { ImmRoute } from ".";
 import { compute_header } from "@/utils/gen_header";
 
-const create_list = ({ genName, context, pluralNameSnake, AppNameCamel }: StringOnlyMap) => {
-  validate({ genName, context, pluralNameSnake, AppNameCamel }, "create_list");
+const create_list = ({ genName, context, pluralNameSnake, WebModule }: StringOnlyMap) => {
+  validate({ genName, context, pluralNameSnake, WebModule }, "create_list");
   return `
     def create(conn, ${genName}_list) when is_list(${genName}_list) do
       with {:ok, ${pluralNameSnake}, []} <- ${context}.create_${genName}(${genName}_list) do
@@ -28,7 +28,7 @@ const create_list = ({ genName, context, pluralNameSnake, AppNameCamel }: String
           |> render(:show_partial, succeeded: created_${pluralNameSnake}, failed: failed_${pluralNameSnake}, query_data: ${genName}_list)
   
         error ->
-          ${AppNameCamel}Web.FallbackController.call(conn, error)
+          ${WebModule}.FallbackController.call(conn, error)
       end
     end
     `;
