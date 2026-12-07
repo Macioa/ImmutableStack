@@ -26,7 +26,9 @@ const getGenerator = (file: string): object => {
         (str: string) =>
           str?.replace(
             /(['`\"])(.*)(\".*\")(.*)(['`\"])/g,
-            (_match, openQuote, preceeding, innerQuote, trailing, closeQuote) => {
+            (match, openQuote, preceeding, innerQuote, trailing, closeQuote) => {
+              // A list of plain strings on one line ("a", "b") has no quotes inside a string
+              if (/^"[^"]*"(\s*,\s*"[^"]*")+$/.test(match)) return match;
               const inner = openQuote == closeQuote ? innerQuote.replace(/\"/g, '\\"') : innerQuote;
               return `${openQuote}${preceeding}${inner}${trailing}${closeQuote}`;
             },

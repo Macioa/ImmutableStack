@@ -424,7 +424,7 @@ dep or route.
 
 ## generators/add_payments/gen_payments_controller.ts
 
-- **Exports:** `gen_payments_controller`
+- **Exports:** `api_auth`, `gen_payments_controller`
 - **Writes:** `api_auth.ex`, `payments_json_controller.ex`
 - **Elixir modules:** `Accounts.ApiToken`, `Ecto.Changeset`, `Payments.Gateway`, `Phoenix.Controller`, `Plug.Conn`, `Plugs.ApiAuth`
 
@@ -849,6 +849,12 @@ dep or route.
 
 - **Exports:** `gen_docker_ignore`
 - **Writes:** `.dockerignore`
+
+## generators/init_docker/gen_release_component_task.ts
+
+- **Exports:** `gen_release_component_task`
+- **Writes:** `release.component.ex`
+- **Elixir modules:** `Mix.Task`, `Mix.Tasks.Release.Component`
 
 ## generators/init_phoenix/elixir_os_helpers.ts
 
@@ -1307,6 +1313,11 @@ dep or route.
 ## injectors/gen_channel/inject_channel_to_socket.ts
 
 - **Exports:** `inject_channel_to_socket`
+
+## injectors/gen_phoenix/inject_gen_api_auth.ts
+
+- **Exports:** `inject_gen_api_auth`
+- **Writes:** `api_auth.ex`
 
 ## injectors/gen_phoenix/inject_gen_db.ts
 

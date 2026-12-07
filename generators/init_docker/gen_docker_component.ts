@@ -17,9 +17,10 @@ const header = ({ name, app }: Component, from: string) => `${SYNTAX}
 # ${name}: ${app} on its own, for every env. Builds FROM the shared stages in docker/shared
 # (${from}); compose supplies them as build contexts, a release dockerfile inlines them.`;
 
-// The release is moved to /release so the runtime stage needs no MIX_ENV
+// mix release.component adds the declared databases the component depends on (their repos start
+// with it) and puts the release in /release, so the runtime stage needs no MIX_ENV
 const releaseStage = ({ name }: Component) => `FROM elixir_build AS ${name}_release
-RUN mix release ${name} && mv _build/*-${name}/rel/${name} /release`;
+RUN mix release.component ${name} /release`;
 
 const elixirComponent = (
   component: Component,

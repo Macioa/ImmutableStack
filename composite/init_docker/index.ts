@@ -17,6 +17,7 @@ import { gen_docker_compose_isolated } from "@/generators/init_docker/gen_docker
 import { gen_docker_env } from "@/generators/init_docker/gen_dockerenv";
 import { gen_docker_ignore } from "@/generators/init_docker/gen_dockerignore";
 import { gen_build_envs } from "@/generators/release/gen_build_envs";
+import { gen_release_component_task } from "@/generators/init_docker/gen_release_component_task";
 import { inject_docker_scripts_package } from "@/injectors/init_docker/inject_docker_scripts_package";
 import { get_components } from "@/readers/get_components";
 import { servable } from "@/generators/init_docker/docker_names";
@@ -47,6 +48,7 @@ const init_docker = async (appData: AppData) => {
       gen_docker_env(appData),
       gen_docker_ignore(appData),
       gen_build_envs(appData),
+      gen_release_component_task(appData),
       init_package_json(appData),
     ]),
     scripts = await inject_docker_scripts_package(appData),
