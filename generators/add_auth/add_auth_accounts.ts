@@ -424,6 +424,27 @@ const add_auth_accounts_context = async ({
   ## Access control
 
   @doc """
+  The tag and group ids the user holds, for the claims of an API access token. A tag granted
+  through a group only counts while that group still contains it.
+  """
+  def user_access(%User{id: user_id}) do
+    rows =
+      from(ua in UserAccess,
+        left_join: gt in GroupTag,
+        on: gt.group_id == ua.group_id and gt.tag_id == ua.tag_id,
+        where: ua.user_id == ^user_id,
+        where: is_nil(ua.group_id) or not is_nil(gt.group_id),
+        select: {ua.tag_id, ua.group_id}
+      )
+      |> Repo.all()
+
+    %{
+      tags: rows |> Enum.map(&elem(&1, 0)) |> Enum.reject(&is_nil/1) |> Enum.uniq(),
+      groups: rows |> Enum.map(&elem(&1, 1)) |> Enum.reject(&is_nil/1) |> Enum.uniq()
+    }
+  end
+
+  @doc """
   Returns true when the user holds any of the given tags or groups.
 
   Grants made through a group only count while that group still contains the tag.

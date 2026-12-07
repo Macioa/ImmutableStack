@@ -129,24 +129,30 @@ const swaggerTask = ({ AppNameCamel, AppNameSnake }: AppData) => `defmodule Mix.
 
       mix swagger.update                  # every app with a router
       mix swagger.update ${AppNameSnake}_web        # only the named ones
+      mix swagger.update --auto           # every app, when auto_swagger is on
   """
   use Mix.Task
 
   @impl Mix.Task
   def run(args) do
+    {opts, names} = OptionParser.parse!(args, strict: [auto: :boolean])
     Mix.Task.run("compile")
 
     apps =
-      if args == [],
+      if names == [],
         do: Map.keys(Mix.Project.apps_paths() || %{}),
-        else: Enum.map(args, &String.to_atom/1)
+        else: Enum.map(names, &String.to_atom/1)
 
-    Enum.each(apps, &report(&1, write(&1)))
+    # --auto: only when auto_swagger is on, as a build that serves every app (the server image)
+    if opts[:auto] && !${AppNameCamel}.Swagger.enabled?(:auto_swagger),
+      do: Mix.shell().info("Swagger: auto_swagger is off, no spec written"),
+      else: Enum.each(apps, &report(&1, write(&1)))
   end
 
   @doc """
   Writes one app's spec, to its priv in the source and in the build (which a release has
-  already copied). Apps without a router are skipped.
+  already copied, and which an app without a priv folder does not have yet). Apps without a
+  router are skipped.
   """
   def write(app) do
     case router(app) do
@@ -221,10 +227,8 @@ const swaggerTask = ({ AppNameCamel, AppNameSnake }: AppData) => `defmodule Mix.
     file = ${AppNameCamel}.Swagger.spec_path()
     source = Path.join((Mix.Project.apps_paths() || %{})[app] || File.cwd!(), file)
     build = Path.join([Mix.Project.build_path(), "lib", Atom.to_string(app), file])
-    Enum.uniq([source | if(copied?(Path.dirname(build)), do: [build], else: [])])
+    Enum.uniq([source, build])
   end
-
-  defp copied?(dir), do: match?({:ok, %File.Stat{type: :directory}}, File.lstat(dir))
 end
 `;
 

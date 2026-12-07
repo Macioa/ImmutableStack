@@ -46,6 +46,8 @@ COPY apps apps
 RUN mix compile && mix phx.digest
 
 FROM elixir_build AS elixir_server
+# Every app runs here, so every spec is written (when auto_swagger is on)
+RUN mix swagger.update --auto
 ENV PHX_SERVER=true PORT=${CONTAINER_PORT}
 EXPOSE ${CONTAINER_PORT}
 CMD ["sh", "-c", "mix ecto.migrate --no-compile && mix phx.server --no-compile --no-deps-check"]

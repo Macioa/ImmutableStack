@@ -20,6 +20,18 @@ const nodeName = (node: number) => `node${node}`;
 // libcluster (CLUSTER_HOSTS) joins the nodes by name
 const clusterHosts = () => NODES.map((node) => `app@${nodeName(node)}`).join(",");
 
+const hostPort = (port: number, node: number) => port + (node - 1) * 100;
+
+// Where the browser reaches this node's other endpoints (<NAME>_URL): its Swagger signs in on its
+// own auth, not node 1's
+const nodeUrls = (components: Component[], node: number): [string, string][] =>
+  endpointPorts(components)
+    .filter(({ component }) => component.name !== "web")
+    .map(({ component, port }) => [
+      `${component.name.toUpperCase()}_URL`,
+      `http://localhost:${hostPort(port, node)}`,
+    ]);
+
 // The single server as one node: every node gets the same endpoints, 100 host ports apart
 const nodeService = (app: string, db: string, components: Component[]) => (node: number) =>
   `${app}_${nodeName(node)}:
@@ -29,10 +41,10 @@ const nodeService = (app: string, db: string, components: Component[]) => (node:
   restart: unless-stopped
   command: elixir --sname app --cookie \${CLUSTER_COOKIE:-${DEFAULT_COOKIE}} -S mix phx.server --no-compile --no-deps-check
   environment:
-${indent(4)(yamlEnv([...serverEnv(db, components), ["CLUSTER_HOSTS", clusterHosts()]]))}
+${indent(4)(yamlEnv([...serverEnv(db, components), ["CLUSTER_HOSTS", clusterHosts()], ...nodeUrls(components, node)]))}
   ports:
 ${endpointPorts(components)
-  .map(({ port }) => `    - "${port + (node - 1) * 100}:${port}"`)
+  .map(({ port }) => `    - "${hostPort(port, node)}:${port}"`)
   .join("\n")}
   depends_on:
     ${app}_migrate:

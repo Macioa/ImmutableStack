@@ -33,7 +33,7 @@ import { inject_phoenix_deps } from "../../injectors/init_phoenix/inject_phoenix
 import { inject_socket_to_endpoint } from "../../injectors/init_phoenix/inject_socket_to_endpoint";
 import { inject_status_route } from "../../injectors/init_phoenix/inject_status_route";
 import { inject_swagger_route } from "../../injectors/init_phoenix/inject_swagger_route";
-import { inject_swagger_config } from "../../injectors/init_phoenix/inject_swagger_config";
+import { inject_swagger_config, inject_swagger_alias } from "../../injectors/init_phoenix/inject_swagger_config";
 import { gen_swagger, gen_api_spec, webSwagger } from "../../generators/init_phoenix/gen_swagger";
 import { inject_test_helper_exclusions } from "../../injectors/init_phoenix/inject_test_helper_exclusions";
 import { inject_test_config } from "../../injectors/init_phoenix/inject_test_config";
@@ -104,7 +104,8 @@ const init_phoenix_umbrella_app = async (
     lib_source_paths = await inject_lib_source_paths(appdata),
     moduledocs = await inject_phx_moduledocs(appdata),
     swagger_route = await inject_swagger_route(appdata, webSwagger(appdata, webName)),
-    swagger_config = await inject_swagger_config(appdata);
+    swagger_config = await inject_swagger_config(appdata),
+    swagger_alias = await inject_swagger_alias(appdata);
 
   return [
     init,
@@ -125,6 +126,7 @@ const init_phoenix_umbrella_app = async (
     moduledocs,
     swagger_route,
     swagger_config,
+    swagger_alias,
   ].flat();
 };
 
