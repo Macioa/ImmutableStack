@@ -78,7 +78,8 @@ def update_${genName}(${pluralNameSnake}) when is_list(${pluralNameSnake}) do
         returning: true
       )
 
-    Chunk.result(updated, invalid ++ unmatched_attrs)
+    not_found = Enum.map(unmatched_attrs, fn _ -> %${genCamelName}{} |> Ecto.Changeset.change() |> Ecto.Changeset.add_error(:id, "not found") end)
+    Chunk.result(updated, invalid ++ not_found)
   end)
   |> Chunk.flat_reduce()${broadcast(dict, "updated")}
 end
