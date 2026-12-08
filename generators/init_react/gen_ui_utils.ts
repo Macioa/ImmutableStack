@@ -1,6 +1,6 @@
 /**
  * Writes the shared TypeScript helpers entity code reuses instead of repeating per entity:
- * utils/form.ts (input values to entity values), utils/display.ts (field text for lists and views),
+ * utils/props.ts (entity read/write props), utils/form.ts (input values to entity values), utils/display.ts (field text for lists and views),
  * utils/list.ts (immutable batch upserts by id), utils/live.ts (the SSE stream hook) and utils/run.ts
  * (request error state).
  *
@@ -223,7 +223,36 @@ export const useRequestError = () => {
 };
 `;
 
+const props = `/**
+ * Reusable component props for any entity: read props show one or many records, write props
+ * submit or delete them.
+ *
+ * @module utils/props
+ * @example
+ * \`\`\`ts
+ * type PostReadProps = EntityReadProps<Post, "post", "posts">;
+ * type PostWriteProps = EntityWriteProps<Post>;
+ * \`\`\`
+ */
+import type React from "react";
+import type { Dispatch } from "redux";
+
+export type EntityReadProps<T, One extends string, Many extends string> = { [k in One]?: T | null } & {
+  [k in Many]?: T[];
+} & {
+  effect?: (d: Dispatch) => void;
+  onSelect?: (item: T) => void;
+};
+
+export type EntityWriteProps<T> = {
+  onSubmit?: (e: React.FormEvent<HTMLFormElement>, item: T | null, d: Dispatch) => void;
+  submitText?: string;
+  onDelete?: (item: T) => void;
+};
+`;
+
 const FILES: [string, string][] = [
+  ["props.ts", props],
   ["form.ts", form],
   ["display.ts", display],
   ["list.ts", list],

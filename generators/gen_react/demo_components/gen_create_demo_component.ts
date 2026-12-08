@@ -96,25 +96,16 @@ const gen_create_demo_component = async (generator: ImmutableGenerator, genTypes
 import React, { useState } from "react";
 import { useDispatch } from "react-redux";
 import type { Dispatch } from "redux";
-import type { ${singleUpperCamel} as ${singleUpperCamel}T } from "../../state/${singleUpperCamel}";
+import type { ${singleUpperCamel} as ${singleUpperCamel}T, ${singleUpperCamel}WriteProps } from "../../state/${singleUpperCamel}";
 import type { FieldKinds, Fields } from "../../utils/form";
 import { fieldSetter, formPayload } from "../../utils/form";
 import "../styles.css";
-
-interface CreateProps {
-  onSubmit?: (
-    e: React.FormEvent<HTMLFormElement>,
-    f: ${singleUpperCamel}T | null,
-    d: Dispatch
-  ) => void;
-  submitText?: string;
-}
 
 const ${singleUpperCamel}_KINDS: FieldKinds = {
 ${kinds}
 };
 
-export const ${singleUpperCamel}Form = ({ onSubmit, submitText }: CreateProps) => {
+export const ${singleUpperCamel}Form = ({ onSubmit, submitText }: ${singleUpperCamel}WriteProps) => {
   const dispatch = useDispatch(),
     [fields, setFields] = useState<Fields>({}),
     onChange = fieldSetter(setFields);
@@ -134,7 +125,7 @@ export const ${singleUpperCamel}Form = ({ onSubmit, submitText }: CreateProps) =
   );
 };
 
-export const Create${singleUpperCamel} = ({ onSubmit }: CreateProps) => (
+export const Create${singleUpperCamel} = ({ onSubmit }: ${singleUpperCamel}WriteProps) => (
   <${singleUpperCamel}Form onSubmit={onSubmit} submitText="Create a ${singleUpperCamel}" />
 );
 `;

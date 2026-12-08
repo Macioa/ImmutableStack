@@ -30,22 +30,16 @@ const gen_list_demo_component = async (generator: ImmutableGenerator, _genTypes:
 import { memo, useEffect, useState } from "react";
 import { useDispatch } from "react-redux";
 import type { Dispatch } from "redux";
-import type { ${singleUpperCamel} as ${singleUpperCamel}T } from "../../state/${singleUpperCamel}";
+import type {
+  ${singleUpperCamel} as ${singleUpperCamel}T,
+  ${singleUpperCamel}ReadProps,
+  ${singleUpperCamel}WriteProps,
+} from "../../state/${singleUpperCamel}";
 import { detailsOf, titleOf } from "../../utils/display";
 import "../styles.css";
 
-interface ${singleUpperCamel}Props {
-  ${pluralLowerCamel}?: ${singleUpperCamel}T[];
-  effect?: (d: Dispatch) => void;
-  onSelect?: (${singleLowerCamel}: ${singleUpperCamel}T) => void;
-  onDelete?: (${singleLowerCamel}: ${singleUpperCamel}T) => void;
-}
-
-interface ${singleUpperCamel}RowProps {
-  ${singleLowerCamel}: ${singleUpperCamel}T;
-  onSelect?: (${singleLowerCamel}: ${singleUpperCamel}T) => void;
-  onDelete?: (${singleLowerCamel}: ${singleUpperCamel}T) => void;
-}
+type ${singleUpperCamel}RowProps = Pick<${singleUpperCamel}ReadProps, "onSelect"> &
+  Pick<${singleUpperCamel}WriteProps, "onDelete"> & { ${singleLowerCamel}: ${singleUpperCamel}T };
 
 const ${singleUpperCamel}Row = memo(function ${singleUpperCamel}Row({ ${singleLowerCamel}, onSelect, onDelete }: ${singleUpperCamel}RowProps) {
   const title = titleOf(${singleLowerCamel});
@@ -69,7 +63,7 @@ const ${singleUpperCamel}Row = memo(function ${singleUpperCamel}Row({ ${singleLo
   );
 });
 
-export const ${pluralUpperCamel}Render = ({ ${pluralLowerCamel}, onSelect, onDelete }: ${singleUpperCamel}Props) =>
+export const ${pluralUpperCamel}Render = ({ ${pluralLowerCamel}, onSelect, onDelete }: ${singleUpperCamel}ReadProps & ${singleUpperCamel}WriteProps) =>
   ${pluralLowerCamel}?.length ? (
     <ul className="styled-list">
       {${pluralLowerCamel}.map((${singleLowerCamel}) => (
@@ -85,7 +79,7 @@ export const ${pluralUpperCamel}Render = ({ ${pluralLowerCamel}, onSelect, onDel
     <p className="muted">No ${pluralUpperCamel} yet</p>
   );
 
-export const ${pluralUpperCamel} = ({ ${pluralLowerCamel}, effect, onSelect, onDelete }: ${singleUpperCamel}Props) => {
+export const ${pluralUpperCamel} = ({ ${pluralLowerCamel}, effect, onSelect, onDelete }: ${singleUpperCamel}ReadProps & ${singleUpperCamel}WriteProps) => {
   const dispatch = useDispatch(),
     [mountEffect] = useState(() => effect);
 
