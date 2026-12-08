@@ -1,7 +1,8 @@
 /**
- * Writes an entity's live modules: `<Entity>Live.Stream`, its mount and handle_info defined once
- * (a LiveView can use it), and `<Entity>Live.SSE`, a plug that runs one process per Server-Sent
- * Events connection on the same Stream, for the React UI.
+ * Writes an entity's live modules: `<Entity>Live.Stream`, LiveView's mount and handle_info callbacks
+ * for the entity's stream (a LiveView delegates to them), and `<Entity>Live.SSE`, a plug that runs
+ * those same callbacks in one process per Server-Sent Events connection and sends each stream change
+ * to the React UI as JSON, where LiveView would send a DOM diff.
  *
  * @module generators/gen_phoenix/gen_phx_live/index
  * @example
@@ -15,24 +16,28 @@ import { generateFile } from "@/generators/index";
 import { ImmutableContext, ImmutableGenerator, ImmutableLive } from "@/commands/immutable_gen";
 import { auth_plug } from "@/generators/gen_phoenix/gen_phx_controller";
 
-const OPS: { [op: string]: string } = {
-  insert: "[]",
-  insert_at_start: "[at: 0]",
-  insert_at_end: "[at: -1]",
+const OPTS: { [op: string]: string } = {
+  insert: "",
+  insert_at_start: ", at: 0",
+  insert_at_end: ", at: -1",
 };
 
-// handle_info/1 clauses for the events the genfile handles; the rest are ignored
-const handle_info_clauses = (live: ImmutableLive, entity: string, schema: string) => {
+// handle_info/2 clauses for the events the genfile handles; the rest leave the socket as it is
+const handle_info_clauses = (live: ImmutableLive, entity: string, plural: string, schema: string) => {
   const { created, updated, deleted } = live,
     insert = (event: string, op?: string) =>
       op
-        ? `  def handle_info({:${event}, %${schema}{} = ${entity}}), do: {:insert, ${entity}, ${OPS[op]}}\n`
+        ? `  def handle_info({:${event}, %${schema}{} = ${entity}}, socket),
+    do: {:noreply, stream_insert(socket, :${plural}, ${entity}${OPTS[op]})}\n\n`
         : "";
 
   return (
     insert("created", created) +
     insert("updated", updated) +
-    (deleted ? `  def handle_info({:deleted, %${schema}{} = ${entity}}), do: {:delete, ${entity}}\n` : "")
+    (deleted
+      ? `  def handle_info({:deleted, %${schema}{} = ${entity}}, socket),
+    do: {:noreply, stream_delete(socket, :${plural}, ${entity})}\n\n`
+      : "")
   );
 };
 
@@ -46,65 +51,51 @@ const stream_module = (generator: ImmutableGenerator) => {
 
   return `defmodule ${WebModule}.${singleUpperCamel}Live.Stream do
   @moduledoc """
-  The live behaviour of ${pluralSnake}, defined once: what \`mount\` loads and what each PubSub
-  message does to the \`:${pluralSnake}\` stream. \`${singleUpperCamel}Live.SSE\` sends the ops to the React UI;
-  a LiveView applies them with \`stream_insert\` and \`stream_delete\`:
-
-      def mount(_params, _session, socket) do
-        {:ok, ${pluralSnake}} = ${singleUpperCamel}Live.Stream.mount(subscribe: connected?(socket))
-        {:ok, stream(socket, :${pluralSnake}, ${pluralSnake})}
-      end
-
-      def handle_info(message, socket) do
-        case ${singleUpperCamel}Live.Stream.handle_info(message) do
-          {:insert, ${singleSnake}, opts} -> {:noreply, stream_insert(socket, :${pluralSnake}, ${singleSnake}, opts)}
-          {:delete, ${singleSnake}} -> {:noreply, stream_delete(socket, :${pluralSnake}, ${singleSnake})}
-          :ignore -> {:noreply, socket}
-        end
-      end
+  The live behaviour of ${pluralSnake} as LiveView callbacks: \`mount\` streams the ${pluralSnake} as
+  \`:${pluralSnake}\`, \`handle_info\` applies each \`${contextName}\` broadcast to that stream. A LiveView
+  delegates to them; \`${singleUpperCamel}Live.SSE\` runs the same callbacks for the React UI.
 
   ## Examples
 
-      {:ok, ${pluralSnake}} = ${WebModule}.${singleUpperCamel}Live.Stream.mount(subscribe: true)
-      ${WebModule}.${singleUpperCamel}Live.Stream.handle_info({:created, ${singleSnake}})
+      defdelegate mount(params, session, socket), to: ${WebModule}.${singleUpperCamel}Live.Stream
+      defdelegate handle_info(message, socket), to: ${WebModule}.${singleUpperCamel}Live.Stream
   """
+  import Phoenix.LiveView, only: [connected?: 1, stream: 3, stream_insert: 3, stream_insert: 4, stream_delete: 3]
+
   alias ${AppNameCamel}.${singleUpperCamel}
   alias ${AppNameCamel}.${contextName}
 
   @doc """
-  Loads the ${pluralSnake}, subscribing the caller to changes first so none are missed.
+  Streams the ${pluralSnake}, subscribing to changes first (once connected) so none are missed.
   """
-  def mount(opts \\\\ []) do
-    if Keyword.get(opts, :subscribe, true), do: ${contextName}.subscribe_${pluralSnake}()
+  def mount(_params, _session, socket) do
+    if connected?(socket), do: ${contextName}.subscribe_${pluralSnake}()
     {:ok, ${pluralSnake}, _page} = ${contextName}.list_${pluralSnake}()
-    {:ok, ${pluralSnake}}
+    {:ok, stream(socket, :${pluralSnake}, ${pluralSnake})}
   end
 
   @doc """
-  Stops receiving changes. A LiveView never needs it: its process exit unsubscribes it.
+  Applies a \`${contextName}\` broadcast to the \`:${pluralSnake}\` stream.
   """
-  def unmount, do: ${contextName}.unsubscribe_${pluralSnake}()
-
-  @doc """
-  Turns a context broadcast into a stream op: \`{:insert, ${singleSnake}, opts}\` or \`{:delete, ${singleSnake}}\`.
-  """
-${handle_info_clauses(live, singleSnake, singleUpperCamel)}  def handle_info(_message), do: :ignore
+${handle_info_clauses(live, singleSnake, pluralSnake, singleUpperCamel)}  def handle_info(_message, socket), do: {:noreply, socket}
 end
 `;
 };
 
 const sse_module = (generator: ImmutableGenerator) => {
-  const { generate, name, target } = generator,
+  const { AppData, generate, name, target } = generator,
+    { AppNameCamel } = AppData,
     { WebModule, Api } = target,
     { singleSnake, singleUpperCamel, pluralSnake } = name,
+    { name: contextName } = generate.context as ImmutableContext,
     { auth_tags } = generate.live as ImmutableLive,
     signIn = Api === "web" ? "" : `${WebModule}.Plugs.ApiAuth`;
 
   return `defmodule ${WebModule}.${singleUpperCamel}Live.SSE do
   @moduledoc """
-  The React UI's LiveView: one process per Server-Sent Events connection on
-  \`${singleUpperCamel}Live.Stream\`. Its \`mount\` sends the ${pluralSnake}; its \`handle_info\` sends each
-  stream op as JSON, where a LiveView would patch the DOM.
+  Runs \`${singleUpperCamel}Live.Stream\`'s LiveView callbacks for the React UI: one process per
+  Server-Sent Events connection, like a LiveView process. After each callback it sends the
+  \`:${pluralSnake}\` stream's changes as JSON, where LiveView would send a DOM diff.
 
   ## Examples
 
@@ -112,8 +103,11 @@ const sse_module = (generator: ImmutableGenerator) => {
   """
   use Plug.Builder
 
+  alias ${AppNameCamel}.${contextName}
+  alias Phoenix.LiveView.LiveStream
+  alias Phoenix.LiveView.Socket
   alias ${WebModule}.${singleUpperCamel}JSON
-  alias ${WebModule}.${singleUpperCamel}Live.Stream, as: LiveStream
+  alias ${WebModule}.${singleUpperCamel}Live.Stream, as: Callbacks
 
   @keep_alive 20_000
 
@@ -121,40 +115,65 @@ ${auth_plug(auth_tags, { signIn })}
   plug(:mount)
 
   @doc """
-  Opens the stream, sends the current ${pluralSnake}, then pushes every change until the client leaves.
+  Mounts the callbacks on a connected socket, sends the ${pluralSnake}, then every change until the
+  client leaves.
   """
   def mount(conn, _opts) do
-    {:ok, ${pluralSnake}} = LiveStream.mount()
+    {:ok, socket} = Callbacks.mount(conn.params, %{}, socket())
+    %LiveStream{inserts: inserts} = socket.assigns.streams.${pluralSnake}
+    ${pluralSnake} = inserts |> Enum.reverse() |> Enum.map(&elem(&1, 2))
 
     conn
     |> put_resp_header("cache-control", "no-cache")
     |> put_resp_content_type("text/event-stream")
     |> send_chunked(200)
-    |> send_op(%{op: :mount, ${pluralSnake}: ${singleUpperCamel}JSON.transform(${pluralSnake})})
+    |> send_ops([%{op: :mount, ${pluralSnake}: ${singleUpperCamel}JSON.transform(${pluralSnake})}], prune(socket))
   end
 
-  defp loop(conn) do
+  # A connected socket as LiveView builds one: this process is the transport, with an empty lifecycle
+  defp socket,
+    do: %Socket{transport_pid: self(), private: %{lifecycle: %Phoenix.LiveView.Lifecycle{}}}
+
+  defp loop(conn, socket) do
     receive do
-      message -> message |> LiveStream.handle_info() |> handle_info(conn)
+      message ->
+        {:noreply, socket} = Callbacks.handle_info(message, socket)
+        send_ops(conn, ops(socket), prune(socket))
     after
-      @keep_alive -> conn |> chunk(": ping\\n\\n") |> continue(conn)
+      @keep_alive -> conn |> chunk(": ping\\n\\n") |> continue(conn, socket)
     end
   end
 
-  defp handle_info({:insert, ${singleSnake}, opts}, conn),
-    do: send_op(conn, %{op: :insert, ${singleSnake}: ${singleUpperCamel}JSON.transform(${singleSnake}), at: opts[:at]})
+  # The stream's recorded changes, oldest first, as the ops the React live request applies
+  defp ops(socket) do
+    %LiveStream{inserts: inserts, deletes: deletes} = socket.assigns.streams.${pluralSnake}
 
-  defp handle_info({:delete, ${singleSnake}}, conn),
-    do: send_op(conn, %{op: :delete, ${singleSnake}: ${singleUpperCamel}JSON.transform(${singleSnake})})
+    Enum.map(Enum.reverse(deletes), &%{op: :delete, ${singleSnake}: %{id: String.replace_prefix(&1, "${pluralSnake}-", "")}}) ++
+      Enum.map(Enum.reverse(inserts), fn {_dom_id, at, ${singleSnake}, _limit, _update_only} ->
+        %{op: :insert, ${singleSnake}: ${singleUpperCamel}JSON.transform(${singleSnake}), at: at}
+      end)
+  end
 
-  defp handle_info(:ignore, conn), do: loop(conn)
+  # Clears the sent changes, as LiveView does after each render
+  defp prune(socket),
+    do: update_in(socket.assigns.streams.${pluralSnake}, &LiveStream.prune/1)
 
-  defp send_op(conn, payload),
-    do: conn |> chunk("data: #{Jason.encode!(payload)}\\n\\n") |> continue(conn)
+  defp send_ops(conn, ops, socket) do
+    ops
+    |> Enum.reduce_while({:ok, conn}, &send_op/2)
+    |> continue(conn, socket)
+  end
+
+  defp send_op(payload, {:ok, conn}),
+    do: {:cont, chunk(conn, "data: #{Jason.encode!(payload)}\\n\\n")}
+
+  defp send_op(_payload, error), do: {:halt, error}
 
   # The client went away: unsubscribe (the server may reuse this process) and end the request
-  defp continue({:ok, conn}, _conn), do: loop(conn)
-  defp continue({:error, _reason}, conn), do: tap(conn, fn _ -> LiveStream.unmount() end)
+  defp continue({:ok, conn}, _conn, socket), do: loop(conn, socket)
+
+  defp continue({:error, _reason}, conn, _socket),
+    do: tap(conn, fn _ -> ${contextName}.unsubscribe_${pluralSnake}() end)
 end
 `;
 };

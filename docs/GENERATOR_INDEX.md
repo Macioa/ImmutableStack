@@ -643,7 +643,7 @@ dep or route.
 
 - **Exports:** `gen_phx_live`
 - **Writes:** `sse.ex`, `stream.ex`
-- **Elixir modules:** `Live.SSE`, `Live.Stream`, `Plug.Builder`, `Plugs.ApiAuth`
+- **Elixir modules:** `Live.SSE`, `Live.Stream`, `Phoenix.LiveView`, `Phoenix.LiveView.Lifecycle`, `Phoenix.LiveView.LiveStream`, `Phoenix.LiveView.Socket`, `Plug.Builder`, `Plugs.ApiAuth`
 - **Routes:** `/${singleSnake}`
 
 ## generators/gen_phoenix/phx_gen_context.ts
@@ -940,6 +940,12 @@ dep or route.
 
 - **Exports:** `gen_lib_formatter`
 - **Writes:** `.formatter.exs`
+
+## generators/init_phoenix/gen_live_layout.ts
+
+- **Exports:** `gen_live_layout`
+- **Writes:** `layouts.ex`
+- **Elixir modules:** `LiveView.LiveSocket`, `Phoenix.Component`, `Phoenix.Controller`, `Phoenix.Socket`, `Web.Layouts`
 
 ## generators/init_phoenix/gen_os_adapter.ts
 
@@ -1429,6 +1435,12 @@ dep or route.
 
 - **Exports:** `inject_lib_source_paths`
 
+## injectors/init_phoenix/inject_live_view_to_web.ts
+
+- **Exports:** `inject_live_view_to_web`
+- **Elixir modules:** `Phoenix.LiveView`, `Phoenix.LiveView.Router`, `Plug.Static`
+- **Deps:** `phoenix`, `phoenix_live_view`
+
 ## injectors/init_phoenix/inject_page_to_router.ts
 
 - **Exports:** `inject_page_to_router`
@@ -1438,7 +1450,7 @@ dep or route.
 
 - **Exports:** `inject_phoenix_deps`
 - **Edits:** `mix.exs`
-- **Deps:** `cors_plug`, `dns_cluster`, `ecto_sql`, `jason`, `open_api_spex`, `phoenix`, `phoenix_live_dashboard`, `phoenix_pubsub`, `phoenix_spec`, `postgrex`, `req`, `scrivener`, `scrivener_ecto`
+- **Deps:** `cors_plug`, `dns_cluster`, `ecto_sql`, `jason`, `open_api_spex`, `phoenix`, `phoenix_live_dashboard`, `phoenix_live_view`, `phoenix_pubsub`, `phoenix_spec`, `postgrex`, `req`, `scrivener`, `scrivener_ecto`
 
 ## injectors/init_phoenix/inject_phx_moduledocs.ts
 
@@ -1465,7 +1477,7 @@ dep or route.
 
 ## injectors/init_phoenix/inject_static_ouput_to_endpoint.ts
 
-- **Exports:** `inject_static_output_to_endpoint`, `uiStaticPlug`
+- **Exports:** `inject_static_output_to_endpoint`, `uiStaticPlug`, `rootStaticPlug`
 - **Elixir modules:** `Plug.Static`
 
 ## injectors/init_phoenix/inject_status_route.ts
