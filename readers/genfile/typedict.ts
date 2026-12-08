@@ -19,7 +19,7 @@ const readAllTypes = (fileContent: string, dict: Dict): GenTypes => ({
 const getGenTypes = (fileContent: string, dict: Dict): GenTypes => {
   const interfaces: GenTypes = {};
   fileContent.replace(
-    /(interface\s+)(\w+)(\s+extends\s+GenType\<\{\s+)([^\>]*?)(\s+\}\>\s*\{\})/g,
+    /(interface\s+)(\w+)(\s+extends\s+GenType\<\{\s+)([\s\S]*?)(\s+\}\>\s*\{\})/g,
     (_m, _i, name, _d, definition) => {
       log({ level: 9 }, "Found Type: ", { name, definition });
       const { ex, ts }: TypeDict = interperetType(name, definition, dict),
@@ -52,6 +52,18 @@ const COMMENTS = /\/\/.*|\/\*[\s\S]*?\*\//g;
 const TRAILING_SEPARATORS = /[;,]\s*(?=$)/gm;
 const KEY_VALUE_LINE = /^\s*\"?(\w+)\"?\s*:\s*(.*?)\s*$/gm;
 
+// A genfile array's inner type: array<integer> -> integer, a bare array -> string; null for other types
+const arrayInner = (type: string) => {
+  const match = type.match(/^array(?:<\s*(\w+)\s*>)?$/);
+  return match ? match[1] || "string" : null;
+};
+
+// The TypeScript type of a genfile type: array<integer> -> number[]
+const tsType = (type: string, dict: Dict): string => {
+  const inner = arrayInner(type);
+  return inner ? `${tsType(inner, dict)}[]` : (dict[type] as string) || type;
+};
+
 const interperetType = (name: string, definition: string, dict: Dict = {}): TypeDict => {
   const sanitized = definition.replace(COMMENTS, "").replace(TRAILING_SEPARATORS, "").trim(),
     definitionList = [...sanitized.matchAll(KEY_VALUE_LINE)].map(([_, key, value]) => ({
@@ -62,7 +74,7 @@ const interperetType = (name: string, definition: string, dict: Dict = {}): Type
       (acc, { key, value }) =>
         Object.assign(acc, {
           ex: { ...acc.ex, [key]: value },
-          ts: { ...acc.ts, [key]: dict[value] || value },
+          ts: { ...acc.ts, [key]: tsType(value, dict) },
         }),
       { name, ts: {}, ex: {} },
     );
@@ -83,4 +95,4 @@ const getTypeEquivalents = (
   return mem;
 };
 
-export { getGenTypes, getTypeEquivalents, getInitialAppState, readAllTypes };
+export { getGenTypes, getTypeEquivalents, getInitialAppState, readAllTypes, arrayInner };

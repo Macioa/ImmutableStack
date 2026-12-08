@@ -13,6 +13,7 @@
 import { existsSync, readFileSync } from "fs";
 import { GenTypes, ImmutableGenerator } from "@/commands/immutable_gen";
 import { generateFile } from "@/generators/index";
+import { arrayInner } from "@/readers/genfile/typedict";
 import { log } from "@/utils/logger";
 import { join } from "@/utils/path";
 
@@ -34,8 +35,10 @@ const schema_exists = ({ generate, AppData }: ImmutableGenerator) => {
   return existsSync(schema_file(schema || "", AppData));
 };
 
-// Genfile type -> Ecto type: json is not an Ecto type, map is
-const ecto_type = (type: string) => {
+// Genfile type -> Ecto type: json is not an Ecto type, map is; an array names its inner type
+const ecto_type = (type: string): string => {
+  const inner = arrayInner(type);
+  if (inner) return `array<${ecto_type(inner)}>`;
   switch (type) {
     case "json":
       return "map";
@@ -45,7 +48,9 @@ const ecto_type = (type: string) => {
 };
 
 // Schema.schema_type: the schema's field type, where it differs from the migration's
-const schema_type = (type: string) => {
+const schema_type = (type: string): string => {
+  const inner = arrayInner(type);
+  if (inner) return `{:array, ${schema_type(inner)}}`;
   switch (type) {
     case "text":
       return ":string";
@@ -54,6 +59,12 @@ const schema_type = (type: string) => {
     default:
       return `:${type}`;
   }
+};
+
+// Schema.type_for_migration: {:array, :inner} or :type
+const migration_type = (type: string) => {
+  const inner = arrayInner(type);
+  return inner ? `{:array, :${inner}}` : `:${type}`;
 };
 
 // The web app's `config :<web>, generators: [...]`, the options phx.gen.schema reads
@@ -109,7 +120,8 @@ end
 const migration_fields = (fields: Field[]) =>
   fields
     .map(
-      ([name, type]) => `      add :${name}, :${type}${field_default(type, { migration: true })}`,
+      ([name, type]) =>
+        `      add :${name}, ${migration_type(type)}${field_default(type, { migration: true })}`,
     )
     .join("\n");
 
