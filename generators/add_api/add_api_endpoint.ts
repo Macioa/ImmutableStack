@@ -93,6 +93,7 @@ const add_api_endpoint = async ({
   plug(${ApiNameCamel}.Router)
 
   # Read at runtime: the origins follow PORT, which can differ from when this was compiled
+  @doc "The CORS origins allowed by this endpoint, from the CORSPlug config."
   def cors_origins, do: Application.get_env(:${AppNameSnake}, CORSPlug)[:origin]
 end`;
 

@@ -56,7 +56,11 @@ const MIX_FORMAT_AND_LINT = `
     ]
   end
 
-  defp typedoc(_args), do: apps_tool("typedoc", [])
+  # ExDoc pages load docs_config.js for their version list; one version, so an empty list
+  defp typedoc(_args) do
+    File.write!("doc/docs_config.js", "var versionNodes = [];\\n")
+    apps_tool("typedoc", [])
+  end
 
   # Every JS app (UIs, mobile) and each app's shared lib/typescript, relative to apps/
   defp typescript_dirs do

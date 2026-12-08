@@ -48,8 +48,10 @@ const add_api_web_module = async ({
       end
   """
 
+  @doc "Static asset folders and files served from priv/static."
   def static_paths, do: ~w(assets fonts images favicon.ico robots.txt)
 
+  @doc "Imports for use ${ApiNameCamel}, :router."
   def router do
     quote do
       use Phoenix.Router, helpers: false
@@ -59,12 +61,14 @@ const add_api_web_module = async ({
     end
   end
 
+  @doc "Imports for use ${ApiNameCamel}, :channel."
   def channel do
     quote do
       use Phoenix.Channel
     end
   end
 
+  @doc "Imports and aliases for use ${ApiNameCamel}, :controller."
   def controller do
     quote do
       use Phoenix.Controller,
@@ -78,6 +82,7 @@ const add_api_web_module = async ({
     end
   end
 
+  @doc "Sets up ~p verified routes against this app's endpoint and router."
   def verified_routes do
     quote do
       use Phoenix.VerifiedRoutes,

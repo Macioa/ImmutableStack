@@ -52,9 +52,11 @@ const queueEx = (module: string, { name, type }: QueueOpts) => `defmodule ${modu
 
   @id "${name}"
 
+  @doc "The queue's id."
   def id, do: @id
 
   # message: %{headers: ..., partition_key: ..., delay_until: ...}
+  @doc "Sends payload on this queue, with any extra message fields."
   def send(payload, message \\\\ %{}), do: ImmQueue.send(@id, Map.put(message, :payload, payload))
 end
 `;

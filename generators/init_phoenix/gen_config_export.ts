@@ -28,6 +28,7 @@ const gen_config_export = async ({ AppNameCamel, AppNameSnake, LibDir }: AppData
   @configs [:ui]
 
 
+  @doc "Writes env_path/.env with the :ui config values as VITE_ variables for React."
   def generate_env_file(env_path) do
     env_path = env_path |> Path.join(".env")
     env_path |> Path.dirname() |> File.mkdir_p!()

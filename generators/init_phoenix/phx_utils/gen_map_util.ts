@@ -26,9 +26,11 @@ defmodule ${AppNameCamel}.Utils.MapUtil do
       ${AppNameCamel}.Utils.MapUtil.id_list_from([%{id: "a"}, "b"])
       # => ["a", "b"]
   """
+  @doc "Gets an atom key, falling back to its string key, then default."
   def get(map, key, default \\\\ nil),
     do: Map.get(map, key, false) || Map.get(map, Atom.to_string(key), default)
 
+  @doc "Turns a list of ids or maps with an id into a list of ids."
   def id_list_from(list) when is_list(list) do
     Enum.map(list, fn 
       s when is_binary(s) -> s; 

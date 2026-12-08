@@ -20,7 +20,7 @@ const gen_evolution_tsx = async ({ AppNameSnake, AppDir }: AppData, uiName: stri
     content = `/**
  * The landing page's animated evolution canvas: mounts the Rive player into its host element.
  *
- * @module evolution/Evolution
+ * @module ${AppNameSnake}_${uiName}/evolution/Evolution
  * @example
  * \`\`\`tsx
  * import { Evolution } from "./evolution/Evolution";

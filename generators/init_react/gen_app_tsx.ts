@@ -20,7 +20,7 @@ const gen_app_tsx = async ({ AppNameSnake, AppDir }: AppData, uiName: string = "
     content = `/**
  * The UI's root component: the landing page shown at /.
  *
- * @module App
+ * @module ${AppNameSnake}_${uiName}/App
  * @example
  * \`\`\`tsx
  * import App from "./App";

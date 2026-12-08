@@ -30,6 +30,7 @@ defmodule ${AppNameCamel}.Plugs.ValidateBinaryId do
   import Plug.Conn
   alias Ecto.UUID
 
+  @doc "Checks that opts name a loaded :fallback controller; returns opts or an error tuple."
   def init(opts) do
     case Keyword.get(opts, :fallback) do
       nil ->
@@ -42,6 +43,7 @@ defmodule ${AppNameCamel}.Plugs.ValidateBinaryId do
     end
   end
 
+  @doc "Passes the conn on when its id param is absent or a valid UUID, else hands it to the fallback controller."
   def call(conn, opts) do
     with id when not is_nil(id) <- id_param(conn.params),
          {:ok, _} <- UUID.cast(id) do

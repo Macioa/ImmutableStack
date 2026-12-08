@@ -30,10 +30,12 @@ const add_auth_user_confirmation_controller = async ({ AuthLibDir, ApiNameCamel 
 
   alias ${ApiNameCamel}.Accounts
 
+  @doc "GET /users/confirm: renders the form that resends confirmation instructions."
   def new(conn, _params) do
     render(conn, :new)
   end
 
+  @doc "POST /users/confirm: emails confirmation instructions when the email has an unconfirmed account."
   def create(conn, %{"user" => %{"email" => email}}) do
     if user = Accounts.get_user_by_email(email) do
       Accounts.deliver_user_confirmation_instructions(
@@ -51,12 +53,14 @@ const add_auth_user_confirmation_controller = async ({ AuthLibDir, ApiNameCamel 
     |> redirect(to: ~p"/")
   end
 
+  @doc "GET /users/confirm/:token: renders the confirm-account page for the token."
   def edit(conn, %{"token" => token}) do
     render(conn, :edit, token: token)
   end
 
   # Do not log in the user after confirmation to avoid a
   # leaked token giving the user access to the account.
+  @doc "POST /users/confirm/:token: confirms the account, or redirects with an error when the link is invalid or expired."
   def update(conn, %{"token" => token}) do
     case Accounts.confirm_user(token) do
       {:ok, _} ->
@@ -103,11 +107,13 @@ const add_auth_user_registration_controller = async ({ AuthLibDir, ApiNameCamel 
   alias ${ApiNameCamel}.Accounts.User
   alias ${ApiNameCamel}.UserAuth
 
+  @doc "GET /users/register: renders the registration form."
   def new(conn, _params) do
     changeset = Accounts.change_user_registration(%User{})
     render(conn, :new, changeset: changeset)
   end
 
+  @doc "POST /users/register: creates the user, emails confirmation instructions and logs them in, or re-renders the form with errors."
   def create(conn, %{"user" => user_params}) do
     case Accounts.register_user(user_params) do
       {:ok, user} ->
@@ -151,10 +157,12 @@ const add_auth_user_reset_password_controller = async ({
 
   plug :get_user_by_reset_password_token when action in [:edit, :update]
 
+  @doc "GET /users/reset_password: renders the forgot-password form."
   def new(conn, _params) do
     render(conn, :new)
   end
 
+  @doc "POST /users/reset_password: emails reset instructions when the email has an account."
   def create(conn, %{"user" => %{"email" => email}}) do
     if user = Accounts.get_user_by_email(email) do
       Accounts.deliver_user_reset_password_instructions(
@@ -171,12 +179,14 @@ const add_auth_user_reset_password_controller = async ({
     |> redirect(to: ~p"/")
   end
 
+  @doc "GET /users/reset_password/:token: renders the new-password form for a valid token."
   def edit(conn, _params) do
     render(conn, :edit, changeset: Accounts.change_user_password(conn.assigns.user))
   end
 
   # Do not log in the user after reset password to avoid a
   # leaked token giving the user access to the account.
+  @doc "PUT /users/reset_password/:token: sets the new password, or re-renders the form with errors."
   def update(conn, %{"user" => user_params}) do
     case Accounts.reset_user_password(conn.assigns.user, user_params) do
       {:ok, _} ->
@@ -223,10 +233,12 @@ const add_auth_user_session_controller = async ({ AuthLibDir, ApiNameCamel }: Ap
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.UserAuth
 
+  @doc "GET /users/log_in: renders the log-in form."
   def new(conn, _params) do
     render(conn, :new, error_message: nil)
   end
 
+  @doc "POST /users/log_in: logs the user in with email and password, or re-renders the form with an error."
   def create(conn, %{"user" => user_params}) do
     %{"email" => email, "password" => password} = user_params
 
@@ -240,6 +252,7 @@ const add_auth_user_session_controller = async ({ AuthLibDir, ApiNameCamel }: Ap
     end
   end
 
+  @doc "DELETE /users/log_out: logs the user out."
   def delete(conn, _params) do
     conn
     |> put_flash(:info, "Logged out successfully.")
@@ -269,10 +282,12 @@ const add_auth_user_settings_controller = async ({ AuthLibDir, ApiNameCamel }: A
 
   plug :assign_email_and_password_changesets
 
+  @doc "GET /users/settings: renders the email and password settings forms."
   def edit(conn, _params) do
     render(conn, :edit)
   end
 
+  @doc "PUT /users/settings: updates the email (action update_email) or the password (action update_password)."
   def update(conn, %{"action" => "update_email"} = params) do
     %{"current_password" => password, "user" => user_params} = params
     user = conn.assigns.current_user
@@ -313,6 +328,7 @@ const add_auth_user_settings_controller = async ({ AuthLibDir, ApiNameCamel }: A
     end
   end
 
+  @doc "GET /users/settings/confirm_email/:token: applies the email change the token confirms."
   def confirm_email(conn, %{"token" => token}) do
     case Accounts.update_user_email(conn.assigns.current_user, token) do
       :ok ->
@@ -338,6 +354,153 @@ end`;
 
   return generateFile({ dir, filename, content }, "add_auth_user_settings_controller");
 };
+
+// The OpenAPI schemas the JSON controllers declare in __openapi__/0
+const api_schemas = (ApiNameCamel: string) => `defmodule ${ApiNameCamel}.ApiSchemas do
+  @moduledoc """
+  OpenAPI schemas shared by the JSON controllers' \`__openapi__/0\` declarations: the user that
+  ${ApiNameCamel}.UserJSON renders and the bodies every sign-in path answers with.
+
+  ## Examples
+
+      ${ApiNameCamel}.ApiSchemas.signed_in(%{recovery_codes: ${ApiNameCamel}.ApiSchemas.recovery_codes()})
+  """
+
+  @nullable_string %{type: ["string", "null"]}
+  @timestamp %{type: "string", format: "date-time"}
+  @uuid %{type: "string", format: "uuid"}
+
+  @doc "A user as ${ApiNameCamel}.UserJSON renders it."
+  def user,
+    do: %{
+      type: "object",
+      required: ~w(id email confirmed_at access_tags accounts inserted_at updated_at),
+      properties: %{
+        id: @uuid,
+        email: %{type: "string", format: "email"},
+        confirmed_at: %{type: ["string", "null"], format: "date-time"},
+        access_tags: %{type: "array", items: access_tag()},
+        accounts: %{type: "array", items: account()},
+        inserted_at: @timestamp,
+        updated_at: @timestamp
+      }
+    }
+
+  defp access_tag,
+    do: %{
+      type: "object",
+      required: ["name"],
+      properties: %{name: %{type: "string"}, desc: @nullable_string}
+    }
+
+  defp account,
+    do: %{
+      type: "object",
+      required: ~w(id name parent_account_id owner_id inserted_at updated_at),
+      properties: %{
+        id: @uuid,
+        name: @nullable_string,
+        parent_account_id: %{type: ["string", "null"], format: "uuid"},
+        owner_id: %{type: ["string", "null"], format: "uuid"},
+        inserted_at: @timestamp,
+        updated_at: @timestamp
+      }
+    }
+
+  @doc "An access token grant: a short-lived token for the API apps and its lifetime in seconds."
+  def grant_properties,
+    do: %{access_token: %{type: "string"}, expires_in: %{type: "integer"}}
+
+  @doc "The user with their session token and an access token, plus any extra properties."
+  def signed_in(extra \\\\ %{}),
+    do: %{
+      type: "object",
+      required: ~w(data token access_token expires_in) ++ Enum.map(Map.keys(extra), &to_string/1),
+      properties:
+        %{data: user(), token: %{type: "string"}}
+        |> Map.merge(grant_properties())
+        |> Map.merge(extra)
+    }
+
+  @doc "A fresh batch of plaintext recovery codes, shown once."
+  def recovery_codes, do: %{type: "array", items: %{type: "string"}}
+
+  @doc "A body that only reports what happened, e.g. %{status: \\"sent\\"}."
+  def status(value),
+    do: %{
+      type: "object",
+      required: ["status"],
+      properties: %{status: %{type: "string", enum: [value]}}
+    }
+
+  @doc "A request that carries no body fields."
+  def empty, do: %{type: "object", properties: %{}, additionalProperties: false}
+  @doc false
+  def invitation,
+    do: %{
+      type: "object",
+      required: ~w(id email note expires_at),
+      properties: %{
+        id: %{type: "string", format: "uuid"},
+        email: %{type: ["string", "null"], format: "email"},
+        note: %{type: ["string", "null"]},
+        expires_at: %{type: "string", format: "date-time"}
+      }
+    }
+
+  @doc false
+  def pending_signup,
+    do: %{
+      type: "object",
+      required: ["pending", "email"],
+      properties: %{
+        pending: %{type: "string", description: "The pending OAuth sign-up from the callback"},
+        email: %{type: "string", format: "email"}
+      }
+    }
+
+  @doc false
+  def passkey,
+    do: %{
+      type: "object",
+      required: ~w(id label last_used_at inserted_at),
+      properties: %{
+        id: %{type: "string", format: "uuid"},
+        label: %{type: ["string", "null"]},
+        last_used_at: %{type: ["string", "null"], format: "date-time"},
+        inserted_at: %{type: "string", format: "date-time"}
+      }
+    }
+
+  @doc false
+  def security,
+    do: %{
+      type: "object",
+      required: ["data"],
+      properties: %{
+        data: %{
+          type: "object",
+          required:
+            ~w(two_factor_enabled methods totp_enabled email_otp_enabled email_available required_by_server has_password recovery_codes_remaining),
+          properties: %{
+            two_factor_enabled: %{type: "boolean"},
+            methods: %{type: "array", items: %{type: "string", enum: ["totp", "email"]}},
+            totp_enabled: %{type: "boolean"},
+            email_otp_enabled: %{type: "boolean"},
+            email_available: %{type: "boolean"},
+            required_by_server: %{type: "boolean"},
+            has_password: %{type: "boolean"},
+            recovery_codes_remaining: %{type: "integer"}
+          }
+        }
+      }
+    }
+
+  @doc false
+  def settings, do: Map.put(signed_in(), :required, ["data"])
+
+end
+`;
 
 const add_auth_user_json = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
   const dir = buildControllersDir(AuthLibDir),
@@ -405,7 +568,10 @@ const add_auth_user_json = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
   defp transform_account(_), do: nil
 end`;
 
-  return generateFile({ dir, filename, content }, "add_auth_user_json");
+  return Promise.all([
+    generateFile({ dir, filename, content }, "add_auth_user_json"),
+    generateFile({ dir, filename: "api_schemas.ex", content: api_schemas(ApiNameCamel) }, "add_auth_user_json"),
+  ]).then((files) => files.flat());
 };
 
 // Email links open the UI (?reset=, ?confirm=, ?invite=) on an origin CORS allows
@@ -427,8 +593,10 @@ const add_auth_ui_url = async ({ AuthLibDir, AppNameSnake, ApiNameCamel }: ApiAp
   """
   import Plug.Conn, only: [get_req_header: 2]
 
+  @doc "The UI link that carries a token as the given query param, e.g. /?reset=token."
   def link(conn, param, token), do: "#{origin(conn)}/?#{param}=#{token}"
 
+  @doc "The UI origin to link to: the request origin when CORS allows it, else the first allowed origin or the endpoint URL."
   def origin(conn) do
     allowed = Application.get_env(:${AppNameSnake}, CORSPlug)[:origin] || []
     origin = conn |> get_req_header("origin") |> List.first()
@@ -459,8 +627,19 @@ const add_auth_user_confirmation_json_controller = async ({
   """
   use ${ApiNameCamel}, :controller
 
+  # The token is in the path; the body is empty
+  @doc false
+  def __openapi__,
+    do: %{
+      update: %{
+        request: ${ApiNameCamel}.ApiSchemas.empty(),
+        responses: %{200 => ${ApiNameCamel}.ApiSchemas.status("confirmed")}
+      }
+    }
+
   alias ${ApiNameCamel}.Accounts
 
+  @doc "POST /api/users/confirm/:token: confirms the account the token belongs to."
   def update(conn, %{"token" => token}) do
     case Accounts.confirm_user(token) do
       {:ok, _user} ->
@@ -499,9 +678,34 @@ const add_auth_account_email_json_controller = async ({
   """
   use ${ApiNameCamel}, :controller
 
+  # Both answer the status and the email: "verify" when a code was sent, "changed" once saved
+  @email_status %{
+    type: "object",
+    required: ["status", "email"],
+    properties: %{status: %{type: "string", enum: ["verify", "changed"]}, email: %{type: "string", format: "email"}}
+  }
+
+  @doc false
+  def __openapi__,
+    do: %{
+      create: %{
+        request: %{type: "object", required: ["email"], properties: %{email: %{type: "string", format: "email"}}},
+        responses: %{200 => @email_status}
+      },
+      update: %{
+        request: %{
+          type: "object",
+          required: ["email", "code"],
+          properties: %{email: %{type: "string", format: "email"}, code: %{type: "string"}}
+        },
+        responses: %{200 => @email_status}
+      }
+    }
+
   alias ${ApiNameCamel}.Accounts.EmailChange
 
   # POST: saves the email, or answers "verify" after emailing a code to it
+  @doc "POST /api/users/email: saves the new email, or emails a verification code to it first."
   def create(conn, %{"email" => email}) do
     case EmailChange.request(conn.assigns.current_user, email) do
       {:ok, :verify} -> json(conn, %{status: "verify", email: email})
@@ -511,6 +715,7 @@ const add_auth_account_email_json_controller = async ({
   end
 
   # PUT: finishes a verified change with the emailed code
+  @doc "PUT /api/users/email: saves the new email once the code sent to it is entered."
   def update(conn, %{"email" => email, "code" => code}) do
     case EmailChange.confirm(conn.assigns.current_user, email, code) do
       {:ok, user} -> json(conn, %{status: "changed", email: user.email})
@@ -554,11 +759,68 @@ const add_auth_oauth_account_json_controller = async ({
 
   alias ${ApiNameCamel}.Accounts.OAuthAccounts
   alias ${ApiNameCamel}.Accounts.Recovery
+  alias ${ApiNameCamel}.ApiSchemas
 
+  # Rows are plain maps (show/1): the view schema can only say each is a map of strings
+  Module.register_attribute(__MODULE__, :field_types, persist: true)
+  @field_types data: {:array, {:map, :string}}
+
+  # Bodies built inline here, declared for mix swagger.update
+  @doc false
+  def __openapi__,
+    do: %{
+      index: %{
+        responses: %{
+          200 => %{
+            type: "object",
+            required: ["data"],
+            properties: %{
+              data: %{
+                type: "array",
+                items: %{
+                  type: "object",
+                  required: ~w(id provider provider_email inserted_at),
+                  properties: %{
+                    id: %{type: "string", format: "uuid"},
+                    provider: %{type: "string"},
+                    provider_email: %{type: ["string", "null"], format: "email"},
+                    inserted_at: %{type: "string", format: "date-time"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      delete: %{responses: %{200 => ApiSchemas.status("removed")}},
+      link: %{
+        request: ApiSchemas.empty(),
+        responses: %{
+          200 => %{
+            type: "object",
+            required: ["token"],
+            properties: %{token: %{type: "string", description: "Carried by the OAuth popup to link the provider account"}}
+          }
+        }
+      },
+      signup_code: %{
+        request: ApiSchemas.pending_signup(),
+        responses: %{200 => ApiSchemas.status("sent")}
+      },
+      signup: %{
+        request:
+          ApiSchemas.pending_signup()
+          |> put_in([:properties, :code], %{type: "string", description: "The code emailed by signup_code"}),
+        responses: %{201 => ApiSchemas.signed_in(%{recovery_codes: ApiSchemas.recovery_codes()})}
+      }
+    }
+
+  @doc "GET /api/users/oauth: lists the provider accounts linked to the current user."
   def index(conn, _params),
     do:
       json(conn, %{data: conn.assigns.current_user |> OAuthAccounts.list() |> Enum.map(&show/1)})
 
+  @doc "DELETE /api/users/oauth/:id: unlinks a provider account from the current user."
   def delete(conn, %{"id" => id}) do
     case OAuthAccounts.unlink(conn.assigns.current_user, id) do
       {:ok, _token} -> json(conn, %{status: "removed"})
@@ -567,9 +829,11 @@ const add_auth_oauth_account_json_controller = async ({
   end
 
   # The popup carries this token so the provider account links to the signed-in user
+  @doc "POST /api/users/oauth/link: answers a short-lived token the OAuth popup uses to link instead of sign in."
   def link(conn, _params),
     do: json(conn, %{token: OAuthAccounts.link_token(conn.assigns.current_user)})
 
+  @doc "POST /api/oauth/signup/code: emails the code that verifies the email chosen for an OAuth sign-up."
   def signup_code(conn, %{"pending" => pending, "email" => email}) do
     case OAuthAccounts.send_signup_code(pending, email) do
       :ok ->
@@ -580,6 +844,7 @@ const add_auth_oauth_account_json_controller = async ({
     end
   end
 
+  @doc "POST /api/oauth/signup: creates the user from a pending OAuth sign-up with the chosen email and signs them in."
   def signup(conn, %{"pending" => pending, "email" => email} = params) do
     case OAuthAccounts.complete_signup(pending, email, params["code"]) do
       {:ok, user} ->
@@ -630,6 +895,7 @@ const add_auth_user_registration_json_controller = async ({
 
   action_fallback(${ApiNameCamel}.FallbackController)
 
+  @doc "POST /api/users/register: registers the user and answers them signed in, or with the changeset errors."
   def create(conn, params) do
     user_params = params["user"] || params
 
@@ -689,6 +955,50 @@ const add_auth_user_session_json_controller = async ({ AuthLibDir, ApiNameCamel 
 
   action_fallback(${ApiNameCamel}.FallbackController)
 
+  # Email and password, at the top level or under "user"; a 200 is the signed-in user, or the
+  # second-factor challenge when 2FA is on
+  @doc false
+  def __openapi__,
+    do: %{
+      create: %{
+        request: %{
+          type: "object",
+          properties: %{
+            email: %{type: "string", format: "email"},
+            password: %{type: "string"},
+            user: %{
+              type: "object",
+              properties: %{email: %{type: "string", format: "email"}, password: %{type: "string"}}
+            }
+          }
+        },
+        responses: %{
+          200 => %{
+            oneOf: [
+              ${ApiNameCamel}.ApiSchemas.signed_in(),
+              %{
+                type: "object",
+                required: ["two_factor"],
+                properties: %{
+                  two_factor: %{
+                    type: "object",
+                    required: ~w(challenge methods verify_email),
+                    properties: %{
+                      challenge: %{type: "string"},
+                      methods: %{type: "array", items: %{type: "string", enum: ["totp", "email"]}},
+                      verify_email: %{type: "boolean"}
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      delete_all: %{responses: %{200 => ${ApiNameCamel}.ApiSchemas.status("revoked")}}
+    }
+
+  @doc "POST /api/users/log_in: checks email and password and answers the signed-in user, or a second-factor challenge when one is required."
   def create(conn, params) do
     user_params = params["user"] || params
     email = user_params["email"]
@@ -721,11 +1031,13 @@ const add_auth_user_session_json_controller = async ({ AuthLibDir, ApiNameCamel 
     json(conn, Map.merge(${ApiNameCamel}.UserJSON.show(%{user: user, token: token}), extra))
   end
 
+  @doc "DELETE /api/users/sessions: revokes every session of the current user."
   def delete_all(conn, _params) do
     Accounts.revoke_all_user_sessions(conn.assigns.current_user)
     json(conn, %{status: "revoked"})
   end
 
+  @doc "DELETE /api/users/log_out: ends the current session."
   def delete(conn, _params) do
     conn
     |> UserAuth.log_out_user_json()
@@ -754,6 +1066,18 @@ const add_auth_user_settings_json_controller = async ({ AuthLibDir, ApiNameCamel
 
   action_fallback ${ApiNameCamel}.FallbackController
 
+  # Bodies built inline here, declared for mix swagger.update; the token fields come with a session
+  @doc false
+  def __openapi__,
+    do: %{
+      show: %{responses: %{200 => ${ApiNameCamel}.ApiSchemas.settings()}},
+      update: %{
+        request: ${ApiNameCamel}.ApiSchemas.empty(),
+        responses: %{200 => ${ApiNameCamel}.ApiSchemas.settings()}
+      }
+    }
+
+  @doc "GET /api/users/settings: answers the current user."
   def show(conn, _params) do
     user = conn.assigns.current_user
     user_token = get_session(conn, :user_token)
@@ -764,6 +1088,7 @@ const add_auth_user_settings_json_controller = async ({ AuthLibDir, ApiNameCamel
     |> render(:show, user: user, token: token)
   end
 
+  @doc "PUT /api/users/settings: updates the current user settings."
   def update(conn, _params) do
     user = conn.assigns.current_user
     user_token = get_session(conn, :user_token)

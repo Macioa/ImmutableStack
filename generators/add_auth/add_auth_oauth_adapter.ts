@@ -256,6 +256,7 @@ const add_auth_oauth_provider_behaviour = async (apiAppData: ApiAppData) => {
   @default_fields [id: ["id", "sub"], email: ["email"], name: ["name"], picture: ["picture"]]
   @defaults [token_auth: :body, pkce: false, authorize_params: %{}, emails_url: nil]
 
+  @doc "Builds a provider spec from options, filling in defaults and profile field names."
   def build(opts) do
     @defaults
     |> Keyword.merge(opts)

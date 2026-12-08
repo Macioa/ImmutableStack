@@ -198,6 +198,7 @@ const add_auth_invitation_schema = async ({
     timestamps(type: :utc_datetime_usec)
   end
 
+  @doc "Casts and validates an invitation."
   def changeset(invitation, attrs, opts \\\\ []), do: invitation_changeset(invitation, attrs, opts)
 end
 `,
@@ -232,13 +233,32 @@ const add_auth_passkey_json_controller = async ({
 
   alias Ithibati.Identity.Passkeys
 
+  # Rows are plain maps (show/1): the view schema can only say each is a map of strings
+  Module.register_attribute(__MODULE__, :field_types, persist: true)
+  @field_types data: {:array, {:map, :string}}
+
+  # Bodies built inline here, declared for mix swagger.update
+  @doc false
+  def __openapi__,
+    do: %{
+      index: %{responses: %{200 => %{type: "object", required: ["data"], properties: %{data: %{type: "array", items: ${ApiNameCamel}.ApiSchemas.passkey()}}}}},
+      update: %{
+        request: %{type: "object", required: ["label"], properties: %{label: %{type: "string"}}},
+        responses: %{200 => %{type: "object", required: ["data"], properties: %{data: ${ApiNameCamel}.ApiSchemas.passkey()}}}
+      },
+      delete: %{responses: %{200 => %{type: "object", required: ["data"], properties: %{data: ${ApiNameCamel}.ApiSchemas.passkey()}}}}
+    }
+
+  @doc "GET /api/users/passkeys: lists the current user passkeys."
   def index(conn, _params),
     do: json(conn, %{data: conn.assigns.current_user |> Passkeys.list_keys() |> Enum.map(&show/1)})
 
+  @doc "PUT /api/users/passkeys/:id: renames a passkey."
   def update(conn, %{"id" => id, "label" => label}),
     do: conn.assigns.current_user |> Passkeys.rename_key(id, label) |> reply(conn)
 
   # Password accounts may drop their last passkey; passkey-only accounts may not.
+  @doc "DELETE /api/users/passkeys/:id: removes a passkey."
   def delete(%{assigns: %{current_user: user}} = conn, %{"id" => id}),
     do: user |> Passkeys.delete_key(id, last: if(user.hashed_password, do: :allow, else: :refuse)) |> reply(conn)
 
@@ -278,11 +298,28 @@ const add_auth_recovery_code_json_controller = async ({
 
   alias Ithibati.Identity.RecoveryCodes
   alias ${ApiNameCamel}.Accounts.Recovery
+  alias ${ApiNameCamel}.ApiSchemas
 
+  Module.register_attribute(__MODULE__, :field_types, persist: true)
+  @field_types remaining: :integer
+
+  # Bodies built inline here, declared for mix swagger.update
+  @doc false
+  def __openapi__,
+    do: %{
+      show: %{responses: %{200 => %{type: "object", required: ["remaining"], properties: %{remaining: %{type: "integer"}}}}},
+      create: %{
+        request: ApiSchemas.empty(),
+        responses: %{200 => %{type: "object", required: ["recovery_codes"], properties: %{recovery_codes: ApiSchemas.recovery_codes()}}}
+      }
+    }
+
+  @doc "GET /api/users/recovery_codes: answers how many recovery codes are left."
   def show(conn, _params),
     do: json(conn, %{remaining: RecoveryCodes.remaining(conn.assigns.current_user)})
 
   # Invalidates the old batch; the new codes are shown once and never again.
+  @doc "POST /api/users/recovery_codes: issues a fresh batch of recovery codes, shown once."
   def create(conn, _params),
     do: json(conn, %{recovery_codes: Recovery.issue(conn.assigns.current_user)})
 end
@@ -321,9 +358,41 @@ const add_auth_invitation_json_controller = async ({
   alias ${ApiNameCamel}.Accounts.{Invitation, UserNotifier}
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
+  alias ${ApiNameCamel}.ApiSchemas
+
+  # Rows are plain maps (show/1): the view schema can only say each is a map of strings
+  Module.register_attribute(__MODULE__, :field_types, persist: true)
+  @field_types data: {:array, {:map, :string}}
+
+  # Bodies built inline here, declared for mix swagger.update
+  @doc false
+  def __openapi__,
+    do: %{
+      index: %{responses: %{200 => %{type: "object", required: ["data"], properties: %{data: %{type: "array", items: ApiSchemas.invitation()}}}}},
+      create: %{
+        request: %{
+          type: "object",
+          properties: %{
+            email: %{type: "string", format: "email", description: "Locks the invitation to this email; omit for an open invitation"},
+            note: %{type: "string", maxLength: 500}
+          }
+        },
+        responses: %{
+          200 => %{
+            type: "object",
+            required: ["data"],
+            properties: %{data: ApiSchemas.invitation() |> Map.update!(:required, &["token" | &1]) |> put_in([:properties, :token], %{type: "string"})}
+          }
+        }
+      },
+      delete: %{responses: %{200 => ApiSchemas.status("withdrawn")}}
+    }
+
+  @doc "GET /api/invitations: lists invitations."
   def index(conn, _params), do: json(conn, %{data: Enum.map(Invitations.pending(), &show/1)})
 
   # With an email the invitation is locked to it; without one the invitee picks their own.
+  @doc "POST /api/invitations: creates an invitation and emails its link."
   def create(conn, params) do
     %Invitation{invited_by_id: conn.assigns.current_user.id}
     |> Invitation.changeset(params, addressed: Map.has_key?(params, "email"))
@@ -337,6 +406,7 @@ const add_auth_invitation_json_controller = async ({
     end
   end
 
+  @doc "DELETE /api/invitations/:id: revokes an invitation."
   def delete(conn, %{"id" => id}) do
     Invitation |> Repo.get!(id) |> Invitations.withdraw()
     json(conn, %{status: "withdrawn"})
@@ -390,6 +460,9 @@ const add_auth_setup_json_controller = async ({
 
   alias Ithibati.Identity.Instance
 
+  Module.register_attribute(__MODULE__, :field_types, persist: true)
+  @field_types needs_setup: :boolean
+
   @doc "Exchanges the operator code for a short-lived proof kept in the session."
   def create(conn, %{"code" => code}) do
     case Instance.authorize_code(code) do
@@ -398,7 +471,11 @@ const add_auth_setup_json_controller = async ({
     end
   end
 
-  def show(conn, _params), do: json(conn, %{needs_setup: Instance.needs_setup?()})
+  @doc "GET /auth/setup: answers whether the instance still needs its first account claimed."
+  def show(conn, _params), do: json(conn, %{needs_setup: needs_setup?()})
+
+  # A local call: PhoenixSpec reads a zero-arity remote call as a schema field, ignoring @field_types
+  defp needs_setup?, do: Instance.needs_setup?()
 end
 `,
     },

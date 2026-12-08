@@ -40,6 +40,30 @@ const add_auth_oauth_controller = async ({
 
   require Logger
 
+  # Bodies built inline here, declared for mix swagger.update
+  @doc false
+  def __openapi__,
+    do: %{
+      providers: %{
+        responses: %{
+          200 => %{
+            type: "object",
+            required: ["data"],
+            properties: %{
+              data: %{
+                type: "array",
+                items: %{
+                  type: "object",
+                  required: ["name", "label"],
+                  properties: %{name: %{type: "string"}, label: %{type: "string"}}
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
   @doc """
   Lists the providers whose keys are configured, so the UI only shows those buttons.
   """

@@ -193,6 +193,7 @@ const seeds = ({
     %{name: "Team Toolkit", description: "Tools for an account and all its subaccounts", coverage: "subtree"}
   ]
 
+  @doc "Seeds the plan catalog, a sample account tree and its subscriptions, purchases and payments"
   def run do
     plans = seed_plans()
     tree = seed_tree()

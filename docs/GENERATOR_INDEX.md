@@ -268,6 +268,7 @@ dep or route.
 - **Exports:** `add_auth_accounts_context`, `add_auth_user_schema`, `add_auth_user_token`, `add_auth_user_notifier`, `add_auth_email_template`, `add_auth_email_change`, `add_auth_recovery`, `add_auth_oauth_accounts`, `add_auth_oauth_state`, `add_auth_oauth_token`, `add_auth_account_schema`, `add_auth_access_group`, `add_auth_access_tag`, `add_auth_account_access`, `add_auth_user_access`, `add_auth_group_tag`
 - **Writes:** `access_group.ex`, `access_tag.ex`, `account.ex`, `account_access.ex`, `accounts.ex`, `group_tag.ex`, `oauth_state.ex`, `oauth_token.ex`, `user.ex`, `user_access.ex`, `user_notifier.ex`, `user_token.ex`, `email_change.ex`, `email_template.ex`, `oauth_accounts.ex`, `recovery.ex`
 - **Elixir modules:** `Accounts.AccessGroup`, `Accounts.AccessTag`, `Accounts.Account`, `Accounts.AccountAccess`, `Accounts.EmailChange`, `Accounts.EmailTemplate`, `Accounts.GroupTag`, `Accounts.OAuthAccounts`, `Accounts.OAuthState`, `Accounts.OAuthToken`, `Accounts.Recovery`, `Accounts.User`, `Accounts.UserAccess`, `Accounts.UserNotifier`, `Accounts.UserToken`, `Ecto.Association.NotLoaded`, `Ecto.Changeset`, `Ecto.Multi`, `Ecto.NoResultsError`, `Ecto.Query`, `Ecto.Queryable`, `Ecto.Schema`, `Ecto.UUID`, `Ithibati.Identity.Instance`, `Ithibati.Identity.RecoveryCodes`, `Ithibati.Identity.Sessions`, `Ithibati.Schema.Identifier`, `Ithibati.Schema.User`, `Ithibati.Web.Gate`, `Phoenix.Token`, `Plug.Crypto`, `Plug.HTML`, `Swoosh.Email`
+- **Config:** `:recovery_code_count`
 - **Deps:** `error`
 
 ## generators/add_auth/add_auth_api_auth_plug.ts
@@ -281,12 +282,13 @@ dep or route.
 - **Exports:** `add_auth_api_token`
 - **Writes:** `api_auth_test.exs`, `api_token.ex`, `api_token_json_controller.ex`, `api_token_test.exs`
 - **Elixir modules:** `Accounts.ApiToken`, `Accounts.User`, `Ecto.Adapters.SQL.Sandbox`, `ExUnit.Case`, `Ithibati.Identity.Sessions`, `Ithibati.Web.Gate`, `Plug.Conn`, `Plug.Test`, `Web.Plugs.ApiAuth`, `Web.Plugs.ApiAuthTest`
+- **Config:** `:ttl`
 - **Routes:** `/api/users/log_in`, `/api/users/token`, `/users/token`
 
 ## generators/add_auth/add_auth_controllers.ts
 
 - **Exports:** `add_auth_user_confirmation_controller`, `add_auth_user_registration_controller`, `add_auth_user_reset_password_controller`, `add_auth_user_session_controller`, `add_auth_user_settings_controller`, `add_auth_user_json`, `add_auth_user_registration_json_controller`, `add_auth_user_confirmation_json_controller`, `add_auth_ui_url`, `add_auth_account_email_json_controller`, `add_auth_oauth_account_json_controller`, `add_auth_user_session_json_controller`, `add_auth_user_settings_json_controller`, `add_auth_changeset_json`
-- **Writes:** `changeset_json.ex`, `user_confirmation_controller.ex`, `user_json.ex`, `user_registration_controller.ex`, `user_registration_json_controller.ex`, `user_reset_password_controller.ex`, `user_session_controller.ex`, `user_session_json_controller.ex`, `user_settings_controller.ex`, `user_settings_json_controller.ex`, `account_email_json_controller.ex`, `oauth_account_json_controller.ex`, `ui_url.ex`, `user_confirmation_json_controller.ex`
+- **Writes:** `changeset_json.ex`, `user_confirmation_controller.ex`, `user_json.ex`, `user_registration_controller.ex`, `user_registration_json_controller.ex`, `user_reset_password_controller.ex`, `user_session_controller.ex`, `user_session_json_controller.ex`, `user_settings_controller.ex`, `user_settings_json_controller.ex`, `account_email_json_controller.ex`, `api_schemas.ex`, `oauth_account_json_controller.ex`, `ui_url.ex`, `user_confirmation_json_controller.ex`
 - **Elixir modules:** `Accounts.ApiToken`, `Accounts.EmailChange`, `Accounts.OAuthAccounts`, `Accounts.Recovery`, `Accounts.TwoFactor`, `Accounts.User`, `Ecto.Association.NotLoaded`, `Ecto.Changeset`, `Plug.Conn`
 - **Routes:** `/oauth/signup`, `/users/confirm`, `/users/confirm/:token`, `/users/email`, `/users/log_in`, `/users/log_out`, `/users/oauth`, `/users/register`, `/users/reset_password`, `/users/reset_password/:token`, `/users/sessions`, `/users/settings`, `/users/settings/confirm_email/:token`
 
@@ -424,8 +426,8 @@ dep or route.
 
 ## generators/add_payments/gen_payments_controller.ts
 
-- **Exports:** `api_auth`, `gen_payments_controller`
-- **Writes:** `api_auth.ex`, `payments_json_controller.ex`
+- **Exports:** `api_auth`, `api_schemas`, `gen_payments_controller`
+- **Writes:** `api_auth.ex`, `api_schemas.ex`, `payments_json_controller.ex`
 - **Elixir modules:** `Accounts.ApiToken`, `Ecto.Changeset`, `Payments.Gateway`, `Phoenix.Controller`, `Plug.Conn`, `Plugs.ApiAuth`
 
 ## generators/add_payments/gen_payments_gateway.ts
@@ -778,7 +780,7 @@ dep or route.
 
 ## generators/init_configs/gen_readme.ts
 
-- **Exports:** `gen_readme`
+- **Exports:** `gen_readme`, `sync_readme`
 - **Writes:** `README.md`
 
 ## generators/init_configs/gen_readme_phoenix.ts

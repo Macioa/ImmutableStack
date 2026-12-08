@@ -27,6 +27,7 @@ const gen_cluster_monitor = async ({ LibDir, AppNameCamel, AppNameSnake }: AppDa
   """
   use GenServer
 
+  @doc "Starts the cluster monitor, registered under its module name."
   def start_link(opts \\\\ []) do
     GenServer.start_link(__MODULE__, opts, name: __MODULE__)
   end

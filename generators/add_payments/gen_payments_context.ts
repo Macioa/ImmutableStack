@@ -97,7 +97,9 @@ const context = ({ Web, Repo, AuthWeb, AuthRepo }: PaymentsAppData) => `defmodul
 
   ## Plans
 
+  @doc "Active subscription plans offered to the account: global ones and those held by it or an ancestor"
   def list_subscription_plans(account_id), do: list_plans(SubscriptionPlan, account_id)
+  @doc "Active one-time purchase plans offered to the account: global ones and those held by it or an ancestor"
   def list_purchase_plans(account_id), do: list_plans(PurchasePlan, account_id)
 
   defp list_plans(schema, account_id) do
@@ -109,6 +111,7 @@ const context = ({ Web, Repo, AuthWeb, AuthRepo }: PaymentsAppData) => `defmodul
     |> Repo.all()
   end
 
+  @doc "The plan of a kind (subscription or purchase) by id, or nil"
   def get_plan(kind, id) when is_map_key(@plans, kind), do: Repo.get(@plans[kind], id)
   def get_plan(_kind, _id), do: nil
 
@@ -179,6 +182,7 @@ const context = ({ Web, Repo, AuthWeb, AuthRepo }: PaymentsAppData) => `defmodul
       order_by: [desc: r.inserted_at]
   end
 
+  @doc "The account's payments, newest first; [] when it has no billing account"
   def list_payments(account_id) do
     case Repo.get_by(BillingAccount, account_id: account_id) do
       nil -> []
@@ -186,6 +190,7 @@ const context = ({ Web, Repo, AuthWeb, AuthRepo }: PaymentsAppData) => `defmodul
     end
   end
 
+  @doc "The payment with this id, or nil"
   def get_payment(id), do: Repo.get(Payment, id)
 
   ## Checkout

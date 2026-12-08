@@ -43,8 +43,10 @@ defmodule ${AppNameCamel}.ViteDevSupervisor do
   @endpoint ${AppNameCamel}Web.Endpoint
   @server_paths ["/dev/dashboard", "/swaggerui"]
 
+  @doc "The default server state merged with the given map."
   def init_state(map) when is_map(map), do: Map.merge(@init_state, map)
 
+  @doc "Starts the Vite dev supervisor, registered under its module name."
   def start_link(_), do: GenServer.start(__MODULE__, nil, name: __MODULE__)
 
   @impl true

@@ -14,7 +14,7 @@ import { AppData } from "../../readers/get_app_data";
 
 // One action per UI, each a call to serve_ui (add_ui adds its own the same way)
 const uiAction = (action: string, uiName: string) =>
-  `  def ${action}(conn, _params), do: serve_ui(conn, "${uiName}")\n`;
+  `  @doc "Serves the ${uiName} UI: its built index.html, a redirect to its own server, or 404."\n  def ${action}(conn, _params), do: serve_ui(conn, "${uiName}")\n`;
 
 // The UI's build, its server's URL, or 404 (add_ui adds it to controllers generated before it)
 const SERVE_UI_MARKER = "  # The UI's build in priv/static";
