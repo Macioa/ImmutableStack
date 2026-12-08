@@ -74,5 +74,13 @@ const mainMigrationDirFlag = (appData: AppData) => {
     : "";
 };
 
-export { dbNames, dbAppData, mainMigrationDirFlag, DB_ASPECTS };
+// The same folder as a path from the umbrella, for files written without phx generators
+const mainMigrationDir = (appData: AppData) => {
+  const { DbDir } = dbNames(appData, appData.AppNameSnake);
+  return existsSync(DbDir)
+    ? join(DbDir, "priv/repo/migrations")
+    : join(appData.LibDir, "priv/repo/migrations");
+};
+
+export { dbNames, dbAppData, mainMigrationDirFlag, mainMigrationDir, DB_ASPECTS };
 export type { DbNames, DbAppData, DbAspect };

@@ -1,5 +1,7 @@
 /**
- * Runs mix phx.gen.schema for a generator unless the schema file already exists.
+ * Writes a generator's Ecto schema and its create-table migration unless the schema file already exists.
+ * The output mirrors Phoenix's phx.gen.schema templates, but is written directly so every Ecto type
+ * (binary_id, id) works, not only the types phx.gen.schema accepts.
  *
  * @module generators/gen_phoenix/phx_gen_schema
  * @example
@@ -8,15 +10,21 @@
  * await gen_schema(generator, genTypes);
  * ```
  */
-import { basename } from "path";
-import { existsSync } from "fs";
+import { existsSync, readFileSync } from "fs";
 import { GenTypes, ImmutableGenerator } from "@/commands/immutable_gen";
-import { execute } from "@/runners";
+import { generateFile } from "@/generators/index";
 import { log } from "@/utils/logger";
 import { join } from "@/utils/path";
 
+type Field = [name: string, type: string];
+type SchemaOptions = { binaryId: boolean; timestampType: string };
+
 // Phoenix's file name for a schema module: OrderItem -> order_item
 const underscore = (schema: string) => schema.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
+
+// Macro.camelize: order_items -> OrderItems
+const camelize = (snake: string) =>
+  snake.replace(/(^|_)([a-z0-9])/g, (_, __, c) => c.toUpperCase());
 
 const schema_file = (schema: string, { LibDir, AppNameSnake }: ImmutableGenerator["AppData"]) =>
   join(LibDir, `lib/${AppNameSnake}/${underscore(schema)}.ex`);
@@ -26,22 +34,143 @@ const schema_exists = ({ generate, AppData }: ImmutableGenerator) => {
   return existsSync(schema_file(schema || "", AppData));
 };
 
-const run_phx_gen_schema = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
-  const { generate, AppData } = generator,
-    { schema, databaseTable } = generate,
-    { WebDir, UmbrellaDir } = AppData,
-    source = (genTypes.Schema || genTypes.ImmutableGlobal)?.["ex"] || {},
-    _logged = log({ level: 9 }, "Gen schema source: ", source),
-    command =
-      `cd apps/${basename(WebDir)} && mix phx.gen.schema ${schema} ${databaseTable}` +
-      Object.keys(source)
-        .map((k) => ` ${k}:${source[k]}`)
-        .join("") +
-      generator.target.MigrationDirFlag +
-      " --no-prompts";
+// Genfile type -> Ecto type: json is not an Ecto type, map is
+const ecto_type = (type: string) => {
+  switch (type) {
+    case "json":
+      return "map";
+    default:
+      return type;
+  }
+};
 
-  log({ level: 2, color: "BLUE" }, `Generating Phoenix Schema and Migrations for ${schema}`);
-  return execute({ command, dir: UmbrellaDir }, "gen_schema");
+// Schema.schema_type: the schema's field type, where it differs from the migration's
+const schema_type = (type: string) => {
+  switch (type) {
+    case "text":
+      return ":string";
+    case "uuid":
+      return "Ecto.UUID";
+    default:
+      return `:${type}`;
+  }
+};
+
+// The web app's `config :<web>, generators: [...]`, the options phx.gen.schema reads
+const schema_options = (umbrellaDir: string, webLib: string): SchemaOptions => {
+  const file = join(umbrellaDir, "config/config.exs"),
+    config = existsSync(file) ? readFileSync(file, "utf8") : "",
+    generators =
+      config.match(new RegExp(`config :${webLib},\\s*generators: \\[([^\\]]*)\\]`))?.[1] || "";
+  return {
+    binaryId: /binary_id:\s*true/.test(generators),
+    timestampType: generators.match(/timestamp_type:\s*:(\w+)/)?.[1] || "naive_datetime",
+  };
+};
+
+// Schema.schema_defaults and Schema.migration_defaults
+const field_default = (type: string, { migration = false } = {}) =>
+  type === "boolean" ? `, default: false${migration ? ", null: false" : ""}` : "";
+
+// Schema.required_fields: map fields are optional
+const required = (fields: Field[]) => fields.filter(([, type]) => type !== "map");
+
+const timestamps = ({ timestampType }: SchemaOptions) =>
+  `timestamps(${timestampType === "naive_datetime" ? "" : `type: :${timestampType}`})`;
+
+const atoms = (fields: Field[]) => fields.map(([name]) => `:${name}`).join(", ");
+
+// priv/templates/phx.gen.schema/schema.ex.eex
+const schema_content = (module: string, table: string, fields: Field[], options: SchemaOptions) => {
+  const singular = underscore(module.split(".").pop() || ""),
+    primaryKey = options.binaryId
+      ? `\n  @primary_key {:id, :binary_id, autogenerate: true}\n  @foreign_key_type :binary_id`
+      : "";
+  return `defmodule ${module} do
+  use Ecto.Schema
+  import Ecto.Changeset
+${primaryKey}
+  schema "${table}" do
+${fields.map(([name, type]) => `    field :${name}, ${schema_type(type)}${field_default(type)}`).join("\n")}
+
+    ${timestamps(options)}
+  end
+
+  @doc false
+  def changeset(${singular}, attrs) do
+    ${singular}
+    |> cast(attrs, [${atoms(fields)}])
+    |> validate_required([${atoms(required(fields))}])
+  end
+end
+`;
+};
+
+const migration_fields = (fields: Field[]) =>
+  fields
+    .map(
+      ([name, type]) => `      add :${name}, :${type}${field_default(type, { migration: true })}`,
+    )
+    .join("\n");
+
+// priv/templates/phx.gen.schema/migration.exs.eex
+const migration_content = (
+  repo: string,
+  table: string,
+  fields: Field[],
+  options: SchemaOptions,
+) => {
+  const primaryKey = options.binaryId ? "      add :id, :binary_id, primary_key: true\n" : "";
+  return `defmodule ${repo}.Migrations.Create${camelize(table)} do
+  use Ecto.Migration
+
+  def change do
+    create table(:${table}${options.binaryId ? ", primary_key: false" : ""}) do
+${primaryKey}${migration_fields(fields)}
+
+      ${timestamps(options)}
+    end
+  end
+end
+`;
+};
+
+// phx.gen.schema's migration timestamp: UTC yyyyMMddHHmmss
+const migration_timestamp = () => new Date().toISOString().replace(/\D/g, "").slice(0, 14);
+
+const write_schema = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
+  const { generate, AppData, target } = generator,
+    { schema, databaseTable } = generate,
+    { AppNameCamel, UmbrellaDir } = AppData,
+    { WebLib, Db, MigrationDir } = target,
+    name = schema || "",
+    table = databaseTable || "",
+    source = (genTypes.Schema || genTypes.ImmutableGlobal)?.["ex"] || {},
+    fields: Field[] = Object.keys(source).map((k) => [k, ecto_type(String(source[k]))]),
+    options = schema_options(UmbrellaDir, WebLib),
+    _logged = log({ level: 9 }, "Gen schema source: ", source),
+    _announced = log(
+      { level: 2, color: "BLUE" },
+      `Generating Phoenix Schema and Migrations for ${name}`,
+    ),
+    schemaFile = await generateFile(
+      {
+        dir: join(schema_file(name, AppData), ".."),
+        filename: `${underscore(name)}.ex`,
+        content: schema_content(`${AppNameCamel}.${name}`, table, fields, options),
+      },
+      "gen_schema",
+    ),
+    migrationFile = await generateFile(
+      {
+        dir: MigrationDir,
+        filename: `${migration_timestamp()}_create_${table}.exs`,
+        content: migration_content(Db.Repo, table, fields, options),
+      },
+      "gen_schema_migration",
+    );
+
+  return [...schemaFile, ...migrationFile];
 };
 
 const gen_schema = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
@@ -57,7 +186,7 @@ const gen_schema = async (generator: ImmutableGenerator, genTypes: GenTypes) => 
     return [];
   }
 
-  return run_phx_gen_schema(generator, genTypes);
+  return write_schema(generator, genTypes);
 };
 
 export { gen_schema, schema_exists };

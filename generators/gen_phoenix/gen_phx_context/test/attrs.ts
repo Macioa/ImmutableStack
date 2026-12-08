@@ -8,6 +8,7 @@ const UUIDS = [`"6f1d1b8e-2c1a-4b6e-9a3f-1d2c3b4a5e01"`, `"6f1d1b8e-2c1a-4b6e-9a
 const literals = (type: string): [string, string] => {
   switch (type) {
     case "integer":
+    case "id":
       return ["1", "2"];
     case "float":
       return ["1.0", "2.0"];
@@ -28,7 +29,6 @@ const literals = (type: string): [string, string] => {
       return [`%{"key" => "1"}`, `%{"key" => "2"}`];
     case "array":
       return [`["1"]`, `["2"]`];
-    case "id":
     case "uuid":
     case "binary_id":
       return [UUIDS[0], UUIDS[1]];

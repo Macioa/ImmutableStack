@@ -642,6 +642,9 @@ dep or route.
 ## generators/gen_phoenix/phx_gen_schema.ts
 
 - **Exports:** `gen_schema`, `schema_exists`
+- **Writes:** `${migration_timestamp()}_create_${table}.exs`, `${underscore(name)}.ex`
+- **Elixir modules:** `Ecto.Changeset`, `Ecto.Migration`, `Ecto.Schema`, `Migrations.Create`
+- **Config:** `:${webLib}`
 
 ## generators/gen_react/demo_components/gen_create_demo_component.ts
 
