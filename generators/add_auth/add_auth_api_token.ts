@@ -121,13 +121,16 @@ const api_token_module = ({
   def access_token?(@header <> _rest), do: true
   def access_token?(_token), do: false
 
+  @doc "Access token lifetime in seconds (config :ttl, default 900)."
   def ttl, do: Keyword.get(config(), :ttl, 900)
 
+  @doc "Signs a message with the Ed25519 secret key into a token with the header."
   def sign(message, secret) do
     signature = :crypto.sign(:eddsa, :none, pae([@header, message, "", ""]), [secret, :ed25519])
     @header <> Base.url_encode64(message <> signature, padding: false)
   end
 
+  @doc "Verifies a token with the Ed25519 public key: {:ok, message} or :error."
   def open(@header <> body, public) do
     with false <- String.contains?(body, "."),
          {:ok, raw} when byte_size(raw) > 64 <- Base.url_decode64(body, padding: false),

@@ -39,6 +39,7 @@ const workerEx = (module: string, queue: string) => `defmodule ${module} do
   require Logger
 
   # Its queue, by id: a release of this worker alone keeps ImmQueue
+  @doc "The queue this worker consumes: {ImmQueue, queue id}."
   def queue, do: {ImmQueue, "${queue}"}
 
   @impl true

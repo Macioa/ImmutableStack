@@ -30,6 +30,7 @@ defmodule ${AppNameCamel}.OSAdapter do
   # Umbrella root, since the VM's working directory can change during compile
   @root Path.expand("../../../../..", __DIR__)
 
+  @doc "The OS family from :os.type/0: :win32 or :unix."
   def family, do: :os.type() |> elem(0)
 
   @doc "The OS as release assets usually name it: :windows, :darwin or :linux."
@@ -67,6 +68,7 @@ defmodule ${AppNameCamel}.OSAdapter do
     end
   end
 
+  @doc "Runs pnpm with the given args from the umbrella root as a Port."
   def open_npm(args) do
     {exe, exe_args} =
       case family() do
@@ -77,6 +79,7 @@ defmodule ${AppNameCamel}.OSAdapter do
     Port.open({:spawn_executable, exe}, [:binary, :hide, {:cd, @root}, {:args, exe_args}, :stderr_to_stdout])
   end
 
+  @doc "PIDs of the Vite dev servers running from this project."
   def vite_pids do
     {output, status} =
       case family() do
@@ -87,6 +90,7 @@ defmodule ${AppNameCamel}.OSAdapter do
     if status == 0, do: output |> own_vite_lines() |> parse_pids(), else: []
   end
 
+  @doc "Force-kills a process and, on Windows, its children."
   def kill_pid(pid) do
     case family() do
       :win32 -> System.cmd("taskkill", ["/F", "/T", "/PID", to_string(pid)], stderr_to_stdout: true)
@@ -94,6 +98,7 @@ defmodule ${AppNameCamel}.OSAdapter do
     end
   end
 
+  @doc "This project's Vite PIDs not in known_pids; always [] on Windows."
   # Windows has none: its slower process query can see the Vite that just started
   def orphan_pids(known_pids) do
     case family() do
@@ -102,11 +107,13 @@ defmodule ${AppNameCamel}.OSAdapter do
     end
   end
 
+  @doc "Waits the given seconds in a shell, then force-kills the pids (tagged ViteTimeout)."
   def kill_after(seconds, pids) do
     cmd = "sleep #{seconds} ; kill -9 #{Enum.join(pids, " ")} #ViteTimeout"
     {_, 0} = System.cmd("bash", ["-c", cmd])
   end
 
+  @doc "PIDs of pending kill_after/2 timers; always [] on Windows."
   def timer_pids do
     case family() do
       :win32 -> []
@@ -121,6 +128,7 @@ defmodule ${AppNameCamel}.OSAdapter do
     end
   end
 
+  @doc "Stops this project's Vite processes."
   # Stops only this project's Vite processes
   def stop_vite do
     case family() do
@@ -140,6 +148,7 @@ defmodule ${AppNameCamel}.OSAdapter do
     |> Enum.join("\\n")
   end
 
+  @doc "Starts an OS watcher that stops Vite once the BEAM process exits, even after CTRL+C."
   # Runs outside the VM so cleanup still happens after CTRL+C
   def watch_beam(beam_pid) do
     case family() do

@@ -33,6 +33,7 @@ const fallback_controller_content = (WebModule: string, { html = true }: { html?
 
   alias Ecto.Changeset
 
+  @doc "Turns a controller's error result (changeset, not found, status atom or plug error) into a JSON error response."
   # This clause handles errors returned by Ecto's insert/update/delete.
   def call(conn, {:error, %Ecto.Changeset{} = changeset}) do
     conn
@@ -60,12 +61,14 @@ const fallback_controller_content = (WebModule: string, { html = true }: { html?
     |> json(%{error: Atom.to_string(error)})
   end
 
+  @doc "Answers a plug error (status and message set by a plug in conn.private) as a JSON error."
   def call(%Plug.Conn{private: %{plug_error: %{status: status, message: message}}} = conn) do
     conn
     |> put_status(status)
     |> json(%{error: message})
   end
 
+  @doc "Maps a changeset, or a list of them, to its changes plus an errors map of field => reason."
   def error_transform(changesets) when is_list(changesets),
     do: changesets |> Enum.map(&error_transform/1)
 

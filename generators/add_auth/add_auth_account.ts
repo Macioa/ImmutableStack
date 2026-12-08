@@ -2067,6 +2067,7 @@ const add_auth_two_factor = async ({
     %{secret: Base.encode32(secret, padding: false), secret_bytes: secret}
   end
 
+  @doc "The otpauth URI an authenticator app scans for the given encoded secret."
   def totp_uri(%User{email: email}, encoded_secret),
     do:
       NimbleTOTP.otpauth_uri("#{@issuer}:#{email}", decode_secret!(encoded_secret),
@@ -2081,6 +2082,7 @@ const add_auth_two_factor = async ({
     end
   end
 
+  @doc "Turns off authenticator app codes and clears the stored secret."
   def disable_totp(%User{} = user),
     do: user |> update_and_relax(totp_secret: nil, totp_enabled_at: nil, totp_last_used_at: nil)
 
@@ -2116,6 +2118,7 @@ const add_auth_two_factor = async ({
     with {:ok, user} <- verify_email(user, code), do: save(user, email_otp_enabled_at: now())
   end
 
+  @doc "Turns off email codes, unless the server requires them."
   def disable_email(%User{} = user) do
     if server_required?(),
       do: {:error, :required_by_server},
@@ -2141,6 +2144,7 @@ const add_auth_two_factor = async ({
   @doc "A short-lived token standing in for a correct password until the second factor arrives."
   def challenge(%User{id: id}), do: Phoenix.Token.sign(${ApiNameCamel}.Endpoint, @challenge_salt, id)
 
+  @doc "The user a challenge token from challenge/1 stands for, while it is still valid."
   def challenged_user(challenge) do
     with {:ok, id} <-
            Phoenix.Token.verify(${ApiNameCamel}.Endpoint, @challenge_salt, challenge,
@@ -2253,6 +2257,7 @@ const add_auth_password_json_controller = async ({
     }
 
   # Always answers the same way so the endpoint does not reveal which emails have accounts.
+  @doc "POST /api/users/reset_password: emails reset instructions when the email has an account; always answers ok."
   def request_reset(conn, %{"email" => email}) when is_binary(email) do
     if user = Accounts.get_user_by_email(email),
       do: Accounts.deliver_user_reset_password_instructions(user, &${ApiNameCamel}.UIUrl.link(conn, "reset", &1))
@@ -2260,6 +2265,7 @@ const add_auth_password_json_controller = async ({
     json(conn, %{status: "sent"})
   end
 
+  @doc "PUT /api/users/reset_password/:token: sets a new password for the reset token."
   def reset(conn, %{"token" => token} = params) do
     with %Accounts.User{} = user <- Accounts.get_user_by_reset_password_token(token),
          {:ok, _user} <- Accounts.reset_user_password(user, Map.take(params, ["password", "password_confirmation"])) do
@@ -2271,6 +2277,7 @@ const add_auth_password_json_controller = async ({
   end
 
   # Passkey-only accounts have no password yet, so they set one without the current password.
+  @doc "PUT /api/users/password: changes the current user password after checking the current one."
   def update(conn, params) do
     case Accounts.set_user_password(conn.assigns.current_user, params["current_password"], params) do
       {:ok, _user} -> json(conn, %{status: "updated"})
@@ -2352,30 +2359,38 @@ const add_auth_security_json_controller = async ({
       disable_email: %{responses: %{200 => ApiSchemas.security()}}
     }
 
+  @doc "GET /api/users/security: answers the account security status."
   def show(conn, _params), do: render_status(conn, conn.assigns.current_user)
 
+  @doc "PUT /api/users/security: turns the second-factor requirement on or off."
   def update(conn, %{"two_factor_enabled" => enabled}),
     do: conn |> respond(TwoFactor.set_required(conn.assigns.current_user, enabled == true))
 
   # A new secret is only stored once a code from it verifies, see enable_totp.
+  @doc "POST /api/users/security/totp: answers a fresh authenticator secret and its otpauth URI."
   def new_totp(conn, _params) do
     %{secret: secret} = TwoFactor.new_totp()
     json(conn, %{secret: secret, uri: TwoFactor.totp_uri(conn.assigns.current_user, secret)})
   end
 
+  @doc "PUT /api/users/security/totp: enables authenticator codes once a matching code is entered."
   def enable_totp(conn, %{"secret" => secret, "code" => code}),
     do: conn |> respond(TwoFactor.enable_totp(conn.assigns.current_user, secret, code))
 
+  @doc "DELETE /api/users/security/totp: disables authenticator codes."
   def disable_totp(conn, _params), do: conn |> respond(TwoFactor.disable_totp(conn.assigns.current_user))
 
+  @doc "POST /api/users/security/email: emails a code that enables email codes."
   def send_email_code(conn, _params) do
     TwoFactor.deliver_email_code(conn.assigns.current_user)
     json(conn, %{status: "sent"})
   end
 
+  @doc "PUT /api/users/security/email: enables email codes once the emailed code is entered."
   def enable_email(conn, %{"code" => code}),
     do: conn |> respond(TwoFactor.enable_email(conn.assigns.current_user, code))
 
+  @doc "DELETE /api/users/security/email: disables email codes."
   def disable_email(conn, _params), do: conn |> respond(TwoFactor.disable_email(conn.assigns.current_user))
 
   defp respond(conn, {:ok, user}), do: render_status(conn, user)
@@ -2447,6 +2462,7 @@ const add_auth_two_factor_json_controller = async ({
     }
 
   # Sends an email code for the pending sign-in.
+  @doc "POST /api/users/log_in/two_factor/email: emails a sign-in code for the challenge."
   def send_code(conn, %{"challenge" => challenge}) do
     with {:ok, user} <- TwoFactor.challenged_user(challenge),
          true <- "email" in TwoFactor.methods(user) || {:error, :method_not_enabled} do
@@ -2457,6 +2473,7 @@ const add_auth_two_factor_json_controller = async ({
     end
   end
 
+  @doc "POST /api/users/log_in/two_factor: checks the second-factor code for the challenge and answers the signed-in user."
   def create(conn, %{"challenge" => challenge, "method" => method, "code" => code}) do
     with {:ok, user} <- TwoFactor.challenged_user(challenge),
          verifying_email = TwoFactor.email_unverified?(user),

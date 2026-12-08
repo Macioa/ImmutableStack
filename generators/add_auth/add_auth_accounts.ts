@@ -1019,6 +1019,7 @@ const add_auth_email_template = async ({ AuthLibDir, ApiNameCamel }: ApiAppData)
   @muted "#9fb3c8"
   @font "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
 
+  @doc "The plain-text body of an email: app name, message, optional action link and code."
   def text(app, content) do
     [
       content.heading,
@@ -1040,6 +1041,7 @@ const add_auth_email_template = async ({ AuthLibDir, ApiNameCamel }: ApiAppData)
   defp text_code(nil), do: nil
   defp text_code(code), do: "\\n#{code}"
 
+  @doc "The HTML body of an email: app name, message, optional action button and code."
   def html(app, content) do
     """
     <!DOCTYPE html>
@@ -1133,6 +1135,7 @@ const add_auth_email_change = async ({ AuthLibDir, AppNameCamel, ApiNameCamel }:
   @context "change_email"
   @code_minutes 10
 
+  @doc "Whether a new email must be verified with a code before it is saved."
   def verification_required?, do: TwoFactor.server_required?()
 
   @doc "Saves the new email, or emails a code to it first. Returns {:ok, user} or {:ok, :verify}."
@@ -1221,6 +1224,7 @@ const add_auth_oauth_accounts = async ({ AuthLibDir, AppNameCamel, ApiNameCamel 
 
   ## Linked accounts
 
+  @doc "The provider accounts linked to the user, oldest first."
   def list(%User{id: id}),
     do: Repo.all(from(t in OAuthToken, where: t.user_id == ^id, order_by: t.inserted_at))
 
@@ -1248,6 +1252,7 @@ const add_auth_oauth_accounts = async ({ AuthLibDir, AppNameCamel, ApiNameCamel 
     end
   end
 
+  @doc "Unlinks one of the user provider accounts; {:error, :not_found} when it is not theirs."
   def unlink(%User{id: user_id}, id) do
     case Repo.get_by(OAuthToken, id: id, user_id: user_id) do
       nil -> {:error, :not_found}
@@ -1258,6 +1263,7 @@ const add_auth_oauth_accounts = async ({ AuthLibDir, AppNameCamel, ApiNameCamel 
   @doc "A short-lived token the account page passes to the OAuth popup to link instead of sign in."
   def link_token(%User{id: id}), do: Phoenix.Token.sign(${ApiNameCamel}.Endpoint, @link_salt, id)
 
+  @doc "The user a link token from link_token/1 stands for: {:ok, user} or :error."
   def link_user(token) when is_binary(token) do
     with {:ok, id} <- Phoenix.Token.verify(${ApiNameCamel}.Endpoint, @link_salt, token, max_age: @link_seconds),
          %User{} = user <- Repo.get(User, id) do
@@ -1271,9 +1277,11 @@ const add_auth_oauth_accounts = async ({ AuthLibDir, AppNameCamel, ApiNameCamel 
 
   ## Sign-up
 
+  @doc "An encrypted token holding a provider sign-up until the user picks an email."
   def pending(provider, profile, token_data),
     do: Phoenix.Token.encrypt(${ApiNameCamel}.Endpoint, @pending_salt, attrs(provider, profile, token_data))
 
+  @doc "Decrypts a pending sign-up token: {:ok, attrs} or {:error, :expired}."
   def pending_details(pending) do
     case Phoenix.Token.decrypt(${ApiNameCamel}.Endpoint, @pending_salt, pending, max_age: @pending_seconds) do
       {:ok, attrs} -> {:ok, attrs}
@@ -1281,6 +1289,7 @@ const add_auth_oauth_accounts = async ({ AuthLibDir, AppNameCamel, ApiNameCamel 
     end
   end
 
+  @doc "Whether the email chosen for an OAuth sign-up must be verified with a code."
   def email_verification_required?, do: TwoFactor.server_required?()
 
   @doc "Emails the code that verifies the sign-up email."
@@ -1334,9 +1343,11 @@ const add_auth_oauth_accounts = async ({ AuthLibDir, AppNameCamel, ApiNameCamel 
 
   ## Helpers
 
+  @doc "The provider user id from a profile (id or sub), as a string."
   def provider_user_id(profile), do: to_string(profile["id"] || profile["sub"] || "")
 
   # Providers that never share an email get an undeliverable placeholder; it is not worth showing
+  @doc "The profile email, or nil when missing or an undeliverable placeholder."
   def provider_email(%{"email" => email}) when is_binary(email),
     do: if(String.ends_with?(email, ".oauth.invalid"), do: nil, else: email)
 
@@ -1385,6 +1396,7 @@ const add_auth_recovery = async ({
   """
   alias Ithibati.Identity.RecoveryCodes
 
+  @doc "How many recovery codes a batch holds (config :recovery_code_count, default 12)."
   def count, do: Application.get_env(:${AppNameSnake}, :recovery_code_count, 12)
 
   @doc "A fresh batch for the user; earlier codes stop working."
@@ -1800,6 +1812,7 @@ const add_auth_access_group = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) =
     timestamps(type: :utc_datetime)
   end
 
+  @doc "Casts and validates access group fields."
   def changeset(group, attrs) do
     group
     |> cast(attrs, [:name, :desc])
@@ -1847,6 +1860,7 @@ const add_auth_access_tag = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => 
     timestamps(type: :utc_datetime)
   end
 
+  @doc "Casts and validates access tag fields."
   def changeset(tag, attrs) do
     tag
     |> cast(attrs, [:name, :desc])
@@ -1901,6 +1915,7 @@ const add_auth_account_access = async ({ AuthLibDir, ApiNameCamel }: ApiAppData)
     timestamps(type: :utc_datetime)
   end
 
+  @doc "Casts and validates an account access entry."
   def changeset(account_access, attrs) do
     account_access
     |> cast(attrs, [:account_id, :tag_id, :group_ids])
@@ -1959,6 +1974,7 @@ const add_auth_user_access = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) =>
     timestamps(type: :utc_datetime)
   end
 
+  @doc "Casts and validates a user access entry."
   def changeset(user_access, attrs) do
     user_access
     |> cast(attrs, [:user_id, :tag_id, :group_id])
@@ -2012,6 +2028,7 @@ const add_auth_group_tag = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
     timestamps(type: :utc_datetime)
   end
 
+  @doc "Casts and validates a group-tag link."
   def changeset(group_tag, attrs) do
     group_tag
     |> cast(attrs, [:group_id, :tag_id])

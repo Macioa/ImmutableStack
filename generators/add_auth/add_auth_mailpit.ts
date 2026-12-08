@@ -43,6 +43,7 @@ const mailpitModule = ({ AppNameCamel }: ApiAppData) => `if Mix.env() == :dev do
     # Umbrella root, like OSAdapter
     @root Path.expand("../../../../..", __DIR__)
 
+    @doc "Starts Mailpit for local email, downloading it first if needed; does nothing when it already runs."
     def install_and_run do
       if running?(),
         do: Logger.info("[Mailpit] already running, inbox at http://localhost:#{@ui_port}"),

@@ -30,10 +30,12 @@ const add_auth_user_confirmation_controller = async ({ AuthLibDir, ApiNameCamel 
 
   alias ${ApiNameCamel}.Accounts
 
+  @doc "GET /users/confirm: renders the form that resends confirmation instructions."
   def new(conn, _params) do
     render(conn, :new)
   end
 
+  @doc "POST /users/confirm: emails confirmation instructions when the email has an unconfirmed account."
   def create(conn, %{"user" => %{"email" => email}}) do
     if user = Accounts.get_user_by_email(email) do
       Accounts.deliver_user_confirmation_instructions(
@@ -51,12 +53,14 @@ const add_auth_user_confirmation_controller = async ({ AuthLibDir, ApiNameCamel 
     |> redirect(to: ~p"/")
   end
 
+  @doc "GET /users/confirm/:token: renders the confirm-account page for the token."
   def edit(conn, %{"token" => token}) do
     render(conn, :edit, token: token)
   end
 
   # Do not log in the user after confirmation to avoid a
   # leaked token giving the user access to the account.
+  @doc "POST /users/confirm/:token: confirms the account, or redirects with an error when the link is invalid or expired."
   def update(conn, %{"token" => token}) do
     case Accounts.confirm_user(token) do
       {:ok, _} ->
@@ -103,11 +107,13 @@ const add_auth_user_registration_controller = async ({ AuthLibDir, ApiNameCamel 
   alias ${ApiNameCamel}.Accounts.User
   alias ${ApiNameCamel}.UserAuth
 
+  @doc "GET /users/register: renders the registration form."
   def new(conn, _params) do
     changeset = Accounts.change_user_registration(%User{})
     render(conn, :new, changeset: changeset)
   end
 
+  @doc "POST /users/register: creates the user, emails confirmation instructions and logs them in, or re-renders the form with errors."
   def create(conn, %{"user" => user_params}) do
     case Accounts.register_user(user_params) do
       {:ok, user} ->
@@ -151,10 +157,12 @@ const add_auth_user_reset_password_controller = async ({
 
   plug :get_user_by_reset_password_token when action in [:edit, :update]
 
+  @doc "GET /users/reset_password: renders the forgot-password form."
   def new(conn, _params) do
     render(conn, :new)
   end
 
+  @doc "POST /users/reset_password: emails reset instructions when the email has an account."
   def create(conn, %{"user" => %{"email" => email}}) do
     if user = Accounts.get_user_by_email(email) do
       Accounts.deliver_user_reset_password_instructions(
@@ -171,12 +179,14 @@ const add_auth_user_reset_password_controller = async ({
     |> redirect(to: ~p"/")
   end
 
+  @doc "GET /users/reset_password/:token: renders the new-password form for a valid token."
   def edit(conn, _params) do
     render(conn, :edit, changeset: Accounts.change_user_password(conn.assigns.user))
   end
 
   # Do not log in the user after reset password to avoid a
   # leaked token giving the user access to the account.
+  @doc "PUT /users/reset_password/:token: sets the new password, or re-renders the form with errors."
   def update(conn, %{"user" => user_params}) do
     case Accounts.reset_user_password(conn.assigns.user, user_params) do
       {:ok, _} ->
@@ -223,10 +233,12 @@ const add_auth_user_session_controller = async ({ AuthLibDir, ApiNameCamel }: Ap
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.UserAuth
 
+  @doc "GET /users/log_in: renders the log-in form."
   def new(conn, _params) do
     render(conn, :new, error_message: nil)
   end
 
+  @doc "POST /users/log_in: logs the user in with email and password, or re-renders the form with an error."
   def create(conn, %{"user" => user_params}) do
     %{"email" => email, "password" => password} = user_params
 
@@ -240,6 +252,7 @@ const add_auth_user_session_controller = async ({ AuthLibDir, ApiNameCamel }: Ap
     end
   end
 
+  @doc "DELETE /users/log_out: logs the user out."
   def delete(conn, _params) do
     conn
     |> put_flash(:info, "Logged out successfully.")
@@ -269,10 +282,12 @@ const add_auth_user_settings_controller = async ({ AuthLibDir, ApiNameCamel }: A
 
   plug :assign_email_and_password_changesets
 
+  @doc "GET /users/settings: renders the email and password settings forms."
   def edit(conn, _params) do
     render(conn, :edit)
   end
 
+  @doc "PUT /users/settings: updates the email (action update_email) or the password (action update_password)."
   def update(conn, %{"action" => "update_email"} = params) do
     %{"current_password" => password, "user" => user_params} = params
     user = conn.assigns.current_user
@@ -313,6 +328,7 @@ const add_auth_user_settings_controller = async ({ AuthLibDir, ApiNameCamel }: A
     end
   end
 
+  @doc "GET /users/settings/confirm_email/:token: applies the email change the token confirms."
   def confirm_email(conn, %{"token" => token}) do
     case Accounts.update_user_email(conn.assigns.current_user, token) do
       :ok ->
@@ -577,8 +593,10 @@ const add_auth_ui_url = async ({ AuthLibDir, AppNameSnake, ApiNameCamel }: ApiAp
   """
   import Plug.Conn, only: [get_req_header: 2]
 
+  @doc "The UI link that carries a token as the given query param, e.g. /?reset=token."
   def link(conn, param, token), do: "#{origin(conn)}/?#{param}=#{token}"
 
+  @doc "The UI origin to link to: the request origin when CORS allows it, else the first allowed origin or the endpoint URL."
   def origin(conn) do
     allowed = Application.get_env(:${AppNameSnake}, CORSPlug)[:origin] || []
     origin = conn |> get_req_header("origin") |> List.first()
@@ -621,6 +639,7 @@ const add_auth_user_confirmation_json_controller = async ({
 
   alias ${ApiNameCamel}.Accounts
 
+  @doc "POST /api/users/confirm/:token: confirms the account the token belongs to."
   def update(conn, %{"token" => token}) do
     case Accounts.confirm_user(token) do
       {:ok, _user} ->
@@ -686,6 +705,7 @@ const add_auth_account_email_json_controller = async ({
   alias ${ApiNameCamel}.Accounts.EmailChange
 
   # POST: saves the email, or answers "verify" after emailing a code to it
+  @doc "POST /api/users/email: saves the new email, or emails a verification code to it first."
   def create(conn, %{"email" => email}) do
     case EmailChange.request(conn.assigns.current_user, email) do
       {:ok, :verify} -> json(conn, %{status: "verify", email: email})
@@ -695,6 +715,7 @@ const add_auth_account_email_json_controller = async ({
   end
 
   # PUT: finishes a verified change with the emailed code
+  @doc "PUT /api/users/email: saves the new email once the code sent to it is entered."
   def update(conn, %{"email" => email, "code" => code}) do
     case EmailChange.confirm(conn.assigns.current_user, email, code) do
       {:ok, user} -> json(conn, %{status: "changed", email: user.email})
@@ -794,10 +815,12 @@ const add_auth_oauth_account_json_controller = async ({
       }
     }
 
+  @doc "GET /api/users/oauth: lists the provider accounts linked to the current user."
   def index(conn, _params),
     do:
       json(conn, %{data: conn.assigns.current_user |> OAuthAccounts.list() |> Enum.map(&show/1)})
 
+  @doc "DELETE /api/users/oauth/:id: unlinks a provider account from the current user."
   def delete(conn, %{"id" => id}) do
     case OAuthAccounts.unlink(conn.assigns.current_user, id) do
       {:ok, _token} -> json(conn, %{status: "removed"})
@@ -806,9 +829,11 @@ const add_auth_oauth_account_json_controller = async ({
   end
 
   # The popup carries this token so the provider account links to the signed-in user
+  @doc "POST /api/users/oauth/link: answers a short-lived token the OAuth popup uses to link instead of sign in."
   def link(conn, _params),
     do: json(conn, %{token: OAuthAccounts.link_token(conn.assigns.current_user)})
 
+  @doc "POST /api/oauth/signup/code: emails the code that verifies the email chosen for an OAuth sign-up."
   def signup_code(conn, %{"pending" => pending, "email" => email}) do
     case OAuthAccounts.send_signup_code(pending, email) do
       :ok ->
@@ -819,6 +844,7 @@ const add_auth_oauth_account_json_controller = async ({
     end
   end
 
+  @doc "POST /api/oauth/signup: creates the user from a pending OAuth sign-up with the chosen email and signs them in."
   def signup(conn, %{"pending" => pending, "email" => email} = params) do
     case OAuthAccounts.complete_signup(pending, email, params["code"]) do
       {:ok, user} ->
@@ -869,6 +895,7 @@ const add_auth_user_registration_json_controller = async ({
 
   action_fallback(${ApiNameCamel}.FallbackController)
 
+  @doc "POST /api/users/register: registers the user and answers them signed in, or with the changeset errors."
   def create(conn, params) do
     user_params = params["user"] || params
 
@@ -971,6 +998,7 @@ const add_auth_user_session_json_controller = async ({ AuthLibDir, ApiNameCamel 
       delete_all: %{responses: %{200 => ${ApiNameCamel}.ApiSchemas.status("revoked")}}
     }
 
+  @doc "POST /api/users/log_in: checks email and password and answers the signed-in user, or a second-factor challenge when one is required."
   def create(conn, params) do
     user_params = params["user"] || params
     email = user_params["email"]
@@ -1003,11 +1031,13 @@ const add_auth_user_session_json_controller = async ({ AuthLibDir, ApiNameCamel 
     json(conn, Map.merge(${ApiNameCamel}.UserJSON.show(%{user: user, token: token}), extra))
   end
 
+  @doc "DELETE /api/users/sessions: revokes every session of the current user."
   def delete_all(conn, _params) do
     Accounts.revoke_all_user_sessions(conn.assigns.current_user)
     json(conn, %{status: "revoked"})
   end
 
+  @doc "DELETE /api/users/log_out: ends the current session."
   def delete(conn, _params) do
     conn
     |> UserAuth.log_out_user_json()
@@ -1047,6 +1077,7 @@ const add_auth_user_settings_json_controller = async ({ AuthLibDir, ApiNameCamel
       }
     }
 
+  @doc "GET /api/users/settings: answers the current user."
   def show(conn, _params) do
     user = conn.assigns.current_user
     user_token = get_session(conn, :user_token)
@@ -1057,6 +1088,7 @@ const add_auth_user_settings_json_controller = async ({ AuthLibDir, ApiNameCamel
     |> render(:show, user: user, token: token)
   end
 
+  @doc "PUT /api/users/settings: updates the current user settings."
   def update(conn, _params) do
     user = conn.assigns.current_user
     user_token = get_session(conn, :user_token)

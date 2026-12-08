@@ -268,6 +268,7 @@ dep or route.
 - **Exports:** `add_auth_accounts_context`, `add_auth_user_schema`, `add_auth_user_token`, `add_auth_user_notifier`, `add_auth_email_template`, `add_auth_email_change`, `add_auth_recovery`, `add_auth_oauth_accounts`, `add_auth_oauth_state`, `add_auth_oauth_token`, `add_auth_account_schema`, `add_auth_access_group`, `add_auth_access_tag`, `add_auth_account_access`, `add_auth_user_access`, `add_auth_group_tag`
 - **Writes:** `access_group.ex`, `access_tag.ex`, `account.ex`, `account_access.ex`, `accounts.ex`, `group_tag.ex`, `oauth_state.ex`, `oauth_token.ex`, `user.ex`, `user_access.ex`, `user_notifier.ex`, `user_token.ex`, `email_change.ex`, `email_template.ex`, `oauth_accounts.ex`, `recovery.ex`
 - **Elixir modules:** `Accounts.AccessGroup`, `Accounts.AccessTag`, `Accounts.Account`, `Accounts.AccountAccess`, `Accounts.EmailChange`, `Accounts.EmailTemplate`, `Accounts.GroupTag`, `Accounts.OAuthAccounts`, `Accounts.OAuthState`, `Accounts.OAuthToken`, `Accounts.Recovery`, `Accounts.User`, `Accounts.UserAccess`, `Accounts.UserNotifier`, `Accounts.UserToken`, `Ecto.Association.NotLoaded`, `Ecto.Changeset`, `Ecto.Multi`, `Ecto.NoResultsError`, `Ecto.Query`, `Ecto.Queryable`, `Ecto.Schema`, `Ecto.UUID`, `Ithibati.Identity.Instance`, `Ithibati.Identity.RecoveryCodes`, `Ithibati.Identity.Sessions`, `Ithibati.Schema.Identifier`, `Ithibati.Schema.User`, `Ithibati.Web.Gate`, `Phoenix.Token`, `Plug.Crypto`, `Plug.HTML`, `Swoosh.Email`
+- **Config:** `:recovery_code_count`
 - **Deps:** `error`
 
 ## generators/add_auth/add_auth_api_auth_plug.ts
@@ -281,6 +282,7 @@ dep or route.
 - **Exports:** `add_auth_api_token`
 - **Writes:** `api_auth_test.exs`, `api_token.ex`, `api_token_json_controller.ex`, `api_token_test.exs`
 - **Elixir modules:** `Accounts.ApiToken`, `Accounts.User`, `Ecto.Adapters.SQL.Sandbox`, `ExUnit.Case`, `Ithibati.Identity.Sessions`, `Ithibati.Web.Gate`, `Plug.Conn`, `Plug.Test`, `Web.Plugs.ApiAuth`, `Web.Plugs.ApiAuthTest`
+- **Config:** `:ttl`
 - **Routes:** `/api/users/log_in`, `/api/users/token`, `/users/token`
 
 ## generators/add_auth/add_auth_controllers.ts

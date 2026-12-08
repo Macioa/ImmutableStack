@@ -55,6 +55,7 @@ const billing_account = ({ Web }: PaymentsAppData) => `${header(
     timestamps(type: :utc_datetime)
   end
 
+  @doc "Casts and validates a billing account; one per auth account"
   def changeset(billing_account, attrs) do
     billing_account
     |> cast(attrs, [:account_id, :name, :email, :provider_customer_ids, :metadata])
@@ -88,6 +89,7 @@ ${extra.fields}    field :coverage, :string, default: "self"
     timestamps(type: :utc_datetime)
   end
 
+  @doc "Casts and validates a plan: positive price, 3-letter currency, self or subtree coverage"
   def changeset(plan, attrs) do
     plan
     |> cast(attrs, [:name, :description, :price, :currency, :coverage, :active, :provider_price_ids, :metadata, :billing_account_id${extra.cast}])
@@ -154,8 +156,10 @@ const subscription = ({ Web }: PaymentsAppData) => `${header(
     timestamps(type: :utc_datetime)
   end
 
+  @doc "The statuses a subscription can have"
   def statuses, do: @statuses
 
+  @doc "Casts and validates a subscription for a billing account and plan"
   def changeset(subscription, attrs) do
     subscription
     |> cast(attrs, [:user_id, :tenant_id, :provider, :provider_subscription_id, :status, :current_period_start, :current_period_end, :cancel_at_period_end, :canceled_at, :trial_end, :billing_account_id, :plan_id])
@@ -184,8 +188,10 @@ const purchase = ({
     timestamps(type: :utc_datetime)
   end
 
+  @doc "The statuses a purchase can have"
   def statuses, do: @statuses
 
+  @doc "Casts and validates a purchase for a billing account and plan"
   def changeset(purchase, attrs) do
     purchase
     |> cast(attrs, [:user_id, :tenant_id, :provider, :status, :billing_account_id, :plan_id])
@@ -222,8 +228,10 @@ const payment = ({ Web }: PaymentsAppData) => `${header(
     timestamps(type: :utc_datetime)
   end
 
+  @doc "The statuses a payment can have"
   def statuses, do: @statuses
 
+  @doc "Casts and validates a payment; it pays for exactly one subscription or one purchase"
   def changeset(payment, attrs) do
     payment
     |> cast(attrs, [:user_id, :provider, :status, :amount, :currency, :checkout_id, :checkout_url, :provider_payment_id, :paid_at, :billing_account_id, :subscription_id, :purchase_id])

@@ -140,8 +140,10 @@ defmodule ${AppNameCamel}.Plugs.ListAsJSON do
       plug(${AppNameCamel}.Plugs.ListAsJSON)
   """
 
+  @doc "Returns the options unchanged."
   def init(options), do: options
 
+  @doc "Replaces the params with a top-level JSON array sent as _json; other conns pass through."
   def call(%Plug.Conn{params: %{"_json" => json_data}} = conn, _opts) do
     %{conn | params: json_data}
   end

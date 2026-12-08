@@ -107,8 +107,10 @@ const controller = ({ Web }: PaymentsAppData) => `defmodule ${Web}.PaymentsJSONC
       show: %{responses: %{200 => ApiSchemas.data(ApiSchemas.payment())}}
     }
 
+  @doc "GET /api/payments/providers: the payment provider ids checkout accepts."
   def providers(conn, _params), do: json(conn, %{data: Payments.Gateway.providers()})
 
+  @doc "GET /api/payments/plans?account_id=: the account's subscription and purchase plans."
   def plans(conn, %{"account_id" => account_id}) do
     with :ok <- authorize(conn, account_id) do
       json(conn, %{
@@ -120,6 +122,7 @@ const controller = ({ Web }: PaymentsAppData) => `defmodule ${Web}.PaymentsJSONC
     end
   end
 
+  @doc "POST /api/payments/plans: adds a subscription or purchase plan to an account the user manages."
   def create_plan(conn, %{"kind" => kind, "account_id" => account_id, "plan" => attrs}) do
     with :ok <- authorize(conn, account_id),
          {:ok, plan} <- Payments.create_plan(kind, account_id, attrs) do
@@ -131,6 +134,7 @@ const controller = ({ Web }: PaymentsAppData) => `defmodule ${Web}.PaymentsJSONC
     end
   end
 
+  @doc "GET /api/payments/entitlements?account_id=: the active subscriptions and paid purchases covering the account."
   def entitlements(conn, %{"account_id" => account_id}) do
     with :ok <- authorize(conn, account_id) do
       %{subscriptions: subscriptions, purchases: purchases} = Payments.entitlements(account_id)
@@ -146,12 +150,14 @@ const controller = ({ Web }: PaymentsAppData) => `defmodule ${Web}.PaymentsJSONC
 
   defp with_plan(record, fields, plan_fields), do: record |> Map.take(fields) |> Map.put(:plan, Map.take(record.plan, plan_fields))
 
+  @doc "GET /api/payments?account_id=: the account's payments, newest first."
   def index(conn, %{"account_id" => account_id}) do
     with :ok <- authorize(conn, account_id) do
       json(conn, %{data: Enum.map(Payments.list_payments(account_id), &Map.take(&1, @payment_fields))})
     end
   end
 
+  @doc "POST /api/payments/checkout: starts a checkout for a plan and answers the pending payment with its checkout url."
   def checkout(conn, params) do
     params = Map.put(params, "origin", origin(conn))
 
@@ -166,6 +172,7 @@ const controller = ({ Web }: PaymentsAppData) => `defmodule ${Web}.PaymentsJSONC
     end
   end
 
+  @doc "GET /api/payments/:id: the payment, synced again from its provider."
   def show(conn, %{"id" => id}) do
     with %{} = payment <- Payments.get_payment(id),
          :ok <- authorize(conn, Payments.account_id(payment.billing_account_id)),
@@ -229,6 +236,7 @@ const api_auth = ({ Web, AuthWeb }: Pick<PaymentsAppData, "Web" | "AuthWeb">) =>
     end
   end
 
+  @doc "The user for an API access token or a session token, or nil"
   def user_from_token(encoded) when is_binary(encoded) do
     if ApiToken.access_token?(encoded), do: ApiToken.user_from_token(encoded), else: session_user(encoded)
   end

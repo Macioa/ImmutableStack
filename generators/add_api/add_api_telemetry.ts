@@ -32,6 +32,7 @@ const add_api_telemetry = async ({
   use Supervisor
   import Telemetry.Metrics
 
+  @doc "Starts the telemetry supervisor and its poller."
   def start_link(arg) do
     Supervisor.start_link(__MODULE__, arg, name: __MODULE__)
   end
@@ -45,6 +46,7 @@ const add_api_telemetry = async ({
     Supervisor.init(children, strategy: :one_for_one)
   end
 
+  @doc "The Phoenix and VM metrics shown by the LiveDashboard."
   def metrics do
     [
       summary("phoenix.endpoint.start.system_time",

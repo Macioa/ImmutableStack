@@ -34,6 +34,7 @@ const gen_status_controller = async (
   Module.register_attribute(__MODULE__, :field_types, persist: true)
   @field_types current_node: :string, connected_nodes: {:array, :string}, total_nodes: :integer
 
+  @doc "Responds with this node, the connected nodes and their count as JSON."
   def index(conn, _params) do
     nodes = Node.list()
 

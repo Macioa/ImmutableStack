@@ -15,7 +15,19 @@ import { AppData } from "../../readers/get_app_data";
 import { inject_file, InjectType } from "../index";
 import { ModuleDoc, withModuledoc } from "../../utils/moduledoc";
 
-type PhxModule = [file: string, module: string, doc: ModuleDoc];
+// [function name, one-line @doc] for public functions phx.new leaves undocumented
+type FnDoc = [fn: string, doc: string];
+type PhxModule = [file: string, module: string, doc: ModuleDoc, fnDocs?: FnDoc[]];
+
+// Puts each @doc above the function's first clause, once
+const withFunctionDocs = (content: string, fnDocs: FnDoc[] = []) =>
+  fnDocs.reduce(
+    (acc, [fn, doc]) =>
+      acc.includes(`@doc "${doc}"`)
+        ? acc
+        : acc.replace(new RegExp(`^(  def ${fn}\\b)`, "m"), `  @doc "${doc}"\n$1`),
+    content,
+  );
 
 const libModules = ({ LibDir, AppNameSnake, AppNameCamel }: AppData): PhxModule[] => [
   [
@@ -57,6 +69,13 @@ const webModules = ({ WebDir, AppNameSnake, AppNameCamel }: AppData): PhxModule[
   def index(conn, _params), do: json(conn, %{notes: []})
 end`,
       },
+      [
+        ["static_paths", "Static asset folders and files served from priv/static."],
+        ["router", `Imports for use ${web}, :router.`],
+        ["channel", `Imports for use ${web}, :channel.`],
+        ["controller", `Imports and aliases for use ${web}, :controller.`],
+        ["verified_routes", "Sets up ~p verified routes against this app's endpoint and router."],
+      ],
     ],
     [
       path.join(lib, "application.ex"),
@@ -99,6 +118,10 @@ LiveDashboard.`,
         examples: `${web}.Telemetry.metrics()
 live_dashboard("/dashboard", metrics: ${web}.Telemetry)`,
       },
+      [
+        ["start_link", "Starts the telemetry supervisor and its poller."],
+        ["metrics", "The Phoenix, Ecto and VM metrics shown by the LiveDashboard."],
+      ],
     ],
     [
       path.join(lib, "controllers", "error_json.ex"),
@@ -108,6 +131,7 @@ live_dashboard("/dashboard", metrics: ${web}.Telemetry)`,
         examples: `${web}.ErrorJSON.render("404.json", %{})
 # => %{errors: %{detail: "Not Found"}}`,
       },
+      [["render", "Renders a JSON error body from the status in the template name, e.g. 404.json."]],
     ],
     [
       path.join(lib, "gettext.ex"),
@@ -121,7 +145,7 @@ gettext("Here is the string to translate")`,
   ];
 };
 
-const injectModuledoc = ([file, module, doc]: PhxModule) =>
+const injectModuledoc = ([file, module, doc, fnDocs]: PhxModule) =>
   existsSync(file)
     ? inject_file(
         {
@@ -130,7 +154,7 @@ const injectModuledoc = ([file, module, doc]: PhxModule) =>
             [
               InjectType.REPLACE,
               /[\s\S]*/,
-              (content: string) => withModuledoc(content, module, doc),
+              (content: string) => withFunctionDocs(withModuledoc(content, module, doc), fnDocs),
             ],
           ],
         },

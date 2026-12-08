@@ -31,6 +31,7 @@ const add_api_error_json = async ({
       ${ApiNameCamel}.ErrorJSON.render("404.json", %{})
       # => %{errors: %{detail: "Not Found"}}
   """
+  @doc "Renders a JSON error body from the status in the template name, e.g. 404.json."
   def render(template, _assigns) do
     %{errors: %{detail: Phoenix.Controller.status_message_from_template(template)}}
   end
@@ -74,6 +75,7 @@ const add_api_page_controller = async ({
   use ${ApiNameCamel}, :controller
   
   # API apps have no UI, so the root reports the app and its status
+  @doc "Responds with this API app's name and an ok status."
   def index(conn, _params) do
     json(conn, %{name: "${apiAppName}", status: "ok"})
   end
@@ -105,6 +107,7 @@ const add_api_status_controller = async ({
   Module.register_attribute(__MODULE__, :field_types, persist: true)
   @field_types current_node: :string, connected_nodes: {:array, :string}, total_nodes: :integer
 
+  @doc "Responds with this node, the connected nodes and their count as JSON."
   def index(conn, _params) do
     nodes = Node.list()
 

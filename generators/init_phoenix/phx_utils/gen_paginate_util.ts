@@ -36,6 +36,7 @@ defmodule ${AppNameCamel}.Utils.Paginate do
     {:ok, res, Map.from_struct(params)}
   end
 
+  @doc "Merges opts over the defaults: page 1, page_size 100, max_page_size 1000."
   def default(opts) do
     %{
       page: 1,
@@ -45,6 +46,7 @@ defmodule ${AppNameCamel}.Utils.Paginate do
     |> Map.merge(opts)
   end
 
+  @doc "Splits params into {other params, paging/filter/select/sort params}."
   def split_page_opts(opts) do
     page_opts = ["page", "page_size", "max_page_size", "filter", "select", "sort"]
 
