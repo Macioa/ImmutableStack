@@ -30,44 +30,40 @@ const live_content = (generator: ImmutableGenerator) => {
  * <${singleUpperCamel}Demo />;
  * \`\`\`
  */
-${rest ? `import React, { useState } from "react";\n` : ""}import { useDispatch, useSelector } from "react-redux";
+import ${rest ? "React, " : ""}{ useCallback } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import type { Dispatch } from "redux";
-${rest ? `import type { ${singleUpperCamel} as ${singleUpperCamel}T } from "../../state/${singleUpperCamel}";
-` : ""}import { select${singleUpperCamel}, select${pluralUpperCamel}, set${singleUpperCamel} } from "../../state/${singleUpperCamel}";
+import type { ${singleUpperCamel} as ${singleUpperCamel}T } from "../../state/${singleUpperCamel}";
+import { select${singleUpperCamel}, select${pluralUpperCamel}, set${singleUpperCamel} } from "../../state/${singleUpperCamel}";
 ${rest ? `import { create${singleUpperCamel}, delete${singleUpperCamel} } from "../../requests/${singleUpperCamel}";
 ` : ""}import { ${hook} } from "../../requests/${singleUpperCamel}Live";
 ${rest ? `import { Create${singleUpperCamel} } from "./create";
 ` : ""}import { ${pluralUpperCamel} } from "./list";
 import { ${singleUpperCamel} } from "./show";
-import "../styles.css";
-${
-  rest
-    ? `
-export const prevtDef = (e: React.FormEvent<HTMLFormElement>) =>
-  e.preventDefault();
-`
-    : ""
-}
-// The list comes from ${hook} (mount, then every server push), like a LiveView: nothing refetches.
+${rest ? `import { preventDefault, useRequestError } from "../../utils/run";
+` : ""}import "../styles.css";
+
 export const ${singleUpperCamel}Demo = () => {
   const dispatch = useDispatch<Dispatch>(),
     ${singleLowerCamel} = useSelector(select${singleUpperCamel}),
     ${pluralLowerCamel} = useSelector(select${pluralUpperCamel}),
-    connected = ${hook}(dispatch)${
+    connected = ${hook}(dispatch),
+    onSelect = useCallback((t: ${singleUpperCamel}T) => dispatch(set${singleUpperCamel}(t)), [dispatch])${
       rest
         ? `,
-    [error, setError] = useState<string | null>(null),
-    run = (request: Promise<unknown>) =>
-      request.then(() => setError(null)).catch((e: Error) => setError(e.message)),
+    [error, run] = useRequestError(),
     onCreate = (
       e: React.FormEvent<HTMLFormElement>,
       f: ${singleUpperCamel}T | null,
       d: Dispatch,
     ) => {
-      prevtDef(e);
+      preventDefault(e);
       if (f) run(create${singleUpperCamel}(f, d));
     },
-    onDelete = ({ id }: ${singleUpperCamel}T) => run(delete${singleUpperCamel}(String(id), dispatch))`
+    onDelete = useCallback(
+      ({ id }: ${singleUpperCamel}T) => run(delete${singleUpperCamel}(String(id), dispatch)),
+      [dispatch, run],
+    )`
         : ""
     };
 
@@ -85,7 +81,7 @@ export const ${singleUpperCamel}Demo = () => {
         ${rest ? `{error && <p className="error-text">{error}</p>}` : ""}
         <${pluralUpperCamel}
           ${pluralLowerCamel}={${pluralLowerCamel}}
-          onSelect={(t) => dispatch(set${singleUpperCamel}(t))}${rest ? `
+          onSelect={onSelect}${rest ? `
           onDelete={onDelete}` : ""}
         />
       </div>
@@ -110,7 +106,7 @@ const gen_full_demo_component = async (generator: ImmutableGenerator, _genTypes:
  * <${singleUpperCamel}Demo />;
  * \`\`\`
  */
-import React, { useState } from "react";
+import type React from "react";
 import { useDispatch, useSelector } from "react-redux";
 import type { Dispatch } from "redux";
 import type { ${singleUpperCamel} as ${singleUpperCamel}T } from "../../state/${singleUpperCamel}";
@@ -121,13 +117,9 @@ import type { GenericAppState } from "../../requests";
 import { Create${singleUpperCamel} } from "./create";
 import { ${pluralUpperCamel} } from "./list";
 import { ${singleUpperCamel} } from "./show";
+import { preventDefault, useRequestError } from "../../utils/run";
 import "../styles.css";
 
-export const prevtDef = (e: React.FormEvent<HTMLFormElement>) =>
-  e.preventDefault();
-
-// Requests run through Request.API: their callbacks update the ${singleUpperCamel} slice,
-// and the requests store tracks them for the loading state.
 export const ${singleUpperCamel}Demo = () => {
   const dispatch = useDispatch<Dispatch>(),
     ${singleLowerCamel} = useSelector(select${singleUpperCamel}),
@@ -135,18 +127,14 @@ export const ${singleUpperCamel}Demo = () => {
     loading = useSelector((s: GenericAppState) =>
       isLoading(s, "fetch${pluralUpperCamel}"),
     ),
-    [error, setError] = useState<string | null>(null),
-    run = (request: Promise<unknown>) =>
-      request
-        .then(() => setError(null))
-        .then(() => request${pluralUpperCamel}(dispatch))
-        .catch((e: Error) => setError(e.message)),
+    [error, runRequest] = useRequestError(),
+    run = (request: Promise<unknown>) => runRequest(request.then(() => request${pluralUpperCamel}(dispatch))),
     onCreate = (
       e: React.FormEvent<HTMLFormElement>,
       f: ${singleUpperCamel}T | null,
       d: Dispatch,
     ) => {
-      prevtDef(e);
+      preventDefault(e);
       if (f) run(create${singleUpperCamel}(f, d));
     },
     onDelete = ({ id }: ${singleUpperCamel}T) => run(delete${singleUpperCamel}(String(id), dispatch));
@@ -174,7 +162,7 @@ export const ${singleUpperCamel}Demo = () => {
         <${pluralUpperCamel}
           ${pluralLowerCamel}={${pluralLowerCamel}}
           effect={(d) =>
-            request${pluralUpperCamel}(d).catch((e: Error) => setError(e.message))
+            runRequest(request${pluralUpperCamel}(d))
           }
           onSelect={(t) => dispatch(set${singleUpperCamel}(t))}
           onDelete={onDelete}

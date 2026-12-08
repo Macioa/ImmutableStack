@@ -31,34 +31,36 @@ const setMany = ({
         }`,
 });
 
-// stream_insert: replaces the record in place when listed, else adds it at "at" (0 first, -1 or none last)
-const insertOne = ({ singleUpperCamel, singleLowerCamel, pluralLowerCamel, appstate }: StringOnlyMap) => ({
-  header: `insert${singleUpperCamel}(state: ${appstate}, action: PayloadAction<{ ${singleLowerCamel}: ${singleUpperCamel}; at?: number }>`,
-  definition: `insert${singleUpperCamel}(state: ${appstate}, action: PayloadAction<{ ${singleLowerCamel}: ${singleUpperCamel}; at?: number }>) {
-          const { ${singleLowerCamel}, at } = action.payload,
-            index = state.${pluralLowerCamel}.findIndex(({ id }) => id === ${singleLowerCamel}.id);
-
-          if (index >= 0) state.${pluralLowerCamel}[index] = ${singleLowerCamel};
-          else if (at === undefined || at < 0) state.${pluralLowerCamel}.push(${singleLowerCamel});
-          else state.${pluralLowerCamel}.splice(at, 0, ${singleLowerCamel});
+const mountMany = ({ pluralUpperCamel, singleUpperCamel, pluralLowerCamel, appstate }: StringOnlyMap) => ({
+  header: `mount${pluralUpperCamel}(state: ${appstate}, action: PayloadAction<${singleUpperCamel}[]>`,
+  definition: `mount${pluralUpperCamel}(state: ${appstate}, action: PayloadAction<${singleUpperCamel}[]>) {
+          state.${pluralLowerCamel} = reconcile(state.${pluralLowerCamel}, action.payload);
         }`,
 });
 
-// stream_delete
-const removeOne = ({ singleUpperCamel, pluralLowerCamel, appstate }: StringOnlyMap) => ({
-  header: `remove${singleUpperCamel}(state: ${appstate}, action: PayloadAction<${singleUpperCamel}>`,
-  definition: `remove${singleUpperCamel}(state: ${appstate}, action: PayloadAction<${singleUpperCamel}>) {
-          state.${pluralLowerCamel} = state.${pluralLowerCamel}.filter(({ id }) => id !== action.payload.id);
+const insertMany = ({ pluralUpperCamel, singleUpperCamel, pluralLowerCamel, appstate }: StringOnlyMap) => ({
+  header: `insert${pluralUpperCamel}(state: ${appstate}, action: PayloadAction<{ ${pluralLowerCamel}: ${singleUpperCamel}[]; at?: number }>`,
+  definition: `insert${pluralUpperCamel}(state: ${appstate}, action: PayloadAction<{ ${pluralLowerCamel}: ${singleUpperCamel}[]; at?: number }>) {
+          const { ${pluralLowerCamel}, at } = action.payload;
+          state.${pluralLowerCamel} = upsertAllAt(state.${pluralLowerCamel}, ${pluralLowerCamel}, at);
         }`,
 });
 
-// liveRequests needs insert and remove: they are added when the genfile does not list them
-const with_live_reducers = (generator: ImmutableGenerator) => {
+const removeMany = ({ pluralUpperCamel, pluralLowerCamel, appstate }: StringOnlyMap) => ({
+  header: `remove${pluralUpperCamel}(state: ${appstate}, action: PayloadAction<string[]>`,
+  definition: `remove${pluralUpperCamel}(state: ${appstate}, action: PayloadAction<string[]>) {
+          state.${pluralLowerCamel} = withoutIds(state.${pluralLowerCamel}, action.payload);
+        }`,
+});
+
+const LIVE_REDUCERS = [mountMany, insertMany, removeMany];
+
+const with_unlisted_live_reducers = (generator: ImmutableGenerator) => {
   const { name, generate } = generator,
     appstate = generate?.appstate || "",
     listed = generate?.stateSlice?.reducers || [],
     live = generate?.liveRequests
-      ? [insertOne, removeOne].map((r) => r({ ...name, appstate }).header).filter((h) => !listed.includes(h))
+      ? LIVE_REDUCERS.map((r) => r({ ...name, appstate }).header).filter((h) => !listed.includes(h))
       : [];
   return [...listed, ...live];
 };
@@ -71,63 +73,80 @@ const customReducer = (header: string) => {
     }`;
 };
 
-const setOneTest = (
-  { pluralUpperCamel, singleUpperCamel, singleLowerCamel, appstate }: StringOnlyMap,
-  header = `set${pluralUpperCamel}(state: ${appstate}, action: PayloadAction<${singleUpperCamel}[]>`,
-) => ({
-  header,
-  definition: `it("${header}", () => {
+const setOneTest = (names: StringOnlyMap) => {
+  const { singleUpperCamel, singleLowerCamel } = names,
+    { header } = setOne(names);
+  return {
+    header,
+    definition: `it("${header}", () => {
     const ${singleLowerCamel} = ${singleUpperCamel}Factory(),
       state = ${singleLowerCamel}Slice.reducer(initial${singleUpperCamel}StoreStateState, set${singleUpperCamel}(${singleLowerCamel}));
     expect(state.${singleLowerCamel}).toEqual(${singleLowerCamel});
   });`,
-});
+  };
+};
 
-const setManyTest = (
-  {
-    singleUpperCamel,
-    singleLowerCamel,
-    pluralLowerCamel,
-    pluralUpperCamel,
-    appstate,
-  }: StringOnlyMap,
-  header = `set${singleUpperCamel}(state: ${appstate}, action: PayloadAction<${singleUpperCamel}>`,
-) => ({
-  header,
-  definition: `it("${header}", () => {
+const setManyTest = (names: StringOnlyMap) => {
+  const { singleUpperCamel, singleLowerCamel, pluralLowerCamel, pluralUpperCamel } = names,
+    { header } = setMany(names);
+  return {
+    header,
+    definition: `it("${header}", () => {
   const ${pluralLowerCamel} = [${singleUpperCamel}Factory(), ${singleUpperCamel}Factory()],
     state = ${singleLowerCamel}Slice.reducer(initial${singleUpperCamel}StoreStateState, set${pluralUpperCamel}(${pluralLowerCamel}));
   expect(state.${pluralLowerCamel}).toEqual(${pluralLowerCamel});
 });`,
-});
+  };
+};
 
-const insertOneTest = ({ singleUpperCamel, singleLowerCamel, pluralLowerCamel, appstate }: StringOnlyMap) => ({
-  header: insertOne({ singleUpperCamel, singleLowerCamel, pluralLowerCamel, appstate }).header,
-  definition: `it("insert${singleUpperCamel} adds at the start, then replaces in place", () => {
+const mountManyTest = (names: StringOnlyMap) => {
+  const { singleUpperCamel, singleLowerCamel, pluralLowerCamel, pluralUpperCamel, appstate } = names,
+    { header } = mountMany(names);
+  return {
+    header,
+    definition: `it("mount${pluralUpperCamel} keeps unchanged records by reference", () => {
+  const same = ${singleUpperCamel}Factory({ id: 1 }),
+    changed = ${singleUpperCamel}Factory({ id: 2 }),
+    before = ${singleLowerCamel}Slice.reducer(initial${appstate}State, set${pluralUpperCamel}([same, changed])),
+    after = ${singleLowerCamel}Slice.reducer(before, mount${pluralUpperCamel}([{ ...same }, ${singleUpperCamel}Factory({ id: 2 })]));
+  expect(after.${pluralLowerCamel}[0]).toBe(before.${pluralLowerCamel}[0]);
+  expect(after.${pluralLowerCamel}).toHaveLength(2);
+});`,
+  };
+};
+
+const insertManyTest = (names: StringOnlyMap) => {
+  const { singleUpperCamel, singleLowerCamel, pluralLowerCamel, pluralUpperCamel, appstate } = names,
+    { header } = insertMany(names);
+  return {
+    header,
+    definition: `it("insert${pluralUpperCamel} adds at the start, then replaces in place", () => {
   const first = ${singleUpperCamel}Factory({ id: 1 }),
     second = ${singleUpperCamel}Factory({ id: 2 }),
-    added = [first, second].reduce(
-      (state, ${singleLowerCamel}) => ${singleLowerCamel}Slice.reducer(state, insert${singleUpperCamel}({ ${singleLowerCamel}, at: 0 })),
-      initial${appstate}State,
-    ),
-    replaced = ${singleLowerCamel}Slice.reducer(added, insert${singleUpperCamel}({ ${singleLowerCamel}: { ...first } }));
+    added = ${singleLowerCamel}Slice.reducer(initial${appstate}State, insert${pluralUpperCamel}({ ${pluralLowerCamel}: [first, second], at: 0 })),
+    replaced = ${singleLowerCamel}Slice.reducer(added, insert${pluralUpperCamel}({ ${pluralLowerCamel}: [{ ...first }] }));
   expect(added.${pluralLowerCamel}).toEqual([second, first]);
   expect(replaced.${pluralLowerCamel}).toEqual([second, first]);
 });`,
-});
+  };
+};
 
-const removeOneTest = ({ singleUpperCamel, singleLowerCamel, pluralLowerCamel, pluralUpperCamel, appstate }: StringOnlyMap) => ({
-  header: removeOne({ singleUpperCamel, pluralLowerCamel, appstate }).header,
-  definition: `it("remove${singleUpperCamel} drops the record by id", () => {
+const removeManyTest = (names: StringOnlyMap) => {
+  const { singleUpperCamel, singleLowerCamel, pluralLowerCamel, pluralUpperCamel, appstate } = names,
+    { header } = removeMany(names);
+  return {
+    header,
+    definition: `it("remove${pluralUpperCamel} drops the records by id", () => {
   const kept = ${singleUpperCamel}Factory({ id: 1 }),
     gone = ${singleUpperCamel}Factory({ id: 2 }),
     state = ${singleLowerCamel}Slice.reducer(
       ${singleLowerCamel}Slice.reducer(initial${appstate}State, set${pluralUpperCamel}([kept, gone])),
-      remove${singleUpperCamel}(gone),
+      remove${pluralUpperCamel}(["2"]),
     );
   expect(state.${pluralLowerCamel}).toEqual([kept]);
 });`,
-});
+  };
+};
 
 const customReducerTest = (header: string) => `
 it("${header}", () => {
@@ -136,9 +155,9 @@ it("${header}", () => {
 
 const get_reducers = (generator: ImmutableGenerator) => {
   const { name, generate } = generator,
-    reducers = with_live_reducers(generator),
+    reducers = with_unlisted_live_reducers(generator),
     appstate = generate?.appstate || "",
-    generatedReducers = [setOne, setMany, insertOne, removeOne].map((reducer) =>
+    generatedReducers = [setOne, setMany, ...LIVE_REDUCERS].map((reducer) =>
       reducer({ ...name, appstate }),
     ),
     processedReducers = reducers?.map(
@@ -156,9 +175,9 @@ const get_reducer_exports = (reducers: string[]) =>
 
 const get_reducer_tests = (generator: ImmutableGenerator) => {
   const { name, generate } = generator,
-    reducers = with_live_reducers(generator),
+    reducers = with_unlisted_live_reducers(generator),
     appstate = generate?.appstate || "",
-    generatedReducerTests = [setOneTest, setManyTest, insertOneTest, removeOneTest].map((reducer) =>
+    generatedReducerTests = [setOneTest, setManyTest, mountManyTest, insertManyTest, removeManyTest].map((reducer) =>
       reducer({ ...name, appstate }),
     ),
     processedReducerTests = reducers?.map(

@@ -16,7 +16,7 @@ import { generateFile } from "@/generators/gen_react";
 
 const gen_entity_live_requests = async (generator: ImmutableGenerator) => {
   const { name, AppData, generate } = generator,
-    { singleUpperCamel, singleSnake, pluralSnake, pluralUpperCamel, singleLowerCamel } = name,
+    { singleUpperCamel, singleSnake, pluralUpperCamel, pluralLowerCamel } = name,
     { name: hook } = generate.liveRequests as ImmutableLiveRequests,
     filedir = join(AppData.LibDir || "", "lib/typescript/requests/"),
     content = `/**
@@ -29,60 +29,31 @@ const gen_entity_live_requests = async (generator: ImmutableGenerator) => {
  * const connected = ${hook}(dispatch);
  * \`\`\`
  */
-import { useEffect, useState } from "react";
+import { useCallback } from "react";
 import type { Dispatch } from "redux";
 import type { ${singleUpperCamel} } from "../state/${singleUpperCamel}";
-import { insert${singleUpperCamel}, remove${singleUpperCamel}, set${pluralUpperCamel} } from "../state/${singleUpperCamel}";
-import { API_URL, readToken } from ".";
+import { insert${pluralUpperCamel}, mount${pluralUpperCamel}, remove${pluralUpperCamel} } from "../state/${singleUpperCamel}";
+import { useLiveStream } from "../utils/live";
 
-// The ops ${singleUpperCamel}Live.Stream gives a LiveView: stream/3, stream_insert/4, stream_delete/3
-type ${singleUpperCamel}Message =
-  | { op: "mount"; ${pluralSnake}: ${singleUpperCamel}[] }
-  | { op: "insert"; ${singleSnake}: ${singleUpperCamel}; at: number | null }
-  | { op: "delete"; ${singleSnake}: ${singleUpperCamel} };
+type ${singleUpperCamel}StreamOp =
+  | { op: "mount"; items: ${singleUpperCamel}[] }
+  | { op: "insert"; items: ${singleUpperCamel}[]; at: number | null }
+  | { op: "delete"; ids: string[] };
 
-const RETRY_MS = 2000;
-
-// EventSource cannot send headers: the token goes in the query
-const streamUrl = () => {
-  const url = new URL("../sse/${singleSnake}", API_URL),
-    token = readToken();
-  if (token) url.searchParams.set("token", token);
-  return url;
-};
-
-// handle_info/2
-export const handleInfo = (message: ${singleUpperCamel}Message, dispatch: Dispatch) => {
+export const handleInfo = (message: ${singleUpperCamel}StreamOp, dispatch: Dispatch) => {
   switch (message.op) {
     case "mount":
-      return dispatch(set${pluralUpperCamel}(message.${pluralSnake}));
+      return dispatch(mount${pluralUpperCamel}(message.items));
     case "insert":
-      return dispatch(insert${singleUpperCamel}({ ${singleLowerCamel}: message.${singleSnake}, at: message.at ?? undefined }));
+      return dispatch(insert${pluralUpperCamel}({ ${pluralLowerCamel}: message.items, at: message.at ?? undefined }));
     case "delete":
-      return dispatch(remove${singleUpperCamel}(message.${singleSnake}));
+      return dispatch(remove${pluralUpperCamel}(message.ids));
   }
 };
 
-// mount/3: the server sends the list, then every change. A refused stream (signed out) retries,
-// with the token read again, so it connects once the user signs in.
 export const ${hook} = (dispatch: Dispatch) => {
-  const [connected, setConnected] = useState(false),
-    [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    const source = new EventSource(streamUrl()),
-      retry = () => setTimeout(() => setAttempt((n) => n + 1), RETRY_MS);
-
-    source.onopen = () => setConnected(true);
-    source.onerror = () => {
-      setConnected(false);
-      if (source.readyState === EventSource.CLOSED) retry();
-    };
-    source.onmessage = ({ data }: MessageEvent<string>) => handleInfo(JSON.parse(data), dispatch);
-    return () => source.close();
-  }, [dispatch, attempt]);
-
-  return connected;
+  const onMessage = useCallback((message: ${singleUpperCamel}StreamOp) => handleInfo(message, dispatch), [dispatch]);
+  return useLiveStream("../sse/${singleSnake}", onMessage);
 };
 `;
 

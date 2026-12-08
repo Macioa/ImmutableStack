@@ -27,10 +27,11 @@ const gen_list_demo_component = async (generator: ImmutableGenerator, _genTypes:
  * <${pluralUpperCamel} ${pluralLowerCamel}={items} effect={load} />;
  * \`\`\`
  */
-import { useEffect } from "react";
+import { memo, useEffect, useState } from "react";
 import { useDispatch } from "react-redux";
 import type { Dispatch } from "redux";
 import type { ${singleUpperCamel} as ${singleUpperCamel}T } from "../../state/${singleUpperCamel}";
+import { detailsOf, titleOf } from "../../utils/display";
 import "../styles.css";
 
 interface ${singleUpperCamel}Props {
@@ -40,44 +41,44 @@ interface ${singleUpperCamel}Props {
   onDelete?: (${singleLowerCamel}: ${singleUpperCamel}T) => void;
 }
 
-// Maps and lists read as JSON, everything else as text
-const display = (value: unknown) =>
-  typeof value === "object" && value !== null ? JSON.stringify(value) : String(value);
+interface ${singleUpperCamel}RowProps {
+  ${singleLowerCamel}: ${singleUpperCamel}T;
+  onSelect?: (${singleLowerCamel}: ${singleUpperCamel}T) => void;
+  onDelete?: (${singleLowerCamel}: ${singleUpperCamel}T) => void;
+}
 
-// The first field titles the row; the rest read as a short summary
-const fields = (${singleLowerCamel}: ${singleUpperCamel}T) =>
-  Object.entries(${singleLowerCamel}).filter(([key]) => key !== "id");
-const titleOf = (${singleLowerCamel}: ${singleUpperCamel}T) => display(fields(${singleLowerCamel})[0]?.[1] ?? ${singleLowerCamel}.id);
-const detailsOf = (${singleLowerCamel}: ${singleUpperCamel}T) =>
-  fields(${singleLowerCamel})
-    .slice(1)
-    .map(([key, value]) => \`\${key} \${display(value)}\`)
-    .join(" · ");
+const ${singleUpperCamel}Row = memo(function ${singleUpperCamel}Row({ ${singleLowerCamel}, onSelect, onDelete }: ${singleUpperCamel}RowProps) {
+  const title = titleOf(${singleLowerCamel});
+  return (
+    <li className="styled-list-item">
+      <button type="button" className="list-item-main" onClick={() => onSelect?.(${singleLowerCamel})}>
+        <span className="list-item-title">{title}</span>
+        <span className="muted">{detailsOf(${singleLowerCamel})}</span>
+      </button>
+      {onDelete && (
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label={\`Delete \${title}\`}
+          onClick={() => onDelete(${singleLowerCamel})}
+        >
+          ×
+        </button>
+      )}
+    </li>
+  );
+});
 
 export const ${pluralUpperCamel}Render = ({ ${pluralLowerCamel}, onSelect, onDelete }: ${singleUpperCamel}Props) =>
   ${pluralLowerCamel}?.length ? (
     <ul className="styled-list">
       {${pluralLowerCamel}.map((${singleLowerCamel}) => (
-        <li className="styled-list-item" key={\`${singleLowerCamel}-\${${singleLowerCamel}?.id}\`}>
-          <button
-            type="button"
-            className="list-item-main"
-            onClick={() => onSelect?.(${singleLowerCamel})}
-          >
-            <span className="list-item-title">{titleOf(${singleLowerCamel})}</span>
-            <span className="muted">{detailsOf(${singleLowerCamel})}</span>
-          </button>
-          {onDelete && (
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label={\`Delete \${titleOf(${singleLowerCamel})}\`}
-              onClick={() => onDelete(${singleLowerCamel})}
-            >
-              ×
-            </button>
-          )}
-        </li>
+        <${singleUpperCamel}Row
+          key={\`${singleLowerCamel}-\${${singleLowerCamel}.id}\`}
+          ${singleLowerCamel}={${singleLowerCamel}}
+          onSelect={onSelect}
+          onDelete={onDelete}
+        />
       ))}
     </ul>
   ) : (
@@ -85,13 +86,12 @@ export const ${pluralUpperCamel}Render = ({ ${pluralLowerCamel}, onSelect, onDel
   );
 
 export const ${pluralUpperCamel} = ({ ${pluralLowerCamel}, effect, onSelect, onDelete }: ${singleUpperCamel}Props) => {
-  const dispatch = useDispatch(); // Generate a redux dispatch for this component
+  const dispatch = useDispatch(),
+    [mountEffect] = useState(() => effect);
 
   useEffect(() => {
-    // By passing the effect function through props, we can defer the decision whether this function requests data
-    //      or merely renders existing data to the parent component
-    if (effect) effect(dispatch as Dispatch);
-  }, [dispatch]); // This will fire the effect once on component mount and again if dispatch changes
+    mountEffect?.(dispatch as Dispatch);
+  }, [dispatch, mountEffect]);
 
   return <${pluralUpperCamel}Render ${pluralLowerCamel}={${pluralLowerCamel}} onSelect={onSelect} onDelete={onDelete} />;
 };

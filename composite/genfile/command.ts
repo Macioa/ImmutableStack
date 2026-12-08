@@ -138,7 +138,7 @@ const Immutable: ImmutableGenerator = {
 
     // FRONT END
     // The UI side of live: use${singleUpperCamel}Live (mount + handle_info) in requests/${singleUpperCamel}Live.tsx,
-    //   and insert${singleUpperCamel} / remove${singleUpperCamel} in the slice. Needs live and stateSlice.
+    //   and mount/insert/remove${pluralUpperCamel} in the slice. Needs live and stateSlice.
     liveRequests: {
       name: "use${singleUpperCamel}Live",
     },

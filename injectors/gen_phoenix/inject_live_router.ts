@@ -1,7 +1,6 @@
 /**
- * Routes an entity's live stream: GET /sse/<entity> to `<Entity>Live.SSE`. The first live entity
- * also adds the :sse pipeline, which takes the token from ?token= (EventSource cannot send
- * headers) and, once the auth app exists, signs the user in as the :api pipeline does.
+ * Routes an entity's live stream: GET /sse/<entity> to `<Entity>Live.SSE`, in the /sse scope init
+ * writes (added here for projects initialized before it).
  *
  * @module injectors/gen_phoenix/inject_live_router
  * @example
@@ -14,28 +13,10 @@ import path from "path";
 import { inject_file, InjectType, Injection } from "../index";
 import { ImmutableGenerator } from "@/commands/immutable_gen";
 import { has_auth_app } from "@/composite/add_auth";
+import { sse_router_block } from "@/injectors/init_phoenix/inject_live_view_to_web";
 
 const SSE_SCOPE = /^  scope "\/sse", [\w.]+ do\n\s*pipe_through[\s(]{1,3}:sse\)?(?=\s*\n)/m;
 const API_SCOPE = /^  scope "\/api", [\w.]+ do\n/m;
-
-// The :sse pipeline, its token plug and its scope, before the /api scope
-const sse_pipeline = (WebModule: string, signIn: boolean) => `  pipeline :sse do
-    plug(:sse_token)${signIn ? `\n    plug(${WebModule}.Plugs.ApiAuth)` : ""}
-  end
-
-  # EventSource cannot send headers: a live stream's token comes as ?token=
-  defp sse_token(conn, _opts) do
-    case fetch_query_params(conn).query_params do
-      %{"token" => token} -> put_req_header(conn, "authorization", "Bearer " <> token)
-      _params -> conn
-    end
-  end
-
-  scope "/sse", ${WebModule} do
-    pipe_through(:sse)
-  end
-
-`;
 
 const inject_live_router = async (generator: ImmutableGenerator) => {
   const { name, target, AppData } = generator,
@@ -49,7 +30,7 @@ const inject_live_router = async (generator: ImmutableGenerator) => {
         ? content
         : content.replace(
             API_SCOPE,
-            (match) => sse_pipeline(WebModule, Api === "web" && has_auth_app(AppData)) + match,
+            (match) => `  ${sse_router_block(WebModule, Api === "web" && has_auth_app(AppData))}${match.trimStart()}`,
           ),
     injections: Injection[] = [
       [

@@ -61,22 +61,9 @@ const create_many = (dict: StringOnlyMap) => {
   def create_${genName}(attrs) when is_list(attrs) do
     attrs
     |> Chunk.apply(fn attr_chunk ->
-      changesets = change_${genName}(attr_chunk)
-
-      case Enum.split_with(changesets, & &1.valid?) do
-        {valid, []} ->
-          created = Chunk.prep(valid)
-          {_, result} = Repo.insert_all(${genCamelName}, created, returning: true)
-          {:ok, result, []}
-
-        {[], invalid} ->
-          {:error, [], invalid}
-
-        {valid, invalid} ->
-          created = Chunk.prep(valid)
-          {_, result} = Repo.insert_all(${genCamelName}, created, returning: true)
-          {:partial_success, result, invalid}
-      end
+      {valid, invalid} = attr_chunk |> change_${genName}() |> Enum.split_with(& &1.valid?)
+      {_, created} = Repo.insert_all(${genCamelName}, Chunk.prep(valid), returning: true)
+      Chunk.result(created, invalid)
     end)
     |> Chunk.flat_reduce()${broadcast(dict, "created")}
   end
@@ -88,8 +75,10 @@ const create_single = (dict: StringOnlyMap) => {
   validate({ genName }, "create_single");
   return `
   def create_${genName}(${genName}_params) when is_map(${genName}_params) do
-    changeset = change_${genName}(${genName}_params)
-    if changeset.valid?, do: Repo.insert(changeset)${broadcast(dict, "created")}, else: {:error, changeset}
+    case change_${genName}(${genName}_params) do
+      %{valid?: true} = changeset -> Repo.insert(changeset)${broadcast(dict, "created")}
+      changeset -> {:error, changeset}
+    end
   end
 `;
 };

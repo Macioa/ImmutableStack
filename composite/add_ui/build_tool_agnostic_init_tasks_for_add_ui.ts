@@ -16,6 +16,7 @@ import {
   gen_smoke_test,
 } from "../../generators/init_react/gen_vitest_configs";
 import { gen_lorem_utils } from "../../generators/init_react/gen_lorem_utils";
+import { gen_ui_utils } from "../../generators/init_react/gen_ui_utils";
 import { gen_request_lib } from "../../generators/init_react/gen_request_lib";
 import { gen_socket_context } from "../../generators/init_react/gen_socket_context";
 import { gen_store } from "../../generators/init_react/gen_store";
@@ -47,6 +48,7 @@ const build_tool_agnostic_init_tasks_for_add_ui = async (appdata: AppData, uiNam
     await inject_redux_provider(appdata, uiName),
     inject_socket_provider(appdata, uiName),
     gen_lorem_utils(appdata),
+    gen_ui_utils(appdata),
     gen_request_lib(appdata),
     inject_package_scripts(appdata, uiName),
     inject_react_deps(appdata, uiName),

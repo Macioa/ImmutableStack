@@ -44,6 +44,23 @@ const endpoint = (lib: string, AppNameSnake: string) => {
   return inject_file({ file: path.join(lib, "endpoint.ex"), injections, formatFirst: true }, "inject_live_view_to_web");
 };
 
+const sse_router_block = (web: string, signIn: boolean) => `pipeline :sse do
+    plug(:sse_token)${signIn ? `\n    plug(${web}.Plugs.ApiAuth)` : ""}
+  end
+
+  defp sse_token(conn, _opts) do
+    case fetch_query_params(conn).query_params do
+      %{"token" => token} -> put_req_header(conn, "authorization", "Bearer " <> token)
+      _params -> conn
+    end
+  end
+
+  scope "/sse", ${web} do
+    pipe_through(:sse)
+  end
+
+  `;
+
 const router = (lib: string, web: string) => {
   const injections: Injection[] = [
     [
@@ -56,7 +73,7 @@ const router = (lib: string, web: string) => {
     plug(:protect_from_forgery)
   end
 
-  `,
+  ${sse_router_block(web, false)}`,
     ],
   ];
 
@@ -71,4 +88,4 @@ const inject_live_view_to_web = async (appData: AppData, webName: string = "web"
   return [await webModule(lib, web), await endpoint(lib, AppNameSnake), await router(lib, web)].flat();
 };
 
-export { inject_live_view_to_web };
+export { inject_live_view_to_web, sse_router_block };

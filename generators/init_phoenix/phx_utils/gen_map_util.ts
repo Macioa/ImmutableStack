@@ -37,6 +37,10 @@ defmodule ${AppNameCamel}.Utils.MapUtil do
       m when is_map(m) -> get(m, :id);
     end)
   end
+
+  @doc "Puts value under key unless value is an empty map."
+  def put_unless_empty(map, _key, value) when value == %{}, do: map
+  def put_unless_empty(map, key, value), do: Map.put(map, key, value)
 end
 `;
 

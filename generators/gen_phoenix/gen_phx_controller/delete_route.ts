@@ -22,7 +22,7 @@ const delete_list = ({ context, genName, WebModule }: StringOnlyMap) => {
         {:partial_success, success_count, fail_count} ->
           conn
           |> put_status(:partial_content)
-          |> render(:show_partial, succeess_count: success_count, fail_count: fail_count, query_data: ${genName}_list)
+          |> render(:show_partial, success_count: success_count, fail_count: fail_count, query_data: ${genName}_list)
   
         e ->
           ${WebModule}.FallbackController.call(conn, e)

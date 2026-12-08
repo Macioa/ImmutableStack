@@ -133,6 +133,7 @@ ${get_selectors(generator)
 import { createSlice } from "@reduxjs/toolkit";
 import type { PayloadAction } from "@reduxjs/toolkit";
 ${factory ? `import Lorem from "../utils/lorem";` : ""}
+${generate.liveRequests ? `import { reconcile, upsertAllAt, withoutIds } from "../utils/list";` : ""}
 
 ${tstype ? `\n${type}\n` : ""}
 ${appstate ? `\n${state}\n` : ""}

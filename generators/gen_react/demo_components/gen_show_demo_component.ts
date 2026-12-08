@@ -42,16 +42,13 @@ import { useEffect } from "react";
 import { useDispatch } from "react-redux";
 import type { Dispatch } from "redux";
 import type { ${singleUpperCamel} as ${singleUpperCamel}T } from "../../state/${singleUpperCamel}";
+import { display } from "../../utils/display";
 import "../styles.css";
 
 interface ${singleUpperCamel}Props {
   ${singleLowerCamel}?: ${singleUpperCamel}T | null;
   effect?: (d: Dispatch) => void;
 }
-
-// Maps and lists read as JSON, everything else as text
-const display = (value: unknown) =>
-  typeof value === "object" && value !== null ? JSON.stringify(value) : String(value);
 
 export const ${singleUpperCamel}Render = ({ ${singleLowerCamel} }: ${singleUpperCamel}Props) => {
   if (!${singleLowerCamel}) return null;

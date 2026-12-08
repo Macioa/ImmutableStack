@@ -11,7 +11,7 @@
 import { StringOnlyMap, validate } from "@/utils/map";
 import { compute_header } from "@/utils/gen_header";
 import { ImmAPI, ApiIdMap, ApiGenFunction } from ".";
-import { broadcast, broadcast_deleted_ids } from "./live";
+import { broadcast, broadcast_deleted } from "./live";
 
 const comment_main = ({ pluralNameSnake }: StringOnlyMap, examples: string) => {
   validate({ pluralNameSnake }, "comment_main");
@@ -50,30 +50,18 @@ const delete_many = (dict: StringOnlyMap) => {
   validate({ genName, pluralNameSnake, genCamelName }, "delete_many");
   return `
   def delete_${genName}(${pluralNameSnake}) when is_list(${pluralNameSnake}) do
-    result =
-      ${pluralNameSnake}
-      |> Chunk.apply(fn ${genName}_chunk ->
-        ids =
-          Enum.map(${genName}_chunk, fn
-            id when is_binary(id) -> id
-            ${genName} when is_map(${genName}) -> MapUtil.get(${genName}, :id)
-          end)
-
-        {count, _} =
-          from(b in ${genCamelName}, where: b.id in ^ids)
-          |> Repo.delete_all()
-
-        case count do
-          0 -> {:error, 0, length(ids)}
-          count when count == length(ids) -> {:ok, count, 0}
-          _ -> {:partial_success, count, length(ids) - count}
-        end
-      end)
-      |> Chunk.flat_reduce()
-
-    if elem(result, 0) == :error,
-      do: {:error, :not_found},
-      else: ${broadcast_deleted_ids(dict, "result")}
+    ${pluralNameSnake}
+    |> Chunk.apply(fn ${genName}_chunk ->
+      ids = MapUtil.id_list_from(${genName}_chunk)
+      {count, deleted} = from(b in ${genCamelName}, where: b.id in ^ids, select: b) |> Repo.delete_all()
+      ${broadcast_deleted(dict, "deleted")}
+      Chunk.count_result(count, length(ids))
+    end)
+    |> Chunk.flat_reduce()
+    |> case do
+      {:error, _, _} -> {:error, :not_found}
+      result -> result
+    end
   end
 `;
 };
@@ -86,13 +74,15 @@ const delete_single = ({ genName }: StringOnlyMap) => {
 };
 
 const delete_single_by_id = (dict: StringOnlyMap) => {
-  const { genName } = dict;
-  validate({ genName }, "delete_single_by_id");
+  const { genName, genCamelName } = dict;
+  validate({ genName, genCamelName }, "delete_single_by_id");
   return `
     def delete_${genName}(id) when is_binary(id) do
-      case get_${genName}(id) do
-        nil -> {:error, :not_found}
-        ${genName} -> Repo.delete!(${genName})${broadcast(dict, "deleted")}
+      from(b in ${genCamelName}, where: b.id == ^id, select: b)
+      |> Repo.delete_all()
+      |> case do
+        {1, [${genName}]} -> ${genName}${broadcast(dict, "deleted")}
+        {0, []} -> {:error, :not_found}
       end
     end
     `;
