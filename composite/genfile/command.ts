@@ -176,10 +176,12 @@ type time = string & { __brand: "time" };
 type naive_datetime = string & { __brand: "naive_datetime" };
 type utc_datetime = string & { __brand: "utc_datetime" };
 type binary = string & { __brand: "binary" };
-type array = any[] & { __brand: "array" };
+type text = string & { __brand: "text" };
+// array<string>, array<integer>, ...: an Ecto {:array, inner}; the inner type defaults to string
+type array<T = string> = T[] & { __brand: "array" };
 type map = object & { __brand: "map" };
 type json = object & { __brand: "json" };
-type id = string & { __brand: "id" };
+type id = number & { __brand: "id" };
 type uuid = string & { __brand: "uuid" };
 type binary_id = string & { __brand: "binary_id" };
 
@@ -224,7 +226,8 @@ interface AllowedTypes {
     | naive_datetime
     | utc_datetime
     | binary
-    | array
+    | text
+    | array<any>
     | map
     | json
     | id

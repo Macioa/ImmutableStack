@@ -49,6 +49,10 @@ interface ${singleUpperCamel}Props {
   effect?: (d: Dispatch) => void;
 }
 
+// Maps and lists read as JSON, everything else as text
+const display = (value: unknown) =>
+  typeof value === "object" && value !== null ? JSON.stringify(value) : String(value);
+
 export const ${singleUpperCamel}Render = ({ ${singleLowerCamel} }: ${singleUpperCamel}Props) => {
   if (!${singleLowerCamel}) return null;
 
@@ -57,7 +61,7 @@ export const ${singleUpperCamel}Render = ({ ${singleLowerCamel} }: ${singleUpper
       {Object.entries(${singleLowerCamel}).map(([key, value]) => (
         <div className="field-row" key={key}>
           <dt>{key}</dt>
-          <dd>{String(value)}</dd>
+          <dd>{display(value)}</dd>
         </div>
       ))}
     </dl>

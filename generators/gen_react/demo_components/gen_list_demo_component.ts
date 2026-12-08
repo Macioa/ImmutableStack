@@ -40,14 +40,18 @@ interface ${singleUpperCamel}Props {
   onDelete?: (${singleLowerCamel}: ${singleUpperCamel}T) => void;
 }
 
+// Maps and lists read as JSON, everything else as text
+const display = (value: unknown) =>
+  typeof value === "object" && value !== null ? JSON.stringify(value) : String(value);
+
 // The first field titles the row; the rest read as a short summary
 const fields = (${singleLowerCamel}: ${singleUpperCamel}T) =>
   Object.entries(${singleLowerCamel}).filter(([key]) => key !== "id");
-const titleOf = (${singleLowerCamel}: ${singleUpperCamel}T) => String(fields(${singleLowerCamel})[0]?.[1] ?? ${singleLowerCamel}.id);
+const titleOf = (${singleLowerCamel}: ${singleUpperCamel}T) => display(fields(${singleLowerCamel})[0]?.[1] ?? ${singleLowerCamel}.id);
 const detailsOf = (${singleLowerCamel}: ${singleUpperCamel}T) =>
   fields(${singleLowerCamel})
     .slice(1)
-    .map(([key, value]) => \`\${key} \${value}\`)
+    .map(([key, value]) => \`\${key} \${display(value)}\`)
     .join(" · ");
 
 export const ${pluralUpperCamel}Render = ({ ${pluralLowerCamel}, onSelect, onDelete }: ${singleUpperCamel}Props) =>

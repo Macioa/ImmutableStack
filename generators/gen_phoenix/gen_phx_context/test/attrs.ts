@@ -1,13 +1,24 @@
+import { arrayInner } from "@/readers/genfile/typedict";
+
 // Test attrs built from the entity's own fields, matching the schema phx.gen.json writes
 
 type FieldMap = { [field: string]: string };
 
 const UUIDS = [`"6f1d1b8e-2c1a-4b6e-9a3f-1d2c3b4a5e01"`, `"6f1d1b8e-2c1a-4b6e-9a3f-1d2c3b4a5e02"`];
 
+// A list of the inner type's literals: array<integer> -> [1], [2]
+const listLiterals = (inner: string): [string, string] => {
+  const [valid, update] = literals(inner);
+  return [`[${valid}]`, `[${update}]`];
+};
+
 // Elixir literals for a field type: [valid, update]
 const literals = (type: string): [string, string] => {
+  const inner = arrayInner(type);
+  if (inner) return listLiterals(inner);
   switch (type) {
     case "integer":
+    case "id":
       return ["1", "2"];
     case "float":
       return ["1.0", "2.0"];
@@ -26,9 +37,6 @@ const literals = (type: string): [string, string] => {
     case "map":
     case "json":
       return [`%{"key" => "1"}`, `%{"key" => "2"}`];
-    case "array":
-      return [`["1"]`, `["2"]`];
-    case "id":
     case "uuid":
     case "binary_id":
       return [UUIDS[0], UUIDS[1]];
