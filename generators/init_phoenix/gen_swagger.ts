@@ -169,6 +169,7 @@ const swaggerTask = ({ AppNameCamel, AppNameSnake }: AppData) => `defmodule Mix.
     |> PhoenixSpec.OpenAPI.generate()
     |> Map.update!(:paths, &api_paths/1)
     |> Map.update!(:paths, &with_auth_tags(&1, router))
+    |> declare_types(router)
   end
 
   defp write_all(files, spec) do
@@ -181,6 +182,91 @@ const swaggerTask = ({ AppNameCamel, AppNameSnake }: AppData) => `defmodule Mix.
 
     {:ok, map_size(spec.paths)}
   end
+
+  # The body every error response sends (FallbackController, ErrorJSON): errors maps a field or
+  # "detail" to a message or messages, error is one message; a 422 also echoes the submitted fields
+  @errors_schema %{
+    type: "object",
+    description: "An error: errors by field (or detail), or a single error",
+    properties: %{
+      errors: %{
+        type: "object",
+        additionalProperties: %{
+          oneOf: [%{type: "string"}, %{type: "array", items: %{type: "string"}}]
+        }
+      },
+      error: %{type: "string"}
+    }
+  }
+
+  # PhoenixSpec types what JSON views and changeset casts show. The rest is declared here: every
+  # 4xx response is an Errors body, and a controller that builds bodies inline exports
+  # __openapi__/0, %{action => %{request: schema, parameters: [parameter], responses: %{status => schema}}}
+  defp declare_types(spec, router) do
+    declared = declarations(router)
+
+    spec
+    |> Map.update(:components, %{schemas: %{"Errors" => @errors_schema}}, &with_errors_schema/1)
+    |> Map.update!(:paths, &declare_paths(&1, declared))
+  end
+
+  defp with_errors_schema(components),
+    do: Map.update(components, :schemas, %{"Errors" => @errors_schema}, &Map.put(&1, "Errors", @errors_schema))
+
+  defp declare_paths(paths, declared) do
+    Map.new(paths, fn {path, ops} ->
+      {path, Map.new(ops, fn {verb, op} -> {verb, declare_operation(op, declared[{to_string(path), to_string(verb)}] || %{})} end)}
+    end)
+  end
+
+  # {OpenAPI path, verb} => the action's entry in its controller's __openapi__/0
+  defp declarations(router) do
+    for %{path: path, verb: verb, plug: plug, plug_opts: action} <- router.__routes__(),
+        Code.ensure_loaded?(plug) and function_exported?(plug, :__openapi__, 0),
+        into: %{},
+        do: {{openapi_path(path), to_string(verb)}, Map.get(plug.__openapi__(), action, %{})}
+  end
+
+  defp openapi_path(path), do: String.replace(path, ~r{:[^/]+}, &("{" <> String.trim_leading(&1, ":") <> "}"))
+
+  defp declare_operation(op, declared) do
+    op
+    |> declare_request(declared[:request])
+    |> declare_parameters(declared[:parameters])
+    |> Map.update(:responses, %{}, &declare_responses(&1, declared[:responses] || %{}))
+  end
+
+  # Query parameters (PhoenixSpec lists path parameters only), added after them
+  defp declare_parameters(op, nil), do: op
+  defp declare_parameters(op, params), do: Map.update(op, :parameters, params, &(&1 ++ params))
+
+  defp declare_request(op, nil), do: op
+  defp declare_request(op, schema), do: Map.put(op, :requestBody, %{required: true, content: json_body(schema)})
+
+  defp declare_responses(responses, declared) do
+    declared = Map.new(declared, fn {status, schema} -> {to_string(status), schema} end)
+
+    declared
+    |> Enum.reduce(without_inferred_success(responses, declared), fn {status, schema}, acc ->
+      Map.update(acc, status, %{description: "Success", content: json_body(schema)}, &Map.put(&1, :content, json_body(schema)))
+    end)
+    |> Map.new(fn {status, response} -> {status, error_body(status, response, Map.has_key?(declared, status))} end)
+  end
+
+  # A declared success replaces every inferred one (PhoenixSpec guesses 201 for create, 204 for delete)
+  defp without_inferred_success(responses, declared) do
+    if Enum.any?(Map.keys(declared), &String.starts_with?(&1, "2")),
+      do: Map.reject(responses, fn {status, _} -> String.starts_with?(status, "2") and not Map.has_key?(declared, status) end),
+      else: responses
+  end
+
+  # A 4xx the controller did not declare sends the fallback's Errors body
+  defp error_body("4" <> _ = _status, response, false),
+    do: Map.put(response, :content, json_body(%{"$ref": "#/components/schemas/Errors"}))
+
+  defp error_body(_status, response, _declared?), do: response
+
+  defp json_body(schema), do: %{"application/json" => %{schema: schema}}
 
   # Swagger documents the JSON API, not the pages an app serves
   defp api_paths(paths),

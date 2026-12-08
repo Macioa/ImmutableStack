@@ -22,7 +22,9 @@ const MAILPIT_SMTP_PORT = 1025;
 const mailpitModule = ({ AppNameCamel }: ApiAppData) => `if Mix.env() == :dev do
   defmodule ${AppNameCamel}.Mailpit do
     @moduledoc """
-    Local email inbox for dev. The web endpoint runs \`install_and_run/0\` as a watcher:
+    Local email inbox for dev.
+
+    The web endpoint runs \`install_and_run/0\` as a watcher:
     it downloads Mailpit ${MAILPIT_VERSION} for this OS into _build/mailpit once, then runs it.
     Inbox: http://localhost:${MAILPIT_UI_PORT}. Never installed or started outside dev.
 

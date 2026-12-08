@@ -24,7 +24,7 @@ const gen_evolution_reactions = async (
  * Pointer reactions for the evolution animation: reads the artboard's inputs and applies the
  * pointer position to them each frame.
  *
- * @module evolution/reactions
+ * @module ${AppNameSnake}_${uiName}/evolution/reactions
  * @example
  * \`\`\`ts
  * import { makeReactions, applyReactions } from "./reactions";

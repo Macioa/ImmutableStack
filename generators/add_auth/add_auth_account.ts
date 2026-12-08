@@ -2229,6 +2229,28 @@ const add_auth_password_json_controller = async ({
   use ${ApiNameCamel}, :controller
 
   alias ${ApiNameCamel}.Accounts
+  alias ${ApiNameCamel}.ApiSchemas
+
+  # Bodies built inline here, declared for mix swagger.update
+  @doc false
+  def __openapi__,
+    do: %{
+      request_reset: %{
+        request: %{type: "object", required: ["email"], properties: %{email: %{type: "string", format: "email"}}},
+        responses: %{200 => ApiSchemas.status("sent")}
+      },
+      reset: %{
+        request: %{
+          type: "object",
+          required: ["password"],
+          properties: %{
+            password: %{type: "string", format: "password"},
+            password_confirmation: %{type: "string", format: "password"}
+          }
+        },
+        responses: %{200 => ApiSchemas.status("reset")}
+      }
+    }
 
   # Always answers the same way so the endpoint does not reveal which emails have accounts.
   def request_reset(conn, %{"email" => email}) when is_binary(email) do
@@ -2293,6 +2315,42 @@ const add_auth_security_json_controller = async ({
 
   alias ${ApiNameCamel}.Accounts.TwoFactor
   alias Ithibati.Identity.RecoveryCodes
+  alias ${ApiNameCamel}.ApiSchemas
+
+  # Bodies built inline here, declared for mix swagger.update
+  @doc false
+  def __openapi__,
+    do: %{
+      show: %{responses: %{200 => ApiSchemas.security()}},
+      update: %{
+        request: %{type: "object", required: ["two_factor_enabled"], properties: %{two_factor_enabled: %{type: "boolean"}}},
+        responses: %{200 => ApiSchemas.security()}
+      },
+      new_totp: %{
+        request: ApiSchemas.empty(),
+        responses: %{
+          200 => %{
+            type: "object",
+            required: ["secret", "uri"],
+            properties: %{
+              secret: %{type: "string", description: "Confirm it with enable_totp before it is stored"},
+              uri: %{type: "string", format: "uri", description: "otpauth:// URI for authenticator apps"}
+            }
+          }
+        }
+      },
+      enable_totp: %{
+        request: %{type: "object", required: ["secret", "code"], properties: %{secret: %{type: "string"}, code: %{type: "string"}}},
+        responses: %{200 => ApiSchemas.security()}
+      },
+      disable_totp: %{responses: %{200 => ApiSchemas.security()}},
+      send_email_code: %{request: ApiSchemas.empty(), responses: %{200 => ApiSchemas.status("sent")}},
+      enable_email: %{
+        request: %{type: "object", required: ["code"], properties: %{code: %{type: "string"}}},
+        responses: %{200 => ApiSchemas.security()}
+      },
+      disable_email: %{responses: %{200 => ApiSchemas.security()}}
+    }
 
   def show(conn, _params), do: render_status(conn, conn.assigns.current_user)
 
@@ -2362,6 +2420,31 @@ const add_auth_two_factor_json_controller = async ({
 
   alias ${ApiNameCamel}.Accounts.{Recovery, TwoFactor}
   alias ${ApiNameCamel}.UserSessionJSONController
+  alias ${ApiNameCamel}.ApiSchemas
+
+  # Bodies built inline here, declared for mix swagger.update
+  @doc false
+  def __openapi__,
+    do: %{
+      create: %{
+        request: %{
+          type: "object",
+          required: ~w(challenge method code),
+          properties: %{
+            challenge: %{type: "string", description: "The challenge from the password sign-in"},
+            method: %{type: "string", enum: ["totp", "email"]},
+            code: %{type: "string"}
+          }
+        },
+        responses: %{
+          200 => ApiSchemas.signed_in() |> put_in([:properties, :recovery_codes], ApiSchemas.recovery_codes())
+        }
+      },
+      send_code: %{
+        request: %{type: "object", required: ["challenge"], properties: %{challenge: %{type: "string"}}},
+        responses: %{200 => ApiSchemas.status("sent")}
+      }
+    }
 
   # Sends an email code for the pending sign-in.
   def send_code(conn, %{"challenge" => challenge}) do

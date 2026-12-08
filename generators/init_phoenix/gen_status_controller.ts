@@ -30,13 +30,16 @@ const gen_status_controller = async (
   """
   use ${AppNameCamel}Web, :controller
 
+  # Node names are atoms, sent as strings: PhoenixSpec cannot infer computed fields
+  Module.register_attribute(__MODULE__, :field_types, persist: true)
+  @field_types current_node: :string, connected_nodes: {:array, :string}, total_nodes: :integer
+
   def index(conn, _params) do
     nodes = Node.list()
-    current_node = Node.self()
-    
+
     status = %{
-      current_node: current_node,
-      connected_nodes: nodes,
+      current_node: to_string(Node.self()),
+      connected_nodes: Enum.map(nodes, &to_string/1),
       total_nodes: length(nodes) + 1,
       cluster_status: "active"
     }

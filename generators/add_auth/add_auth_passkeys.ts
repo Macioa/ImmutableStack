@@ -232,6 +232,22 @@ const add_auth_passkey_json_controller = async ({
 
   alias Ithibati.Identity.Passkeys
 
+  # Rows are plain maps (show/1): the view schema can only say each is a map of strings
+  Module.register_attribute(__MODULE__, :field_types, persist: true)
+  @field_types data: {:array, {:map, :string}}
+
+  # Bodies built inline here, declared for mix swagger.update
+  @doc false
+  def __openapi__,
+    do: %{
+      index: %{responses: %{200 => %{type: "object", required: ["data"], properties: %{data: %{type: "array", items: ${ApiNameCamel}.ApiSchemas.passkey()}}}}},
+      update: %{
+        request: %{type: "object", required: ["label"], properties: %{label: %{type: "string"}}},
+        responses: %{200 => %{type: "object", required: ["data"], properties: %{data: ${ApiNameCamel}.ApiSchemas.passkey()}}}
+      },
+      delete: %{responses: %{200 => %{type: "object", required: ["data"], properties: %{data: ${ApiNameCamel}.ApiSchemas.passkey()}}}}
+    }
+
   def index(conn, _params),
     do: json(conn, %{data: conn.assigns.current_user |> Passkeys.list_keys() |> Enum.map(&show/1)})
 
@@ -278,6 +294,21 @@ const add_auth_recovery_code_json_controller = async ({
 
   alias Ithibati.Identity.RecoveryCodes
   alias ${ApiNameCamel}.Accounts.Recovery
+  alias ${ApiNameCamel}.ApiSchemas
+
+  Module.register_attribute(__MODULE__, :field_types, persist: true)
+  @field_types remaining: :integer
+
+  # Bodies built inline here, declared for mix swagger.update
+  @doc false
+  def __openapi__,
+    do: %{
+      show: %{responses: %{200 => %{type: "object", required: ["remaining"], properties: %{remaining: %{type: "integer"}}}}},
+      create: %{
+        request: ApiSchemas.empty(),
+        responses: %{200 => %{type: "object", required: ["recovery_codes"], properties: %{recovery_codes: ApiSchemas.recovery_codes()}}}
+      }
+    }
 
   def show(conn, _params),
     do: json(conn, %{remaining: RecoveryCodes.remaining(conn.assigns.current_user)})
@@ -320,6 +351,36 @@ const add_auth_invitation_json_controller = async ({
   alias Ithibati.Identity.Invitations
   alias ${ApiNameCamel}.Accounts.{Invitation, UserNotifier}
   alias ${AppNameCamel}.AuthRepo, as: Repo
+
+  alias ${ApiNameCamel}.ApiSchemas
+
+  # Rows are plain maps (show/1): the view schema can only say each is a map of strings
+  Module.register_attribute(__MODULE__, :field_types, persist: true)
+  @field_types data: {:array, {:map, :string}}
+
+  # Bodies built inline here, declared for mix swagger.update
+  @doc false
+  def __openapi__,
+    do: %{
+      index: %{responses: %{200 => %{type: "object", required: ["data"], properties: %{data: %{type: "array", items: ApiSchemas.invitation()}}}}},
+      create: %{
+        request: %{
+          type: "object",
+          properties: %{
+            email: %{type: "string", format: "email", description: "Locks the invitation to this email; omit for an open invitation"},
+            note: %{type: "string", maxLength: 500}
+          }
+        },
+        responses: %{
+          200 => %{
+            type: "object",
+            required: ["data"],
+            properties: %{data: ApiSchemas.invitation() |> Map.update!(:required, &["token" | &1]) |> put_in([:properties, :token], %{type: "string"})}
+          }
+        }
+      },
+      delete: %{responses: %{200 => ApiSchemas.status("withdrawn")}}
+    }
 
   def index(conn, _params), do: json(conn, %{data: Enum.map(Invitations.pending(), &show/1)})
 
@@ -390,6 +451,9 @@ const add_auth_setup_json_controller = async ({
 
   alias Ithibati.Identity.Instance
 
+  Module.register_attribute(__MODULE__, :field_types, persist: true)
+  @field_types needs_setup: :boolean
+
   @doc "Exchanges the operator code for a short-lived proof kept in the session."
   def create(conn, %{"code" => code}) do
     case Instance.authorize_code(code) do
@@ -398,7 +462,10 @@ const add_auth_setup_json_controller = async ({
     end
   end
 
-  def show(conn, _params), do: json(conn, %{needs_setup: Instance.needs_setup?()})
+  def show(conn, _params), do: json(conn, %{needs_setup: needs_setup?()})
+
+  # A local call: PhoenixSpec reads a zero-arity remote call as a schema field, ignoring @field_types
+  defp needs_setup?, do: Instance.needs_setup?()
 end
 `,
     },

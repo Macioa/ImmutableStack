@@ -1,5 +1,6 @@
 /**
- * Writes the project's Docker files; sync_docker regenerates them for the current components.
+ * Writes the project's Docker files; sync_docker regenerates them, and the README's app list, for the
+ * current components.
  *
  * @module composite/init_docker/index
  * @example
@@ -16,6 +17,7 @@ import { gen_docker_compose_cluster } from "@/generators/init_docker/gen_dockerc
 import { gen_docker_compose_isolated } from "@/generators/init_docker/gen_dockercompose_isolated";
 import { gen_docker_env } from "@/generators/init_docker/gen_dockerenv";
 import { gen_docker_ignore } from "@/generators/init_docker/gen_dockerignore";
+import { sync_readme } from "@/generators/init_configs/gen_readme";
 import { gen_build_envs } from "@/generators/release/gen_build_envs";
 import { gen_release_component_task } from "@/generators/init_docker/gen_release_component_task";
 import { inject_docker_scripts_package } from "@/injectors/init_docker/inject_docker_scripts_package";
@@ -27,7 +29,8 @@ import { execute } from "@/runners/index";
 const init_package_json = async ({ UmbrellaDir }: AppData) =>
   execute({ dir: UmbrellaDir, command: "npm init -y" }, "init_package_json");
 
-// Every component's dockerfile (new ones only) and all three compose files, from the components list.
+// Every component's dockerfile (new ones only), all three compose files and the README's apps, from
+// the components list.
 // Each generator that adds a component runs it after declaring the component.
 const sync_docker = async (appData: AppData) => {
   const components = get_components(appData),
@@ -37,8 +40,9 @@ const sync_docker = async (appData: AppData) => {
       gen_docker_compose(appData, services),
       gen_docker_compose_cluster(appData, services),
       gen_docker_compose_isolated(appData, services),
+      sync_readme(appData),
     ]);
-  return files.flat();
+  return files.flat().filter((file): file is string => Boolean(file));
 };
 
 // The shared stages, settings and build/<env> folders, then the compose files (sync_docker)

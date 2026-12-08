@@ -34,6 +34,34 @@ const swagger_oauth_controller = ({ ApiNameCamel }: ApiAppData) => `defmodule ${
   @code_salt "swagger oauth code"
   @code_max_age 60
 
+  # Bodies built inline here, declared for mix swagger.update
+  @doc false
+  def __openapi__,
+    do: %{
+      token: %{
+        request: %{
+          type: "object",
+          required: ["grant_type"],
+          properties: %{
+            grant_type: %{type: "string", enum: ["password", "authorization_code"]},
+            username: %{type: "string", format: "email", description: "password grant"},
+            password: %{type: "string", format: "password", description: "password grant"},
+            code: %{type: "string", description: "authorization_code grant"},
+            redirect_uri: %{type: "string", format: "uri", description: "authorization_code grant"},
+            code_verifier: %{type: "string", description: "authorization_code grant, PKCE"}
+          }
+        },
+        responses: %{
+          200 => %{
+            type: "object",
+            required: ~w(access_token expires_in token_type),
+            properties:
+              Map.put(${ApiNameCamel}.ApiSchemas.grant_properties(), :token_type, %{type: "string", enum: ["Bearer"]})
+          }
+        }
+      }
+    }
+
   @doc "Issues a code for a signed-in user, or sends them to an OAuth provider to sign in first."
   def authorize(conn, %{"response_type" => "code", "redirect_uri" => redirect_uri} = params) do
     case get_session(conn, :user_token) do

@@ -230,10 +230,10 @@ export { Panel };
 `;
 
 // The same providers as a UI's App.tsx: the shared socket and the app's Redux store
-const appTsx = ({ AppNameSnake, AppNameCamel }: AppData) => `/**
+const appTsx = ({ AppNameSnake, AppNameCamel }: AppData, { app }: MobileNames) => `/**
  * The mobile app's root component: the shared request store and socket, and the feature panels.
  *
- * @module App
+ * @module ${app}/App
  * @example
  * \`\`\`tsx
  * import App from "./src/App";
@@ -292,7 +292,7 @@ const mobileFiles = (appData: AppData, names: MobileNames): MobileFile[] => {
     [dir, ".env", dotEnv()],
     [dir, "tsconfig.json", tsconfig(appData)],
     [dir, ".gitignore", gitignore()],
-    [join(dir, "src"), "App.tsx", appTsx(appData)],
+    [join(dir, "src"), "App.tsx", appTsx(appData, names)],
     [join(dir, "src", "components"), "Panel.tsx", panelTsx()],
   ];
 };

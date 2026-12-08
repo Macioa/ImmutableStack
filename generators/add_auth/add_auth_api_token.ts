@@ -179,6 +179,22 @@ const api_token_controller = ({
 
   alias ${ApiNameCamel}.Accounts.ApiToken
 
+  # Bodies built inline here, declared for mix swagger.update
+  @doc false
+  def __openapi__,
+    do: %{
+      create: %{
+        request: ${ApiNameCamel}.ApiSchemas.empty(),
+        responses: %{
+          200 => %{
+            type: "object",
+            required: ["access_token", "expires_in"],
+            properties: ${ApiNameCamel}.ApiSchemas.grant_properties()
+          }
+        }
+      }
+    }
+
   @doc "Trades the session (refresh) token for a fresh access token."
   def create(conn, _params) do
     case conn |> session_token() |> ApiToken.grant() do

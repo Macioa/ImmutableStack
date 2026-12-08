@@ -339,6 +339,153 @@ end`;
   return generateFile({ dir, filename, content }, "add_auth_user_settings_controller");
 };
 
+// The OpenAPI schemas the JSON controllers declare in __openapi__/0
+const api_schemas = (ApiNameCamel: string) => `defmodule ${ApiNameCamel}.ApiSchemas do
+  @moduledoc """
+  OpenAPI schemas shared by the JSON controllers' \`__openapi__/0\` declarations: the user that
+  ${ApiNameCamel}.UserJSON renders and the bodies every sign-in path answers with.
+
+  ## Examples
+
+      ${ApiNameCamel}.ApiSchemas.signed_in(%{recovery_codes: ${ApiNameCamel}.ApiSchemas.recovery_codes()})
+  """
+
+  @nullable_string %{type: ["string", "null"]}
+  @timestamp %{type: "string", format: "date-time"}
+  @uuid %{type: "string", format: "uuid"}
+
+  @doc "A user as ${ApiNameCamel}.UserJSON renders it."
+  def user,
+    do: %{
+      type: "object",
+      required: ~w(id email confirmed_at access_tags accounts inserted_at updated_at),
+      properties: %{
+        id: @uuid,
+        email: %{type: "string", format: "email"},
+        confirmed_at: %{type: ["string", "null"], format: "date-time"},
+        access_tags: %{type: "array", items: access_tag()},
+        accounts: %{type: "array", items: account()},
+        inserted_at: @timestamp,
+        updated_at: @timestamp
+      }
+    }
+
+  defp access_tag,
+    do: %{
+      type: "object",
+      required: ["name"],
+      properties: %{name: %{type: "string"}, desc: @nullable_string}
+    }
+
+  defp account,
+    do: %{
+      type: "object",
+      required: ~w(id name parent_account_id owner_id inserted_at updated_at),
+      properties: %{
+        id: @uuid,
+        name: @nullable_string,
+        parent_account_id: %{type: ["string", "null"], format: "uuid"},
+        owner_id: %{type: ["string", "null"], format: "uuid"},
+        inserted_at: @timestamp,
+        updated_at: @timestamp
+      }
+    }
+
+  @doc "An access token grant: a short-lived token for the API apps and its lifetime in seconds."
+  def grant_properties,
+    do: %{access_token: %{type: "string"}, expires_in: %{type: "integer"}}
+
+  @doc "The user with their session token and an access token, plus any extra properties."
+  def signed_in(extra \\\\ %{}),
+    do: %{
+      type: "object",
+      required: ~w(data token access_token expires_in) ++ Enum.map(Map.keys(extra), &to_string/1),
+      properties:
+        %{data: user(), token: %{type: "string"}}
+        |> Map.merge(grant_properties())
+        |> Map.merge(extra)
+    }
+
+  @doc "A fresh batch of plaintext recovery codes, shown once."
+  def recovery_codes, do: %{type: "array", items: %{type: "string"}}
+
+  @doc "A body that only reports what happened, e.g. %{status: \\"sent\\"}."
+  def status(value),
+    do: %{
+      type: "object",
+      required: ["status"],
+      properties: %{status: %{type: "string", enum: [value]}}
+    }
+
+  @doc "A request that carries no body fields."
+  def empty, do: %{type: "object", properties: %{}, additionalProperties: false}
+  @doc false
+  def invitation,
+    do: %{
+      type: "object",
+      required: ~w(id email note expires_at),
+      properties: %{
+        id: %{type: "string", format: "uuid"},
+        email: %{type: ["string", "null"], format: "email"},
+        note: %{type: ["string", "null"]},
+        expires_at: %{type: "string", format: "date-time"}
+      }
+    }
+
+  @doc false
+  def pending_signup,
+    do: %{
+      type: "object",
+      required: ["pending", "email"],
+      properties: %{
+        pending: %{type: "string", description: "The pending OAuth sign-up from the callback"},
+        email: %{type: "string", format: "email"}
+      }
+    }
+
+  @doc false
+  def passkey,
+    do: %{
+      type: "object",
+      required: ~w(id label last_used_at inserted_at),
+      properties: %{
+        id: %{type: "string", format: "uuid"},
+        label: %{type: ["string", "null"]},
+        last_used_at: %{type: ["string", "null"], format: "date-time"},
+        inserted_at: %{type: "string", format: "date-time"}
+      }
+    }
+
+  @doc false
+  def security,
+    do: %{
+      type: "object",
+      required: ["data"],
+      properties: %{
+        data: %{
+          type: "object",
+          required:
+            ~w(two_factor_enabled methods totp_enabled email_otp_enabled email_available required_by_server has_password recovery_codes_remaining),
+          properties: %{
+            two_factor_enabled: %{type: "boolean"},
+            methods: %{type: "array", items: %{type: "string", enum: ["totp", "email"]}},
+            totp_enabled: %{type: "boolean"},
+            email_otp_enabled: %{type: "boolean"},
+            email_available: %{type: "boolean"},
+            required_by_server: %{type: "boolean"},
+            has_password: %{type: "boolean"},
+            recovery_codes_remaining: %{type: "integer"}
+          }
+        }
+      }
+    }
+
+  @doc false
+  def settings, do: Map.put(signed_in(), :required, ["data"])
+
+end
+`;
+
 const add_auth_user_json = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
   const dir = buildControllersDir(AuthLibDir),
     filename = "user_json.ex",
@@ -405,7 +552,10 @@ const add_auth_user_json = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
   defp transform_account(_), do: nil
 end`;
 
-  return generateFile({ dir, filename, content }, "add_auth_user_json");
+  return Promise.all([
+    generateFile({ dir, filename, content }, "add_auth_user_json"),
+    generateFile({ dir, filename: "api_schemas.ex", content: api_schemas(ApiNameCamel) }, "add_auth_user_json"),
+  ]).then((files) => files.flat());
 };
 
 // Email links open the UI (?reset=, ?confirm=, ?invite=) on an origin CORS allows
@@ -459,6 +609,16 @@ const add_auth_user_confirmation_json_controller = async ({
   """
   use ${ApiNameCamel}, :controller
 
+  # The token is in the path; the body is empty
+  @doc false
+  def __openapi__,
+    do: %{
+      update: %{
+        request: ${ApiNameCamel}.ApiSchemas.empty(),
+        responses: %{200 => ${ApiNameCamel}.ApiSchemas.status("confirmed")}
+      }
+    }
+
   alias ${ApiNameCamel}.Accounts
 
   def update(conn, %{"token" => token}) do
@@ -498,6 +658,30 @@ const add_auth_account_email_json_controller = async ({
       put("/users/email", AccountEmailJSONController, :update)
   """
   use ${ApiNameCamel}, :controller
+
+  # Both answer the status and the email: "verify" when a code was sent, "changed" once saved
+  @email_status %{
+    type: "object",
+    required: ["status", "email"],
+    properties: %{status: %{type: "string", enum: ["verify", "changed"]}, email: %{type: "string", format: "email"}}
+  }
+
+  @doc false
+  def __openapi__,
+    do: %{
+      create: %{
+        request: %{type: "object", required: ["email"], properties: %{email: %{type: "string", format: "email"}}},
+        responses: %{200 => @email_status}
+      },
+      update: %{
+        request: %{
+          type: "object",
+          required: ["email", "code"],
+          properties: %{email: %{type: "string", format: "email"}, code: %{type: "string"}}
+        },
+        responses: %{200 => @email_status}
+      }
+    }
 
   alias ${ApiNameCamel}.Accounts.EmailChange
 
@@ -554,6 +738,61 @@ const add_auth_oauth_account_json_controller = async ({
 
   alias ${ApiNameCamel}.Accounts.OAuthAccounts
   alias ${ApiNameCamel}.Accounts.Recovery
+  alias ${ApiNameCamel}.ApiSchemas
+
+  # Rows are plain maps (show/1): the view schema can only say each is a map of strings
+  Module.register_attribute(__MODULE__, :field_types, persist: true)
+  @field_types data: {:array, {:map, :string}}
+
+  # Bodies built inline here, declared for mix swagger.update
+  @doc false
+  def __openapi__,
+    do: %{
+      index: %{
+        responses: %{
+          200 => %{
+            type: "object",
+            required: ["data"],
+            properties: %{
+              data: %{
+                type: "array",
+                items: %{
+                  type: "object",
+                  required: ~w(id provider provider_email inserted_at),
+                  properties: %{
+                    id: %{type: "string", format: "uuid"},
+                    provider: %{type: "string"},
+                    provider_email: %{type: ["string", "null"], format: "email"},
+                    inserted_at: %{type: "string", format: "date-time"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      delete: %{responses: %{200 => ApiSchemas.status("removed")}},
+      link: %{
+        request: ApiSchemas.empty(),
+        responses: %{
+          200 => %{
+            type: "object",
+            required: ["token"],
+            properties: %{token: %{type: "string", description: "Carried by the OAuth popup to link the provider account"}}
+          }
+        }
+      },
+      signup_code: %{
+        request: ApiSchemas.pending_signup(),
+        responses: %{200 => ApiSchemas.status("sent")}
+      },
+      signup: %{
+        request:
+          ApiSchemas.pending_signup()
+          |> put_in([:properties, :code], %{type: "string", description: "The code emailed by signup_code"}),
+        responses: %{201 => ApiSchemas.signed_in(%{recovery_codes: ApiSchemas.recovery_codes()})}
+      }
+    }
 
   def index(conn, _params),
     do:
@@ -689,6 +928,49 @@ const add_auth_user_session_json_controller = async ({ AuthLibDir, ApiNameCamel 
 
   action_fallback(${ApiNameCamel}.FallbackController)
 
+  # Email and password, at the top level or under "user"; a 200 is the signed-in user, or the
+  # second-factor challenge when 2FA is on
+  @doc false
+  def __openapi__,
+    do: %{
+      create: %{
+        request: %{
+          type: "object",
+          properties: %{
+            email: %{type: "string", format: "email"},
+            password: %{type: "string"},
+            user: %{
+              type: "object",
+              properties: %{email: %{type: "string", format: "email"}, password: %{type: "string"}}
+            }
+          }
+        },
+        responses: %{
+          200 => %{
+            oneOf: [
+              ${ApiNameCamel}.ApiSchemas.signed_in(),
+              %{
+                type: "object",
+                required: ["two_factor"],
+                properties: %{
+                  two_factor: %{
+                    type: "object",
+                    required: ~w(challenge methods verify_email),
+                    properties: %{
+                      challenge: %{type: "string"},
+                      methods: %{type: "array", items: %{type: "string", enum: ["totp", "email"]}},
+                      verify_email: %{type: "boolean"}
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      delete_all: %{responses: %{200 => ${ApiNameCamel}.ApiSchemas.status("revoked")}}
+    }
+
   def create(conn, params) do
     user_params = params["user"] || params
     email = user_params["email"]
@@ -753,6 +1035,17 @@ const add_auth_user_settings_json_controller = async ({ AuthLibDir, ApiNameCamel
   use ${ApiNameCamel}, :controller
 
   action_fallback ${ApiNameCamel}.FallbackController
+
+  # Bodies built inline here, declared for mix swagger.update; the token fields come with a session
+  @doc false
+  def __openapi__,
+    do: %{
+      show: %{responses: %{200 => ${ApiNameCamel}.ApiSchemas.settings()}},
+      update: %{
+        request: ${ApiNameCamel}.ApiSchemas.empty(),
+        responses: %{200 => ${ApiNameCamel}.ApiSchemas.settings()}
+      }
+    }
 
   def show(conn, _params) do
     user = conn.assigns.current_user

@@ -21,7 +21,7 @@ const gen_evolution_player = async ({ AppNameSnake, AppDir }: AppData, uiName: s
  * Plays the evolution animation on a canvas with the Rive runtime: moves through its stages as the
  * page scrolls and parks on each.
  *
- * @module evolution/player
+ * @module ${AppNameSnake}_${uiName}/evolution/player
  * @example
  * \`\`\`ts
  * import { startEvolution } from "./player";

@@ -22,7 +22,7 @@ const gen_store = async (
     content = `/**
  * The UI's Redux store: the requests slice plus the generated entity slices.
  *
- * @module store
+ * @module ${AppNameSnake}_${uiName}/store
  * @example
  * \`\`\`tsx
  * <Provider store={${AppNameCamel}Store}><App /></Provider>; // the store module exports ${AppNameCamel}Store
