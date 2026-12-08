@@ -1,8 +1,8 @@
 /**
  * Dependency Cache: Shares one dependency cache across initialized projects
  * - Phoenix: deps and _build are linked into the cache, existing ones are reused
- * - deps and _build are keyed by database (sqlite, postgres): SQLite pins ecto 3.14 while Postgres
- *   takes 3.15, and one shared folder can hold only one of them
+ * - deps and _build are keyed by database (sqlite, postgres): their dep sets differ
+ *   (ecto_sqlite3/exqlite vs postgrex), and one shared folder can hold only one of them
  * - _build is also keyed by Elixir/OTP version so toolchains never share binaries
  * - React: pnpm keeps one store in the cache and links packages into node_modules,
  * apps/pnpm-workspace.yaml points the store at the cache with preferOffline

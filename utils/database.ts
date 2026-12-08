@@ -35,10 +35,9 @@ const postgres = {
 const sqlite = {
   adapter:
     "if(Mix.env() in [:dev, :test], do: Ecto.Adapters.SQLite3, else: Ecto.Adapters.Postgres)",
-  // ecto_sqlite3 0.26 crashes on ecto 3.15 joins (BooleanExpr on:); drop the pin once it supports 3.15
-  // https://github.com/Macioa/ImmutableStack/issues/41
-  deps: `\n      {:ecto_sqlite3, "~> 0.26"},\n      # ecto_sqlite3 0.26 crashes on ecto 3.15 joins; drop this pin once it supports 3.15\n      {:ecto, "~> 3.14.3", override: true},`,
-  ectoSql: "~> 3.14.0",
+  // 0.27 is the first ecto_sqlite3 that builds ecto 3.15 joins (BooleanExpr on:)
+  deps: `\n      {:ecto_sqlite3, "~> 0.27"},`,
+  ectoSql: "~> 3.15",
   citext: "",
   uuid: SQLITE_UUID,
   connection: (name: string) => sqliteConnection(name),
