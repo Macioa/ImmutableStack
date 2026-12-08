@@ -64,7 +64,8 @@ const withSwaggerAlias = (content: string) =>
           /(\n(\s*)setup: \[[^\]]*\],\n)/,
           `$1$2# A release writes the Swagger spec of each app it holds, after they all compile\n$2compile: ["compile", &release_swagger/1],\n`,
         )
-        .replace(/(\n  defp aliases do)/, `\n${releaseSwagger.trimEnd()}\n$1`);
+        // Earlier injectors leave `defp aliases do` unindented until the format pass
+        .replace(/(\n[ \t]*defp aliases do)/, `\n${releaseSwagger.trimEnd()}\n$1`);
 
 const inject_swagger_alias = ({ UmbrellaDir }: AppData) =>
   inject_once(
