@@ -31,7 +31,7 @@ const startGen = async (filePath: string, { quick }: RunGenOptions) => {
 
 // Tags are not checked against the database (they may be added later), only that auth exists
 const require_auth_for_tags = ({ generate, AppData }: ImmutableGenerator) => {
-  const tags = generate.http_controller?.auth_tags || [];
+  const tags = [...(generate.http_controller?.auth_tags || []), ...(generate.live?.auth_tags || [])];
   if (tags.length && !has_auth_app(AppData))
     throw new Error(`auth_tags ${JSON.stringify(tags)} need the auth app: run immutable -add_auth first`);
 };

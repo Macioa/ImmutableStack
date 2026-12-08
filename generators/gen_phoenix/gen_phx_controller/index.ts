@@ -131,5 +131,5 @@ interface ImmRoute {
   fn: (args: StringOnlyMap) => string;
   header: (args: StringOnlyMap) => string;
 }
-export { gen_json_handler, gen_phx_controller };
+export { auth_plug, gen_json_handler, gen_phx_controller };
 export type { ImmRoute };

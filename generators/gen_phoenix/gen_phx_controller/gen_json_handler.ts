@@ -16,7 +16,7 @@ import { CommentType, mark } from "@/repair";
 const gen_json_handler = async (generator: ImmutableGenerator, typeDict: GenTypes) => {
   const { target, generate, name } = generator,
     { WebDir, WebLib, WebModule } = target,
-    { http_controller } = generate,
+    { http_controller, live } = generate,
     { singleUpperCamel, pluralSnake, singleSnake } = name,
     { ImmutableGlobal, Schema } = typeDict,
     jsonHandlerPath = join(WebDir || ".", `lib/${WebLib}/controllers`),
@@ -90,9 +90,11 @@ defmodule ${WebModule}.${singleUpperCamel}JSON do
 
   def show_partial(%{success_count: s_count, fail_count: f_count}), do: %{success_count: s_count, failed_count: f_count}
 
-  defp transform(${pluralSnake}) when is_list(${pluralSnake}), do: Enum.map(${pluralSnake}, &transform/1)
+  # Public: the live stream sends the same JSON the API renders
+  @doc false
+  def transform(${pluralSnake}) when is_list(${pluralSnake}), do: Enum.map(${pluralSnake}, &transform/1)
 
-  defp transform(${singleSnake}) when is_map(${singleSnake}) do
+  def transform(${singleSnake}) when is_map(${singleSnake}) do
     %{
       id: Map.get(${singleSnake}, :id),
       ${renderKeys}
@@ -105,7 +107,7 @@ end
       "EX" as CommentType,
     );
 
-  return http_controller
+  return http_controller || live
     ? generateFile(
         {
           dir: jsonHandlerPath,

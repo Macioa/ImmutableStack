@@ -45,6 +45,8 @@ type ImmutableGenerator = {
     factory?: boolean;
     test?: boolean;
     demoComponents?: boolean;
+    live?: ImmutableLive;
+    liveRequests?: ImmutableLiveRequests;
   };
 
   [key: string]: any;
@@ -53,6 +55,20 @@ type ImmutableGenerator = {
 interface ImmutableContext {
   name: string;
   apiFunctions: string[];
+}
+
+type ImmutableLiveInsert = "insert" | "insert_at_start" | "insert_at_end";
+
+// Server pushes for one entity: what each context broadcast does to the list
+interface ImmutableLive {
+  auth_tags?: string[];
+  created?: ImmutableLiveInsert;
+  updated?: ImmutableLiveInsert;
+  deleted?: "delete";
+}
+
+interface ImmutableLiveRequests {
+  name: string;
 }
 
 interface ImmutableController {
@@ -116,6 +132,9 @@ export type {
   ImmutableContext,
   ImmutableController,
   ImmutableGenerator,
+  ImmutableLive,
+  ImmutableLiveInsert,
+  ImmutableLiveRequests,
   Names,
   TypeDict,
 };

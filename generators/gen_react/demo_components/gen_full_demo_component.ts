@@ -12,6 +12,89 @@ import { join } from "@/utils/path";
 import { ImmutableGenerator, GenTypes } from "@/commands/immutable_gen";
 import { generateFile } from "@/generators/gen_react";
 
+// With liveRequests: the list comes from the live stream (mount, then every push), like a LiveView.
+// Changes still go through REST when the genfile has requests; without them the demo only reads.
+const live_content = (generator: ImmutableGenerator) => {
+  const { name, generate } = generator,
+    { singleUpperCamel, singleLowerCamel, pluralLowerCamel, pluralUpperCamel } = name,
+    hook = generate.liveRequests?.name || `use${singleUpperCamel}Live`,
+    rest = !!generate.requests;
+
+  return `/**
+ * Demo page for ${singleUpperCamel}: ${rest ? "create, list, show and delete" : "list and show"}, kept live by server pushes.
+ *
+ * @module components/${singleLowerCamel}
+ * @example
+ * \`\`\`tsx
+ * import { ${singleUpperCamel}Demo } from "./components/${singleLowerCamel}";
+ * <${singleUpperCamel}Demo />;
+ * \`\`\`
+ */
+${rest ? `import React, { useState } from "react";\n` : ""}import { useDispatch, useSelector } from "react-redux";
+import type { Dispatch } from "redux";
+${rest ? `import type { ${singleUpperCamel} as ${singleUpperCamel}T } from "../../state/${singleUpperCamel}";
+` : ""}import { select${singleUpperCamel}, select${pluralUpperCamel}, set${singleUpperCamel} } from "../../state/${singleUpperCamel}";
+${rest ? `import { create${singleUpperCamel}, delete${singleUpperCamel} } from "../../requests/${singleUpperCamel}";
+` : ""}import { ${hook} } from "../../requests/${singleUpperCamel}Live";
+${rest ? `import { Create${singleUpperCamel} } from "./create";
+` : ""}import { ${pluralUpperCamel} } from "./list";
+import { ${singleUpperCamel} } from "./show";
+import "../styles.css";
+${
+  rest
+    ? `
+export const prevtDef = (e: React.FormEvent<HTMLFormElement>) =>
+  e.preventDefault();
+`
+    : ""
+}
+// The list comes from ${hook} (mount, then every server push), like a LiveView: nothing refetches.
+export const ${singleUpperCamel}Demo = () => {
+  const dispatch = useDispatch<Dispatch>(),
+    ${singleLowerCamel} = useSelector(select${singleUpperCamel}),
+    ${pluralLowerCamel} = useSelector(select${pluralUpperCamel}),
+    connected = ${hook}(dispatch)${
+      rest
+        ? `,
+    [error, setError] = useState<string | null>(null),
+    run = (request: Promise<unknown>) =>
+      request.then(() => setError(null)).catch((e: Error) => setError(e.message)),
+    onCreate = (
+      e: React.FormEvent<HTMLFormElement>,
+      f: ${singleUpperCamel}T | null,
+      d: Dispatch,
+    ) => {
+      prevtDef(e);
+      if (f) run(create${singleUpperCamel}(f, d));
+    },
+    onDelete = ({ id }: ${singleUpperCamel}T) => run(delete${singleUpperCamel}(String(id), dispatch))`
+        : ""
+    };
+
+  return (
+    <div className="demo-grid">
+      ${rest ? `<Create${singleUpperCamel} onSubmit={onCreate} />` : ""}
+      <div className="demo-column">
+        <h3 className="section-label">Selected ${singleUpperCamel}</h3>
+        <${singleUpperCamel} ${singleLowerCamel}={${singleLowerCamel}} />
+        <div className="section-row">
+          <h3 className="section-label">
+            All ${pluralUpperCamel} <span className="muted">{connected ? "live" : "connecting…"}</span>
+          </h3>
+        </div>
+        ${rest ? `{error && <p className="error-text">{error}</p>}` : ""}
+        <${pluralUpperCamel}
+          ${pluralLowerCamel}={${pluralLowerCamel}}
+          onSelect={(t) => dispatch(set${singleUpperCamel}(t))}${rest ? `
+          onDelete={onDelete}` : ""}
+        />
+      </div>
+    </div>
+  );
+};
+`;
+};
+
 const gen_full_demo_component = async (generator: ImmutableGenerator, _genTypes: GenTypes) => {
   const { name, AppData } = generator,
     { singleUpperCamel, singleLowerCamel, pluralLowerCamel, pluralUpperCamel } = name,
@@ -102,7 +185,14 @@ export const ${singleUpperCamel}Demo = () => {
 };
 `;
 
-  return generateFile({ dir: filedir, filename: `index.tsx`, content }, "gen_full_demo_component");
+  return generateFile(
+    {
+      dir: filedir,
+      filename: `index.tsx`,
+      content: generator.generate.liveRequests ? live_content(generator) : content,
+    },
+    "gen_full_demo_component",
+  );
 };
 
 export { gen_full_demo_component };

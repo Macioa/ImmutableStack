@@ -11,6 +11,7 @@
 import { StringOnlyMap, validate } from "@/utils/map";
 import { compute_header } from "@/utils/gen_header";
 import { ImmAPI, ApiIdMap, ApiGenFunction } from ".";
+import { broadcast, broadcast_deleted_ids } from "./live";
 
 const comment_main = ({ pluralNameSnake }: StringOnlyMap, examples: string) => {
   validate({ pluralNameSnake }, "comment_main");
@@ -44,7 +45,8 @@ const comment_single = ({ genName, genCamelName }: StringOnlyMap) => {
 `;
 };
 
-const delete_many = ({ genName, pluralNameSnake, genCamelName }: StringOnlyMap) => {
+const delete_many = (dict: StringOnlyMap) => {
+  const { genName, pluralNameSnake, genCamelName } = dict;
   validate({ genName, pluralNameSnake, genCamelName }, "delete_many");
   return `
   def delete_${genName}(${pluralNameSnake}) when is_list(${pluralNameSnake}) do
@@ -71,7 +73,7 @@ const delete_many = ({ genName, pluralNameSnake, genCamelName }: StringOnlyMap) 
 
     if elem(result, 0) == :error,
       do: {:error, :not_found},
-      else: result
+      else: ${broadcast_deleted_ids(dict, "result")}
   end
 `;
 };
@@ -83,13 +85,14 @@ const delete_single = ({ genName }: StringOnlyMap) => {
 `;
 };
 
-const delete_single_by_id = ({ genName }: StringOnlyMap) => {
+const delete_single_by_id = (dict: StringOnlyMap) => {
+  const { genName } = dict;
   validate({ genName }, "delete_single_by_id");
   return `
     def delete_${genName}(id) when is_binary(id) do
       case get_${genName}(id) do
         nil -> {:error, :not_found}
-        ${genName} -> Repo.delete!(${genName})
+        ${genName} -> Repo.delete!(${genName})${broadcast(dict, "deleted")}
       end
     end
     `;

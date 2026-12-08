@@ -101,6 +101,7 @@ dep or route.
 ## composite/genfile/command.ts
 
 - **Exports:** `Immutable`, `run_genfile`
+- **Elixir modules:** `Live.SSE`, `Live.Stream`
 
 ## composite/init/command.ts
 
@@ -557,6 +558,11 @@ dep or route.
 
 - **Exports:** `gen_list_apis`
 
+## generators/gen_phoenix/gen_phx_context/live.ts
+
+- **Exports:** `broadcast`, `broadcast_deleted_ids`, `live_pubsub`
+- **Elixir modules:** `Phoenix.PubSub`
+
 ## generators/gen_phoenix/gen_phx_context/test/attrs.ts
 
 - **Exports:** `module_attrs`, `filter_field`, `update_assertions`
@@ -617,7 +623,7 @@ dep or route.
 
 ## generators/gen_phoenix/gen_phx_controller/index.ts
 
-- **Exports:** `gen_json_handler`, `gen_phx_controller`
+- **Exports:** `auth_plug`, `gen_json_handler`, `gen_phx_controller`
 - **Writes:** `${snakeController}.ex`
 - **Elixir modules:** `Plugs.ListAsJSON`, `Plugs.RequireAccess`, `Plugs.ValidateBinaryId`, `Utils.Paginate`
 
@@ -632,6 +638,13 @@ dep or route.
 ## generators/gen_phoenix/gen_phx_controller/update_route.ts
 
 - **Exports:** `routes`
+
+## generators/gen_phoenix/gen_phx_live/index.ts
+
+- **Exports:** `gen_phx_live`
+- **Writes:** `sse.ex`, `stream.ex`
+- **Elixir modules:** `Live.SSE`, `Live.Stream`, `Plug.Builder`, `Plugs.ApiAuth`
+- **Routes:** `/${singleSnake}`
 
 ## generators/gen_phoenix/phx_gen_context.ts
 
@@ -689,6 +702,12 @@ dep or route.
 
 - **Exports:** `gen_entity_api_response`
 - **Writes:** `${singleUpperCamel}Response.tsx`
+
+## generators/gen_react/gen_entity_live_requests.ts
+
+- **Exports:** `gen_entity_live_requests`
+- **Writes:** `${singleUpperCamel}Live.tsx`
+- **Elixir modules:** `EventSource.CLOSED`, `Live.Stream`
 
 ## generators/gen_react/index.ts
 
@@ -1328,6 +1347,12 @@ dep or route.
 
 - **Exports:** `inject_gen_db`
 - **Elixir modules:** `Adapters.SQL.Sandbox`, `Ecto.Adapters.SQL.Sandbox`
+
+## injectors/gen_phoenix/inject_live_router.ts
+
+- **Exports:** `inject_live_router`, `SSE_SCOPE`
+- **Elixir modules:** `Live.SSE`
+- **Routes:** `/${singleSnake}`
 
 ## injectors/gen_phoenix/inject_router.ts
 

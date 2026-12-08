@@ -11,6 +11,7 @@
 import { StringOnlyMap, validate } from "@/utils/map";
 import { compute_header } from "@/utils/gen_header";
 import { ImmAPI, ApiIdMap, ApiGenFunction } from ".";
+import { broadcast } from "./live";
 
 const comment_main = ({ pluralNameSnake }: StringOnlyMap, examples: string) => {
   validate({ pluralNameSnake }, "comment_main");
@@ -48,7 +49,8 @@ update_${genName}(%${genCamelName}{} = ${genName}, attrs) -> Updates a ${genName
 `;
 };
 
-const update_many = ({ genName, pluralNameSnake, genCamelName }: StringOnlyMap) => {
+const update_many = (dict: StringOnlyMap) => {
+  const { genName, pluralNameSnake, genCamelName } = dict;
   validate({ genName, pluralNameSnake, genCamelName }, "update_many");
   return `
 def update_${genName}(${pluralNameSnake}) when is_list(${pluralNameSnake}) do
@@ -101,12 +103,13 @@ def update_${genName}(${pluralNameSnake}) when is_list(${pluralNameSnake}) do
       {succeeded, failed} -> {:partial_success, succeeded, failed}
     end
   end)
-  |> Chunk.flat_reduce()
+  |> Chunk.flat_reduce()${broadcast(dict, "updated")}
 end
 `;
 };
 
-const update_single = ({ genName }: StringOnlyMap) => {
+const update_single = (dict: StringOnlyMap) => {
+  const { genName } = dict;
   validate({ genName }, "update_single");
   return `
 def update_${genName}(attrs) when is_map(attrs) do
@@ -121,7 +124,7 @@ def update_${genName}(attrs) when is_map(attrs) do
 
       ${genName} ->
         changeset = change_${genName}(${genName}, attrs)
-        if changeset.valid?, do: Repo.update(changeset), else: {:error, changeset}
+        if changeset.valid?, do: Repo.update(changeset)${broadcast(dict, "updated")}, else: {:error, changeset}
     end
   end
 end

@@ -13,7 +13,9 @@ import { inject_file, Injection, InjectType } from "..";
 import { ApiAppData } from "@/generators/add_api";
 
 const API_PIPELINE = /(pipeline :api do\s*\n\s*plug\(:accepts, \["json"\]\)\n)/;
-const OPEN_CONNECT = /def connect\(_params, socket, _connect_info\) do\s*\{:ok, socket\}\s*end/;
+// A live entity's stream pipeline, when gen made one before add_auth ran
+const SSE_PIPELINE = /(pipeline :sse do\s*\n\s*plug\(:sse_token\)\n)/;
+const OPEN_CONNECT =/def connect\(_params, socket, _connect_info\) do\s*\{:ok, socket\}\s*end/;
 
 const once = (marker: string, apply: (content: string) => string) => (content: string) =>
   content.includes(marker) ? content : apply(content);
@@ -63,7 +65,9 @@ const add_auth_web_api_auth = async ({
       {
         file: routerFile,
         injections: edit(routerFile, plug, API_PIPELINE, (content) =>
-          content.replace(API_PIPELINE, `$1    plug(${plug})\n`),
+          content
+            .replace(API_PIPELINE, `$1    plug(${plug})\n`)
+            .replace(SSE_PIPELINE, `$1    plug(${plug})\n`),
         ),
       },
       "add_auth_web_api_auth",
