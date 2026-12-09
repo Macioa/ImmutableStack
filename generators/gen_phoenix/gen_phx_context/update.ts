@@ -55,6 +55,7 @@ const update_many = (dict: StringOnlyMap) => {
   return `
 def update_${genName}(${pluralNameSnake}) when is_list(${pluralNameSnake}) do
   ${pluralNameSnake}
+  |> MapUtil.uniq_by_id()
   |> Chunk.apply(fn ${genName}_chunk ->
     requested_ids = MapUtil.id_list_from(${genName}_chunk)
 
