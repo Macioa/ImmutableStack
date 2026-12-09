@@ -188,7 +188,7 @@ import { LockOutlined } from "@ant-design/icons";
 import { resetPassword } from "../../requests/Account";
 import { AuthModal } from "./AuthModal";
 
-interface ResetPasswordModalProps {
+export interface ResetPasswordModalProps {
   token: string | null;
   onDone: () => void;
   onCancel: () => void;
@@ -591,7 +591,7 @@ const panels: Record<Section, React.FC<PanelProps>> = {
   invitations: InvitationsPanel,
 };
 
-interface AccountModalProps {
+export interface AccountModalProps {
   visible: boolean;
   onCancel: () => void;
 }
@@ -1581,7 +1581,7 @@ import type { Dispatch } from "redux";
 import { recoverWithCode } from "../../../requests/Passkeys";
 import { showRecoveryCodes } from "../RecoveryCodes";
 
-interface RecoverAccountFormProps {
+export interface RecoverAccountFormProps {
   onSignedIn: () => void;
   onForgotPassword: () => void;
   onBack: () => void;
@@ -1681,7 +1681,7 @@ const prompts: Record<TwoFactorMethod, string> = {
   email: "Send a code to your email, then enter it here.",
 };
 
-interface TwoFactorFormProps {
+export interface TwoFactorFormProps {
   pending: TwoFactorChallenge;
   onSignedIn: () => void;
   onBack: () => void;
@@ -3046,7 +3046,7 @@ export type OAuthSignup = {
   verify: boolean;
 };
 
-interface OAuthSignupModalProps {
+export interface OAuthSignupModalProps {
   signup: OAuthSignup | null;
   onCancel: () => void;
 }

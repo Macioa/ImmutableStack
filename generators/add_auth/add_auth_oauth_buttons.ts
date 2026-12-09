@@ -137,7 +137,7 @@ const PROVIDER_ICONS: Record<string, React.ReactNode> = {
   facebook: <FacebookFilled style={{ color: "#1877F2" }} />,
 };
 
-interface OAuthButtonsProps {
+export interface OAuthButtonsProps {
   onSelect: (provider: string) => void;
   // Registering and linking accounts show each provider's privacy notes; sign in skips them
   showPrivacy?: boolean;

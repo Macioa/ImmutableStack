@@ -51,7 +51,7 @@ ConfigProvider.config({
   ),
 });
 
-interface AuthModalProps {
+export interface AuthModalProps {
   title: string;
   visible: boolean;
   onCancel: () => void;

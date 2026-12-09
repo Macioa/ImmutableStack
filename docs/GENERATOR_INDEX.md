@@ -1050,6 +1050,7 @@ dep or route.
 ## generators/init_react/gen_apps_typedoc_config.ts
 
 - **Exports:** `gen_apps_typedoc_config`
+- **Elixir modules:** `ReflectionKind.Module`, `SymbolFlags.Alias`
 
 ## generators/init_react/gen_index.html.ts
 

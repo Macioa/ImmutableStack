@@ -34,7 +34,7 @@ const SOCKET_URL =
   (import.meta as any).env["VITE_UI_SOCKET_URL"] ||
   "ws://localhost:4000/socket";
 
-type PhoenixSocketContextType = {
+export type PhoenixSocketContextType = {
   socket: Socket | null;
   connected: boolean;
 };
@@ -46,7 +46,7 @@ const PhoenixSocketContext = createContext<PhoenixSocketContextType>({
 
 export const usePhoenixSocket = () => useContext(PhoenixSocketContext);
 
-type Props = {
+export type Props = {
   children: React.ReactNode;
 };
 
