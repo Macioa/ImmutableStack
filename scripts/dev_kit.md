@@ -1,6 +1,7 @@
 # Dev Kit
 
-- Claude Code
+- Claude Code (CLI)
+- Claude Desktop
 - Docker
 - DBeaver Community
 - Postman
