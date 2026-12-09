@@ -90,7 +90,7 @@ const NeonUserIcon: React.FC = () => (
   </svg>
 );
 
-interface UserMenuProps {
+export interface UserMenuProps {
   style?: React.CSSProperties;
 }
 
@@ -418,7 +418,7 @@ const titles: Record<View, string> = {
   recover: "Recover account",
 };
 
-interface LoginModalProps {
+export interface LoginModalProps {
   visible: boolean;
   onCancel: () => void;
 }
@@ -600,7 +600,7 @@ import { AuthModal } from "./AuthModal";
 import { TwoFactorForm } from "./login/TwoFactorForm";
 import type { TwoFactorChallenge } from "../../requests/Account";
 
-interface RegisterModalProps {
+export interface RegisterModalProps {
   visible: boolean;
   onCancel: () => void;
 }
