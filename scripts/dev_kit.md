@@ -2,6 +2,6 @@
 
 - Claude Code
 - Docker
-- DBeaver
+- DBeaver Community
 - Postman
 - GitHub Desktop
