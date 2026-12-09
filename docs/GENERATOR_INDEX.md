@@ -101,7 +101,6 @@ dep or route.
 ## composite/genfile/command.ts
 
 - **Exports:** `Immutable`, `run_genfile`
-- **Elixir modules:** `Live.SSE`, `Live.Stream`
 
 ## composite/init/command.ts
 

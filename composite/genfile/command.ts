@@ -124,21 +124,14 @@ const Immutable: ImmutableGenerator = {
     },
     schema: "${singleUpperCamel}",
     databaseTable: "${pluralSnake}",
-    // Server pushes, the way LiveView does them. Needs context and schema.
-    //   The context broadcasts every write; ${singleUpperCamel}Live.Stream holds mount and handle_info
-    //   (a LiveView can use it too); ${singleUpperCamel}Live.SSE streams it at GET /sse/${genName}.
     live: {
-      // Access tag or group names required by the stream (any one grants access). Needs add_auth.
       auth_tags: [],
-      // handle_info: what each broadcast does to the list, as stream_insert / stream_delete would
-      created: "insert_at_start", // "insert" | "insert_at_start" | "insert_at_end"
+      created: "insert_at_start",
       updated: "insert",
       deleted: "delete",
     },
 
     // FRONT END
-    // The UI side of live: use${singleUpperCamel}Live (mount + handle_info) in requests/${singleUpperCamel}Live.tsx,
-    //   and mount/insert/remove${pluralUpperCamel} in the slice. Needs live and stateSlice.
     liveRequests: {
       name: "use${singleUpperCamel}Live",
     },
@@ -280,7 +273,6 @@ interface ImmutableGenerateBase {
   test?: boolean;
 }
 
-// live needs the context and schema it broadcasts from; liveRequests needs live and a slice to fill
 type ImmutableGenerate = ImmutableGenerateBase &
   (
     | { live?: never; liveRequests?: never }
