@@ -1,4 +1,5 @@
 export { add_auth_api_token } from "./add_auth_api_token";
+export { add_auth_session_rotation } from "./add_auth_session_rotation";
 
 export {
   add_auth_accounts_context,
@@ -49,6 +50,7 @@ export {
   add_auth_ithibati_migration,
   add_auth_invitations_migration,
   add_auth_two_factor_migration,
+  add_auth_session_rotations_migration,
 } from "./add_auth_migration";
 export { add_auth_oauth_controller } from "./add_auth_oauth_controller";
 export {
@@ -67,6 +69,7 @@ export {
   add_auth_user_response,
   add_auth_user_state,
   add_auth_user_state_test,
+  add_auth_user_refresh_test,
 } from "./add_auth_typescript";
 
 export { add_auth_oauth_buttons } from "./add_auth_oauth_buttons";

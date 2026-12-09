@@ -15,6 +15,7 @@ import { ApiAppData } from "../add_api";
 const add_auth_user_auth = async ({
   AppDir,
   AppNameSnake,
+  AppNameCamel,
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
@@ -46,6 +47,29 @@ const add_auth_user_auth = async ({
   @remember_me_cookie "_${apiAppName}_user_remember_me"
   @remember_me_options [sign: true, max_age: @max_age, same_site: "Lax"]
 
+  # The refresh (session) token travels only in this HttpOnly cookie, never in a JSON body.
+  # Its path keeps it off every request but the /api/users routes that trade or revoke it.
+  @refresh_cookie "_${apiAppName}_refresh"
+  @refresh_cookie_defaults [http_only: true, secure: true, same_site: "Strict", path: "/api/users"]
+
+  @doc "Refresh cookie options: the defaults, then config :${AppNameSnake}, ${ApiNameCamel}.UserAuth, refresh_cookie: [...]."
+  def refresh_cookie_options do
+    config = Application.get_env(:${AppNameSnake}, __MODULE__, [])[:refresh_cookie] || []
+    @refresh_cookie_defaults |> Keyword.merge(config) |> Keyword.put(:max_age, Ithibati.Identity.Sessions.max_age())
+  end
+
+  @doc "Sets the HttpOnly refresh cookie to the session token."
+  def put_refresh_cookie(conn, token), do: put_resp_cookie(conn, @refresh_cookie, token, refresh_cookie_options())
+
+  @doc "Expires the refresh cookie."
+  def delete_refresh_cookie(conn), do: delete_resp_cookie(conn, @refresh_cookie, refresh_cookie_options())
+
+  @doc "The session token in the refresh cookie, or nil."
+  def refresh_token(conn) do
+    conn = fetch_cookies(conn)
+    conn.cookies[@refresh_cookie]
+  end
+
   @doc """
   Logs the user in.
 
@@ -65,6 +89,7 @@ const add_auth_user_auth = async ({
     conn
     |> renew_session()
     |> put_token_in_session(token)
+    |> put_refresh_cookie(token)
     |> maybe_write_remember_me_cookie(token, params)
     |> redirect(to: user_return_to || signed_in_path(conn))
   end
@@ -107,9 +132,11 @@ const add_auth_user_auth = async ({
   """
   def log_out_user(conn) do
     conn |> get_session(:user_token) |> revoke_token()
+    conn |> refresh_token() |> revoke_token()
 
     conn
     |> renew_session()
+    |> delete_refresh_cookie()
     |> delete_resp_cookie(@remember_me_cookie)
     |> redirect(to: ~p"/")
   end
@@ -119,26 +146,38 @@ const add_auth_user_auth = async ({
   and remember me token.
   """
   def fetch_current_user(conn, _opts) do
-    {user_token, conn} = ensure_user_token(conn)
-    user = user_token && Accounts.get_user_by_session_token(user_token)
-    assign(conn, :current_user, user)
+    case ensure_user_token(conn) do
+      {:access, user, conn} -> assign(conn, :current_user, user)
+      {user_token, conn} -> assign(conn, :current_user, user_token && Accounts.get_user_by_session_token(user_token))
+    end
   end
 
   defp ensure_user_token(conn) do
     case bearer_token(conn) do
+      {:access, user} -> {:access, user, conn}
       {:ok, token} -> {token, conn}
       :error -> ensure_session_token(conn)
     end
   end
 
   # A malformed Authorization header is unauthenticated and never falls back to cookies.
+  # A PASETO access token is verified by signature and expiry; a session token by its row.
   defp bearer_token(conn) do
     with ["Bearer " <> encoded] <- get_req_header(conn, "authorization"),
+         false <- ${ApiNameCamel}.Accounts.ApiToken.access_token?(encoded),
          {:ok, token} <- Base.url_decode64(encoded) do
       {:ok, token}
     else
       [] -> :error
+      true -> conn |> get_req_header("authorization") |> access_user()
       _invalid -> {:ok, nil}
+    end
+  end
+
+  defp access_user(["Bearer " <> token]) do
+    case ${ApiNameCamel}.Accounts.ApiToken.user_from_token(token) do
+      %{id: id} -> {:access, ${AppNameCamel}.AuthRepo.get(${ApiNameCamel}.Accounts.User, id)}
+      nil -> {:ok, nil}
     end
   end
 
@@ -291,7 +330,20 @@ const add_auth_user_auth = async ({
     conn
     |> renew_session()
     |> put_token_in_session(token)
+    |> put_refresh_cookie(token)
     |> maybe_write_remember_me_cookie(token, params)
+  end
+
+  @doc """
+  Trades the refresh cookie for a new session token in the same family, keeping the browser
+  session in step: {:ok, conn, token} or {:error, conn, reason}.
+  """
+  def rotate_refresh_cookie(conn) do
+    case conn |> refresh_token() |> Accounts.rotate_user_session_token() do
+      {:ok, token, _user} -> {:ok, conn |> put_token_in_session(token) |> put_refresh_cookie(token), token}
+      {:error, :rotated} -> {:error, conn, :rotated}
+      _gone -> {:error, conn |> renew_session() |> delete_refresh_cookie(), :unauthorized}
+    end
   end
 
   @doc """
@@ -301,13 +353,15 @@ const add_auth_user_auth = async ({
     user_token =
       case bearer_token(conn) do
         {:ok, token} -> token
-        :error -> get_session(conn, :user_token)
+        _access_or_none -> get_session(conn, :user_token)
       end
 
     revoke_token(user_token)
+    conn |> refresh_token() |> revoke_token()
 
     conn
     |> renew_session()
+    |> delete_refresh_cookie()
     |> delete_resp_cookie(@remember_me_cookie)
   end
 

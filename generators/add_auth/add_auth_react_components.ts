@@ -117,8 +117,8 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
           if (data.userData.data) {
             dispatch(setUserdata(data.userData.data));
           }
-          if (data.userData.token) {
-            dispatch(setToken(data.userData.token));
+          if (data.userData.access_token) {
+            dispatch(setToken(data.userData.access_token));
           }
           localStorage.removeItem("oauth_success");
         }

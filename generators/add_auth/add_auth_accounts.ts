@@ -289,9 +289,14 @@ const add_auth_accounts_context = async ({
   ## Session
 
   @doc """
-  Generates a session token.
+  Generates a session token that opens a new rotation family.
   """
-  def generate_user_session_token(user), do: Ithibati.Identity.Sessions.generate_session_token(user)
+  def generate_user_session_token(user), do: ${ApiNameCamel}.Accounts.SessionRotation.start(user)
+
+  @doc """
+  Trades a session (refresh) token for a new one: {:ok, token, user}, {:error, :rotated | :reused} or :error.
+  """
+  def rotate_user_session_token(token), do: ${ApiNameCamel}.Accounts.SessionRotation.rotate(token)
 
   @doc """
   Gets the user with the given signed token.

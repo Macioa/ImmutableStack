@@ -2555,7 +2555,7 @@ const add_auth_account_security_test = async ({
 
   describe "registration" do
     test "password registration returns recovery codes once" do
-      %{"recovery_codes" => codes, "token" => _} =
+      %{"recovery_codes" => codes, "access_token" => _} =
         build_conn()
         |> post("/api/users/register", %{email: "new@example.com", password: @password})
         |> json_response(201)
@@ -2601,7 +2601,7 @@ const add_auth_account_security_test = async ({
   describe "password sign-in with two factors" do
     test "without the requirement a password signs straight in", %{user: user} do
       enable_totp(user)
-      assert %{"token" => _} = user |> log_in() |> json_response(200)
+      assert %{"access_token" => _} = user |> log_in() |> json_response(200)
     end
 
     test "an authenticator code completes the sign-in once", %{user: user} do
@@ -2610,10 +2610,10 @@ const add_auth_account_security_test = async ({
       code = secret |> Base.decode32!(padding: false) |> NimbleTOTP.verification_code()
 
       %{"two_factor" => %{"challenge" => challenge, "methods" => ["totp"]}} = user |> log_in() |> json_response(200)
-      refute Map.has_key?(user |> log_in() |> json_response(200), "token")
+      refute Map.has_key?(user |> log_in() |> json_response(200), "access_token")
 
       finish = fn -> build_conn() |> post("/api/users/log_in/two_factor", %{challenge: challenge, method: "totp", code: code}) end
-      assert %{"token" => _, "data" => %{"email" => _}} = finish.() |> json_response(200)
+      assert %{"access_token" => _, "data" => %{"email" => _}} = finish.() |> json_response(200)
       assert %{"error" => "invalid_code"} = finish.() |> json_response(401)
     end
 
@@ -2625,7 +2625,7 @@ const add_auth_account_security_test = async ({
       %{"two_factor" => %{"challenge" => challenge}} = user |> log_in() |> json_response(200)
       build_conn() |> post("/api/users/log_in/two_factor/email", %{challenge: challenge}) |> json_response(200)
 
-      assert %{"token" => _} =
+      assert %{"access_token" => _} =
                build_conn()
                |> post("/api/users/log_in/two_factor", %{challenge: challenge, method: "email", code: emailed_code()})
                |> json_response(200)
@@ -2649,7 +2649,7 @@ const add_auth_account_security_test = async ({
       |> put("/api/users/reset_password/#{token}", %{password: "a brand new password", password_confirmation: "a brand new password"})
       |> json_response(200)
 
-      assert %{"token" => _} = user |> log_in("a brand new password") |> json_response(200)
+      assert %{"access_token" => _} = user |> log_in("a brand new password") |> json_response(200)
     end
 
     test "an unknown email answers the same and sends nothing" do
@@ -2669,7 +2669,7 @@ const add_auth_account_security_test = async ({
       assert %{"status" => "updated"} =
                user |> api() |> put("/api/users/password", %{password: "first long password", password_confirmation: "first long password"}) |> json_response(200)
 
-      assert %{"token" => _} = user |> log_in("first long password") |> json_response(200)
+      assert %{"access_token" => _} = user |> log_in("first long password") |> json_response(200)
     end
   end
 end
@@ -3199,7 +3199,7 @@ const add_auth_account_identity_test = async ({
 
   describe "require_2fa" do
     test "off: an account without methods signs in with just a password", %{user: user} do
-      assert %{"token" => _} = user |> log_in() |> json_response(200)
+      assert %{"access_token" => _} = user |> log_in() |> json_response(200)
     end
 
     test "on: every account has email codes on and the requirement locked", %{user: user} do
@@ -3238,7 +3238,7 @@ const add_auth_account_identity_test = async ({
 
       code = emailed_code("Your sign-in code")
 
-      assert %{"token" => _} =
+      assert %{"access_token" => _} =
                build_conn()
                |> post("/api/users/log_in/two_factor", %{
                  challenge: challenge,
@@ -3253,7 +3253,7 @@ const add_auth_account_identity_test = async ({
       assert %{"two_factor" => _} = user |> log_in() |> json_response(200)
 
       require_2fa(false)
-      assert %{"token" => _} = user |> log_in() |> json_response(200)
+      assert %{"access_token" => _} = user |> log_in() |> json_response(200)
 
       assert %{"data" => %{"email_otp_enabled" => false}} =
                user |> api() |> get("/api/users/security") |> json_response(200)
@@ -3315,7 +3315,7 @@ const add_auth_account_identity_test = async ({
       pending = OAuthAccounts.pending(:github, profile, tokens)
       email = unique_email()
 
-      assert %{"token" => _, "data" => %{"email" => ^email}} =
+      assert %{"access_token" => _, "data" => %{"email" => ^email}} =
                build_conn()
                |> post("/api/oauth/signup", %{pending: pending, email: email})
                |> json_response(201)
@@ -3352,7 +3352,7 @@ const add_auth_account_identity_test = async ({
 
       code = emailed_code("Verify your email")
 
-      assert %{"token" => _} =
+      assert %{"access_token" => _} =
                build_conn()
                |> post("/api/oauth/signup", %{pending: pending, email: email, code: code})
                |> json_response(201)
@@ -3431,7 +3431,7 @@ const add_auth_account_identity_test = async ({
 
       code = emailed_code("Your sign-in code")
 
-      assert %{"token" => _, "recovery_codes" => codes} =
+      assert %{"access_token" => _, "recovery_codes" => codes} =
                build_conn()
                |> post("/api/users/log_in/two_factor", %{challenge: challenge, method: "email", code: code})
                |> json_response(200)
@@ -3446,7 +3446,7 @@ const add_auth_account_identity_test = async ({
     end
 
     test "off: sign-up signs in straight away" do
-      assert %{"token" => _, "recovery_codes" => _} =
+      assert %{"access_token" => _, "recovery_codes" => _} =
                build_conn()
                |> post("/api/users/register", %{user: %{email: unique_email(), password: @password}})
                |> json_response(201)

@@ -636,8 +636,10 @@ const add_auth_sessions_test = async ({
   defp log_in(user) do
     build_conn()
     |> post("/api/users/log_in", %{email: user.email, password: @password})
-    |> json_response(200)
-    |> Map.fetch!("token")
+    |> Map.fetch!(:resp_cookies)
+    |> Map.fetch!("_${AppNameSnake}_${ApiNameSnake}_refresh")
+    |> Map.fetch!(:value)
+    |> Base.url_encode64()
   end
 
   defp settings(token),
@@ -862,9 +864,11 @@ const add_auth_recovery_codes_test = async ({
   test "a recovery code signs in once and returns a bearer token", %{user: user} do
     [code | _] = RecoveryCodes.regenerate(user)
 
-    %{"token" => token, "data" => %{"email" => email}} = code |> recover() |> json_response(200)
+    conn = recover(code)
+    %{"access_token" => _, "data" => %{"email" => email}} = json_response(conn, 200)
+    %{value: token} = conn.resp_cookies["_${AppNameSnake}_${ApiNameSnake}_refresh"]
     assert email == user.email
-    assert Sessions.get_user_by_session_token(Base.url_decode64!(token)).id == user.id
+    assert Sessions.get_user_by_session_token(token).id == user.id
     assert %{"error" => "invalid_code"} = code |> recover() |> json_response(422)
   end
 
@@ -1324,7 +1328,6 @@ const add_auth_passkey_requests = async ({ LibDir, AppNameSnake, ApiNameSnake }:
 import type { Dispatch } from "redux";
 import { register, authenticate } from "ithibati";
 import { setUserdata, setToken } from "../state/User";
-import { storeToken } from "./index";
 import { authAPI } from "./User";
 
 // Ceremonies keep their challenge in the auth app's session cookie, which authAPI sends.
@@ -1355,10 +1358,7 @@ const api = (
 
 const signedIn = (dispatch: Dispatch) => (res: any) => {
   if (res.data) dispatch(setUserdata(res.data));
-  if (res.token) {
-    storeToken(res.token);
-    dispatch(setToken(res.token));
-  }
+  if (res.access_token) dispatch(setToken(res.access_token));
   return res as { recovery_codes?: string[]; [key: string]: any };
 };
 

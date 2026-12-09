@@ -14,6 +14,64 @@ import { AppData } from "../../readers/get_app_data";
 
 // Request.API is the one path for UI requests: the requests store tracks each
 // call, it resolves the full typed response body, and failures reject with the server error.
+// The in-memory token and the 401 refresh-and-retry, with fetch stubbed
+const requestLibTest = `import { Request, registerAuth, readToken } from "./index";
+
+const json = (status: number, body: object) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  registerAuth({ read: () => null, refresh: () => Promise.resolve(null) });
+});
+
+it("keeps no token in localStorage and sends credentials", async () => {
+  const fetchMock = vi.fn().mockResolvedValue(json(200, { ok: true })),
+    sent = () => fetchMock.mock.calls[0][1];
+  vi.stubGlobal("fetch", fetchMock);
+  registerAuth({ read: () => "v4.public.mem", refresh: () => Promise.resolve(null) });
+
+  await Request.API({ name: "get", route: "things" });
+
+  expect(sent().credentials).toBe("include");
+  expect(sent().headers.Authorization).toBe("Bearer v4.public.mem");
+  expect(readToken()).toBe("v4.public.mem");
+  expect(Object.keys(localStorage)).toEqual([]);
+});
+
+it("refreshes once on a 401 and retries with the new token", async () => {
+  const tokens = { current: "expired" },
+    fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json(401, { error: "Not authenticated" }))
+      .mockResolvedValueOnce(json(200, { data: 1 }));
+  vi.stubGlobal("fetch", fetchMock);
+  registerAuth({
+    read: () => tokens.current,
+    refresh: () => Promise.resolve((tokens.current = "fresh")),
+  });
+
+  await expect(Request.API({ name: "get", route: "things" })).resolves.toEqual({ data: 1 });
+  expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe("Bearer fresh");
+});
+
+it("gives up with the 401 when the refresh fails", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(401, { error: "Not authenticated" })));
+  registerAuth({ read: () => null, refresh: () => Promise.resolve(null) });
+
+  await expect(Request.API({ name: "get", route: "things" })).rejects.toMatchObject({ status: 401 });
+});
+
+it("does not refresh a request that skips it", async () => {
+  const refresh = vi.fn().mockResolvedValue("fresh");
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(401, {})));
+  registerAuth({ read: () => null, refresh });
+
+  await expect(Request.API({ name: "token", route: "t", skipRefresh: true })).rejects.toBeTruthy();
+  expect(refresh).not.toHaveBeenCalled();
+});
+`;
+
 const gen_request_lib = async ({ LibDir }: AppData) => {
   const dir = join(LibDir, "lib/typescript/requests"),
     content = `/**
@@ -92,37 +150,38 @@ type requestAPIinterface = {
   callback?: Function;
   // Defaults to the app API; another app's requests pass its URL
   baseUrl?: string;
+  // Skips the refresh-and-retry on a 401 (the refresh request itself sets this)
+  skipRefresh?: boolean;
 };
 
 type RequestError = Error & { status?: number; data?: any };
 
-const TOKEN_KEY = "immutable_auth_token";
+// The access token lives only in memory (Redux), never in localStorage: an XSS script finds
+// no long-lived secret to steal. Auth registers where to read it and how to refresh it from
+// the HttpOnly refresh cookie; until then requests go out without a token.
+type AuthSource = { read: () => string | null; refresh: () => Promise<string | null> };
 
-// Persists the login token for API requests and socket connections
-const readToken = () => {
-  try {
-    return localStorage.getItem(TOKEN_KEY);
-  } catch {
-    return null;
-  }
+const noAuth: AuthSource = { read: () => null, refresh: () => Promise.resolve(null) };
+
+// One slot, written once at startup by registerAuth: the token itself stays in Redux
+const authSlot: { source: AuthSource } = { source: noAuth };
+
+const registerAuth = (source: AuthSource) => {
+  authSlot.source = source;
 };
 
-const storeToken = (token: string | null) => {
-  try {
-    if (token) localStorage.setItem(TOKEN_KEY, token);
-    else localStorage.removeItem(TOKEN_KEY);
-  } catch {
-    return;
-  }
-};
+// The current access token for API requests and socket connections
+const readToken = () => authSlot.source.read();
 
 const authHeaders = (): Record<string, string> => {
   const token = readToken();
   return token ? { Authorization: \`Bearer \${token}\` } : {};
 };
 
-const defaultOptions = {
+// Credentials go with every request so the auth app sees its refresh cookie
+const defaultOptions: RequestInit = {
   method: "GET",
+  credentials: "include",
   headers: {
     "Content-Type": "application/json",
   },
@@ -133,7 +192,7 @@ const requestOptions = (options: RequestInit = {}): RequestInit => ({
   ...defaultOptions,
   ...options,
   headers: {
-    ...defaultOptions.headers,
+    ...(defaultOptions.headers as Record<string, string>),
     ...authHeaders(),
     ...(options.headers as Record<string, string>),
   },
@@ -171,14 +230,22 @@ const checked = (res: Response) =>
     return data;
   });
 
+const send = ({ route, options, baseUrl = API_URL }: requestAPIinterface) =>
+  fetch(new URL(route, baseUrl), requestOptions(options));
+
+// An expired access token answers 401: refresh it once from the cookie, then retry
+const sendWithRefresh = (details: requestAPIinterface) =>
+  send(details).then((res) =>
+    res.status !== 401 || details.skipRefresh
+      ? res
+      : authSlot.source.refresh().then((token) => (token ? send(details) : res)),
+  );
+
 // Every request runs through here so the requests store can track it.
 // Resolves the full response body, which the generated *Response types describe.
 const API = <T = any,>(details: requestAPIinterface, dispatch?: Dispatch) => {
-  const { name, route, options, callback, baseUrl = API_URL } = details,
-    request: Promise<T> = fetch(
-    new URL(route, baseUrl),
-    requestOptions(options),
-  )
+  const { name, callback } = details,
+    request: Promise<T> = sendWithRefresh(details)
     .then(checked)
     .then((data) => {
       if (callback) callback(data);
@@ -207,7 +274,8 @@ type PartialResponse<T> = BaseQuery & CountResponse & { data: T[]; failed: any[]
 
 type AnyApiResponse<T> = ApiResponse<T> | CountResponse | PartialResponse<T>;
 
-export { readToken, storeToken, withSlash, API_URL, dispatchSingle };
+export { readToken, registerAuth, withSlash, API_URL, dispatchSingle };
+export type { AuthSource };
 export type { ApiResponse, CountResponse, PartialResponse, AnyApiResponse };
 
 export const { addRequest, completeRequest } = requestSlice.actions;
@@ -222,7 +290,10 @@ export { initialRequestsState, requestReducer, isLoading, Request };
 export default requestSlice;
 `;
 
-  return generateFile({ dir, filename: "index.tsx", content }, "gen_request_lib");
+  return Promise.all([
+    generateFile({ dir, filename: "index.tsx", content }, "gen_request_lib"),
+    generateFile({ dir, filename: "index.test.ts", content: requestLibTest }, "gen_request_lib"),
+  ]);
 };
 
 export { gen_request_lib };

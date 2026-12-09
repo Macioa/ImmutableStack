@@ -30,9 +30,9 @@ const add_auth_user_requests = async ({
  * \`\`\`
  */
 import type { Dispatch } from "redux";
-import { setUserdata, setToken } from "../state/User";
-import { storeToken, withSlash, Request } from "./index";
-import type { requestAPIinterface } from "./index";
+import { setUserdata, setToken, selectToken } from "../state/User";
+import { registerAuth, withSlash, Request } from "./index";
+import type { requestAPIinterface, RequestError } from "./index";
 import type { User } from "../state/User";
 import type {
   UserResponse,
@@ -75,10 +75,7 @@ const requestCurrentUser = (dispatch: Dispatch) => {
       if (res.data) {
         dispatch(setUserdata(res.data));
       }
-      if (res.token) {
-        storeToken(res.token);
-        dispatch(setToken(res.token));
-      }
+      if (res.access_token) dispatch(setToken(res.access_token));
     },
   ) as Promise<UserResponse>;
 };
@@ -113,10 +110,7 @@ const loginUser = (
     "loginUser",
     (res: any) => {
       if (res.data) dispatch(setUserdata(res.data));
-      if (res.token) {
-        storeToken(res.token);
-        dispatch(setToken(res.token));
-      }
+      if (res.access_token) dispatch(setToken(res.access_token));
     },
   ) as Promise<UserResponse>;
 // ** IMMUTABLE User REQUEST_API a1b2c3d4-e5f6-7890-abcd-ef1234567890 **
@@ -136,10 +130,7 @@ const registerUser = (
     "registerUser",
     (res: any) => {
       if (res.data) dispatch(setUserdata(res.data));
-      if (res.token) {
-        storeToken(res.token);
-        dispatch(setToken(res.token));
-      }
+      if (res.access_token) dispatch(setToken(res.access_token));
     },
   ) as Promise<UserResponse>;
 // ** IMMUTABLE User REQUEST_API b2c3d4e5-f6a7-8901-bcde-f12345678901 **
@@ -155,7 +146,6 @@ const logoutUser = (dispatch: Dispatch) =>
     "logoutUser",
     () => {
       dispatch(setUserdata(null as any));
-      storeToken(null);
       dispatch(setToken(""));
     },
   ) as Promise<CountUserResponse>;
@@ -218,6 +208,46 @@ const initiateOAuth = (
 };
 // ** IMMUTABLE User REQUEST_API d4e5f6g7-h8i9-0123-def0-123456789012 **
 
+// ** IMMUTABLE User REQUEST_API 5b0e7c1a-refresh-access-token **
+const REFRESH_RETRY_MS = 300;
+
+const tokenRequest = (dispatch: Dispatch) =>
+  authAPI<{ access_token: string }>(
+    { name: "refreshAccessToken", route: "api/users/token", options: { method: "POST" }, skipRefresh: true },
+    dispatch,
+  );
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Trades the HttpOnly refresh cookie for a short-lived access token held in Redux.
+// A 409 means a parallel refresh already rotated the cookie: retry once with the new one.
+const refreshAccessToken = (dispatch: Dispatch, retries = 1): Promise<string | null> =>
+  tokenRequest(dispatch)
+    .then(({ access_token }) => {
+      dispatch(setToken(access_token));
+      return access_token;
+    })
+    .catch((error: RequestError) => {
+      // A failed refresh leaves the token alone: a sign-in may have set a newer one meanwhile,
+      // and an expired one only earns another 401. Logging out clears it.
+      return error.status === 409 && retries > 0
+        ? wait(REFRESH_RETRY_MS).then(() => refreshAccessToken(dispatch, retries - 1))
+        : null;
+    });
+
+type AuthStore = { getState: () => Parameters<typeof selectToken>[0]; dispatch: Dispatch };
+
+// Points the request library at the token in Redux, then refreshes it on boot: a reload
+// empties memory, and the refresh cookie brings the access token back.
+const connectAuth = (store: AuthStore) => {
+  registerAuth({
+    read: () => selectToken(store.getState()) || null,
+    refresh: () => refreshAccessToken(store.dispatch),
+  });
+  return refreshAccessToken(store.dispatch);
+};
+// ** IMMUTABLE User REQUEST_API 5b0e7c1a-refresh-access-token **
+
 export {
   AUTH_URL,
   authAPI,
@@ -228,11 +258,59 @@ export {
   logoutUser,
   initiateOAuth,
   requestOAuthProviders,
+  refreshAccessToken,
+  connectAuth,
 };
 export type { OAuthProvider };
 `;
 
   return generateFile({ dir, filename, content }, "add_auth_user_requests");
+};
+
+// refreshAccessToken: the cookie trade, the 409 retry, and a failed refresh keeping the token
+const add_auth_user_refresh_test = async ({ LibDir }: ApiAppData) => {
+  const dir = join(LibDir || "", "lib/typescript/requests"),
+    content = `import { refreshAccessToken } from "./User";
+import { setToken } from "../state/User";
+
+const json = (status: number, body: object) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+afterEach(() => vi.unstubAllGlobals());
+
+it("stores the access token from the refresh cookie in Redux", async () => {
+  const dispatch = vi.fn(),
+    fetchMock = vi.fn().mockResolvedValue(json(200, { access_token: "v4.public.a", expires_in: 900 }));
+  vi.stubGlobal("fetch", fetchMock);
+
+  await expect(refreshAccessToken(dispatch)).resolves.toBe("v4.public.a");
+  expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: "POST", credentials: "include" });
+  expect(dispatch).toHaveBeenCalledWith(setToken("v4.public.a"));
+});
+
+it("retries once after a 409 from a parallel rotation", async () => {
+  const dispatch = vi.fn();
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValueOnce(json(409, { error: "Refresh token already rotated" }))
+      .mockResolvedValueOnce(json(200, { access_token: "v4.public.b", expires_in: 900 })),
+  );
+
+  await expect(refreshAccessToken(dispatch)).resolves.toBe("v4.public.b");
+});
+
+it("answers null and keeps the current token when the cookie is gone", async () => {
+  const dispatch = vi.fn();
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(401, { error: "Not authenticated" })));
+
+  await expect(refreshAccessToken(dispatch)).resolves.toBe(null);
+  expect(dispatch).not.toHaveBeenCalledWith(setToken(""));
+});
+`;
+
+  return generateFile({ dir, filename: "User.refresh.test.ts", content }, "add_auth_user_refresh_test");
 };
 
 const add_auth_user_response = async ({ LibDir }: ApiAppData) => {
@@ -445,4 +523,5 @@ export {
   add_auth_user_response,
   add_auth_user_state,
   add_auth_user_state_test,
+  add_auth_user_refresh_test,
 };

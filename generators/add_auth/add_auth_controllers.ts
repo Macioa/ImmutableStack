@@ -411,13 +411,13 @@ const api_schemas = (ApiNameCamel: string) => `defmodule ${ApiNameCamel}.ApiSche
   def grant_properties,
     do: %{access_token: %{type: "string"}, expires_in: %{type: "integer"}}
 
-  @doc "The user with their session token and an access token, plus any extra properties."
+  @doc "The user with an access token, plus any extra properties. The session token is only in the refresh cookie."
   def signed_in(extra \\\\ %{}),
     do: %{
       type: "object",
-      required: ~w(data token access_token expires_in) ++ Enum.map(Map.keys(extra), &to_string/1),
+      required: ~w(data access_token expires_in) ++ Enum.map(Map.keys(extra), &to_string/1),
       properties:
-        %{data: user(), token: %{type: "string"}}
+        %{data: user()}
         |> Map.merge(grant_properties())
         |> Map.merge(extra)
     }
@@ -518,8 +518,9 @@ const add_auth_user_json = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
   Renders a user or list of users.
   """
   def show(%{user: user, token: token}) when not is_nil(token) do
-    # token is the session (refresh) token; access_token is a short-lived PASETO for API nodes
-    Map.merge(%{data: transform(user), token: token}, ${ApiNameCamel}.Accounts.ApiToken.grant_encoded(token))
+    # token is the session (refresh) token: it stays in the HttpOnly refresh cookie and never
+    # reaches JavaScript. The body carries only the short-lived PASETO access_token.
+    Map.merge(%{data: transform(user)}, ${ApiNameCamel}.Accounts.ApiToken.grant_encoded(token))
   end
 
   def show(%{user: user}) do

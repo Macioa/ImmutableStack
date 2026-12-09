@@ -51,6 +51,13 @@ const add_auth_ui_dependencies = async ({ AppDir }: AppData) => {
   return [file];
 };
 
+// The access token lives in the store only; boot trades the refresh cookie for one
+const connectStoreAuth = (content: string) =>
+  content.replace(
+    /\nexport \{ (\w+Store) \};/,
+    "\n// The access token lives in this store only; boot trades the refresh cookie for one\nconnectAuth($1);\n\nexport { $1 };",
+  );
+
 // UserMenu reads the signed in user from the UserStore slice
 const add_auth_ui_store = (uiDir: string) =>
   inject_once(
@@ -60,10 +67,11 @@ const add_auth_ui_store = (uiDir: string) =>
       [
         InjectType.AFTER,
         /import type \{ RequestsStoreState \} from "@requests\/index";/,
-        `\nimport { UserReducer } from "@state/User";\nimport type { UserStoreState } from "@state/User";`,
+        `\nimport { UserReducer } from "@state/User";\nimport type { UserStoreState } from "@state/User";\nimport { connectAuth } from "@requests/User";`,
       ],
       [InjectType.AFTER, /requestsStore: RequestsStoreState;/, `\n  UserStore: UserStoreState;`],
       [InjectType.AFTER, /requestsStore: requestReducer,/, `\n    UserStore: UserReducer,`],
+      [InjectType.REPLACE, /[\s\S]*/, connectStoreAuth],
     ],
     "add_auth_ui_store",
   );
