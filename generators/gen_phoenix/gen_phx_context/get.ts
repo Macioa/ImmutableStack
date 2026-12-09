@@ -53,12 +53,7 @@ const get_many = ({ genName, pluralNameSnake, genCamelName }: StringOnlyMap) => 
   validate({ genName, pluralNameSnake, genCamelName }, "get_many");
   return `
   def get_${genName}!(${pluralNameSnake}) when is_list(${pluralNameSnake}) do
-    ids =
-      Enum.map(${pluralNameSnake}, fn
-        id when is_binary(id) -> id
-        ${genName} when is_map(${genName}) -> MapUtil.get(${genName}, :id)
-      end)
-
+    ids = MapUtil.id_list_from(${pluralNameSnake})
     from(b in ${genCamelName}, where: b.id in ^ids)
     |> Repo.all()
   end

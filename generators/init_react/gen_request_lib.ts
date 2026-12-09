@@ -192,7 +192,23 @@ const API = <T = any,>(details: requestAPIinterface, dispatch?: Dispatch) => {
 
 const Request = { API };
 
-export { readToken, storeToken, withSlash, API_URL };
+const dispatchSingle =
+  <T,>(dispatch: Dispatch, action: (data: T) => { type: string }) =>
+  (res: { data: T | T[] }) =>
+    Array.isArray(res.data) ? null : dispatch(action(res.data));
+
+type BaseQuery = { query?: Record<string, any> };
+
+type ApiResponse<T> = BaseQuery & { data: T | T[]; count?: number };
+
+type CountResponse = { success_count: number; fail_count: number };
+
+type PartialResponse<T> = BaseQuery & CountResponse & { data: T[]; failed: any[] };
+
+type AnyApiResponse<T> = ApiResponse<T> | CountResponse | PartialResponse<T>;
+
+export { readToken, storeToken, withSlash, API_URL, dispatchSingle };
+export type { ApiResponse, CountResponse, PartialResponse, AnyApiResponse };
 
 export const { addRequest, completeRequest } = requestSlice.actions;
 export type {

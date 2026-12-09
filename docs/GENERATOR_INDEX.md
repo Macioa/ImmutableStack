@@ -551,11 +551,16 @@ dep or route.
 
 - **Exports:** `gen_phx_context`
 - **Writes:** `${snakeController}.ex`
-- **Elixir modules:** `Db.Main`, `Ecto.Changeset`, `Ecto.Multi`, `Ecto.Query`, `Utils.Chunk`, `Utils.DynamicQuery`, `Utils.MapUtil`, `Utils.Paginate`
+- **Elixir modules:** `Db.Main`, `Ecto.Changeset`, `Ecto.Query`, `Utils.Chunk`, `Utils.DynamicQuery`, `Utils.MapUtil`, `Utils.Paginate`
 
 ## generators/gen_phoenix/gen_phx_context/list.ts
 
 - **Exports:** `gen_list_apis`
+
+## generators/gen_phoenix/gen_phx_context/live.ts
+
+- **Exports:** `broadcast`, `broadcast_deleted`, `live_pubsub`
+- **Elixir modules:** `Utils.Broadcast`
 
 ## generators/gen_phoenix/gen_phx_context/test/attrs.ts
 
@@ -614,10 +619,11 @@ dep or route.
 
 - **Exports:** `gen_json_handler`
 - **Writes:** `${singleSnake}_json.ex`
+- **Elixir modules:** `Utils.MapUtil`
 
 ## generators/gen_phoenix/gen_phx_controller/index.ts
 
-- **Exports:** `gen_json_handler`, `gen_phx_controller`
+- **Exports:** `auth_plug`, `gen_json_handler`, `gen_phx_controller`
 - **Writes:** `${snakeController}.ex`
 - **Elixir modules:** `Plugs.ListAsJSON`, `Plugs.RequireAccess`, `Plugs.ValidateBinaryId`, `Utils.Paginate`
 
@@ -632,6 +638,13 @@ dep or route.
 ## generators/gen_phoenix/gen_phx_controller/update_route.ts
 
 - **Exports:** `routes`
+
+## generators/gen_phoenix/gen_phx_live/index.ts
+
+- **Exports:** `gen_phx_live`
+- **Writes:** `sse.ex`, `stream.ex`
+- **Elixir modules:** `Live.SSE`, `Live.Stream`, `Phoenix.LiveView`, `Plug.Builder`, `Plugs.ApiAuth`
+- **Routes:** `/${singleSnake}`
 
 ## generators/gen_phoenix/phx_gen_context.ts
 
@@ -652,7 +665,7 @@ dep or route.
 
 - **Exports:** `gen_create_demo_component`
 - **Writes:** `create.tsx`
-- **Elixir modules:** `React.ChangeEvent`, `React.FormEvent`
+- **Elixir modules:** `React.FormEvent`
 
 ## generators/gen_react/demo_components/gen_demo_component_styles.ts
 
@@ -663,7 +676,7 @@ dep or route.
 
 - **Exports:** `gen_full_demo_component`
 - **Writes:** `index.tsx`
-- **Elixir modules:** `React.FormEvent`, `Request.API`
+- **Elixir modules:** `React.FormEvent`
 
 ## generators/gen_react/demo_components/gen_list_demo_component.ts
 
@@ -689,6 +702,12 @@ dep or route.
 
 - **Exports:** `gen_entity_api_response`
 - **Writes:** `${singleUpperCamel}Response.tsx`
+
+## generators/gen_react/gen_entity_live_requests.ts
+
+- **Exports:** `gen_entity_live_requests`
+- **Writes:** `${singleUpperCamel}Live.tsx`
+- **Elixir modules:** `Live.Stream`
 
 ## generators/gen_react/index.ts
 
@@ -922,6 +941,18 @@ dep or route.
 - **Exports:** `gen_lib_formatter`
 - **Writes:** `.formatter.exs`
 
+## generators/init_phoenix/gen_live_layout.ts
+
+- **Exports:** `gen_live_layout`
+- **Writes:** `layouts.ex`
+- **Elixir modules:** `LiveView.LiveSocket`, `Phoenix.Component`, `Phoenix.Controller`, `Phoenix.Socket`, `Web.Layouts`
+
+## generators/init_phoenix/gen_live_sse.ts
+
+- **Exports:** `gen_live_sse`
+- **Writes:** `live_sse.ex`
+- **Elixir modules:** `Live.SSE`, `Phoenix.LiveView.Lifecycle`, `Phoenix.LiveView.LiveStream`, `Phoenix.LiveView.Socket`, `Plug.Conn`, `PostLive.Stream`, `Web.LiveSSE`
+
 ## generators/init_phoenix/gen_os_adapter.ts
 
 - **Exports:** `gen_os_adapter`
@@ -960,11 +991,17 @@ dep or route.
 - **Writes:** `vite_dev_supervisor.ex`
 - **Elixir modules:** `Web.Endpoint`
 
+## generators/init_phoenix/phx_utils/gen_broadcast_util.ts
+
+- **Exports:** `gen_broadcast_util`
+- **Writes:** `broadcast.ex`
+- **Elixir modules:** `Phoenix.PubSub`, `Utils.Broadcast`
+
 ## generators/init_phoenix/phx_utils/gen_chunk_util.ts
 
 - **Exports:** `gen_chunk_util`
 - **Writes:** `chunk.ex`
-- **Elixir modules:** `Utils.Chunk`
+- **Elixir modules:** `Ecto.Changeset`, `Utils.Chunk`
 
 ## generators/init_phoenix/phx_utils/gen_dynamic_query_util.ts
 
@@ -1073,7 +1110,7 @@ dep or route.
 
 ## generators/init_react/gen_request_lib.ts
 
-- **Exports:** `gen_request_lib`, `initialRequestsState`, `requestReducer`, `isLoading`, `Request`, `readToken`, `storeToken`, `withSlash`, `API_URL`
+- **Exports:** `gen_request_lib`, `initialRequestsState`, `requestReducer`, `isLoading`, `Request`, `readToken`, `storeToken`, `withSlash`, `API_URL`, `dispatchSingle`
 - **Writes:** `index.tsx`
 
 ## generators/init_react/gen_socket_context.ts
@@ -1090,6 +1127,11 @@ dep or route.
 
 - **Exports:** `${AppNameCamel`, `gen_store`
 - **Writes:** `index.tsx`
+
+## generators/init_react/gen_ui_utils.ts
+
+- **Exports:** `gen_ui_utils`
+- **Elixir modules:** `EventSource.CLOSED`, `React.ChangeEvent`, `React.Dispatch`, `React.FormEvent`, `React.SetStateAction`
 
 ## generators/init_react/gen_vitest_configs.ts
 
@@ -1329,6 +1371,12 @@ dep or route.
 - **Exports:** `inject_gen_db`
 - **Elixir modules:** `Adapters.SQL.Sandbox`, `Ecto.Adapters.SQL.Sandbox`
 
+## injectors/gen_phoenix/inject_live_router.ts
+
+- **Exports:** `inject_live_router`, `SSE_SCOPE`
+- **Elixir modules:** `Live.SSE`
+- **Routes:** `/${singleSnake}`
+
 ## injectors/gen_phoenix/inject_router.ts
 
 - **Exports:** `inject_router`
@@ -1404,6 +1452,12 @@ dep or route.
 
 - **Exports:** `inject_lib_source_paths`
 
+## injectors/init_phoenix/inject_live_view_to_web.ts
+
+- **Exports:** `inject_live_view_to_web`, `sse_router_block`
+- **Elixir modules:** `Phoenix.LiveView`, `Phoenix.LiveView.Router`, `Plug.Static`
+- **Deps:** `phoenix`, `phoenix_live_view`
+
 ## injectors/init_phoenix/inject_page_to_router.ts
 
 - **Exports:** `inject_page_to_router`
@@ -1413,7 +1467,7 @@ dep or route.
 
 - **Exports:** `inject_phoenix_deps`
 - **Edits:** `mix.exs`
-- **Deps:** `cors_plug`, `dns_cluster`, `ecto_sql`, `jason`, `open_api_spex`, `phoenix`, `phoenix_live_dashboard`, `phoenix_pubsub`, `phoenix_spec`, `postgrex`, `req`, `scrivener`, `scrivener_ecto`
+- **Deps:** `cors_plug`, `dns_cluster`, `ecto_sql`, `jason`, `open_api_spex`, `phoenix`, `phoenix_live_dashboard`, `phoenix_live_view`, `phoenix_pubsub`, `phoenix_spec`, `postgrex`, `req`, `scrivener`, `scrivener_ecto`
 
 ## injectors/init_phoenix/inject_phx_moduledocs.ts
 
@@ -1440,7 +1494,7 @@ dep or route.
 
 ## injectors/init_phoenix/inject_static_ouput_to_endpoint.ts
 
-- **Exports:** `inject_static_output_to_endpoint`, `uiStaticPlug`
+- **Exports:** `inject_static_output_to_endpoint`, `uiStaticPlug`, `rootStaticPlug`
 - **Elixir modules:** `Plug.Static`
 
 ## injectors/init_phoenix/inject_status_route.ts

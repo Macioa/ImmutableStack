@@ -41,19 +41,11 @@ const gen_show_demo_component = async (generator: ImmutableGenerator, genTypes: 
 import { useEffect } from "react";
 import { useDispatch } from "react-redux";
 import type { Dispatch } from "redux";
-import type { ${singleUpperCamel} as ${singleUpperCamel}T } from "../../state/${singleUpperCamel}";
+import type { ${singleUpperCamel}ReadProps } from "../../state/${singleUpperCamel}";
+import { display } from "../../utils/display";
 import "../styles.css";
 
-interface ${singleUpperCamel}Props {
-  ${singleLowerCamel}?: ${singleUpperCamel}T | null;
-  effect?: (d: Dispatch) => void;
-}
-
-// Maps and lists read as JSON, everything else as text
-const display = (value: unknown) =>
-  typeof value === "object" && value !== null ? JSON.stringify(value) : String(value);
-
-export const ${singleUpperCamel}Render = ({ ${singleLowerCamel} }: ${singleUpperCamel}Props) => {
+export const ${singleUpperCamel}Render = ({ ${singleLowerCamel} }: ${singleUpperCamel}ReadProps) => {
   if (!${singleLowerCamel}) return null;
 
   return (
@@ -68,7 +60,7 @@ export const ${singleUpperCamel}Render = ({ ${singleLowerCamel} }: ${singleUpper
   );
 };
 
-export const ${singleUpperCamel} = (props: ${singleUpperCamel}Props) => {
+export const ${singleUpperCamel} = (props: ${singleUpperCamel}ReadProps) => {
   const { ${singleLowerCamel}, effect } = props,
     dispatch = useDispatch();
 

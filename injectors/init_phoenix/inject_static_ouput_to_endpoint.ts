@@ -48,4 +48,4 @@ const inject_static_output_to_endpoint = async (
   );
 };
 
-export { inject_static_output_to_endpoint, uiStaticPlug };
+export { inject_static_output_to_endpoint, uiStaticPlug, rootStaticPlug };

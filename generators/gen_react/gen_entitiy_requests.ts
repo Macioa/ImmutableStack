@@ -51,7 +51,7 @@ const gen_entity_requests = async (generator: ImmutableGenerator, _typeDict: Gen
  * \`\`\`
  */
 import type { Dispatch } from "redux";
-import { Request } from "./index";
+import { Request, dispatchSingle } from "./index";
 import { set${singleUpperCamel}, set${pluralUpperCamel} } from "../state/${singleUpperCamel}";
 import type { ${singleUpperCamel} } from "../state/${singleUpperCamel}";
 import type { ${singleUpperCamel}Response, Count${singleUpperCamel}Response } from "./${singleUpperCamel}Response";`,
@@ -91,9 +91,7 @@ const gen_request_create = ({ singleUpperCamel, singleLowerCamel, singleSnake }:
         method: "POST",
         body: JSON.stringify(${singleLowerCamel}),
       },
-      // Only a single entity is selected; a batch request answers with an array
-      callback: (res: any) =>
-        Array.isArray(res.data) ? null : dispatch(set${singleUpperCamel}(res.data)),
+      callback: dispatchSingle(dispatch, set${singleUpperCamel}),
     }, dispatch) as Promise<${singleUpperCamel}Response>;`;
 
 const gen_request_update = ({ singleUpperCamel, singleLowerCamel, singleSnake }: StringOnlyMap) =>
@@ -105,9 +103,7 @@ const gen_request_update = ({ singleUpperCamel, singleLowerCamel, singleSnake }:
         method: "PUT",
         body: JSON.stringify(${singleLowerCamel}),
       },
-      // Only a single entity is selected; a batch request answers with an array
-      callback: (res: any) =>
-        Array.isArray(res.data) ? null : dispatch(set${singleUpperCamel}(res.data)),
+      callback: dispatchSingle(dispatch, set${singleUpperCamel}),
     }, dispatch) as Promise<${singleUpperCamel}Response>;`;
 
 const gen_request_delete = ({ singleUpperCamel, singleSnake }: StringOnlyMap) =>

@@ -16,7 +16,6 @@ import { generateFile } from "@/generators/gen_react";
 import { arrayInner } from "@/readers/genfile/typedict";
 import { StringOnlyMap } from "@/utils/map";
 
-// How a field is entered: the input it renders and how its value is converted on submit
 type FieldInput = { tag: "input" | "textarea"; type: string; kind: string; step?: string };
 
 const NUMERIC = ["integer", "id", "float", "decimal"];
@@ -27,8 +26,7 @@ const listInput = (inner: string): FieldInput => ({
   kind: NUMERIC.includes(inner) ? "number_list" : "list",
 });
 
-// The input for an Elixir field type
-const fieldInput = (exType: string): FieldInput => {
+const inputForExType = (exType: string): FieldInput => {
   const inner = arrayInner(exType);
   if (inner) return listInput(inner);
   switch (exType) {
@@ -79,7 +77,7 @@ const gen_create_demo_component = async (generator: ImmutableGenerator, genTypes
     { LibDir } = AppData,
     sourceType = genTypes.TsType || genTypes.ImmutableGlobal,
     source = (sourceType?.ex || {}) as StringOnlyMap,
-    inputs = Object.keys(source).map((k): [string, FieldInput] => [k, fieldInput(source[k])]),
+    inputs = Object.keys(source).map((k): [string, FieldInput] => [k, inputForExType(source[k])]),
     filedir = join(LibDir || "", `lib/typescript/components/${singleLowerCamel}/`),
     propertyFields = inputs
       .map(([k, input]) => createPropertyField(k, input, singleLowerCamel))
@@ -98,80 +96,24 @@ const gen_create_demo_component = async (generator: ImmutableGenerator, genTypes
 import React, { useState } from "react";
 import { useDispatch } from "react-redux";
 import type { Dispatch } from "redux";
-import type { ${singleUpperCamel} as ${singleUpperCamel}T } from "../../state/${singleUpperCamel}";
+import type { ${singleUpperCamel} as ${singleUpperCamel}T, ${singleUpperCamel}WriteProps } from "../../state/${singleUpperCamel}";
+import type { FieldKinds, Fields } from "../../utils/form";
+import { fieldSetter, formPayload } from "../../utils/form";
 import "../styles.css";
 
-interface CreateProps {
-  onSubmit?: (
-    e: React.FormEvent<HTMLFormElement>,
-    f: ${singleUpperCamel}T | null,
-    d: Dispatch
-  ) => void;
-  submitText?: string;
-}
-
-type Fields = { [field: string]: string | boolean };
-
-// How each field's input value becomes the ${singleUpperCamel} value it is sent as
-const KINDS: { [field: string]: string } = {
+const ${singleUpperCamel}_KINDS: FieldKinds = {
 ${kinds}
 };
 
-const parseJson = (value: string) => {
-  try {
-    return JSON.parse(value);
-  } catch {
-    return value;
-  }
-};
-
-const listItems = (value: string) =>
-  value
-    .split(",")
-    .map((item) => item.trim())
-    .filter((item) => item !== "");
-
-// Time and datetime inputs leave off zero seconds; Ecto wants them
-const withSeconds = (value: string, length: number) => (value.length === length ? \`\${value}:00\` : value);
-
-const convert = (kind: string, value: string | boolean) => {
-  if (typeof value === "boolean") return value;
-  switch (kind) {
-    case "number":
-      return value === "" ? null : Number(value);
-    case "time":
-      return withSeconds(value, 5);
-    case "datetime":
-      return withSeconds(value, 16);
-    case "json":
-      return parseJson(value);
-    case "list":
-      return listItems(value);
-    case "number_list":
-      return listItems(value).map(Number);
-    default:
-      return value;
-  }
-};
-
-const payload = (fields: Fields) =>
-  Object.fromEntries(
-    Object.entries(fields).map(([field, value]) => [field, convert(KINDS[field], value)]),
-  ) as unknown as ${singleUpperCamel}T;
-
-export const ${singleUpperCamel}Form = ({ onSubmit, submitText }: CreateProps) => {
+export const ${singleUpperCamel}Form = ({ onSubmit, submitText }: ${singleUpperCamel}WriteProps) => {
   const dispatch = useDispatch(),
     [fields, setFields] = useState<Fields>({}),
-    onChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-      const { name, value, type } = e.target,
-        checked = (e.target as HTMLInputElement).checked;
-      setFields((prev) => ({ ...prev, [name]: type === "checkbox" ? checked : value }));
-    };
+    onChange = fieldSetter(setFields);
 
   return (
     <form className="form-container"
       onSubmit={(e: React.FormEvent<HTMLFormElement>) =>
-        onSubmit && onSubmit(e, payload(fields), dispatch)
+        onSubmit?.(e, formPayload<${singleUpperCamel}T>(${singleUpperCamel}_KINDS, fields), dispatch)
       }
     >
       <h4 className="form-title">${singleUpperCamel} Form</h4>
@@ -183,7 +125,7 @@ export const ${singleUpperCamel}Form = ({ onSubmit, submitText }: CreateProps) =
   );
 };
 
-export const Create${singleUpperCamel} = ({ onSubmit }: CreateProps) => (
+export const Create${singleUpperCamel} = ({ onSubmit }: ${singleUpperCamel}WriteProps) => (
   <${singleUpperCamel}Form onSubmit={onSubmit} submitText="Create a ${singleUpperCamel}" />
 );
 `;

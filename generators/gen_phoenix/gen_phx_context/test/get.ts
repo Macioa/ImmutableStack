@@ -14,9 +14,8 @@ const get_many_test = ({
     {:ok, ${genLowerSnakePlural}, []} = ${camelName}.create_${genLowerSnake}([@valid_attrs, @valid_attrs])
     valid_operation = ${camelName}.get_${genLowerSnake}!(${genLowerSnakePlural})
     assert [%${genUpperCamel}{}, %${genUpperCamel}{}] = valid_operation
-    retreived = ${camelName}.get_${genLowerSnake}!(${genLowerSnakePlural} ++ [@fake_attrs])
-    # should have one less ${genLowerSnake} than number of ids, since one id does not exist
-    assert [%${genUpperCamel}{}, %${genUpperCamel}{}] = retreived
+    found_without_missing = ${camelName}.get_${genLowerSnake}!(${genLowerSnakePlural} ++ [@fake_attrs])
+    assert [%${genUpperCamel}{}, %${genUpperCamel}{}] = found_without_missing
   end
 
   test "get_${genLowerSnake}!/1 returns the ${genLowerSnakePlural} with given ids" do
@@ -24,9 +23,8 @@ const get_many_test = ({
     ${genLowerSnakePlural} = ${genLowerSnakePlural} |> Enum.map(&Map.get(&1, :id))
     valid_operation = ${camelName}.get_${genLowerSnake}!(${genLowerSnakePlural})
     assert [%${genUpperCamel}{}, %${genUpperCamel}{}] = valid_operation
-    retreived = ${camelName}.get_${genLowerSnake}!(${genLowerSnakePlural} ++ [@fake_id])
-    # should have one less ${genLowerSnake} than number of ids, since one id does not exist
-    assert [%${genUpperCamel}{}, %${genUpperCamel}{}] = retreived
+    found_without_missing = ${camelName}.get_${genLowerSnake}!(${genLowerSnakePlural} ++ [@fake_id])
+    assert [%${genUpperCamel}{}, %${genUpperCamel}{}] = found_without_missing
   end
 `;
 };

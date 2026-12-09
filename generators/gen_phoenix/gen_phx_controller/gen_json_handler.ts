@@ -14,9 +14,10 @@ import { generateFile } from "@/generators/index";
 import { CommentType, mark } from "@/repair";
 
 const gen_json_handler = async (generator: ImmutableGenerator, typeDict: GenTypes) => {
-  const { target, generate, name } = generator,
+  const { target, generate, name, AppData } = generator,
+    { AppNameCamel } = AppData,
     { WebDir, WebLib, WebModule } = target,
-    { http_controller } = generate,
+    { http_controller, live } = generate,
     { singleUpperCamel, pluralSnake, singleSnake } = name,
     { ImmutableGlobal, Schema } = typeDict,
     jsonHandlerPath = join(WebDir || ".", `lib/${WebLib}/controllers`),
@@ -34,6 +35,7 @@ defmodule ${WebModule}.${singleUpperCamel}JSON do
       ${WebModule}.${singleUpperCamel}JSON.show(%{${singleSnake}: ${singleSnake}, query_data: %{}})
   """
   alias ${WebModule}.FallbackController
+  alias ${AppNameCamel}.Utils.MapUtil
 
   @doc """
   Renders a ${singleSnake} or list of ${pluralSnake}.
@@ -46,18 +48,14 @@ defmodule ${WebModule}.${singleUpperCamel}JSON do
       {:ok, %{data: %${singleUpperCamel}{}}}
   """
   def show(%{${pluralSnake}: ${pluralSnake}, query_data: q}) when is_list(${pluralSnake}) do
-    if(q != %{},
-      do: %{query: q},
-      else: %{}
-    )
+    %{}
+    |> MapUtil.put_unless_empty(:query, q)
     |> Map.merge(%{data: transform(${pluralSnake}), count: length(${pluralSnake})})
   end
 
   def show(%{${singleSnake}: ${singleSnake}, query_data: q}) do
-    if(q != %{},
-      do: %{query: q},
-      else: %{}
-    )
+    %{}
+    |> MapUtil.put_unless_empty(:query, q)
     |> Map.put(:data, transform(${singleSnake}))
   end
 
@@ -76,10 +74,8 @@ defmodule ${WebModule}.${singleUpperCamel}JSON do
 
   def show_partial(%{succeeded: succeeded_${pluralSnake}, failed: failed_changesets, query_data: q})
       when is_list(succeeded_${pluralSnake}) and is_list(failed_changesets) do
-    if(q != %{},
-      do: %{query: q},
-      else: %{}
-    )
+    %{}
+    |> MapUtil.put_unless_empty(:query, q)
     |> Map.merge(%{
       success_count: length(succeeded_${pluralSnake}),
       fail_count: length(failed_changesets),
@@ -88,11 +84,14 @@ defmodule ${WebModule}.${singleUpperCamel}JSON do
     })
   end
 
-  def show_partial(%{success_count: s_count, fail_count: f_count}), do: %{success_count: s_count, failed_count: f_count}
+  def show_partial(%{success_count: s_count, fail_count: f_count}), do: %{success_count: s_count, fail_count: f_count}
 
-  defp transform(${pluralSnake}) when is_list(${pluralSnake}), do: Enum.map(${pluralSnake}, &transform/1)
+  @doc """
+  The JSON for ${pluralSnake}: what the API renders and the live stream sends.
+  """
+  def transform(${pluralSnake}) when is_list(${pluralSnake}), do: Enum.map(${pluralSnake}, &transform/1)
 
-  defp transform(${singleSnake}) when is_map(${singleSnake}) do
+  def transform(${singleSnake}) when is_map(${singleSnake}) do
     %{
       id: Map.get(${singleSnake}, :id),
       ${renderKeys}
@@ -105,7 +104,7 @@ end
       "EX" as CommentType,
     );
 
-  return http_controller
+  return http_controller || live
     ? generateFile(
         {
           dir: jsonHandlerPath,

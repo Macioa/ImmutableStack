@@ -22,7 +22,7 @@ const gen_entity_store = async (generator: ImmutableGenerator, typeDict: GenType
   log({ level: 7 }, "GEN ENTITY STORE", generator);
   log({ level: 7 }, "TYPE DICT", typeDict);
   const { name, generate, AppData } = generator,
-    { singleUpperCamel } = name,
+    { singleUpperCamel, singleLowerCamel, pluralLowerCamel } = name,
     { tstype, appstate, factory, stateSlice } = generate,
     { LibDir } = AppData,
     sliceName = stateSlice?.name,
@@ -133,6 +133,8 @@ ${get_selectors(generator)
 import { createSlice } from "@reduxjs/toolkit";
 import type { PayloadAction } from "@reduxjs/toolkit";
 ${factory ? `import Lorem from "../utils/lorem";` : ""}
+${generate.liveRequests ? `import { reconcile, upsertAllAt, withoutIds } from "../utils/list";` : ""}
+${tstype ? `import type { EntityReadProps, EntityWriteProps } from "../utils/props";` : ""}
 
 ${tstype ? `\n${type}\n` : ""}
 ${appstate ? `\n${state}\n` : ""}
@@ -141,6 +143,9 @@ ${factory ? `\n${factoryFun}\n` : ""}
 ${sliceName ? `\n${Slice}\n` : ""}
 
 ${genericAppState}
+
+${tstype ? `export type ${singleUpperCamel}ReadProps = EntityReadProps<${tstype}, "${singleLowerCamel}", "${pluralLowerCamel}">;
+export type ${singleUpperCamel}WriteProps = EntityWriteProps<${tstype}>;` : ""}
 
 ${exports}
 `;

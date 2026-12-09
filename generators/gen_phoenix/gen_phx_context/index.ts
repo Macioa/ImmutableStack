@@ -20,6 +20,7 @@ import { gen_delete_apis } from "./delete";
 import { gen_get_apis } from "./get";
 import { gen_list_apis } from "./list";
 import { gen_update_apis } from "./update";
+import { live_pubsub } from "./live";
 
 const gen_apis = (requested_apis: string[], gen_ref_data: StringOnlyMap) => {
   log({ level: 7 }, "Requested Apis: ", requested_apis);
@@ -84,6 +85,7 @@ const gen_phx_context = async (generator: ImmutableGenerator, _typeDict: any) =>
       pluralNameCamel: genPluralCamel || "",
       AppNameCamel: AppNameCamel || "",
       genCamelName: genCamelName || "",
+      live: generate.live ? "true" : "",
     },
     content = `
 defmodule ${AppNameCamel}.${camelName} do
@@ -99,7 +101,6 @@ defmodule ${AppNameCamel}.${camelName} do
 
   import Ecto.Query, warn: false
 
-  alias Ecto.Multi
   ${generator.target.Db.Main ? `alias ${generator.target.Db.Repo}` : `alias ${generator.target.Db.Repo}, as: Repo`}
   alias ${AppNameCamel}.Utils.DynamicQuery
   alias ${AppNameCamel}.Utils.Paginate
@@ -107,7 +108,7 @@ defmodule ${AppNameCamel}.${camelName} do
   alias ${AppNameCamel}.Utils.MapUtil
 
   alias ${AppNameCamel}.${genCamelName}
-
+${live_pubsub(dict)}
   ${gen_apis(apiFunctions, dict)}
 
   @doc """

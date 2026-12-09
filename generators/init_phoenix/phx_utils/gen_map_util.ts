@@ -37,6 +37,15 @@ defmodule ${AppNameCamel}.Utils.MapUtil do
       m when is_map(m) -> get(m, :id);
     end)
   end
+
+  @doc "Drops repeated ids from a list of maps, keeping the last entry for each id."
+  def uniq_by_id(list) when is_list(list) do
+    list |> Enum.reverse() |> Enum.uniq_by(&get(&1, :id)) |> Enum.reverse()
+  end
+
+  @doc "Puts value under key unless value is an empty map."
+  def put_unless_empty(map, _key, value) when value == %{}, do: map
+  def put_unless_empty(map, key, value), do: Map.put(map, key, value)
 end
 `;
 

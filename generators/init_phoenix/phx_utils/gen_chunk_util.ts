@@ -70,6 +70,20 @@ defmodule ${AppNameCamel}.Utils.Chunk do
   end
 
   @doc """
+  The status tuple for one chunk's succeeded and failed lists.
+  """
+  def result(succeeded, []), do: {:ok, succeeded, []}
+  def result([], failed), do: {:error, [], failed}
+  def result(succeeded, failed), do: {:partial_success, succeeded, failed}
+
+  @doc """
+  The status tuple for one chunk where count of total records succeeded.
+  """
+  def count_result(0, total), do: {:error, 0, total}
+  def count_result(total, total), do: {:ok, total, 0}
+  def count_result(count, total), do: {:partial_success, count, total - count}
+
+  @doc """
   Given a list of records, prep the chunk for bulk db edits
   """
   def prep(changesets, opts \\\\ %{}) do
@@ -90,6 +104,22 @@ defmodule ${AppNameCamel}.Utils.Chunk do
         end
 
       Map.merge(record, new_properties)
+    end)
+  end
+
+  @doc """
+  Given changesets of existing records, the full rows to upsert in one \`insert_all\`.
+  """
+  def prep_existing(changesets) do
+    timestamp = NaiveDateTime.utc_now() |> NaiveDateTime.truncate(:second)
+
+    Enum.map(changesets, fn changeset ->
+      record = Ecto.Changeset.apply_changes(changeset)
+      fields = record.__struct__.__schema__(:fields)
+
+      record
+      |> Map.take(fields)
+      |> Map.put(:updated_at, timestamp)
     end)
   end
 end

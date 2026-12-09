@@ -124,8 +124,17 @@ const Immutable: ImmutableGenerator = {
     },
     schema: "${singleUpperCamel}",
     databaseTable: "${pluralSnake}",
+    live: {
+      auth_tags: [],
+      created: "insert_at_start",
+      updated: "insert",
+      deleted: "delete",
+    },
 
     // FRONT END
+    liveRequests: {
+      name: "use${singleUpperCamel}Live",
+    },
     requests: {
       requestFunctions: [
         "request${singleUpperCamel} = (${pluralLowerCamel}: ${singleUpperCamel}[], dispatch: Dispatch)",
@@ -246,20 +255,50 @@ interface ImmutableGenerator {
   api?: string;
   db?: string;
   ui?: string[];
-  generate: {
-    requests?: ImmutableRequests;
-    stateSlice?: ImmutableStateSlice;
-    http_controller?: ImmutableController;
-    channel_controller?: string;
-    context?: ImmutableContext;
-    databaseTable?: string;
-    schema?: string;
-    tstype?: string;
-    appstate?: string;
-    factory?: boolean;
-    demoComponents?: boolean;
-    test?: boolean;
-  };
+  generate: ImmutableGenerate;
+}
+
+interface ImmutableGenerateBase {
+  requests?: ImmutableRequests;
+  stateSlice?: ImmutableStateSlice;
+  http_controller?: ImmutableController;
+  channel_controller?: string;
+  context?: ImmutableContext;
+  databaseTable?: string;
+  schema?: string;
+  tstype?: string;
+  appstate?: string;
+  factory?: boolean;
+  demoComponents?: boolean;
+  test?: boolean;
+}
+
+type ImmutableGenerate = ImmutableGenerateBase &
+  (
+    | { live?: never; liveRequests?: never }
+    | { live: ImmutableLive; context: ImmutableContext; schema: string; liveRequests?: never }
+    | {
+        live: ImmutableLive;
+        context: ImmutableContext;
+        schema: string;
+        liveRequests: ImmutableLiveRequests;
+        stateSlice: ImmutableStateSlice;
+        tstype: string;
+        appstate: string;
+      }
+  );
+
+type ImmutableLiveInsert = "insert" | "insert_at_start" | "insert_at_end";
+
+interface ImmutableLive {
+  auth_tags?: string[];
+  created?: ImmutableLiveInsert;
+  updated?: ImmutableLiveInsert;
+  deleted?: "delete";
+}
+
+interface ImmutableLiveRequests {
+  name: "use${singleUpperCamel}Live";
 }
 
 interface ImmutableController {
@@ -296,6 +335,8 @@ export type {
   ImmutableController,
   ImmutableRequests,
   ImmutableStateSlice,
+  ImmutableLive,
+  ImmutableLiveRequests,
 };
 `;
   fs.writeFileSync(`.genfile_${genName}.ts`, tsContent, "utf8");
