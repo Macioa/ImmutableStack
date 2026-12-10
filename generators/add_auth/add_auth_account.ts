@@ -2372,6 +2372,7 @@ const add_auth_security_json_controller = async ({
   ApiNameCamel,
   ApiNameSnake,
   AppDir,
+  AppNameCamel,
   AppNameSnake,
 }: ApiAppData) =>
   generateFile(
@@ -2392,9 +2393,10 @@ const add_auth_security_json_controller = async ({
   """
   use ${ApiNameCamel}, :controller
 
-  alias ${ApiNameCamel}.Accounts.TwoFactor
+  alias ${ApiNameCamel}.Accounts.{Account, TwoFactor}
   alias Ithibati.Identity.RecoveryCodes
   alias ${ApiNameCamel}.ApiSchemas
+  alias ${AppNameCamel}.AuthRepo, as: Repo
 
   # Bodies built inline here, declared for mix swagger.update
   @doc false
@@ -2428,7 +2430,23 @@ const add_auth_security_json_controller = async ({
         request: %{type: "object", required: ["code"], properties: %{code: %{type: "string"}}},
         responses: %{200 => ApiSchemas.security()}
       },
-      disable_email: %{responses: %{200 => ApiSchemas.security()}}
+      disable_email: %{responses: %{200 => ApiSchemas.security()}},
+      update_account: %{
+        request: %{type: "object", required: ["require_2fa"], properties: %{require_2fa: %{type: "boolean"}}},
+        responses: %{
+          200 => %{
+            type: "object",
+            required: ["data"],
+            properties: %{
+              data: %{
+                type: "object",
+                required: ["id", "require_2fa"],
+                properties: %{id: %{type: "string", format: "uuid"}, require_2fa: %{type: "boolean"}}
+              }
+            }
+          }
+        }
+      }
     }
 
   @doc "GET /api/users/security: answers the account security status."
@@ -2464,6 +2482,21 @@ const add_auth_security_json_controller = async ({
 
   @doc "DELETE /api/users/security/email: disables email codes."
   def disable_email(conn, _params), do: conn |> respond(TwoFactor.disable_email(conn.assigns.current_user))
+
+  @doc """
+  PUT /api/accounts/:id/require_2fa: requires two-factor for an account and every account
+  below it, or stops requiring it. Only the owner of that account, or of one above it.
+  """
+  def update_account(conn, %{"id" => id, "require_2fa" => enabled}) do
+    with {:ok, uuid} <- Ecto.UUID.cast(id),
+         %Account{} = account <- Repo.get(Account, uuid),
+         {:ok, account} <- TwoFactor.set_account_required(conn.assigns.current_user, account, enabled == true) do
+      json(conn, %{data: %{id: account.id, require_2fa: account.require_2fa}})
+    else
+      {:error, :forbidden} -> conn |> put_status(:forbidden) |> json(%{error: "forbidden"})
+      _ -> conn |> put_status(:not_found) |> json(%{error: "not_found"})
+    end
+  end
 
   defp respond(conn, {:ok, user}), do: render_status(conn, user)
 
@@ -3366,6 +3399,34 @@ const add_auth_account_identity_test = async ({
       assert {:ok, %Account{require_2fa: true}} = TwoFactor.set_account_required(user, below, true)
       assert {:ok, %Account{require_2fa: true}} = TwoFactor.set_account_required(user, mine, true)
       assert {:error, :forbidden} = TwoFactor.set_account_required(user, above, true)
+    end
+
+    test "PUT /api/accounts/:id/require_2fa: the owner turns it on, the owner of an account below cannot",
+         %{user: user} do
+      mine = account(user)
+      below_owner = other_user()
+      account(below_owner, mine)
+
+      assert %{"error" => "forbidden"} =
+               below_owner
+               |> api()
+               |> put("/api/accounts/#{mine.id}/require_2fa", %{require_2fa: true})
+               |> json_response(403)
+
+      assert %{"data" => %{"id" => id, "require_2fa" => true}} =
+               user
+               |> api()
+               |> put("/api/accounts/#{mine.id}/require_2fa", %{require_2fa: true})
+               |> json_response(200)
+
+      assert id == mine.id
+      assert TwoFactor.enforced_by(below_owner) == :required_by_account
+
+      assert %{"error" => "not_found"} =
+               user
+               |> api()
+               |> put("/api/accounts/#{Ecto.UUID.generate()}/require_2fa", %{require_2fa: true})
+               |> json_response(404)
     end
   end
 
