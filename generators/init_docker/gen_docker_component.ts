@@ -12,7 +12,7 @@ import { generateFileOnce } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { toCAPS } from "@/utils/string";
 import type { Component } from "@/readers/get_components";
-import { SYNTAX, componentFile, pgStage } from "./docker_names";
+import { SYNTAX, buildEnvRun, componentFile, pgStage } from "./docker_names";
 
 const header = ({ name, app }: Component, from: string) => `${SYNTAX}
 # ${name}: ${app} on its own, for every env. Builds FROM the shared stages in docker/shared
@@ -21,7 +21,7 @@ const header = ({ name, app }: Component, from: string) => `${SYNTAX}
 // mix release.component adds the declared databases the component depends on (their repos start
 // with it) and puts the release in /release, so the runtime stage needs no MIX_ENV
 const releaseStage = ({ name }: Component) => `FROM elixir_build AS ${name}_release
-RUN mix release.component ${name} /release`;
+${buildEnvRun(`mix release.component ${name} /release`)}`;
 
 const elixirComponent = (
   component: Component,
@@ -30,7 +30,7 @@ const elixirComponent = (
 ${releaseStage(component)}
 
 FROM elixir_runtime AS ${component.name}
-COPY --from=${component.name}_release /release ./
+COPY --chown=app:app --from=${component.name}_release /release ./
 CMD ["bin/${component.name}", "start"]
 `;
 
@@ -39,7 +39,7 @@ const uiComponent = (component: Component) => `${header(component, "elixir_build
 ${releaseStage(component)}
 
 FROM node_runtime AS ${component.name}
-COPY --from=${component.name}_release /release ./
+COPY --chown=node:node --from=${component.name}_release /release ./
 CMD ["sh", "bin/${component.name}"]
 `;
 

@@ -53,7 +53,10 @@ const releaseDockerfile = (appData: AppData, release: Release) => {
   return `${SYNTAX}
 # Release ${releaseName(release)} for ${release.env}: written once, never overwritten.
 # Targets: ${targets}
-#   docker build -f docker/build/${release.env}/${releaseName(release)}.dockerfile --target <component> .
+#   docker build -f docker/build/${release.env}/${releaseName(release)}.dockerfile --target <component> \\
+#     --secret id=build_env,src=<dotenv file> .
+# The build_env secret (INFISICAL_CLIENT_ID/_SECRET/_PROJECT_ID, SECRET_KEY_BASE, <GROUP>_<KEY>) is
+# compiled into the app: the image runs with no secret env vars or config files.
 
 ${[...shared, ...parts].map(withoutSyntax).join("\n\n")}
 `;

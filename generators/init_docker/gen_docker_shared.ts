@@ -11,7 +11,7 @@
 import { generateFile, generateFileOnce } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { MAILPIT_VERSION } from "@/generators/add_auth/add_auth_mailpit";
-import { IMAGES, CONTAINER_PORT, SYNTAX } from "./docker_names";
+import { IMAGES, CONTAINER_PORT, SYNTAX, buildEnvRun } from "./docker_names";
 
 // Built once and shared by every Elixir component: each one only adds `mix release <name>`
 const elixirShared = () => `${SYNTAX}
@@ -19,7 +19,10 @@ const elixirShared = () => `${SYNTAX}
 # compose builds each stage once, and a release dockerfile inlines them.
 #   elixir_toolchain: OS packages, Hex and Rebar (also the dev container that mounts the source)
 #   elixir_deps:      dependencies, cached until a manifest or config changes
-#   elixir_build:     the whole umbrella compiled, ready for any component's release
+#   elixir_build:     the whole umbrella compiled, ready for any component's release. Secrets
+#                     compile into <App>.Secrets here, from the build_env build secret (a dotenv
+#                     file: INFISICAL_CLIENT_ID/_SECRET/_PROJECT_ID, SECRET_KEY_BASE, <GROUP>_<KEY>),
+#                     mounted for this one RUN only: no layer or runtime env holds it
 #   elixir_server:    the whole umbrella as one server (the single server compose)
 #   elixir_runtime:   what a release needs to run
 
@@ -43,7 +46,7 @@ RUN mix deps.get && mix deps.compile --skip-umbrella-children
 
 FROM elixir_deps AS elixir_build
 COPY apps apps
-RUN mix compile && mix phx.digest
+${buildEnvRun("mix compile && mix phx.digest")}
 
 FROM elixir_build AS elixir_server
 # Every app runs here, so every spec is written (when auto_swagger is on)
@@ -53,8 +56,10 @@ EXPOSE ${CONTAINER_PORT}
 CMD ["sh", "-c", "mix ecto.migrate --no-compile && mix phx.server --no-compile --no-deps-check"]
 
 FROM ${IMAGES.alpine} AS elixir_runtime
-RUN apk add --no-cache libstdc++ openssl ncurses-libs ca-certificates
+RUN apk add --no-cache libstdc++ openssl ncurses-libs ca-certificates && \\
+    addgroup -S app && adduser -S -G app -h /app app
 WORKDIR /app
+USER app
 ENV PHX_SERVER=true PORT=${CONTAINER_PORT}
 EXPOSE ${CONTAINER_PORT}
 `;
@@ -64,6 +69,8 @@ const nodeShared = () => `${SYNTAX}
 # Shared Node runtime (Alpine) for UI components; their release is built in elixir_build
 FROM ${IMAGES.node} AS node_runtime
 WORKDIR /app
+RUN chown node:node /app
+USER node
 ENV NODE_ENV=production PORT=${CONTAINER_PORT}
 EXPOSE ${CONTAINER_PORT}
 `;

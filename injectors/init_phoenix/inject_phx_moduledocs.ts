@@ -45,7 +45,7 @@ end`,
     path.join(LibDir, "lib", AppNameSnake, "application.ex"),
     `${AppNameCamel}.Application`,
     {
-      purpose: `Starts the lib app: joins the cluster hosts (config :connections or CLUSTER_HOSTS) through
+      purpose: `Starts the lib app: joins the cluster hosts (${AppNameCamel}.Secrets or CLUSTER_HOSTS) through
 libcluster, and supervises the cluster monitor and ${AppNameCamel}.PubSub.`,
       examples: `# Started by OTP from mix.exs (mod: {${AppNameCamel}.Application, []})
 CLUSTER_HOSTS=a@localhost,b@localhost iex --sname a -S mix phx.server
@@ -132,7 +132,12 @@ live_dashboard("/dashboard", metrics: ${web}.Telemetry)`,
         examples: `${web}.ErrorJSON.render("404.json", %{})
 # => %{errors: %{detail: "Not Found"}}`,
       },
-      [["render", "Renders a JSON error body from the status in the template name, e.g. 404.json."]],
+      [
+        [
+          "render",
+          "Renders a JSON error body from the status in the template name, e.g. 404.json.",
+        ],
+      ],
     ],
     [
       path.join(lib, "gettext.ex"),

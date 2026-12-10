@@ -12,6 +12,7 @@ import { existsSync } from "fs";
 import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { CONFIG_ENVS, ConfigEnv, envKeyFile, envKeysDir } from "@/utils/config_paths";
+import { toUpperCamel } from "@/utils/string";
 
 // A key group: env var fallback is <GROUP>_<KEY>, e.g. email.api_key -> EMAIL_API_KEY
 type KeyGroup = { group: string; comment: string[]; keys: [string, string][] };
@@ -21,15 +22,14 @@ type KeyCategory = {
   groups: (appData: AppData, env: ConfigEnv) => KeyGroup[];
 };
 
-const keysHeader = (env: ConfigEnv, title: string) => `import Config
+const keysHeader = (appName: string, env: ConfigEnv, title: string) => `import Config
 
 # ${title} keys for the ${env} environment.
 #
-# A value written here always wins. A blank value falls back to its environment
-# variable, named <GROUP>_<KEY> (e.g. EMAIL_API_KEY), when :allow_env_keys is on
-# in config/${env}/config.exs (on by default outside prod). Paste each value
-# between the quotes. Never commit real secrets.
-# A feature whose keys are blank is switched off.
+# Compiled into ${toUpperCamel(appName)}.Secrets at build time, never read by the running app. Resolved once,
+# when the app compiles: the environment variable <GROUP>_<KEY> (e.g. EMAIL_API_KEY), then the
+# value written here, then Infisical. Paste each value between the quotes. Never commit real
+# secrets. A feature whose keys are blank is switched off.
 `;
 
 const groupBlock = ({ group, comment, keys }: KeyGroup) =>
@@ -47,18 +47,11 @@ const keysFile = (
   title: string,
   groups: KeyGroup[],
 ) =>
-  `${keysHeader(env, title)}
+  `${keysHeader(appName, env, title)}
 config :${appName}, :keys,
   ${category}: [
 ${groups.map(groupBlock).join(",\n\n")}
   ]
-`;
-
-// Env var fallback for blank keys (see runtime.exs): on everywhere but prod
-const allowEnvKeys = (AppNameSnake: string, env: ConfigEnv) => `
-# A blank value in config/${env}/external_service_keys/*.exs falls back to its environment
-# variable (<GROUP>_<KEY>, e.g. EMAIL_API_KEY) only while this is true.
-config :${AppNameSnake}, allow_env_keys: ${env !== "prod"}
 `;
 
 // Never overwrite a keys file: it may already hold pasted secrets
@@ -89,7 +82,6 @@ const gen_category_keys = (appData: AppData, category: KeyCategory) =>
   Promise.all(CONFIG_ENVS.map((env) => gen_key_file(appData, env, category)));
 
 export {
-  allowEnvKeys,
   gen_all_env_keys,
   gen_category_keys,
   gen_key_file,

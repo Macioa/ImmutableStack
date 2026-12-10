@@ -808,9 +808,9 @@ dep or route.
 
 ## generators/init_configs/gen_keys.ts
 
-- **Exports:** `allowEnvKeys`, `gen_all_env_keys`, `gen_category_keys`, `gen_key_file`, `groupBlock`, `keysFile`, `KeyCategory`, `KeyGroup`
+- **Exports:** `gen_all_env_keys`, `gen_category_keys`, `gen_key_file`, `groupBlock`, `keysFile`, `KeyCategory`, `KeyGroup`
 - **Writes:** `.gitkeep`, `${category}.exs`
-- **Config:** `:${AppNameSnake}`, `:${appName}, :keys`
+- **Config:** `:${appName}, :keys`
 
 ## generators/init_configs/gen_readme.ts
 
@@ -842,12 +842,12 @@ dep or route.
 
 ## generators/init_docker/compose_parts.ts
 
-- **Exports:** `HEADER`, `indent`, `yamlEnv`, `sharedBuild`, `MIX_ENV_ARG`, `APP_ENV`, `POSTGRES_ENV`, `portEnv`, `mailpitService`, `healthy`
+- **Exports:** `HEADER`, `indent`, `yamlEnv`, `sharedBuild`, `MIX_ENV_ARG`, `BUILD_SECRETS`, `APP_ENV`, `POSTGRES_ENV`, `portEnv`, `mailpitService`, `healthy`
 - **Config:** `:imm_release_manager`
 
 ## generators/init_docker/docker_names.ts
 
-- **Exports:** `IMAGES`, `CONTAINER_PORT`, `SYNTAX`, `pgStage`, `baseStages`, `componentFile`, `dbEnvPrefix`, `portEnvs`, `runnable`, `servable`, `mobiles`, `databases`
+- **Exports:** `IMAGES`, `CONTAINER_PORT`, `SYNTAX`, `buildEnvRun`, `pgStage`, `baseStages`, `componentFile`, `dbEnvPrefix`, `portEnvs`, `runnable`, `servable`, `mobiles`, `databases`
 
 ## generators/init_docker/gen_docker_component.ts
 
@@ -948,7 +948,7 @@ dep or route.
 ## generators/init_phoenix/gen_infisical.ts
 
 - **Exports:** `gen_infisical`
-- **Elixir modules:** `Config.Provider`, `Config.Reader`, `Infisical.Api`, `Infisical.BrowserLogin`, `Infisical.ConfigProvider`, `Infisical.Project`, `Mix.Task`, `Mix.Tasks.Infisical.AddLocalKeys`
+- **Elixir modules:** `Config.Reader`, `Infisical.Api`, `Infisical.BrowserLogin`, `Infisical.Project`, `Infisical.Pull`, `Mix.Project`, `Mix.Task`, `Mix.Tasks.Infisical.AddLocalKeys`, `Mix.Tasks.Infisical.Pull`
 - **Deps:** `error`
 
 ## generators/init_phoenix/gen_lib_formatter.ts
@@ -1527,7 +1527,6 @@ dep or route.
 
 - **Exports:** `inject_phx_moduledocs`
 - **Elixir modules:** `Notes.Note`, `Phoenix.PubSub`
-- **Config:** `:connections`
 - **Routes:** `/notes`
 
 ## injectors/init_phoenix/inject_runtime_cors.ts
@@ -1540,8 +1539,6 @@ dep or route.
 
 - **Exports:** `inject_runtime_keys`
 - **Edits:** `config`
-- **Elixir modules:** `Infisical.ConfigProvider`
-- **Config:** `:${app}, :connections`, `:${app}, :keys`
 
 ## injectors/init_phoenix/inject_scrinever_to_repo.ts
 

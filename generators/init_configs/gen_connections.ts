@@ -12,6 +12,7 @@ import { existsSync } from "fs";
 import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { groupBlock, KeyGroup } from "@/generators/init_configs/gen_keys";
+import { toUpperCamel } from "@/utils/string";
 import { CONFIG_ENVS, ConfigEnv, envConnectionFile, envConnectionsDir } from "@/utils/config_paths";
 
 // A connection type: config/<env>/connections/<type>.exs holds config :app, :connections, <type>: [...]
@@ -22,13 +23,13 @@ type ConnectionType = {
   groups: (appData: AppData, env: ConfigEnv) => KeyGroup[];
 };
 
-const connectionsHeader = (env: ConfigEnv, title: string) => `import Config
+const connectionsHeader = (appName: string, env: ConfigEnv, title: string) => `import Config
 
 # ${title} connection settings for the ${env} environment.
 #
-# A value written here always wins. A blank value is filled from Infisical on start, as
-# <GROUP>_<KEY> (e.g. cluster: [hosts: ""] -> CLUSTER_HOSTS), then from the environment
-# variable of the same name, then from the built-in default. Pulled values stay in memory.
+# Compiled into ${toUpperCamel(appName)}.Secrets at build time, never read by the running app. Resolved once,
+# when the app compiles: the environment variable <GROUP>_<KEY> (e.g. cluster: [hosts: ""] ->
+# CLUSTER_HOSTS), then the value written here, then Infisical, then the built-in default.
 # mix infisical.add_local_keys pushes the values written here. Never commit real passwords.
 `;
 
@@ -39,7 +40,7 @@ const connectionsFile = (
   title: string,
   groups: KeyGroup[],
 ) =>
-  `${connectionsHeader(env, title)}
+  `${connectionsHeader(appName, env, title)}
 config :${appName}, :connections,
   ${type}: [
 ${groups.map(groupBlock).join(",\n\n")}
@@ -72,23 +73,23 @@ const withConnectionGroup = (group: KeyGroup) => (content: string) =>
 // Infisical slug per env: only prod reads the prod environment
 const infisicalSlug = (env: ConfigEnv) => (env === "prod" ? "prod" : "dev");
 
-const infisicalAuth = (env: ConfigEnv) =>
+const infisicalAuth = (camel: string, env: ConfigEnv) =>
   env === "dev"
-    ? `# Auth: the Infisical login page opens on start when there is no saved session.`
-    : `# Auth: INFISICAL_CLIENT_ID, INFISICAL_CLIENT_SECRET and INFISICAL_PROJECT_ID, injected by
-# the host (Docker Compose, Kubernetes, Fly.io, ECS...). Unset means nothing is pulled.`;
+    ? `# Auth: the saved browser session. mix infisical.pull logs in and rebuilds ${camel}.Secrets.`
+    : `# Auth: INFISICAL_CLIENT_ID, INFISICAL_CLIENT_SECRET and INFISICAL_PROJECT_ID, given to the
+# build (a Docker build secret), never to the running app. Unset means nothing is pulled.`;
 
 const infisicalFile = (AppNameSnake: string, env: ConfigEnv) => `import Config
 
 # Infisical connection for the ${env} environment. Every blank key in external_service_keys/ and
-# every blank setting in the other connections/ files is pulled from Infisical on start, as
-# <GROUP>_<KEY> (e.g. email: [api_key: ""] -> EMAIL_API_KEY). Pulled values stay in memory.
-${infisicalAuth(env)}
+# every blank setting in the other connections/ files is pulled from Infisical when the app
+# compiles, as <GROUP>_<KEY> (e.g. email: [api_key: ""] -> EMAIL_API_KEY), into ${toUpperCamel(AppNameSnake)}.Secrets.
+${infisicalAuth(toUpperCamel(AppNameSnake), env)}
 infisical_base_url = System.get_env("INFISICAL_API_URL", "https://app.infisical.com")
 
 config :${AppNameSnake}, :infisical,
   base_url: infisical_base_url,
-  # Filled in on the first dev server start: the project named after this app, found or created
+  # Filled in on the first dev compile with a saved login: the project named after this app, found or created
   # in Infisical (or set INFISICAL_PROJECT_ID)
   project_id: System.get_env("INFISICAL_PROJECT_ID", ""),
   # Infisical environment slug (or set INFISICAL_ENVIRONMENT)

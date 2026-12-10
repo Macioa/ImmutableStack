@@ -25,6 +25,7 @@ import {
   indent,
   yamlEnv,
   sharedBuild,
+  BUILD_SECRETS,
   MIX_ENV_ARG,
   APP_ENV,
   POSTGRES_ENV,
@@ -60,7 +61,7 @@ const componentBuild = (app: string, component: Component) => `build:
   dockerfile: docker/components/${componentFile(component)}
   target: ${component.name}
   additional_contexts:
-${indent(4)(contexts(app, component))}`;
+${indent(4)(contexts(app, component))}${component.kind === "db" ? "" : "\n  secrets:\n    - build_env"}`;
 
 // Every database is its own server: <PREFIX>_DATABASE_HOST points each repo at it
 const dbHosts = (appData: AppData, components: Component[]): [string, string][] =>
@@ -130,6 +131,8 @@ volumes:
 ${databases(components)
   .map(({ app }) => `  ${app}_data:`)
   .join("\n")}
+
+${BUILD_SECRETS}
 `;
 };
 

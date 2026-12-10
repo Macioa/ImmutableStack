@@ -36,13 +36,21 @@ const sharedBuild = (file: string, target: string, args: string = "") => `build:
   dockerfile: docker/shared/${file}
   target: ${target}${args}`;
 
+// Every Elixir build compiles the secrets in: docker/.env goes in as the build_env build secret
 const MIX_ENV_ARG = `
   args:
-    MIX_ENV: \${MIX_ENV:-prod}`;
+    MIX_ENV: \${MIX_ENV:-docker}
+  secrets:
+    - build_env`;
 
-// Settings every app container reads: the secret, and the Postgres login all databases share
+// Top level of each compose file: the build secret the Elixir builds mount
+const BUILD_SECRETS = `secrets:
+  build_env:
+    file: .env`;
+
+// Settings every app container reads: the host, and the Postgres login all databases share.
+// No SECRET_KEY_BASE: it is compiled into <App>.Secrets at build (build_env)
 const APP_ENV: [string, string][] = [
-  ["SECRET_KEY_BASE", "${SECRET_KEY_BASE}"],
   ["PHX_HOST", "${PHX_HOST:-localhost}"],
   ["DATABASE_USER", "postgres"],
   ["DATABASE_PASSWORD", "postgres"],
@@ -75,6 +83,7 @@ export {
   yamlEnv,
   sharedBuild,
   MIX_ENV_ARG,
+  BUILD_SECRETS,
   APP_ENV,
   POSTGRES_ENV,
   portEnv,

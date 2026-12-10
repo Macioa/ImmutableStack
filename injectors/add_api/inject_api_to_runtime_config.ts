@@ -20,6 +20,7 @@ const WEB_SERVER_SWITCH =
 // its port from the same env var and default as dev, served with PHX_SERVER, its own secret in prod
 const apiRuntimeConfig = ({
   AppNameSnake,
+  AppNameCamel,
   ApiNameSnake,
   ApiNameCamel,
   ApiPort,
@@ -33,7 +34,7 @@ config :${app}, ${endpoint},
   http: [ip: {0, 0, 0, 0, 0, 0, 0, 0}, port: String.to_integer(System.get_env("${ApiPortEnv}", "${ApiPort}"))]
 
 if System.get_env("PHX_SERVER"), do: config(:${app}, ${endpoint}, server: true)
-if config_env() == :prod, do: config(:${app}, ${endpoint}, secret_key_base: System.fetch_env!("SECRET_KEY_BASE"))
+if config_env() == :prod, do: config(:${app}, ${endpoint}, secret_key_base: ${AppNameCamel}.Secrets.env("SECRET_KEY_BASE") || raise("SECRET_KEY_BASE was not set when this release was built"))
 `;
 };
 
