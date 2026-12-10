@@ -838,7 +838,7 @@ dep or route.
 
 ## generators/init_docker/docker_names.ts
 
-- **Exports:** `IMAGES`, `CONTAINER_PORT`, `SYNTAX`, `pgStage`, `baseStages`, `componentFile`, `dbEnvPrefix`, `portEnvs`, `runnable`, `servable`, `mobiles`, `databases`
+- **Exports:** `IMAGES`, `CONTAINER_PORT`, `SYNTAX`, `buildEnvRun`, `pgStage`, `baseStages`, `componentFile`, `dbEnvPrefix`, `portEnvs`, `runnable`, `servable`, `mobiles`, `databases`
 
 ## generators/init_docker/gen_docker_component.ts
 

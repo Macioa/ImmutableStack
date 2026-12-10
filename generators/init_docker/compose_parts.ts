@@ -39,7 +39,7 @@ const sharedBuild = (file: string, target: string, args: string = "") => `build:
 // Every Elixir build compiles the secrets in: docker/.env goes in as the build_env build secret
 const MIX_ENV_ARG = `
   args:
-    MIX_ENV: \${MIX_ENV:-prod}
+    MIX_ENV: \${MIX_ENV:-docker}
   secrets:
     - build_env`;
 

@@ -11,7 +11,7 @@
 import { generateFile, generateFileOnce } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { MAILPIT_VERSION } from "@/generators/add_auth/add_auth_mailpit";
-import { IMAGES, CONTAINER_PORT, SYNTAX } from "./docker_names";
+import { IMAGES, CONTAINER_PORT, SYNTAX, buildEnvRun } from "./docker_names";
 
 // Built once and shared by every Elixir component: each one only adds `mix release <name>`
 const elixirShared = () => `${SYNTAX}
@@ -46,9 +46,7 @@ RUN mix deps.get && mix deps.compile --skip-umbrella-children
 
 FROM elixir_deps AS elixir_build
 COPY apps apps
-RUN --mount=type=secret,id=build_env \\
-    set -a; [ -f /run/secrets/build_env ] && . /run/secrets/build_env; set +a; \\
-    mix compile && mix phx.digest
+${buildEnvRun("mix compile && mix phx.digest")}
 
 FROM elixir_build AS elixir_server
 # Every app runs here, so every spec is written (when auto_swagger is on)
@@ -58,8 +56,10 @@ EXPOSE ${CONTAINER_PORT}
 CMD ["sh", "-c", "mix ecto.migrate --no-compile && mix phx.server --no-compile --no-deps-check"]
 
 FROM ${IMAGES.alpine} AS elixir_runtime
-RUN apk add --no-cache libstdc++ openssl ncurses-libs ca-certificates
+RUN apk add --no-cache libstdc++ openssl ncurses-libs ca-certificates && \\
+    addgroup -S app && adduser -S -G app -h /app app
 WORKDIR /app
+USER app
 ENV PHX_SERVER=true PORT=${CONTAINER_PORT}
 EXPOSE ${CONTAINER_PORT}
 `;
@@ -69,6 +69,8 @@ const nodeShared = () => `${SYNTAX}
 # Shared Node runtime (Alpine) for UI components; their release is built in elixir_build
 FROM ${IMAGES.node} AS node_runtime
 WORKDIR /app
+RUN chown node:node /app
+USER node
 ENV NODE_ENV=production PORT=${CONTAINER_PORT}
 EXPOSE ${CONTAINER_PORT}
 `;

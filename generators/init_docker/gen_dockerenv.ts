@@ -16,7 +16,7 @@ import { generateFileOnce } from "@/generators/index";
 const dockerEnv = ({ AppNameSnake }: AppData) => `COMPOSE_PROJECT_NAME=${AppNameSnake}
 # dev starts Mailpit; set COMPOSE_PROFILES= (empty) to run as production, without it
 COMPOSE_PROFILES=dev
-MIX_ENV=prod
+MIX_ENV=docker
 PHX_HOST=localhost
 # Also the build_env build secret: every value here is compiled into the app at build, never
 # passed to a running container. Add INFISICAL_CLIENT_ID / INFISICAL_CLIENT_SECRET /
