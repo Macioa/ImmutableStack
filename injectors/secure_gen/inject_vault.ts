@@ -79,13 +79,36 @@ const vault_scope_injection = (generator: SecureGenerator): FileInjection => {
   };
 };
 
-// Both router edits. When the kind's API is the main web app they land in one router.ex, so they
-// are applied (in order) in a single read/write; a separate add_api target gives two files.
+// Step-up before a reveal: signed in, in the main web app's authenticated /api scope
+const step_up_injection = (generator: SecureGenerator): FileInjection => {
+  const file = join(webLibDir(generator), "router.ex"),
+    routes =
+      `\nget "/vault/step_up", VaultStepUpController, :status` +
+      `\npost "/vault/step_up/password", VaultStepUpController, :password` +
+      `\npost "/vault/step_up/challenge", VaultStepUpController, :challenge` +
+      `\npost "/vault/step_up/passkey", VaultStepUpController, :passkey`;
+  return {
+    file,
+    injection: [
+      InjectType.REPLACE,
+      API_SCOPE,
+      (content: string) =>
+        content.includes("VaultStepUpController")
+          ? content
+          : content.replace(API_SCOPE, (match) => `${match}${routes}`),
+    ],
+  };
+};
+
+// The router edits. Those for one router.ex (the kind's API may be the main web app) are applied
+// in order in a single read/write; a separate add_api target gets its own file.
 const inject_routers = (generator: SecureGenerator) => {
   const byFile = new Map<string, Injection[]>();
-  [kind_routes_injection(generator), vault_scope_injection(generator)].forEach(
-    ({ file, injection }) => byFile.set(file, [...(byFile.get(file) || []), injection]),
-  );
+  [
+    kind_routes_injection(generator),
+    vault_scope_injection(generator),
+    step_up_injection(generator),
+  ].forEach(({ file, injection }) => byFile.set(file, [...(byFile.get(file) || []), injection]));
   return Promise.all(
     [...byFile].map(([file, injections]) =>
       inject_file({ file, injections }, "inject_vault_routers"),
@@ -96,7 +119,7 @@ const inject_routers = (generator: SecureGenerator) => {
 const inject_token_store = ({ AppData }: SecureGenerator) => {
   const { LibDir, AppNameSnake, AppNameCamel } = AppData,
     file = join(LibDir, "lib", AppNameSnake, "application.ex"),
-    child = `${AppNameCamel}.Vault.TokenStore`,
+    child = `${AppNameCamel}.Vault.TokenStore.Keeper`,
     children = /children = \[\n/,
     injections: Injection[] = [
       [

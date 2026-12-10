@@ -14,8 +14,6 @@
 import { has_auth_app } from "@/composite/add_auth";
 import { readSecureGenFile, SecureGenerator } from "@/readers/secure_genfile";
 import { getAppData } from "@/readers/get_app_data";
-import { inject_gen_api_auth } from "@/injectors/gen_phoenix/inject_gen_api_auth";
-import { ImmutableGenerator } from "@/commands/immutable_gen";
 import { gen_vault_core } from "@/generators/secure_gen/gen_vault_core";
 import { gen_vault_entity } from "@/generators/secure_gen/gen_vault_entity";
 import { gen_vault_controllers } from "@/generators/secure_gen/gen_vault_controllers";
@@ -36,14 +34,6 @@ const require_auth_app = ({ AppData, auth_tags }: SecureGenerator) => {
     );
 };
 
-// An add_api target signs users in with its own ApiAuth plug: the same setup gen makes for auth_tags
-const api_auth = ({ AppData, target, auth_tags }: SecureGenerator) =>
-  inject_gen_api_auth({
-    AppData,
-    target,
-    generate: { http_controller: { name: "", routes: [], auth_tags } },
-  } as unknown as ImmutableGenerator);
-
 const run_secure_gen = async (filePath: string, { quick }: RunSecureGenOptions) => {
   start_quick_mode((await getAppData())?.AppNameSnake || "app", "secure_gen", { quick });
   log({ level: 1, color: "GREEN" }, `\n\n Reading secure genfile...\n\n`);
@@ -55,17 +45,15 @@ const run_secure_gen = async (filePath: string, { quick }: RunSecureGenOptions) 
 
   await run_command(async () => {
     log({ level: 1, color: "BLUE" }, `\nGenerating vault server components...`);
-    // The four write disjoint files (api_auth touches the router too); inject_vault edits the
-    // router after api_auth, so it alone stays sequential.
-    await timed("vault phoenix", async () => {
-      await Promise.all([
-        api_auth(generator),
+    // Every app's :api pipeline already signs users in (add_auth / add_api), so no auth injection here
+    await timed("vault phoenix", () =>
+      Promise.all([
         gen_vault_entity(generator),
         gen_vault_core(generator),
         gen_vault_controllers(generator),
-      ]);
-      return inject_vault(generator);
-    });
+        inject_vault(generator),
+      ]),
+    );
 
     log({ level: 1, color: "BLUE" }, `\nGenerating vault origin and front end components...`);
     await timed("vault front end", () =>

@@ -13,6 +13,7 @@
 import { join } from "@/utils/path";
 import { generateFile, generateFileOnce } from "@/generators/index";
 import { auth_plug } from "@/generators/gen_phoenix/gen_phx_controller";
+import { AUTH_API } from "@/generators/add_payments/payments_app_data";
 import type { SecureGenerator } from "@/readers/secure_genfile";
 import { contextModule } from "./gen_vault_core";
 import { sampleValue } from "./gen_vault_entity";
@@ -23,9 +24,23 @@ const webLibDir = ({ AppData }: SecureGenerator) =>
 const webTestDir = ({ AppData }: SecureGenerator) =>
   join(AppData.AppDir, `${AppData.AppNameSnake}_web`, "test", `${AppData.AppNameSnake}_web`);
 
+// The id of the session behind this request (from the auth app's access token), so a step-up
+// covers only the session that made it
+const session_id = (auth: string) => `  defp session_id(conn) do
+    token =
+      case get_req_header(conn, "authorization") do
+        ["Bearer " <> token] -> token
+        _ -> conn |> fetch_cookies() |> Map.get(:cookies) |> Map.get(${auth}.UserAuth.access_cookie())
+      end
+
+    token && ${auth}.Plugs.ApiAuth.socket_id(token)
+  rescue
+    _ -> nil
+  end
+`;
+
 const kind_controller = (generator: SecureGenerator) => {
-  const { auth_tags, generate, target, name } = generator,
-    signIn = target.Api === "web" ? "" : `${target.WebModule}.Plugs.ApiAuth`;
+  const { auth_tags, generate, target, name } = generator;
   return `defmodule ${target.WebModule}.${generate.http_controller} do
   @moduledoc """
   The signed-in user's ${name.pluralSnake}: list, create and delete records, and mint the single-use
@@ -34,9 +49,9 @@ const kind_controller = (generator: SecureGenerator) => {
   use ${target.WebModule}, :controller
 
   alias ${contextModule(generator)}, as: Vault
-  alias ${generator.AppData.AppNameCamel}.Vault.Tokens
+  alias ${generator.AppData.AppNameCamel}.Vault.{Guard, Tokens}
 
-  ${auth_plug(auth_tags, { signIn })}
+  ${auth_plug(auth_tags)}
   def index(conn, _params), do: json(conn, %{data: Vault.list_for_user(user_id(conn))})
 
   def create(conn, _params) do
@@ -52,17 +67,43 @@ const kind_controller = (generator: SecureGenerator) => {
   end
 
   # POST /:id/vault_token %{"action" => "reveal" | "write", "field" => field}
+  # Every attempt counts toward the limit; a reveal also needs a recent step-up.
   def mint_token(conn, %{"id" => id, "action" => action, "field" => field})
       when action in ["reveal", "write"] do
-    with true <- field in Vault.fields(),
-         {:ok, record} <- Vault.authorize(user_id(conn), id) do
-      json(conn, %{vault_token: Tokens.mint(user_id(conn), Vault.kind(), record.id, field, action)})
+    uid = user_id(conn)
+    meta = [user: uid, kind: Vault.kind(), id: id, field: field, action: action]
+
+    with :ok <- Guard.check(uid, "mint:" <> action),
+         :ok <- step_up(conn, uid, action),
+         true <- field in Vault.fields(),
+         {:ok, record} <- Vault.authorize(uid, id) do
+      Guard.audit(:mint, meta ++ [result: :ok])
+      json(conn, %{vault_token: Tokens.mint(uid, Vault.kind(), record.id, field, action)})
     else
-      _ -> not_found(conn)
+      reason -> refuse(conn, reason, meta)
     end
   end
 
   def mint_token(conn, _params), do: conn |> put_status(:bad_request) |> json(%{error: "Bad request"})
+
+  defp step_up(conn, uid, "reveal"),
+    do: if(Guard.stepped_up?(uid, session_id(conn)), do: :ok, else: {:error, :step_up_required})
+
+  defp step_up(_conn, _uid, _action), do: :ok
+
+${session_id(AUTH_API.ApiNameCamel)}
+  defp refuse(conn, {:error, :rate_limited}, _meta),
+    do: conn |> put_status(:too_many_requests) |> json(%{error: "rate_limited"})
+
+  defp refuse(conn, {:error, :step_up_required}, meta) do
+    Guard.audit(:mint, meta ++ [result: :step_up_required])
+    conn |> put_status(:forbidden) |> json(%{error: "step_up_required"})
+  end
+
+  defp refuse(conn, _reason, meta) do
+    Guard.audit(:mint, meta ++ [result: :not_found])
+    not_found(conn)
+  end
 
   defp user_id(conn), do: to_string(conn.assigns.current_user.id)
   defp not_found(conn), do: conn |> put_status(:not_found) |> json(%{error: "Not found"})
@@ -79,30 +120,35 @@ const io_controller = (generator: SecureGenerator) => {
   """
   use ${webModule(generator)}, :controller
 
-  alias ${AppNameCamel}.Vault.{Registry, Tokens}
+  alias ${AppNameCamel}.Vault.{Guard, Registry, Tokens}
 
   def reveal(conn, _params) do
     with {:ok, claims} <- spend(conn, "reveal"),
          %{"sub" => uid, "record_id" => rid, "field" => field} = claims,
+         :ok <- Guard.check(uid, "reveal"),
          {:ok, vault} <- context(claims),
          {:ok, secret} <- vault.get_field(uid, rid, field) do
+      audit(:reveal, claims)
       conn |> no_store() |> json(%{secret: secret})
     else
-      _ -> unauthorized(conn)
+      reason -> denied(conn, :reveal, reason)
     end
   end
 
   def write(conn, %{"value" => value}) when is_binary(value) and byte_size(value) > 0 do
     with {:ok, claims} <- spend(conn, "write"),
          %{"sub" => uid, "record_id" => rid, "field" => field} = claims,
+         :ok <- Guard.check(uid, "write"),
          {:ok, vault} <- context(claims) do
       case vault.put_field(uid, rid, field, value) do
-        :ok -> conn |> no_store() |> json(%{status: "saved"})
+        :ok ->
+          audit(:write, claims)
+          conn |> no_store() |> json(%{status: "saved"})
         {:error, %Ecto.Changeset{} = changeset} -> invalid(conn, changeset)
         _ -> unauthorized(conn)
       end
     else
-      _ -> unauthorized(conn)
+      reason -> denied(conn, :write, reason)
     end
   end
 
@@ -123,6 +169,19 @@ const io_controller = (generator: SecureGenerator) => {
   end
 
   defp no_store(conn), do: put_resp_header(conn, "cache-control", "no-store")
+
+  defp audit(event, %{"sub" => uid, "kind" => kind, "record_id" => rid, "field" => field}) do
+    Guard.audit(event, user: uid, kind: kind, id: rid, field: field, result: :ok)
+  end
+
+  # Guard.check logs the rate-limited user itself; other refusals have no trusted user to name
+  defp denied(conn, _event, {:error, :rate_limited}),
+    do: conn |> put_status(:too_many_requests) |> json(%{error: "rate_limited"})
+
+  defp denied(conn, event, _reason) do
+    Guard.audit(event, result: :refused)
+    unauthorized(conn)
+  end
 
   defp unauthorized(conn), do: conn |> put_status(:unauthorized) |> json(%{error: "Unauthorized"})
 
@@ -194,6 +253,98 @@ end
 `;
 };
 
+// Re-authentication before a reveal, through the auth app's own password check or an Ithibati
+// passkey assertion (which issues no session). The grant lives in the cluster-wide TokenStore.
+const step_up_controller = (generator: SecureGenerator) => {
+  const { AppNameCamel } = generator.AppData,
+    auth = AUTH_API.ApiNameCamel;
+  return `defmodule ${webModule(generator)}.VaultStepUpController do
+  @moduledoc """
+  Step-up before a reveal: the signed-in user proves it is them again, with their password or a
+  passkey, and may mint reveal tokens for a few minutes (Vault.Guard). A stolen session alone
+  cannot reveal a secret. Refusals answer 403, not 401, so the UI does not sign the user out.
+  """
+  use ${webModule(generator)}, :controller
+
+  alias ${AppNameCamel}.Vault.{Guard, TokenStore}
+  alias Ithibati.Identity.Passkeys
+
+  @challenge_seconds 120
+
+  def status(conn, _params),
+    do: json(conn, %{stepped_up: Guard.stepped_up?(user_id(conn), session_id(conn))})
+
+  # POST %{"password" => password}
+  def password(conn, %{"password" => password}) when is_binary(password) do
+    uid = user_id(conn)
+
+    with :ok <- Guard.check(uid, "step_up"),
+         %{id: id} <- ${auth}.Accounts.get_user_by_email_and_password(conn.assigns.current_user.email, password),
+         true <- to_string(id) == uid do
+      granted(conn, :password)
+    else
+      reason -> refused(conn, :password, reason)
+    end
+  end
+
+  def password(conn, _params), do: refused(conn, :password, :bad_request)
+
+  # POST: options for navigator.credentials.get; the challenge stays server-side, used once
+  def challenge(conn, _params) do
+    {rp_id, origin} = relying_party(conn)
+
+    case Passkeys.authentication_challenge(rp_id, origin, user_verification: "required") do
+      {:ok, challenge} ->
+        TokenStore.stash({:step_up_challenge, user_id(conn)}, challenge, @challenge_seconds)
+        json(conn, Passkeys.authentication_options(challenge))
+
+      {:error, reason} ->
+        conn |> put_status(:forbidden) |> json(%{error: to_string(reason)})
+    end
+  end
+
+  # POST %{"credential" => credential.toJSON()}: it must be one of this user's passkeys
+  def passkey(conn, %{"credential" => %{} = credential}) do
+    uid = user_id(conn)
+
+    with :ok <- Guard.check(uid, "step_up"),
+         {:ok, challenge} <- TokenStore.take({:step_up_challenge, uid}),
+         {:ok, %{id: id}} <- Passkeys.verify_authentication(credential, challenge),
+         true <- to_string(id) == uid do
+      granted(conn, :passkey)
+    else
+      reason -> refused(conn, :passkey, reason)
+    end
+  end
+
+  def passkey(conn, _params), do: refused(conn, :passkey, :bad_request)
+
+  defp granted(conn, method) do
+    Guard.grant_step_up(user_id(conn), session_id(conn))
+    Guard.audit(:step_up, user: user_id(conn), method: method, result: :ok)
+    json(conn, %{stepped_up: true})
+  end
+
+  defp refused(conn, _method, {:error, :rate_limited}),
+    do: conn |> put_status(:too_many_requests) |> json(%{error: "rate_limited"})
+
+  defp refused(conn, method, _reason) do
+    Guard.audit(:step_up, user: user_id(conn), method: method, result: :refused)
+    conn |> put_status(:forbidden) |> json(%{error: "step_up_failed"})
+  end
+
+  # Passkeys are bound to the auth app's host; its handler adds the trusted UI origins
+  defp relying_party(conn) do
+    url = ${auth}.Endpoint.struct_url()
+    ${auth}.Passkeys.relying_party(conn, {url.host, URI.to_string(url)})
+  end
+
+  defp user_id(conn), do: to_string(conn.assigns.current_user.id)
+
+${session_id(auth)}end
+`;
+};
+
 const gen_vault_controllers = async (generator: SecureGenerator) => {
   const { target, generate, name } = generator,
     caller = "gen_vault_controllers",
@@ -212,6 +363,14 @@ const gen_vault_controllers = async (generator: SecureGenerator) => {
         dir: join(webLibDir(generator), "controllers"),
         filename: "vault_io_controller.ex",
         content: io_controller(generator),
+      },
+      caller,
+    ),
+    generateFile(
+      {
+        dir: join(webLibDir(generator), "controllers"),
+        filename: "vault_step_up_controller.ex",
+        content: step_up_controller(generator),
       },
       caller,
     ),

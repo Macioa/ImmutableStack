@@ -21,52 +21,163 @@ const vaultTestDir = ({ LibDir, AppNameSnake }: AppData) =>
   join(LibDir, "test", AppNameSnake, "vault");
 const kindsDir = (appData: AppData) => join(vaultDir(appData), "kinds");
 
-const token_store = ({
-  AppNameCamel,
-  AppNameSnake,
-}: AppData) => `defmodule ${AppNameCamel}.Vault.TokenStore do
+const token_store = ({ AppNameCamel }: AppData) => `defmodule ${AppNameCamel}.Vault.TokenStore do
   @moduledoc """
-  Single-use vault token ids (jti) in ETS. A token is consumed once; a sweep drops expired ids.
-  Per node: behind a load balancer, pin vault routes to one node or move this store to a shared one.
+  The vault's short-lived state, one copy per cluster (a :global name): single-use token ids,
+  per-user rate counters and step-up grants. Every node runs a Keeper that starts it again on
+  another node if its node goes; failover drops this state, which only fails closed.
   """
   use GenServer
 
-  @table :${AppNameSnake}_vault_single_use_tokens
-
-  def start_link(_opts), do: GenServer.start_link(__MODULE__, [], name: __MODULE__)
+  @sweep_ms 60_000
 
   @doc "Records a token id that may be used once before it expires."
-  def put_single_use(jti, ttl_seconds \\\\ 30) do
-    :ets.insert(@table, {jti, System.system_time(:second) + ttl_seconds})
-    :ok
-  end
+  def put_single_use(jti, ttl_seconds \\\\ 30), do: call({:put, {:jti, jti}, true, ttl_seconds})
 
   @doc "Consumes a token id: :ok the first time before it expires, an error after."
   def consume_single_use(jti) do
-    now = System.system_time(:second)
-
-    case :ets.take(@table, jti) do
-      [{^jti, exp}] when exp > now -> :ok
+    case call({:take, {:jti, jti}}) do
+      {:ok, true} -> :ok
       _ -> {:error, :already_used_or_expired}
     end
   end
 
+  @doc "Counts one hit for key in a window of window_seconds; returns the count so far."
+  def hit(key, window_seconds), do: call({:hit, key, window_seconds})
+
+  @doc "Grants key until ttl_seconds from now (a step-up)."
+  def grant(key, ttl_seconds), do: call({:put, {:grant, key}, true, ttl_seconds})
+
+  @doc "Whether key holds a live grant."
+  def granted?(key), do: call({:live?, {:grant, key}})
+
+  @doc "Keeps value under key for ttl_seconds, replacing any earlier one."
+  def stash(key, value, ttl_seconds), do: call({:put, {:stash, key}, value, ttl_seconds})
+
+  @doc "Takes the value under key once: {:ok, value} while it is live, :error after."
+  def take(key), do: call({:take, {:stash, key}})
+
+  defp call(msg), do: GenServer.call({:global, __MODULE__}, msg)
+
   @impl true
   def init(_) do
-    :ets.new(@table, [:named_table, :public, :set, read_concurrency: true, write_concurrency: true])
-    schedule_cleanup()
+    Process.send_after(self(), :sweep, @sweep_ms)
     {:ok, %{}}
   end
 
   @impl true
-  def handle_info(:cleanup, state) do
-    now = System.system_time(:second)
-    :ets.select_delete(@table, [{{:"$1", :"$2"}, [{:<, :"$2", now}], [true]}])
-    schedule_cleanup()
-    {:noreply, state}
+  def handle_call({:put, key, value, ttl}, _from, state),
+    do: {:reply, :ok, Map.put(state, key, {value, now() + ttl})}
+
+  def handle_call({:take, key}, _from, state) do
+    {entry, rest} = Map.pop(state, key)
+    {:reply, live(entry, &{:ok, &1}, :error), rest}
   end
 
-  defp schedule_cleanup, do: Process.send_after(self(), :cleanup, 60_000)
+  def handle_call({:live?, key}, _from, state), do: {:reply, live(state[key], fn _ -> true end, false), state}
+
+  def handle_call({:hit, key, window}, _from, state) do
+    bucket = {:hit, key, div(now(), window)}
+    {count, exp} = Map.get(state, bucket, {0, now() + window})
+    {:reply, count + 1, Map.put(state, bucket, {count + 1, exp})}
+  end
+
+  @impl true
+  def handle_info(:sweep, state) do
+    Process.send_after(self(), :sweep, @sweep_ms)
+    {:noreply, Map.reject(state, fn {_key, {_value, exp}} -> exp <= now() end)}
+  end
+
+  defp live({value, exp}, yes, no), do: if(exp > now(), do: yes.(value), else: no)
+  defp live(nil, _yes, no), do: no
+
+  defp now, do: System.system_time(:second)
+
+  defmodule Keeper do
+    @moduledoc "Runs on every node: starts the cluster's TokenStore, or watches the one running."
+    use GenServer
+
+    def start_link(_opts), do: GenServer.start_link(__MODULE__, [], name: __MODULE__)
+
+    @impl true
+    def init(_), do: {:ok, ensure()}
+
+    @impl true
+    def handle_info({:DOWN, _ref, :process, _pid, _reason}, _state), do: {:noreply, ensure()}
+
+    defp ensure do
+      store = ${AppNameCamel}.Vault.TokenStore
+
+      pid =
+        case GenServer.start(store, [], name: {:global, store}) do
+          {:ok, pid} -> pid
+          {:error, {:already_started, pid}} -> pid
+        end
+
+      Process.monitor(pid)
+      pid
+    end
+  end
+end
+`;
+
+const guard = ({ AppNameCamel, AppNameSnake }: AppData) => `defmodule ${AppNameCamel}.Vault.Guard do
+  @moduledoc """
+  Per-user limits, step-up and an audit line for every vault token mint and spend, so bulk reads
+  are slow and visible. Logs ids and outcomes, never a value.
+
+  Limits are {max, window_seconds} per action; override any in config:
+      config :${AppNameSnake}, ${AppNameCamel}.Vault, limits: %{"reveal" => {10, 60}}, step_up_seconds: 300
+  """
+  require Logger
+  alias ${AppNameCamel}.Vault.TokenStore
+
+  @limits %{
+    "mint:reveal" => {20, 60},
+    "mint:write" => {60, 60},
+    "reveal" => {20, 60},
+    "write" => {60, 60},
+    "step_up" => {5, 300}
+  }
+
+  @doc """
+  Counts a hit for user_id and action: :ok within the limit, {:error, :rate_limited} past it, which
+  is logged. Windows are fixed, so a burst across a window boundary can reach twice the limit.
+  """
+  def check(user_id, action) do
+    {max, window} = Map.get(limits(), action, {30, 60})
+
+    if TokenStore.hit({user_id, action}, window) <= max do
+      :ok
+    else
+      audit(:rate_limited, user: user_id, action: action)
+      {:error, :rate_limited}
+    end
+  end
+
+  @doc """
+  Marks this user's session as recently re-authenticated: it may mint reveal tokens until the
+  grant lapses. Another session of the same user (a stolen one, say) is not covered.
+  """
+  def grant_step_up(user_id, session_id) when is_binary(session_id),
+    do: TokenStore.grant({:step_up, user_id, session_id}, config(:step_up_seconds, 300))
+
+  @doc "Whether this user's session re-authenticated within the step-up window."
+  def stepped_up?(user_id, session_id) when is_binary(session_id),
+    do: TokenStore.granted?({:step_up, user_id, session_id})
+
+  def stepped_up?(_user_id, _session_id), do: false
+
+  @doc "Logs and emits [:vault, event] telemetry. meta holds ids and outcomes only, never a value."
+  def audit(event, meta) do
+    :telemetry.execute([:${AppNameSnake}, :vault, event], %{count: 1}, Map.new(meta))
+    Logger.info(["vault ", to_string(event) | Enum.map(meta, fn {k, v} -> [" ", to_string(k), "=", to_string(v)] end)])
+  end
+
+  defp limits, do: Map.merge(@limits, config(:limits, %{}))
+
+  defp config(key, default),
+    do: :${AppNameSnake} |> Application.get_env(${AppNameCamel}.Vault, []) |> Keyword.get(key, default)
 end
 `;
 
@@ -303,6 +414,40 @@ const cipher_test = ({ AppNameCamel }: AppData) => `defmodule ${AppNameCamel}.Va
 end
 `;
 
+const guard_test = ({ AppNameCamel }: AppData) => `defmodule ${AppNameCamel}.Vault.GuardTest do
+  use ExUnit.Case, async: true
+
+  alias ${AppNameCamel}.Vault.{Guard, TokenStore}
+
+  defp user, do: "u#{System.unique_integer([:positive])}"
+
+  test "limits each user per action" do
+    uid = user()
+    assert Enum.all?(1..20, fn _ -> Guard.check(uid, "reveal") == :ok end)
+    assert {:error, :rate_limited} = Guard.check(uid, "reveal")
+    assert :ok = Guard.check(user(), "reveal")
+    assert :ok = Guard.check(uid, "write")
+  end
+
+  test "a step-up grant covers only the session that stepped up" do
+    uid = user()
+    refute Guard.stepped_up?(uid, "s1")
+    Guard.grant_step_up(uid, "s1")
+    assert Guard.stepped_up?(uid, "s1")
+    refute Guard.stepped_up?(uid, "s2")
+    refute Guard.stepped_up?(uid, nil)
+    refute Guard.stepped_up?(user(), "s1")
+  end
+
+  test "a stashed value is taken once" do
+    key = {:challenge, user()}
+    TokenStore.stash(key, :value, 30)
+    assert {:ok, :value} = TokenStore.take(key)
+    assert :error = TokenStore.take(key)
+  end
+end
+`;
+
 const contextModule = ({ AppData, generate }: SecureGenerator) =>
   `${AppData.AppNameCamel}.${generate.context}`;
 
@@ -313,6 +458,7 @@ const gen_vault_core = async (generator: SecureGenerator) => {
     caller = "gen_vault_core";
   return Promise.all([
     generateFileOnce({ dir, filename: "token_store.ex", content: token_store(AppData) }, caller),
+    generateFileOnce({ dir, filename: "guard.ex", content: guard(AppData) }, caller),
     generateFileOnce({ dir, filename: "tokens.ex", content: tokens(AppData) }, caller),
     generateFileOnce({ dir, filename: "cipher.ex", content: cipher(AppData) }, caller),
     generateFileOnce({ dir, filename: "encrypted.ex", content: encrypted_type(AppData) }, caller),
@@ -330,6 +476,10 @@ const gen_vault_core = async (generator: SecureGenerator) => {
     ),
     generateFileOnce(
       { dir: testDir, filename: "cipher_test.exs", content: cipher_test(AppData) },
+      caller,
+    ),
+    generateFileOnce(
+      { dir: testDir, filename: "guard_test.exs", content: guard_test(AppData) },
       caller,
     ),
   ]);

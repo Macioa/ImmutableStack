@@ -1194,15 +1194,16 @@ dep or route.
 ## generators/secure_gen/gen_vault_controllers.ts
 
 - **Exports:** `gen_vault_controllers`, `webLibDir`, `webModule`
-- **Writes:** `vault_io_controller.ex`, `${snake}.ex`, `vault_io_${name.singleSnake}_test.exs`
-- **Elixir modules:** `AppData.AppNameCamel`, `AppData.AppNameSnake`, `Ecto.Changeset`, `Plugs.ApiAuth`, `Vault.Tokens`
+- **Writes:** `vault_io_controller.ex`, `vault_step_up_controller.ex`, `${snake}.ex`, `vault_io_${name.singleSnake}_test.exs`
+- **Elixir modules:** `AppData.AppNameCamel`, `AppData.AppNameSnake`, `Ecto.Changeset`, `Ithibati.Identity.Passkeys`, `Plugs.ApiAuth`, `Vault.Guard`, `Vault.Tokens`
 - **Routes:** `/vault_api/reveal`, `/vault_api/write`
 
 ## generators/secure_gen/gen_vault_core.ts
 
 - **Exports:** `gen_vault_core`, `vaultDir`, `vaultTestDir`, `kindsDir`, `contextModule`
-- **Writes:** `cipher.ex`, `cipher_test.exs`, `encrypted.ex`, `registry.ex`, `token_store.ex`, `tokens.ex`, `tokens_test.exs`
-- **Elixir modules:** `AppData.AppNameCamel`, `Ecto.Type`, `Ecto.UUID`, `ExUnit.Case`, `Vault.Cipher`, `Vault.CipherTest`, `Vault.Encrypted`, `Vault.Registry`, `Vault.TokenStore`, `Vault.Tokens`, `Vault.TokensTest`
+- **Writes:** `cipher.ex`, `cipher_test.exs`, `encrypted.ex`, `guard.ex`, `guard_test.exs`, `registry.ex`, `token_store.ex`, `tokens.ex`, `tokens_test.exs`
+- **Elixir modules:** `AppData.AppNameCamel`, `Ecto.Type`, `Ecto.UUID`, `ExUnit.Case`, `Vault.Cipher`, `Vault.CipherTest`, `Vault.Encrypted`, `Vault.Guard`, `Vault.GuardTest`, `Vault.Registry`, `Vault.TokenStore`, `Vault.Tokens`, `Vault.TokensTest`
+- **Config:** `:${AppNameSnake}`
 - **Deps:** `ok`
 
 ## generators/secure_gen/gen_vault_entity.ts
@@ -1219,8 +1220,8 @@ dep or route.
 
 ## generators/secure_gen/gen_vault_react.ts
 
-- **Exports:** `list${pluralUpperCamel`, `${component`, `VaultField`, `VAULT_ORIGIN`, `gen_vault_react`
-- **Writes:** `VaultField.tsx`, `secure-vault-field.ts`, `vault.css`, `${component}.tsx`, `${generator.name.singleSnake}.ts`
+- **Exports:** `list${pluralUpperCamel`, `${component`, `StepUp`, `VaultField`, `VAULT_ORIGIN`, `gen_vault_react`, `stepUpStatus`, `stepUpWithPassword`, `stepUpWithPasskey`
+- **Writes:** `StepUp.tsx`, `VaultField.tsx`, `secure-vault-field.ts`, `step_up.ts`, `vault.css`, `${component}.tsx`, `${generator.name.singleSnake}.ts`
 - **Elixir modules:** `Request.API`
 
 ## generators/secure_gen/secure_genfile_template.ts
@@ -1676,6 +1677,6 @@ dep or route.
 
 - **Exports:** `inject_vault`, `VAULT_DEV_ORIGIN`, `kindPath`
 - **Edits:** `config`
-- **Elixir modules:** `Vault.TokenStore`
+- **Elixir modules:** `Vault.TokenStore.Keeper`
 - **Config:** `:${AppNameSnake}`, `:${AppNameSnake}, CORSPlug`
 - **Routes:** `/reveal`, `/write`

@@ -285,10 +285,26 @@ const vault_css = `/* The vault iframe reads these from <secure-vault-field> whe
 secure-vault-field { display: block; width: 100%; }
 `;
 
+// An add_api target runs on its own port: the server writes VITE_UI_<API>_URL to the UI .env
+const requestBase = ({ target }: SecureGenerator) => {
+  const envKey = `VITE_UI_${target.Api.toUpperCase()}_URL`;
+  return target.Api === "web"
+    ? { imports: `import { Request } from "../index";`, base: "" }
+    : {
+        imports: `import { Request, withSlash } from "../index";
+
+// The ${target.Api} API runs on its own port (${envKey}, written to the UI .env at server boot)
+const apiUrl = (import.meta as any).env["${envKey}"];
+const baseUrl = apiUrl ? \`\${withSlash(apiUrl)}api/\` : undefined;`,
+        base: "baseUrl, ",
+      };
+};
+
 const requests = (generator: SecureGenerator) => {
   const { name } = generator,
     { singleUpperCamel, singleLowerCamel, pluralUpperCamel } = name,
-    path = kindPath(generator).slice(1);
+    path = kindPath(generator).slice(1),
+    { imports, base } = requestBase(generator);
   return `/**
  * ${singleUpperCamel} vault requests: list, create and delete records and mint single-use vault
  * tokens. No dispatch and no Redux: a list holds ids and which fields are set, never a value.
@@ -299,7 +315,7 @@ const requests = (generator: SecureGenerator) => {
  * const { data } = await list${pluralUpperCamel}Vault();
  * \`\`\`
  */
-import { Request } from "../index";
+${imports}
 
 type ${singleUpperCamel}VaultField = ${generator.fields.map((f) => `"${f}"`).join(" | ")};
 type ${singleUpperCamel}VaultRecord = {
@@ -312,17 +328,17 @@ type ${singleUpperCamel}VaultRecord = {
 const ${singleLowerCamel}VaultFields: ${singleUpperCamel}VaultField[] = ${JSON.stringify(generator.fields)};
 
 const list${pluralUpperCamel}Vault = () =>
-  Request.API<{ data: ${singleUpperCamel}VaultRecord[] }>({ name: "list${pluralUpperCamel}Vault", route: "${path}" });
+  Request.API<{ data: ${singleUpperCamel}VaultRecord[] }>({ ${base}name: "list${pluralUpperCamel}Vault", route: "${path}" });
 
 const create${singleUpperCamel}Vault = () =>
-  Request.API<{ data: { id: string } }>({ name: "create${singleUpperCamel}Vault", route: "${path}", options: { method: "POST" } });
+  Request.API<{ data: { id: string } }>({ ${base}name: "create${singleUpperCamel}Vault", route: "${path}", options: { method: "POST" } });
 
 const delete${singleUpperCamel}Vault = (id: string) =>
-  Request.API({ name: "delete${singleUpperCamel}Vault", route: \`${path}/\${encodeURIComponent(id)}\`, options: { method: "DELETE" } });
+  Request.API({ ${base}name: "delete${singleUpperCamel}Vault", route: \`${path}/\${encodeURIComponent(id)}\`, options: { method: "DELETE" } });
 
 const mint${singleUpperCamel}VaultToken = (id: string, field: ${singleUpperCamel}VaultField, action: "reveal" | "write") =>
   Request.API<{ vault_token: string }>({
-    name: "mint${singleUpperCamel}VaultToken",
+    ${base}name: "mint${singleUpperCamel}VaultToken",
     route: \`${path}/\${encodeURIComponent(id)}/vault_token\`,
     options: { method: "POST", body: JSON.stringify({ action, field }) },
   }).then(({ vault_token }) => vault_token);
@@ -337,6 +353,105 @@ export {
 export type { ${singleUpperCamel}VaultField, ${singleUpperCamel}VaultRecord };
 `;
 };
+
+const step_up_requests = `/**
+ * Step-up before a reveal: confirm it is you again with a passkey (an Ithibati assertion that
+ * starts no new session) or your password. The grant lasts a few minutes, server-side only.
+ *
+ * @module requests/vault/step_up
+ * @example
+ * \`\`\`ts
+ * if (!(await stepUpStatus())) await stepUpWithPasskey();
+ * \`\`\`
+ */
+import { authenticate } from "ithibati";
+import { Request } from "../index";
+
+const post = (name: string, route: string, body?: object) =>
+  Request.API({ name, route, options: { method: "POST", ...(body ? { body: JSON.stringify(body) } : {}) } });
+
+const stepUpStatus = () =>
+  Request.API<{ stepped_up: boolean }>({ name: "vaultStepUpStatus", route: "vault/step_up" }).then(
+    ({ stepped_up }) => stepped_up,
+  );
+
+const stepUpWithPassword = (password: string) =>
+  post("vaultStepUpPassword", "vault/step_up/password", { password });
+
+const stepUpWithPasskey = () =>
+  post("vaultStepUpChallenge", "vault/step_up/challenge")
+    .then(authenticate)
+    .then((credential) => post("vaultStepUpPasskey", "vault/step_up/passkey", { credential }));
+
+export { stepUpStatus, stepUpWithPassword, stepUpWithPasskey };
+`;
+
+const step_up_component = `/**
+ * StepUp: asks the signed-in user to confirm it is them before a secret is revealed, with a
+ * passkey or their password. The password is sent once and cleared; it is never the secret.
+ *
+ * @module components/vault/StepUp
+ * @example
+ * \`\`\`tsx
+ * <StepUp onDone={() => setMode("reveal")} onCancel={() => setMode("idle")} />
+ * \`\`\`
+ */
+import { useState } from "react";
+import { stepUpWithPasskey, stepUpWithPassword } from "@requests/vault/step_up";
+
+function StepUp({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
+  const [password, setPassword] = useState(""),
+    [error, setError] = useState(""),
+    [busy, setBusy] = useState(false),
+    run = (attempt: () => Promise<unknown>) => {
+      setBusy(true);
+      setError("");
+      return attempt()
+        .then(onDone)
+        .catch((e) => setError(e.message === "step_up_failed" ? "That did not match" : e.message))
+        .finally(() => {
+          setPassword("");
+          setBusy(false);
+        });
+    };
+
+  return (
+    <form
+      className="vault-step-up"
+      onSubmit={(e) => {
+        e.preventDefault();
+        run(() => stepUpWithPassword(password));
+      }}
+    >
+      <span className="vault-step-up-title">Confirm it is you to reveal</span>
+      <button type="button" disabled={busy} onClick={() => run(stepUpWithPasskey)}>
+        Use passkey
+      </button>
+      <input
+        type="password"
+        autoComplete="current-password"
+        aria-label="Password"
+        placeholder="or password"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+      />
+      <button type="submit" disabled={busy || !password}>
+        Confirm
+      </button>
+      <button type="button" onClick={onCancel}>
+        Cancel
+      </button>
+      {error && (
+        <span className="vault-error" role="alert">
+          {error}
+        </span>
+      )}
+    </form>
+  );
+}
+
+export { StepUp };
+`;
 
 const panel = (generator: SecureGenerator) => {
   const { name, generate, validation } = generator,
@@ -356,6 +471,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { VaultField } from "./VaultField";
 import type { VaultFieldHandle } from "./VaultField";
 import type { VaultRules } from "./secure-vault-field";
+import { StepUp } from "./StepUp";
+import { stepUpStatus } from "@requests/vault/step_up";
 import {
   list${pluralUpperCamel}Vault,
   create${singleUpperCamel}Vault,
@@ -371,10 +488,22 @@ const VALIDATION: Partial<Record<${singleUpperCamel}VaultField, VaultRules>> = $
 const label = (field: string) => field.replace(/_/g, " ");
 
 function FieldRow({ id, field, isSet, onSaved }: { id: string; field: ${singleUpperCamel}VaultField; isSet: boolean; onSaved: () => void }) {
-  const [mode, setMode] = useState<"idle" | "reveal" | "write">("idle"),
+  const [mode, setMode] = useState<"idle" | "step_up" | "reveal" | "write">("idle"),
     [error, setError] = useState(""),
     ref = useRef<VaultFieldHandle>(null),
-    tokenProvider = useCallback((action: "reveal" | "write") => mint${singleUpperCamel}VaultToken(id, field, action), [id, field]),
+    // A reveal needs a recent step-up; if it lapsed, ask again instead of failing
+    tokenProvider = useCallback(
+      (action: "reveal" | "write") =>
+        mint${singleUpperCamel}VaultToken(id, field, action).catch((e) => {
+          if (e.message === "step_up_required") setMode("step_up");
+          throw e;
+        }),
+      [id, field],
+    ),
+    reveal = () =>
+      stepUpStatus()
+        .then((ok) => setMode(ok ? "reveal" : "step_up"))
+        .catch((e) => setError(e.message)),
     saved = useCallback(() => {
       setMode("idle");
       setError("");
@@ -386,7 +515,8 @@ function FieldRow({ id, field, isSet, onSaved }: { id: string; field: ${singleUp
     <div className="vault-row">
       <strong className="vault-label">{label(field)}</strong>
       {mode === "idle" && <span className="vault-state">{isSet ? "••••••••" : "not set"}</span>}
-      {mode !== "idle" && (
+      {mode === "step_up" && <StepUp onDone={() => setMode("reveal")} onCancel={() => setMode("idle")} />}
+      {(mode === "reveal" || mode === "write") && (
         <VaultField
           ref={ref}
           mode={mode}
@@ -399,10 +529,10 @@ function FieldRow({ id, field, isSet, onSaved }: { id: string; field: ${singleUp
         />
       )}
       <span className="vault-actions">
-        {mode === "idle" && isSet && <button type="button" onClick={() => setMode("reveal")}>Reveal</button>}
+        {mode === "idle" && isSet && <button type="button" onClick={reveal}>Reveal</button>}
         {mode === "idle" && <button type="button" onClick={() => setMode("write")}>{isSet ? "Replace" : "Set"}</button>}
         {mode === "write" && <button type="button" onClick={() => ref.current?.submit()}>Save</button>}
-        {mode !== "idle" && <button type="button" onClick={() => setMode("idle")}>{mode === "reveal" ? "Hide" : "Cancel"}</button>}
+        {(mode === "reveal" || mode === "write") && <button type="button" onClick={() => setMode("idle")}>{mode === "reveal" ? "Hide" : "Cancel"}</button>}
       </span>
       {error && <span className="vault-error" role="alert">{error}</span>}
     </div>
@@ -451,6 +581,8 @@ const panel_css = `.vault-panel .vault-record { display: grid; gap: 8px; padding
 .vault-panel .vault-actions { display: flex; gap: 6px; }
 .vault-panel .vault-error { grid-column: 2 / -1; color: var(--v-error-color); font-size: 12px; }
 .vault-panel .vault-delete { justify-self: start; }
+.vault-panel .vault-step-up { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.vault-panel .vault-step-up-title { color: #64748b; font-size: 12px; }
 `;
 
 const gen_vault_react = async (generator: SecureGenerator) => {
@@ -464,6 +596,11 @@ const gen_vault_react = async (generator: SecureGenerator) => {
       caller,
     ),
     generateFile({ dir: components, filename: "VaultField.tsx", content: vault_field }, caller),
+    generateFile({ dir: components, filename: "StepUp.tsx", content: step_up_component }, caller),
+    generateFile(
+      { dir: join(dir, "requests", "vault"), filename: "step_up.ts", content: step_up_requests },
+      caller,
+    ),
     generateFileOnce(
       { dir: components, filename: "vault.css", content: vault_css + panel_css },
       caller,
