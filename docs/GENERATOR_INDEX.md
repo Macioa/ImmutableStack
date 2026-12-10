@@ -809,6 +809,11 @@ dep or route.
 - **Writes:** `.gitkeep`, `${category}.exs`
 - **Config:** `:${AppNameSnake}`, `:${appName}, :keys`
 
+## generators/init_configs/gen_line_endings.ts
+
+- **Exports:** `gen_line_endings`
+- **Writes:** `.editorconfig`, `.gitattributes`
+
 ## generators/init_configs/gen_readme.ts
 
 - **Exports:** `gen_readme`, `sync_readme`
@@ -831,7 +836,7 @@ dep or route.
 
 ## generators/init_configs/index.ts
 
-- **Exports:** `gen_all_configs`, `gen_agents_md`, `gen_cursorrules`, `gen_cursorrules_phoenix`, `gen_cursorrules_react`, `gen_gitignore`, `gen_gitignore_phoenix`, `gen_gitignore_react`, `gen_readme`, `gen_readme_phoenix`, `gen_readme_react`, `gen_tool_versions`, `gen_dev_config_env`, `gen_docker_config_env`
+- **Exports:** `gen_all_configs`, `gen_agents_md`, `gen_cursorrules`, `gen_cursorrules_phoenix`, `gen_cursorrules_react`, `gen_gitignore`, `gen_gitignore_phoenix`, `gen_gitignore_react`, `gen_line_endings`, `gen_readme`, `gen_readme_phoenix`, `gen_readme_react`, `gen_tool_versions`, `gen_dev_config_env`, `gen_docker_config_env`
 
 ## generators/init_configs/typescript_style_rules.ts
 
