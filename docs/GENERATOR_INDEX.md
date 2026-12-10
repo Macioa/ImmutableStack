@@ -176,6 +176,15 @@ dep or route.
 
 - **Exports:** `run_repair`
 
+## composite/secure_gen/command.ts
+
+- **Exports:** `run_secure_gen`
+- **Elixir modules:** `AppData.AppNameSnake`
+
+## composite/secure_genfile/command.ts
+
+- **Exports:** `run_secure_genfile`, `secure_genfile_name`
+
 ## composite/settings/command.ts
 
 - **Exports:** `run_settings`
@@ -1175,6 +1184,42 @@ dep or route.
 
 - **Exports:** `tf_gcp`
 
+## generators/secure_gen/gen_vault_controllers.ts
+
+- **Exports:** `gen_vault_controllers`, `webLibDir`, `webModule`
+- **Writes:** `vault_io_controller.ex`, `${snake}.ex`, `vault_io_${name.singleSnake}_test.exs`
+- **Elixir modules:** `AppData.AppNameCamel`, `AppData.AppNameSnake`, `Ecto.Changeset`, `Plugs.ApiAuth`, `Plugs.RequireAccess`, `Vault.Tokens`
+- **Routes:** `/vault_api/reveal`, `/vault_api/write`
+
+## generators/secure_gen/gen_vault_core.ts
+
+- **Exports:** `gen_vault_core`, `vaultDir`, `vaultTestDir`, `kindsDir`, `contextModule`
+- **Writes:** `cipher.ex`, `cipher_test.exs`, `encrypted.ex`, `registry.ex`, `token_store.ex`, `tokens.ex`, `tokens_test.exs`
+- **Elixir modules:** `AppData.AppNameCamel`, `Ecto.Type`, `Ecto.UUID`, `ExUnit.Case`, `Vault.Cipher`, `Vault.CipherTest`, `Vault.Encrypted`, `Vault.Registry`, `Vault.TokenStore`, `Vault.Tokens`, `Vault.TokensTest`
+- **Deps:** `ok`
+
+## generators/secure_gen/gen_vault_entity.ts
+
+- **Exports:** `gen_vault_entity`, `schemaModule`, `sampleValue`
+- **Writes:** `${name.singleSnake}.ex`, `${name.singleSnake}_vault_test.exs`
+- **Elixir modules:** `AppData.AppNameCamel`, `Db.Repo`, `Ecto.Changeset`, `Ecto.Migration`, `Ecto.Query`, `Ecto.Schema`, `Ecto.UUID`, `Migrations.Create`, `Vault.Encrypted`, `Vault.Tokens`
+
+## generators/secure_gen/gen_vault_origin.ts
+
+- **Exports:** `gen_vault_origin`, `vaultAppDir`
+- **Writes:** `README.md`, `index.html`, `package.json`, `server.mjs`, `vault-widget.js`
+- **Elixir modules:** `AppData.AppNameSnake`
+
+## generators/secure_gen/gen_vault_react.ts
+
+- **Exports:** `list${pluralUpperCamel`, `${component`, `VaultField`, `VAULT_ORIGIN`, `gen_vault_react`
+- **Writes:** `VaultField.tsx`, `secure-vault-field.ts`, `vault.css`, `${component}.tsx`, `${generator.name.singleSnake}.ts`
+- **Elixir modules:** `Request.API`
+
+## generators/secure_gen/secure_genfile_template.ts
+
+- **Exports:** `Immutable`, `secure_genfile_template`
+
 ## injectors/add_api/index.ts
 
 - **Exports:** `inject_api_to_config`, `inject_api_to_dev_config`, `inject_api_to_runtime_config`, `inject_api_to_umbrella_mix`
@@ -1613,3 +1658,11 @@ dep or route.
 - **Edits:** `config/runtime.exs`
 - **Elixir modules:** `Web.Endpoint`
 - **Config:** `:${app}_web`
+
+## injectors/secure_gen/inject_vault.ts
+
+- **Exports:** `inject_vault`, `VAULT_DEV_ORIGIN`, `kindPath`
+- **Edits:** `config`
+- **Elixir modules:** `Vault.TokenStore`
+- **Config:** `:${AppNameSnake}`, `:${AppNameSnake}, CORSPlug`
+- **Routes:** `/reveal`, `/write`
