@@ -191,7 +191,8 @@ const tokens = ({
 
   The host app mints one for a signed-in user it has authorized; the vault iframe spends it at
   /vault_api. Signed with Ed25519 from its own seed (VAULT_TOKEN_SEED), apart from login tokens.
-  Claims hold ids only, never a secret.
+  Claims hold ids only, never a secret. Signatures use PASETO pre-authentication encoding (PAE):
+  a count, then each piece with its length.
   """
   alias ${AppNameCamel}.Vault.TokenStore
 
@@ -268,7 +269,6 @@ const tokens = ({
 
   defp split(raw), do: {binary_part(raw, 0, byte_size(raw) - 64), binary_part(raw, byte_size(raw), -64)}
 
-  # Pre-authentication encoding from the PASETO spec: a count, then each piece with its length.
   defp pae(pieces), do: Enum.reduce(pieces, le64(length(pieces)), &(&2 <> le64(byte_size(&1)) <> &1))
   defp le64(n), do: <<n::little-unsigned-64>>
 
@@ -347,7 +347,7 @@ const encrypted_type = ({ AppNameCamel }: AppData) => `defmodule ${AppNameCamel}
 end
 `;
 
-// [kind, context module] from the generated kinds/ folder (each secure_gen entity writes one), plus this run's
+/** [kind, context module] pairs from the generated kinds/ folder (each secure_gen entity writes one), plus this run's. */
 const kinds = (appData: AppData, kind: string, module: string): [string, string][] => {
   const dir = kindsDir(appData),
     files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".ex")) : [],
@@ -358,14 +358,14 @@ const kinds = (appData: AppData, kind: string, module: string): [string, string]
   return [...new Map([...found, [kind, module]])].filter(([_, m]) => m).sort();
 };
 
-// The vault IO controller looks a token's kind up here: only generated kinds are reachable
+/** The registry the vault IO controller looks a token's kind up in, so only generated kinds are reachable. */
 const registry = (appData: AppData, kind: string, module: string) => {
   const { AppNameCamel } = appData,
     clauses = kinds(appData, kind, module)
       .map(([k, m]) => `  def context("${k}"), do: ${m}`)
       .join("\n");
   return `defmodule ${AppNameCamel}.Vault.Registry do
-  @moduledoc "Secure kinds made by immutable -secure_gen, and their vault contexts. Regenerated each run."
+  @moduledoc "Secure kinds made by immutable -secure_gen, and their vault contexts. Regenerated each run. Only kinds listed here are reachable through the vault IO controller."
 
 ${clauses}
   def context(_kind), do: nil

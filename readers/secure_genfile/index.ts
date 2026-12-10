@@ -1,6 +1,7 @@
 /**
  * Reads a secure genfile: its generator config and its secret field names, plus the app data and
- * where the code goes. Refuses a genfile without auth_tags or without fields.
+ * where the code goes. Refuses a genfile without auth_tags or without fields. Every ImmutableGlobal
+ * field is secret; field names become Elixir atoms and DB columns, so they must match FIELD_NAME.
  *
  * @module readers/secure_genfile/index
  * @example
@@ -57,7 +58,6 @@ type ParsedSecureGenfile = {
 
 const FIELD_NAME = /^[a-z][a-z0-9_]*$/;
 
-// Every ImmutableGlobal field is secret; field names become Elixir atoms and DB columns
 const secretFields = (fileContent: string) => {
   const types = getGenTypes(fileContent, getTypeEquivalents(fileContent)),
     { ImmutableGlobal } = types,

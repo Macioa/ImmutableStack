@@ -5,6 +5,7 @@
  * Run from the umbrella root, after immutable -add_auth.
  *
  * Usage: immutable -secure_gen <secure_genfile_path> [-quick]
+ * Flags can go anywhere on the command line.
  *
  * @module commands/immutable_secure_gen
  * @example
@@ -25,7 +26,6 @@ applyPinnedVersions(__dirname);
 
 const USAGE = ["Please provide the secure genfile path as an argument."];
 
-// Args: flags can go anywhere on the command line
 const argv = process.argv.slice(2),
   { quick } = parseFlags(argv),
   [filePath] = positionalArgs(argv);

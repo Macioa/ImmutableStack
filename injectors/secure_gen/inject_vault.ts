@@ -3,6 +3,17 @@
  * the main web router, the TokenStore in the core app's supervision tree, and the vault keys
  * (random per project in dev and test, VAULT_* env in prod) with the vault origin allowed by CORS.
  *
+ * - Kind routes (list / create / delete / mint_token) go in the kind's API's authenticated /api scope.
+ * - /vault_api is the vault iframe's API on its own origin: no user auth (it spends single-use vault
+ *   tokens), JSON only.
+ * - Step-up routes guard a reveal: signed in, in the main web app's authenticated /api scope.
+ * - Router edits for one router.ex (the kind's API may be the main web app) are applied in order in a
+ *   single read/write; a separate add_api target gets its own file.
+ * - Dev and test configs get random keys; prod reads VAULT_* in runtime.exs, where VAULT_ORIGIN is the
+ *   vault's own subdomain (e.g. https://vault.example.com).
+ * - `# ** VAULT **` in the appended config is the append_once idempotency marker.
+ * - Routers, supervisor and config files are disjoint, so they are written concurrently.
+ *
  * @module injectors/secure_gen/inject_vault
  * @example
  * ```ts
@@ -34,7 +45,6 @@ const after_api_scope = (marker: string, routes: string): Injection => [
     content.includes(marker) ? content : content.replace(API_SCOPE, (match) => `${match}${routes}`),
 ];
 
-// list / create / delete / mint_token for the kind, in its API's authenticated /api scope
 const kind_routes_injection = (generator: SecureGenerator): FileInjection => {
   const { target, generate } = generator,
     controller = generate.http_controller,
@@ -48,14 +58,12 @@ const kind_routes_injection = (generator: SecureGenerator): FileInjection => {
   return { file, injection: after_api_scope(`"${path}", ${controller}`, routes) };
 };
 
-// The vault iframe's API: no user auth (it carries a vault token), JSON only
 const vault_scope_injection = (generator: SecureGenerator): FileInjection => {
   const file = join(webLibDir(generator), "router.ex"),
     scope = `  pipeline :vault_api do
     plug(:accepts, ["json"])
   end
 
-  # The vault iframe (its own origin) spends single-use vault tokens here
   scope "/vault_api", ${webModule(generator)} do
     pipe_through(:vault_api)
     post("/reveal", VaultIoController, :reveal)
@@ -76,7 +84,6 @@ const vault_scope_injection = (generator: SecureGenerator): FileInjection => {
   };
 };
 
-// Step-up before a reveal: signed in, in the main web app's authenticated /api scope
 const step_up_injection = (generator: SecureGenerator): FileInjection => {
   const file = join(webLibDir(generator), "router.ex"),
     routes =
@@ -87,8 +94,6 @@ const step_up_injection = (generator: SecureGenerator): FileInjection => {
   return { file, injection: after_api_scope("VaultStepUpController", routes) };
 };
 
-// The router edits. Those for one router.ex (the kind's API may be the main web app) are applied
-// in order in a single read/write; a separate add_api target gets its own file.
 const inject_routers = (generator: SecureGenerator) => {
   const byFile = new Map<string, Injection[]>();
   [
@@ -121,8 +126,8 @@ const inject_token_store = ({ AppData }: SecureGenerator) => {
   return inject_file({ file, injections }, "inject_vault_token_store");
 };
 
-const devKeys = ({ AppNameSnake, AppNameCamel }: SecureGenerator["AppData"], env: string) => `
-# ** VAULT ** keys for ${env} only, random per project. Prod reads VAULT_* in runtime.exs.
+const devKeys = ({ AppNameSnake, AppNameCamel }: SecureGenerator["AppData"], _env: string) => `
+# ** VAULT **
 config :${AppNameSnake}, ${AppNameCamel}.Vault,
   token_seed: "${key()}",
   encryption_key: "${key()}",
@@ -130,7 +135,7 @@ config :${AppNameSnake}, ${AppNameCamel}.Vault,
 `;
 
 const runtimeVault = ({ AppNameSnake, AppNameCamel }: SecureGenerator["AppData"]) => `
-# ** VAULT ** secure_gen keys and the vault origin (its own subdomain, e.g. https://vault.example.com)
+# ** VAULT **
 if config_env() == :prod do
   config :${AppNameSnake}, ${AppNameCamel}.Vault,
     token_seed: System.fetch_env!("VAULT_TOKEN_SEED"),
@@ -160,7 +165,6 @@ const inject_vault_config = ({ AppData }: SecureGenerator) => {
   ]);
 };
 
-// The routers, the supervisor and the config files are all disjoint, so they run together.
 const inject_vault = (generator: SecureGenerator) =>
   Promise.all([
     inject_routers(generator),

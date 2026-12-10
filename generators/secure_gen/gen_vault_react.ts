@@ -25,6 +25,12 @@ const host_element = `/**
  * declarative rules and single-use vault tokens, and re-emits validation and write events. It never
  * holds a secret: values exist only inside the iframe, on the vault origin.
  *
+ * Security: validationRules are copied as plain JSON, never functions, because they cross
+ * postMessage and are compiled inside the vault. tokenProvider mints each single-use vault token
+ * with the host app's own session, so the vault never sees that session. Every field has its own
+ * iframe, so a message is handled only when it comes from the vault origin and from this field's
+ * own iframe window.
+ *
  * @module components/vault/secure-vault-field
  * @example
  * \`\`\`ts
@@ -64,12 +70,10 @@ class SecureVaultField extends HTMLElement {
     this.#shadow = this.attachShadow({ mode: "closed" });
   }
 
-  // Plain JSON rules, never functions: they cross postMessage and are compiled inside the vault
   set validationRules(rules: VaultRules | null) {
     this.#validationRules = rules ? JSON.parse(JSON.stringify(rules)) : null;
   }
 
-  // Mints a single-use vault token with the host app's own session (the vault never sees it)
   set tokenProvider(provider: TokenProvider | null) {
     this.#tokenProvider = provider;
   }
@@ -117,7 +121,6 @@ class SecureVaultField extends HTMLElement {
   }
 
   async #handleMessage(event: MessageEvent) {
-    // Every field has its own iframe: only this one's messages, from the vault origin
     if (event.origin !== this.#vaultOrigin || event.source !== this.#iframe?.contentWindow) return;
     const { type, height, valid, error, reason } = event.data || {};
 
@@ -173,7 +176,8 @@ export type { VaultAction, TokenProvider, VaultRules };
 
 const vault_field = `/**
  * VaultField: a zero-state React wrapper around <secure-vault-field>. It keeps no value, so a secret
- * never enters React state, Redux, cookies or storage; submit() asks the iframe to write it.
+ * never enters React state, Redux, cookies or storage; submit() asks the iframe to write it. The
+ * rules (JSON) and token provider are set as properties before the element connects.
  *
  * @module components/vault/VaultField
  * @example
@@ -210,7 +214,6 @@ const VaultField = forwardRef<VaultFieldHandle, VaultFieldProps>(function VaultF
 ) {
   const elRef = useRef<any>(null);
 
-  // Properties before the element connects: rules (JSON) and how to mint a token
   useEffect(() => {
     const el = elRef.current;
     if (!el) return;
@@ -288,7 +291,10 @@ const vault_css = `/* The vault iframe reads these from <secure-vault-field> whe
 secure-vault-field { display: block; width: 100%; }
 `;
 
-// An add_api target runs on its own port: the server writes VITE_UI_<API>_URL to the UI .env
+/**
+ * Request imports and base URL for the target API. An add_api target runs on its own port: the
+ * server writes VITE_UI_<API>_URL to the UI .env at boot, and the emitted requests read it.
+ */
 const requestBase = ({ target }: SecureGenerator) => {
   const envKey = `VITE_UI_${target.Api.toUpperCase()}_URL`;
   return target.Api === "web"
@@ -296,7 +302,6 @@ const requestBase = ({ target }: SecureGenerator) => {
     : {
         imports: `import { Request, withSlash } from "../index";
 
-// The ${target.Api} API runs on its own port (${envKey}, written to the UI .env at server boot)
 const apiUrl = (import.meta as any).env["${envKey}"];
 const baseUrl = apiUrl ? \`\${withSlash(apiUrl)}api/\` : undefined;`,
         base: "baseUrl, ",
@@ -311,6 +316,7 @@ const requests = (generator: SecureGenerator) => {
   return `/**
  * ${singleUpperCamel} vault requests: list, create and delete records and mint single-use vault
  * tokens. No dispatch and no Redux: a list holds ids and which fields are set, never a value.
+ * A non-web API runs on its own port; its base URL comes from the UI .env, written at server boot.
  *
  * @module requests/vault/${name.singleSnake}
  * @example
@@ -464,6 +470,12 @@ const panel = (generator: SecureGenerator) => {
  * ${component}: the signed-in user's ${name.pluralSnake}. Every field is written and revealed only
  * inside the vault iframe; this component keeps ids and set-flags, never a value.
  *
+ * VALIDATION holds the genfile's declarative rules: the vault checks them as you type and the
+ * server checks them again. A reveal needs a recent step-up; if it lapsed, the row asks again
+ * instead of failing. A reload starts when the signed-in user changes (sign in, sign out or a
+ * different user), and a response from a superseded load (an earlier user, or before sign-in) is
+ * dropped, so no user sees another user's records.
+ *
  * @module components/vault/${component}
  * @example
  * \`\`\`tsx
@@ -487,7 +499,6 @@ import {
 } from "@requests/vault/${singleSnake}";
 import type { ${singleUpperCamel}VaultField, ${singleUpperCamel}VaultRecord } from "@requests/vault/${singleSnake}";
 
-// The genfile's declarative rules: the vault checks them as you type, the server checks them again
 const VALIDATION: Partial<Record<${singleUpperCamel}VaultField, VaultRules>> = ${JSON.stringify(validation, null, 2)};
 
 const label = (field: string) => field.replace(/_/g, " ");
@@ -496,7 +507,6 @@ function FieldRow({ id, field, isSet, onSaved }: { id: string; field: ${singleUp
   const [mode, setMode] = useState<"idle" | "step_up" | "reveal" | "write">("idle"),
     [error, setError] = useState(""),
     ref = useRef<VaultFieldHandle>(null),
-    // A reveal needs a recent step-up; if it lapsed, ask again instead of failing
     tokenProvider = useCallback(
       (action: "reveal" | "write") =>
         mint${singleUpperCamel}VaultToken(id, field, action).catch((e) => {
@@ -560,7 +570,6 @@ function ${component}() {
     remove = (id: string) => delete${singleUpperCamel}Vault(id).then(load).catch(showError),
     userId = useSelector(selectUserdata)?.id ?? null;
 
-  // Signing in, out or as someone else reloads the list, so no user sees another's records
   useEffect(() => {
     setRecords([]);
     setError("");

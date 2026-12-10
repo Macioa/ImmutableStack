@@ -2,7 +2,8 @@
  * The secure_gen command's operations: read the secure genfile (auth_tags required), require the auth
  * app, then write the vault: Elixir core, the kind's schema/context/controllers, router/config wiring,
  * the vault origin app and the React components. Separate from gen: it writes no Redux slice and no
- * request that carries a secret value.
+ * request that carries a secret value. No auth injection: every app's :api pipeline already signs
+ * users in (add_auth / add_api).
  *
  * @module composite/secure_gen/command
  * @example
@@ -45,7 +46,6 @@ const run_secure_gen = async (filePath: string, { quick }: RunSecureGenOptions) 
 
   await run_command(async () => {
     log({ level: 1, color: "BLUE" }, `\nGenerating vault server components...`);
-    // Every app's :api pipeline already signs users in (add_auth / add_api), so no auth injection here
     await timed("vault phoenix", () =>
       Promise.all([
         gen_vault_entity(generator),

@@ -24,8 +24,7 @@ const webLibDir = ({ AppData }: SecureGenerator) =>
 const webTestDir = ({ AppData }: SecureGenerator) =>
   join(AppData.AppDir, `${AppData.AppNameSnake}_web`, "test", `${AppData.AppNameSnake}_web`);
 
-// The id of the session behind this request (from the auth app's access token), so a step-up
-// covers only the session that made it
+/** The id of the session behind this request (from the auth app's access token), so a step-up covers only the session that made it. */
 const session_id = (auth: string) => `  defp session_id(conn) do
     token =
       case get_req_header(conn, "authorization") do
@@ -66,8 +65,10 @@ const kind_controller = (generator: SecureGenerator) => {
     end
   end
 
-  # POST /:id/vault_token %{"action" => "reveal" | "write", "field" => field}
-  # Every attempt counts toward the limit; a reveal also needs a recent step-up.
+  @doc """
+  POST /:id/vault_token %{"action" => "reveal" | "write", "field" => field}. Every attempt counts
+  toward the rate limit; a reveal also needs a recent step-up from this session.
+  """
   def mint_token(conn, %{"id" => id, "action" => action, "field" => field})
       when action in ["reveal", "write"] do
     uid = user_id(conn)
@@ -117,6 +118,10 @@ const io_controller = (generator: SecureGenerator) => {
   @moduledoc """
   The vault iframe's only API: reveal or write one secret field with a single-use vault token
   (Authorization: Bearer <vault token>). Reachable cross-origin from the vault origin only (CORSPlug).
+
+  Guard.check logs a rate-limited user itself; other refusals are logged without a user, since
+  there is no trusted user to name. A validation error answers only the first message, built from
+  the genfile's rules, never from the value.
   """
   use ${webModule(generator)}, :controller
 
@@ -174,7 +179,6 @@ const io_controller = (generator: SecureGenerator) => {
     Guard.audit(event, user: uid, kind: kind, id: rid, field: field, result: :ok)
   end
 
-  # Guard.check logs the rate-limited user itself; other refusals have no trusted user to name
   defp denied(conn, _event, {:error, :rate_limited}),
     do: conn |> put_status(:too_many_requests) |> json(%{error: "rate_limited"})
 
@@ -185,7 +189,6 @@ const io_controller = (generator: SecureGenerator) => {
 
   defp unauthorized(conn), do: conn |> put_status(:unauthorized) |> json(%{error: "Unauthorized"})
 
-  # Only the first message: the rules are the genfile's, never the value
   defp invalid(conn, changeset) do
     error =
       changeset
@@ -253,8 +256,10 @@ end
 `;
 };
 
-// Re-authentication before a reveal, through the auth app's own password check or an Ithibati
-// passkey assertion (which issues no session). The grant lives in the cluster-wide TokenStore.
+/**
+ * Re-authentication before a reveal, through the auth app's own password check or an Ithibati
+ * passkey assertion (which issues no session). The grant lives in the cluster-wide TokenStore.
+ */
 const step_up_controller = (generator: SecureGenerator) => {
   const { AppNameCamel } = generator.AppData,
     auth = AUTH_API.ApiNameCamel;
@@ -263,6 +268,8 @@ const step_up_controller = (generator: SecureGenerator) => {
   Step-up before a reveal: the signed-in user proves it is them again, with their password or a
   passkey, and may mint reveal tokens for a few minutes (Vault.Guard). A stolen session alone
   cannot reveal a secret. Refusals answer 403, not 401, so the UI does not sign the user out.
+
+  Passkeys are bound to the auth app's host; its handler adds the trusted UI origins.
   """
   use ${webModule(generator)}, :controller
 
@@ -274,7 +281,7 @@ const step_up_controller = (generator: SecureGenerator) => {
   def status(conn, _params),
     do: json(conn, %{stepped_up: Guard.stepped_up?(user_id(conn), session_id(conn))})
 
-  # POST %{"password" => password}
+  @doc "POST with a password param: grants a step-up when it is this user's password."
   def password(conn, %{"password" => password}) when is_binary(password) do
     uid = user_id(conn)
 
@@ -289,7 +296,7 @@ const step_up_controller = (generator: SecureGenerator) => {
 
   def password(conn, _params), do: refused(conn, :password, :bad_request)
 
-  # POST: options for navigator.credentials.get; the challenge stays server-side, used once
+  @doc "POST: options for navigator.credentials.get. The challenge stays server-side and is used once."
   def challenge(conn, _params) do
     {rp_id, origin} = relying_party(conn)
 
@@ -303,7 +310,7 @@ const step_up_controller = (generator: SecureGenerator) => {
     end
   end
 
-  # POST %{"credential" => credential.toJSON()}: it must be one of this user's passkeys
+  @doc "POST with a credential param (credential.toJSON()): grants a step-up when it is one of this user's passkeys."
   def passkey(conn, %{"credential" => %{} = credential}) do
     uid = user_id(conn)
 
@@ -333,7 +340,6 @@ const step_up_controller = (generator: SecureGenerator) => {
     conn |> put_status(:forbidden) |> json(%{error: "step_up_failed"})
   end
 
-  # Passkeys are bound to the auth app's host; its handler adds the trusted UI origins
   defp relying_party(conn) do
     url = ${auth}.Endpoint.struct_url()
     ${auth}.Passkeys.relying_party(conn, {url.host, URI.to_string(url)})

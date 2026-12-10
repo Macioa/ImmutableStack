@@ -17,12 +17,15 @@ import type { SecureGenerator } from "@/readers/secure_genfile";
 const vaultAppDir = ({ AppData }: SecureGenerator) =>
   join(AppData.AppDir, `${AppData.AppNameSnake}_vault`);
 
+/**
+ * The vault iframe page. server.mjs fills vault-allowed-origins with the comma-separated parent
+ * origins allowed to embed and message the vault, and vault-api-base with the vault API base.
+ */
 const index_html = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="referrer" content="no-referrer" />
-  <!-- Filled by server.mjs: comma-separated parent origins allowed to embed and message the vault -->
   <meta name="vault-allowed-origins" content="__VAULT_ALLOWED_ORIGINS__" />
   <meta name="vault-api-base" content="__VAULT_API_BASE__" />
   <style>
@@ -39,6 +42,9 @@ const index_html = `<!DOCTYPE html>
 const widget_js = `/**
  * The vault iframe: secrets live only here, inside a closed shadow root on the vault origin.
  * The host page never sees a value: it sends theme, rules and single-use tokens by postMessage.
+ * Validation is purely declarative: primitives only, never eval or a function from the host; an
+ * invalid regex is ignored because the server checks the rules again. VAULT_READY is posted to each
+ * configured parent origin, so only the real parent's origin receives it.
  *
  * @module vault-widget
  * @example
@@ -187,7 +193,6 @@ class VaultInnerWidget extends HTMLElement {
     this.#notifyResize();
   }
 
-  // Purely declarative validation: primitives only, never eval or a function from the host
   #sanitizeRules(raw) {
     if (!raw || typeof raw !== "object") return null;
     const clean = {
@@ -202,7 +207,7 @@ class VaultInnerWidget extends HTMLElement {
       try {
         clean.regex = new RegExp(raw.pattern, flags);
       } catch {
-        clean.regex = null; // Invalid regex syntax is ignored; the server checks the rules again
+        clean.regex = null;
       }
     }
     return clean;
@@ -284,7 +289,6 @@ window.addEventListener("message", async (event) => {
   }
 });
 
-// Announce readiness to each configured parent origin; only the real parent's origin receives it
 allowedOrigins.forEach((origin) => window.parent.postMessage({ type: "VAULT_READY" }, origin));
 `;
 

@@ -21,7 +21,7 @@ const schemaModule = ({ AppData, generate }: SecureGenerator) =>
 
 const timestamp = () => new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
 
-// Elixir string literal, so rule values from the genfile never break out of the generated code
+/** Quotes a value as an Elixir string literal, so rule values from the genfile never break out of the generated code. */
 const exString = (value: string) => JSON.stringify(value).replace(/#\{/g, "\\#{");
 
 const schema = (generator: SecureGenerator) => {
@@ -65,7 +65,7 @@ end
 `;
 };
 
-// The genfile's declarative rules, enforced again on the server: the iframe check is only advisory
+/** The genfile's declarative rules, enforced again on the server, since the iframe check is only advisory. */
 const fieldValidation = (field: string, rule: SecureValidation = {}) => {
   const { required, minLength, maxLength, pattern, patternFlags, errorMessage } = rule,
     flags = (patternFlags || "").replace(/[^imsu]/g, ""),
@@ -202,7 +202,7 @@ end
 `;
 };
 
-// A field the tests can fill without knowing its pattern, and a value its length rules accept
+/** A field the tests can fill without knowing its pattern, and a value its length rules accept. */
 const sampleValue = ({ fields, validation }: SecureGenerator) => {
   const field = fields.find((f) => !validation[f]?.pattern) || fields[0],
     rule = validation[field] || {};
