@@ -548,10 +548,14 @@ function ${component}() {
   const [records, setRecords] = useState<${singleUpperCamel}VaultRecord[]>([]),
     [error, setError] = useState(""),
     showError = (e: Error) => setError(e.message),
-    load = useCallback(
-      () => list${pluralUpperCamel}Vault().then(({ data }) => setRecords(data)).catch(showError),
-      [],
-    ),
+    latestLoad = useRef(0),
+    load = useCallback(() => {
+      const loadId = ++latestLoad.current,
+        isLatest = () => loadId === latestLoad.current;
+      return list${pluralUpperCamel}Vault()
+        .then(({ data }) => isLatest() && setRecords(data))
+        .catch((e) => isLatest() && showError(e));
+    }, []),
     create = () => create${singleUpperCamel}Vault().then(load).catch(showError),
     remove = (id: string) => delete${singleUpperCamel}Vault(id).then(load).catch(showError),
     userId = useSelector(selectUserdata)?.id ?? null;
