@@ -52,8 +52,6 @@ export const PhoenixSocketProvider = ({ children }: Props) => {
     [socket, setSocket] = useState<Socket | null>(null);
 
   useEffect(() => {
-    // The HttpOnly access cookie authenticates the socket: no token is passed or read here.
-    // A refused connect (signed out) keeps retrying and succeeds once the cookie is set.
     const socketInstance = new Socket(SOCKET_URL);
 
     socketInstance.connect();

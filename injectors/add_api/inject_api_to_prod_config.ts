@@ -30,7 +30,6 @@ const inject_api_to_prod_config = async ({
             ? content
             : `${content.trimEnd()}
 
-# ${ApiNameSnake} endpoint (immutable -add_api): HTTPS only, with HSTS, and Secure session cookies
 ${marker} [
     rewrite_on: [:x_forwarded_proto],
     exclude: [hosts: ["localhost", "127.0.0.1"]]

@@ -214,22 +214,19 @@ const tokenRequest = (dispatch: Dispatch) =>
     dispatch,
   );
 
+const ROTATED_BY_PARALLEL_REFRESH = 409;
+
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// Trades the HttpOnly refresh cookie for a new HttpOnly access cookie: nothing comes back to
-// JavaScript but whether it worked. A 409 means a parallel refresh already rotated the cookie,
-// so retry once with the new one.
 const refreshAccessToken = (dispatch: Dispatch, retries = 1): Promise<boolean> =>
   tokenRequest(dispatch)
     .then(() => true)
     .catch((error: RequestError) =>
-      error.status === 409 && retries > 0
+      error.status === ROTATED_BY_PARALLEL_REFRESH && retries > 0
         ? wait(REFRESH_RETRY_MS).then(() => refreshAccessToken(dispatch, retries - 1))
         : false,
     );
 
-// Loads the signed-in user's settings into Redux. An expired access cookie answers 401, which
-// refreshes it from the refresh cookie and retries; no cookie at all leaves the UI signed out.
 const restoreSession = (dispatch: Dispatch): Promise<boolean> =>
   requestCurrentUser(dispatch).then(
     () => true,
@@ -238,8 +235,6 @@ const restoreSession = (dispatch: Dispatch): Promise<boolean> =>
 
 type AuthStore = { dispatch: Dispatch };
 
-// Teaches the request library to refresh the access cookie on a 401, then restores the
-// signed-in user on boot: a reload empties memory, and the cookies bring the session back.
 const connectAuth = (store: AuthStore) => {
   registerRefresh(() => refreshAccessToken(store.dispatch));
   return restoreSession(store.dispatch);
@@ -458,7 +453,6 @@ interface GenericAppState {
 }
 // ** IMMUTABLE User GENERIC_APPSTATE 6a5d9da8-b06b-4d18-8da6-d2e26d40887c **
 
-// No token lives here: auth is HttpOnly cookies only. The store keeps the user's settings.
 const { setUserdata } = userSlice.actions;
 export { setUserdata };
 export type { User, Account, UserStoreState, GenericAppState };

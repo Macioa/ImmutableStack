@@ -16,7 +16,7 @@ import { AppData } from "../../readers/get_app_data";
 import { rootStaticPlug } from "./inject_static_ouput_to_endpoint";
 import { AUTH_API } from "../../generators/add_payments/payments_app_data";
 
-const webModule = (lib: string, web: string) => {
+const webModule = (lib: string, _web: string) => {
   const injections: Injection[] = [
     [T.AFTER, /def router do[\s\S]*?import Phoenix\.Controller\n/, `      import Phoenix.LiveView.Router\n`],
     [
@@ -45,7 +45,6 @@ const endpoint = (lib: string, AppNameSnake: string) => {
   return inject_file({ file: path.join(lib, "endpoint.ex"), injections, formatFirst: true }, "inject_live_view_to_web");
 };
 
-// signIn: the auth app's access cookie or a bearer header, never a token in the URL
 const sse_router_block = (web: string, signIn: boolean) => `pipeline :sse do${signIn ? `\n    plug(${AUTH_API.ApiNameCamel}.Plugs.ApiAuth)` : ""}
   end
 

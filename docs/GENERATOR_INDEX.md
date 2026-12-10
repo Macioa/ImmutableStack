@@ -279,7 +279,6 @@ dep or route.
 ## generators/add_auth/add_auth_api_token.ts
 
 - **Exports:** `add_auth_api_token`
-- **Writes:** `api_auth_test.exs`, `api_token.ex`, `api_token_json_controller.ex`, `api_token_test.exs`, `auth_cookie_helpers.ex`, `socket_auth_test.exs`
 - **Elixir modules:** `Accounts.ApiToken`, `Accounts.SessionRotation`, `Accounts.User`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Changeset`, `ExUnit.Assertions`, `ExUnit.Case`, `Ithibati.Identity.Sessions`, `Ithibati.Web.Gate`, `Phoenix.ConnTest`, `Phoenix.Controller`, `Phoenix.Socket`, `Plug.Conn`, `Plug.Test`, `Plugs.ApiAuth`, `Plugs.ApiAuthTest`, `Plugs.RequireAccess`
 - **Config:** `:ttl`
 - **Routes:** `/api/users/log_in`, `/api/users/log_out`, `/api/users/settings`, `/api/users/token`, `/users/token`

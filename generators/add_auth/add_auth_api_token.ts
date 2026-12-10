@@ -215,7 +215,6 @@ const api_token_controller = ({
     end
   end
 
-  # The new access token is already in its HttpOnly cookie: the body carries only its lifetime.
   defp rotated({:ok, conn, _token}), do: json(conn, %{expires_in: ApiToken.ttl()})
 
   defp rotated({:error, conn, :rotated}), do: conn |> put_status(:conflict) |> json(%{error: "Refresh token already rotated"})
@@ -226,8 +225,6 @@ const api_token_controller = ({
 
   defp answer(grant, conn), do: json(conn, grant)
 
-  # Without a refresh cookie only an API client's bearer session token is traded; the Phoenix
-  # session never is, so every browser and app refresh goes through rotation.
   defp session_token(conn) do
     case get_req_header(conn, "authorization") do
       ["Bearer " <> encoded] -> ApiToken.decode_session(encoded)
@@ -494,7 +491,6 @@ const socket_auth_test = ({ AppNameSnake, AppNameCamel, ApiNameCamel }: ApiAppDa
 
   setup do
     :ok = Ecto.Adapters.SQL.Sandbox.checkout(${AppNameCamel}.AuthRepo)
-    # The first account is the admin; the test user signs up after it, as a plain user.
     owner = ${ApiNameCamel}.IthibatiHelpers.claim_instance!()
     user = ${ApiNameCamel}.IthibatiHelpers.register_user!()
 
@@ -593,55 +589,28 @@ const auth_cookie_helpers = ({ ApiNameCamel }: ApiAppData) => `defmodule ${ApiNa
 end
 `;
 
-const add_auth_api_token = (apiAppData: ApiAppData) =>
-  Promise.all([
-    generateFile(
-      {
-        dir: join(apiAppData.AuthLibDir, "accounts"),
-        filename: "api_token.ex",
-        content: api_token_module(apiAppData),
-      },
-      "add_auth_api_token",
-    ),
-    generateFile(
-      {
-        dir: join(apiAppData.AuthLibDir, "controllers"),
-        filename: "api_token_json_controller.ex",
-        content: api_token_controller(apiAppData),
-      },
-      "add_auth_api_token",
-    ),
-    generateFile(
-      {
-        dir: apiAppData.AuthTestDir,
-        filename: "api_token_test.exs",
-        content: api_token_test(apiAppData),
-      },
-      "add_auth_api_token",
-    ),
-    generateFile(
-      {
-        dir: join(apiAppData.AuthTestDir, "plugs"),
-        filename: "api_auth_test.exs",
-        content: api_auth_test(apiAppData),
-      },
-      "add_auth_api_token",
-    ),
-    generateFile(
-      { dir: join(apiAppData.AuthTestDir, "plugs"), filename: "socket_auth_test.exs", content: socket_auth_test(apiAppData) },
-      "add_auth_api_token",
-    ),
-    generateFile(
-      { dir: join(apiAppData.AuthAppDir, "test/support"), filename: "auth_cookie_helpers.ex", content: auth_cookie_helpers(apiAppData) },
-      "add_auth_api_token",
-    ),
+const add_auth_api_token = (apiAppData: ApiAppData) => {
+  const { AuthLibDir, AuthTestDir, AuthAppDir, ApiNameCamel } = apiAppData,
+    support = join(AuthAppDir, "test/support"),
+    files: [string, string, string][] = [
+      [join(AuthLibDir, "accounts"), "api_token.ex", api_token_module(apiAppData)],
+      [join(AuthLibDir, "controllers"), "api_token_json_controller.ex", api_token_controller(apiAppData)],
+      [AuthTestDir, "api_token_test.exs", api_token_test(apiAppData)],
+      [join(AuthTestDir, "plugs"), "api_auth_test.exs", api_auth_test(apiAppData)],
+      [join(AuthTestDir, "plugs"), "socket_auth_test.exs", socket_auth_test(apiAppData)],
+      [support, "auth_cookie_helpers.ex", auth_cookie_helpers(apiAppData)],
+    ];
+
+  return Promise.all([
+    ...files.map(([dir, filename, content]) => generateFile({ dir, filename, content }, "add_auth_api_token")),
     edit_once(
-      join(apiAppData.AuthAppDir, "test/support/conn_case.ex"),
+      join(support, "conn_case.ex"),
       "AuthCookieHelpers",
       /import Phoenix\.ConnTest\n/,
-      (m) => `${m}      import ${apiAppData.ApiNameCamel}.AuthCookieHelpers\n`,
+      (m) => `${m}      import ${ApiNameCamel}.AuthCookieHelpers\n`,
       "add_auth_api_token",
     ),
   ]);
+};
 
 export { add_auth_api_token };

@@ -624,7 +624,6 @@ const add_auth_oauth_controller = async ({
     end
   end
 
-  # A sign-in started by Swagger's Authorize button goes back to it with a code, not to the UI.
   defp swagger_return({:ok, user} = result, back),
     do: if(${ApiNameCamel}.SwaggerOAuthController.authorize_url?(back), do: {:swagger, user, back}, else: result)
 

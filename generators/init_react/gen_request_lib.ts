@@ -165,19 +165,14 @@ type requestAPIinterface = {
 
 type RequestError = Error & { status?: number; data?: any };
 
-// Auth is cookie-only: the access and refresh tokens are HttpOnly cookies the browser (or the
-// native cookie jar) sends itself, so no token is ever readable here, in React or in Redux.
-// Auth registers only how to refresh the access cookie; until then a 401 is final.
 type Refresher = () => Promise<boolean>;
 
-// One slot, written once at startup by registerRefresh: it holds a function, never a token
-const refreshSlot: { refresh: Refresher } = { refresh: () => Promise.resolve(false) };
+const registeredAccessRefresh: { refresh: Refresher } = { refresh: () => Promise.resolve(false) };
 
 const registerRefresh = (refresh: Refresher) => {
-  refreshSlot.refresh = refresh;
+  registeredAccessRefresh.refresh = refresh;
 };
 
-// Credentials go with every request so the API and auth apps see their cookies
 const defaultOptions: RequestInit = {
   method: "GET",
   credentials: "include",
@@ -231,16 +226,14 @@ const checked = (res: Response) =>
 const send = ({ route, options, baseUrl = API_URL }: requestAPIinterface) =>
   fetch(new URL(route, baseUrl), requestOptions(options));
 
-// An expired access cookie answers 401: refresh it once from the refresh cookie, then retry
-const sendWithRefresh = (details: requestAPIinterface) =>
+const retryOnceAfterAccessRefresh = (details: requestAPIinterface) =>
   send(details).then((res) =>
     res.status !== 401 || details.skipRefresh
       ? res
-      : refreshSlot.refresh().then((refreshed) => (refreshed ? send(details) : res)),
+      : registeredAccessRefresh.refresh().then((refreshed) => (refreshed ? send(details) : res)),
   );
 
-// The requests store sees what was called, never the body: sign-in bodies carry passwords
-const trackedDetails = ({ name, route, baseUrl, options }: requestAPIinterface) => ({
+const detailsWithoutBody = ({ name, route, baseUrl, options }: requestAPIinterface) => ({
   name,
   route,
   baseUrl,
@@ -251,7 +244,7 @@ const trackedDetails = ({ name, route, baseUrl, options }: requestAPIinterface) 
 // Resolves the full response body, which the generated *Response types describe.
 const API = <T = any,>(details: requestAPIinterface, dispatch?: Dispatch) => {
   const { name, callback } = details,
-    request: Promise<T> = sendWithRefresh(details)
+    request: Promise<T> = retryOnceAfterAccessRefresh(details)
     .then(checked)
     .then((data) => {
       if (callback) callback(data);
@@ -259,7 +252,7 @@ const API = <T = any,>(details: requestAPIinterface, dispatch?: Dispatch) => {
     })
     .finally(() => dispatch?.(completeRequest(name)));
 
-  dispatch?.(addRequest({ name, details: trackedDetails(details), request }));
+  dispatch?.(addRequest({ name, details: detailsWithoutBody(details), request }));
   return request;
 };
 

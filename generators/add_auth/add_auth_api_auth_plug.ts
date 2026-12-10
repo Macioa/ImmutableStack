@@ -69,7 +69,6 @@ const api_auth = ({ ApiNameCamel }: Pick<ApiAppData, "ApiNameCamel">) => `defmod
     end
   end
 
-  # A bearer header wins, so API clients are unaffected by any cookie a browser holds.
   defp request_token(conn) do
     case get_req_header(conn, "authorization") do
       ["Bearer " <> encoded] -> encoded
@@ -126,7 +125,6 @@ const socket_auth = ({ AppNameSnake, ApiNameCamel }: Pick<ApiAppData, "AppNameSn
 
       def id(socket), do: ${ApiNameCamel}.SocketAuth.id(socket)
 
-      # admin app: only users holding the "admin" access tag
       def connect(params, socket, connect_info),
         do: ${ApiNameCamel}.SocketAuth.connect(params, socket, connect_info, tags: ["admin"])
   """

@@ -32,7 +32,6 @@ const access_atom = (tag: string) =>
   /^[a-z_][a-zA-Z0-9_]*$/.test(tag) ? `:${tag}` : `:${JSON.stringify(tag)}`;
 
 // RequireAccess for the genfile's auth_tags; __auth_tags__/0 lets mix swagger.update document them.
-// Every app's :api and :sse pipelines sign users in with the auth app's ApiAuth.
 const auth_plug = (tags: string[] = []) =>
   tags.length
     ? `plug ${AUTH_API.ApiNameCamel}.Plugs.RequireAccess, [${tags.map(access_atom).join(", ")}]

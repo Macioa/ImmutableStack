@@ -14,6 +14,11 @@ import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 import { db } from "../../utils/database";
 
+const accessTagExecute = (name: string, desc: string) => `execute(
+      "INSERT INTO access_tags (name, \\"desc\\", inserted_at, updated_at) VALUES ('${name}', '${desc}', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+      "DELETE FROM access_tags WHERE name = '${name}'"
+    )`;
+
 const MIGRATION_ORDER = [
   "create_users_auth_tables.exs",
   "create_accounts_table.exs",
@@ -359,10 +364,7 @@ const add_auth_invitations_migration = async ({
     Ithibati.Migration.invitation_index(version: 5)
 
     # Holders of this access tag may invite others.
-    execute(
-      "INSERT INTO access_tags (name, \\"desc\\", inserted_at, updated_at) VALUES ('invitations', 'Invite new users', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
-      "DELETE FROM access_tags WHERE name = 'invitations'"
-    )
+    ${accessTagExecute("invitations", "Invite new users")}
   end
 end
 `;
@@ -437,17 +439,13 @@ end
   );
 };
 
-// The access tag the admin app requires (the first account gets it when it claims the instance)
 const add_auth_admin_tag_migration = async ({ AppDir, AppNameSnake, AppNameCamel }: ApiAppData) => {
   const dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`),
     content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.AddAdminAccessTag do
   use Ecto.Migration
 
   def change do
-    execute(
-      "INSERT INTO access_tags (name, \\"desc\\", inserted_at, updated_at) VALUES ('admin', 'Use the admin app', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
-      "DELETE FROM access_tags WHERE name = 'admin'"
-    )
+    ${accessTagExecute("admin", "Use the admin app")}
   end
 end
 `;

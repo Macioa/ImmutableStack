@@ -103,8 +103,7 @@ const add_api = async (
     generators = await generateApi(apiAppData),
     injectors = await injectApi(apiAppData),
     swagger = await addSwagger(apiAppData),
-    // A new app behind an auth app that already exists (add_auth wires the ones before it)
-    auth = existsSync(apiAppData.AuthAppDir) ? add_auth_app_auth(apiAppData, ApiNameSnake) : [],
+    joinExistingAuthApp = existsSync(apiAppData.AuthAppDir) ? add_auth_app_auth(apiAppData, ApiNameSnake) : [],
     releaseAfterApiConfigWritesConfigExs = [
       await inject_component_to_config(apiAppData, {
         name: ApiNameSnake,
@@ -123,7 +122,7 @@ const add_api = async (
     ...generators,
     ...injectors,
     ...swagger,
-    ...auth.flat(),
+    ...joinExistingAuthApp.flat(),
     ...releaseAfterApiConfigWritesConfigExs,
   ].flat();
 };

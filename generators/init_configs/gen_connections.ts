@@ -132,7 +132,6 @@ const DATABASE_OPTIONS = [
   "name",
   "pool_size",
   "ssl",
-  // A CA (file path or PEM text) for the server certificate; turns SSL on with checks
   "ssl_ca",
   "ipv6",
   "url",

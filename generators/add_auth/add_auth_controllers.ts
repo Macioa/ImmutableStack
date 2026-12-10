@@ -517,7 +517,6 @@ const add_auth_user_json = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
   Renders a user or list of users.
   """
 
-  # Tokens never appear here: the session and access tokens travel only in HttpOnly cookies.
   def show(%{user: user}) do
     %{data: transform(user)}
   end

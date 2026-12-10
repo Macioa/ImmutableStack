@@ -58,8 +58,6 @@ const add_auth_user_auth = async ({
   @refresh_cookie "_${apiAppName}_refresh"
   @refresh_cookie_defaults [http_only: true, secure: true, same_site: "Strict", path: "/api/users"]
 
-  # The PASETO access token travels only in this HttpOnly cookie, so no JavaScript ever holds it.
-  # Path / sends it to the API routes and the /socket upgrade; it lives as long as the token.
   @access_cookie "_${AppNameSnake}_access"
   @access_cookie_defaults [http_only: true, secure: true, same_site: "Strict", path: "/"]
 
@@ -203,7 +201,6 @@ const add_auth_user_auth = async ({
     end
   end
 
-  # No Authorization header: the access cookie, then the browser session.
   defp ensure_access_cookie(conn) do
     case access_token(conn) do
       nil -> ensure_session_token(conn)
