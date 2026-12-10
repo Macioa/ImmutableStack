@@ -796,7 +796,7 @@ export const EmailCodesPanel: React.FC<PanelProps> = ({
         <Tag color="green">On</Tag>{" "}
         {security?.required_by_server
           ? "Required by this server for every account."
-          : "Required by your account."}
+          : "Required by your account."}{" "}
         A code is sent to {email} when you sign in with a password; you can use
         an authenticator app instead.
       </PanelHeader>
@@ -1328,7 +1328,7 @@ export const TwoFactorPanel: React.FC<PanelProps> = ({
         <Alert
           type="info"
           showIcon
-          message="This server requires a second factor for every account. Email codes are on; you can use an authenticator app instead."
+          message={\`\${security?.required_by_server ? "This server requires a second factor for every account" : "Your account requires a second factor"}. Email codes are on; you can use an authenticator app instead.\`}
         />
       )}
       {noMethods && !locked && (
