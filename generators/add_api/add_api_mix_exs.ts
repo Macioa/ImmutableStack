@@ -68,7 +68,7 @@ const add_api_mix_exs = async (apiAppData: ApiAppData) => {
   defp aliases do
     [
       setup: ["deps.get"],
-      test: ["ecto.create --quiet -r ${mainDbRepoForTestAliasSinceOnlyDbAppListsIt}", "ecto.migrate --quiet -r ${mainDbRepoForTestAliasSinceOnlyDbAppListsIt}", "test"]
+      "test.db": ["ecto.create --quiet -r ${mainDbRepoForTestAliasSinceOnlyDbAppListsIt}", "ecto.migrate --quiet -r ${mainDbRepoForTestAliasSinceOnlyDbAppListsIt}", "test --include db"]
     ]
   end
 end`;

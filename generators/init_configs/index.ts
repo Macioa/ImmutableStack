@@ -15,6 +15,7 @@ import { gen_cursorrules_react } from "./gen_cursorrules_react";
 import { gen_gitignore } from "./gen_gitignore";
 import { gen_gitignore_phoenix } from "./gen_gitignore_phoenix";
 import { gen_gitignore_react } from "./gen_gitignore_react";
+import { gen_line_endings } from "./gen_line_endings";
 import { gen_readme } from "./gen_readme";
 import { gen_readme_phoenix } from "./gen_readme_phoenix";
 import { gen_readme_react } from "./gen_readme_react";
@@ -27,6 +28,7 @@ const gen_all_configs = async (appdata: any, uiName: string = "ui") =>
     gen_gitignore(appdata),
     gen_gitignore_phoenix(appdata),
     gen_gitignore_react(appdata, uiName),
+    gen_line_endings(appdata),
     gen_agents_md(appdata),
     gen_cursorrules(appdata),
     gen_cursorrules_phoenix(appdata),
@@ -46,6 +48,7 @@ export {
   gen_gitignore,
   gen_gitignore_phoenix,
   gen_gitignore_react,
+  gen_line_endings,
   gen_readme,
   gen_readme_phoenix,
   gen_readme_react,

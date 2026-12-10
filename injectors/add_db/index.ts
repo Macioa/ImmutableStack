@@ -46,22 +46,29 @@ const appendApp = (apps: string, otpApp: string) =>
     `:${otpApp}`,
   ].join(", ");
 
+// mix test.db from the umbrella root runs in the test env, as mix test does
+const withTestDbEnv = (content: string) =>
+  content.includes(`"test.db": :test`)
+    ? content
+    : content.replace(/preferred_envs: \[/, `preferred_envs: ["test.db": :test, `);
+
 // apps: [:my_app, :my_app_web] in the umbrella mix.exs
 const inject_db_to_umbrella_mix = ({ UmbrellaDir, OtpApp }: DbAppData) =>
   injectIf(
     join(UmbrellaDir, "mix.exs"),
     (content) =>
-      content.replace(/apps:\s*\[([^\]]*)\]/, (all, apps: string) =>
+      withTestDbEnv(content).replace(/apps:\s*\[([^\]]*)\]/, (all, apps: string) =>
         apps.includes(`:${OtpApp}`) ? all : `apps: [${appendApp(apps, OtpApp)}]`,
       ),
     "inject_db_to_umbrella_mix",
   );
 
-// An app's test alias creates and migrates each database its tests use, named with -r: only a
-// database's own app lists its repo in ecto_repos, so umbrella ecto tasks run each repo once
-const TEST_ALIAS = `test: ["ecto.create --quiet", "ecto.migrate --quiet", "test"]`;
+// mix test runs only tests that need no database. An app's test.db alias creates and migrates each
+// database its tests use, named with -r (only a database's own app lists its repo in ecto_repos, so
+// umbrella ecto tasks run each repo once), then runs every test, :db ones included
+const TEST_ALIAS = `"test.db": ["ecto.create --quiet", "ecto.migrate --quiet", "test --include db"]`;
 const withTestAlias = (content: string) =>
-  /\btest: \["ecto\.create/.test(content)
+  /"test\.db": \["ecto\.create/.test(content)
     ? content
     : content.replace(/(\n(\s*)setup: \["deps\.get"[^\]]*\])/, `$1,\n$2${TEST_ALIAS}`);
 const withTestRepo = (Repo: string) => (content: string) =>
@@ -258,20 +265,32 @@ const inject_db_connections = (dbData: DbAppData) =>
     files.flat(),
   );
 
-// The main database also brings what phx.new adds with Ecto: sandboxed tests and the repo check
-const sandboxLine = (Repo: string) => `Ecto.Adapters.SQL.Sandbox.mode(${Repo}, :manual)`;
+// The main database also brings what phx.new adds with Ecto: sandboxed tests and the repo check.
+// The sandbox starts only when :db tests run (mix test.db), so mix test needs no database.
+const sandboxBlock = (Repo: string) =>
+  `\nif :db in ExUnit.configuration()[:include] do\n  Ecto.Adapters.SQL.Sandbox.mode(${Repo}, :manual)\nend\n`;
 const withSandbox = (Repo: string) => (content: string) =>
-  content.includes(sandboxLine(Repo))
+  content.includes(`Sandbox.mode(${Repo},`)
     ? content
-    : content.replace(/(ExUnit\.start\([^\n]*\)\n)/, `$1${sandboxLine(Repo)}\n`);
+    : content.replace(/(ExUnit\.start\([^\n]*\)\n)/, `$1${sandboxBlock(Repo)}`);
 
-const withConnCaseSandbox = (AppNameCamel: string) => (content: string) =>
+// ConnCase tests are :db by default; `use ConnCase, db: false` keeps one off the database
+const withConnCaseDb = (AppNameCamel: string) => (content: string) =>
   content.includes("DataCase.setup_sandbox")
     ? content
-    : content.replace(
-        /setup _tags do\n/,
-        `setup tags do\n    ${AppNameCamel}.DataCase.setup_sandbox(tags)\n`,
-      );
+    : content
+        .replace(
+          /  using do\n    quote do\n/,
+          `  using opts do\n    db = Keyword.get(opts, :db, true)\n\n    quote do\n      if unquote(db), do: @moduletag(:db)\n\n`,
+        )
+        .replace(
+          /setup _tags do\n/,
+          `setup tags do\n    if tags[:db], do: ${AppNameCamel}.DataCase.setup_sandbox(tags)\n`,
+        );
+
+// phx.new's ErrorJSON test renders without a database
+const withErrorJsonNoDb = (content: string) =>
+  content.replace(/(use \w+\.ConnCase, async: true)\n/, "$1, db: false\n");
 
 // The database's own app lists its repo, so the pending-migrations check reads that app
 const withRepoStatus = (OtpApp: string) => (content: string) =>
@@ -348,8 +367,13 @@ const inject_main_db_extras = ({
     injectIf(join(WebDir, "test/test_helper.exs"), withSandbox(Repo), "inject_db_sandbox"),
     injectIf(
       join(WebDir, "test/support/conn_case.ex"),
-      withConnCaseSandbox(AppNameCamel),
+      withConnCaseDb(AppNameCamel),
       "inject_db_conn_case",
+    ),
+    injectIf(
+      join(WebDir, `test/${web}/controllers/error_json_test.exs`),
+      withErrorJsonNoDb,
+      "inject_db_error_json_test",
     ),
     injectIf(
       join(WebDir, `lib/${web}/endpoint.ex`),
