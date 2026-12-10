@@ -9,7 +9,7 @@
  * await inject_api_to_prod_config(apiAppData);
  * ```
  */
-import { inject_file, Injection, InjectType } from "../index";
+import { append_once } from "../index";
 import { ApiAppData } from "../../generators/add_api";
 import { envConfigFile } from "../../utils/config_paths";
 
@@ -21,29 +21,17 @@ const inject_api_to_prod_config = async ({
 }: ApiAppData) => {
   const apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
     marker = `config :${apiAppName}, ${ApiNameCamel}.Endpoint,\n  force_ssl:`,
-    injections: Injection[] = [
-      [
-        InjectType.REPLACE,
-        /[\s\S]*/,
-        (content: string) =>
-          content.includes(marker)
-            ? content
-            : `${content.trimEnd()}
-
+    file = envConfigFile(UmbrellaDir, "prod"),
+    block = `
 ${marker} [
     rewrite_on: [:x_forwarded_proto],
     exclude: [hosts: ["localhost", "127.0.0.1"]]
   ]
 
 config :${apiAppName}, :secure_cookies, true
-`,
-      ],
-    ];
+`;
 
-  return inject_file(
-    { file: envConfigFile(UmbrellaDir, "prod"), injections },
-    "inject_api_to_prod_config",
-  );
+  return append_once(file, marker, block, "inject_api_to_prod_config");
 };
 
 export { inject_api_to_prod_config };

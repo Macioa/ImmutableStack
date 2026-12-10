@@ -1399,7 +1399,7 @@ dep or route.
 
 ## injectors/index.ts
 
-- **Exports:** `inject_file`, `inject_once`, `InjectType`
+- **Exports:** `append_once`, `inject_file`, `inject_once`, `InjectType`
 - **Elixir modules:** `InjectType.AFTER`
 
 ## injectors/init_agents/inject_agents_script_package.ts

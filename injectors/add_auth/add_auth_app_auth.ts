@@ -12,11 +12,10 @@
  * add_auth_app_auth(appData, "admin");
  * ```
  */
-import { existsSync, readFileSync } from "fs";
 import { join } from "@/utils/path";
 import { AppData } from "@/readers/get_app_data";
 import { get_components } from "@/readers/get_components";
-import { edit_once } from "@/utils/edit_once";
+import { edit_once_if_matches, edit_once_if_present } from "@/utils/edit_once";
 import { AUTH_API } from "@/generators/add_payments/payments_app_data";
 
 const ADMIN = "admin";
@@ -30,10 +29,10 @@ const OPEN_SOCKET =
   /def connect\(_params, socket, _connect_info\) do\s*\{:ok, socket\}\s*end(\s*)def id\(_socket\), do: nil/;
 
 const editIfPresent = (file: string, marker: string, anchor: RegExp, replace: (match: string) => string) =>
-  existsSync(file) ? edit_once(file, marker, anchor, replace, CALLER) : [];
+  edit_once_if_present(file, marker, anchor, replace, CALLER);
 
 const editIfMatches = (file: string, marker: string, anchor: RegExp, replace: (match: string) => string) =>
-  existsSync(file) && anchor.test(readFileSync(file, "utf8")) ? editIfPresent(file, marker, anchor, replace) : [];
+  edit_once_if_matches(file, marker, anchor, replace, CALLER);
 
 const umbrellaAppFiles = ({ AppDir, AppNameSnake }: AppData, name: string) => {
   const app = `${AppNameSnake}_${name}`,
