@@ -28,11 +28,8 @@ const gen_socket_context = async ({ LibDir, AppNameSnake: _AppNameSnake }: AppDa
  */
 import { createContext, useContext, useEffect, useState } from "react";
 import { Socket } from "phoenix";
-import { readToken } from "../requests";
 
-const SOCKET_URL =
-  (import.meta as any).env["VITE_UI_SOCKET_URL"] ||
-  "ws://localhost:4000/socket";
+const SOCKET_URL = (import.meta as any).env["VITE_UI_SOCKET_URL"] || "ws://localhost:4000/socket";
 
 export type PhoenixSocketContextType = {
   socket: Socket | null;
@@ -55,10 +52,7 @@ export const PhoenixSocketProvider = ({ children }: Props) => {
     [socket, setSocket] = useState<Socket | null>(null);
 
   useEffect(() => {
-    const socketInstance = new Socket(SOCKET_URL, {
-      // Evaluated on every connect, so the socket picks up a token after login
-      params: () => ({ token: readToken() }),
-    });
+    const socketInstance = new Socket(SOCKET_URL);
 
     socketInstance.connect();
     setSocket(socketInstance);

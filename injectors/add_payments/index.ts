@@ -24,6 +24,7 @@ import {
 } from "@/utils/config_paths";
 import type { PaymentsAppData } from "@/generators/add_payments";
 import { edit_once } from "@/utils/edit_once";
+import { AUTH_API } from "@/generators/add_payments/payments_app_data";
 
 const MISHKA_PAY = `{:mishka_pay, "~> 0.0.4"}`;
 const DEPS_START = /(defp deps do\s*\[\s*\n)/;
@@ -103,7 +104,7 @@ const ROUTES = (Web: string) => `
   # Plans, checkout, payments and entitlements (immutable -add_payments): signed in with an auth token
   pipeline :payments_api do
     plug(:accepts, ["json"])
-    plug(${Web}.Plugs.ApiAuth)
+    plug(${AUTH_API.ApiNameCamel}.Plugs.ApiAuth)
   end
 
   scope "/api/payments", ${Web} do

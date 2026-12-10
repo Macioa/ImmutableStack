@@ -14,6 +14,11 @@ import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 import { db } from "../../utils/database";
 
+const accessTagExecute = (name: string, desc: string) => `execute(
+      "INSERT INTO access_tags (name, \\"desc\\", inserted_at, updated_at) VALUES ('${name}', '${desc}', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+      "DELETE FROM access_tags WHERE name = '${name}'"
+    )`;
+
 const MIGRATION_ORDER = [
   "create_users_auth_tables.exs",
   "create_accounts_table.exs",
@@ -24,6 +29,9 @@ const MIGRATION_ORDER = [
   "create_invitations.exs",
   "add_ithibati.exs",
   "add_two_factor_to_users.exs",
+  // Refresh token rotation: references users
+  "create_session_rotations.exs",
+  "add_admin_access_tag.exs",
 ];
 
 // Ecto requires unique versions, and users must migrate before tables that reference it
@@ -356,10 +364,7 @@ const add_auth_invitations_migration = async ({
     Ithibati.Migration.invitation_index(version: 5)
 
     # Holders of this access tag may invite others.
-    execute(
-      "INSERT INTO access_tags (name, \\"desc\\", inserted_at, updated_at) VALUES ('invitations', 'Invite new users', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
-      "DELETE FROM access_tags WHERE name = 'invitations'"
-    )
+    ${accessTagExecute("invitations", "Invite new users")}
   end
 end
 `;
@@ -398,7 +403,62 @@ end
   );
 };
 
+// One row per refresh (session) token digest, grouped by sign-in family (SessionRotation)
+const add_auth_session_rotations_migration = async ({
+  AppDir,
+  AppNameSnake,
+  AppNameCamel,
+}: ApiAppData) => {
+  const dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`),
+    content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.CreateSessionRotations do
+  use Ecto.Migration
+
+  # One row per refresh (session) token digest. Tokens from one sign-in share a family_id;
+  # a consumed token that comes back revokes the whole family.
+  def change do
+    create table(:session_rotations, primary_key: false) do
+      add(:id, :binary_id, primary_key: true)
+      add(:token_hash, :binary, null: false)
+      add(:family_id, :binary_id, null: false)
+      add(:user_id, references(:users, type: :binary_id, on_delete: :delete_all), null: false)
+      add(:consumed_at, :utc_datetime_usec)
+
+      timestamps(type: :utc_datetime_usec, updated_at: false)
+    end
+
+    create(unique_index(:session_rotations, [:token_hash]))
+    create(index(:session_rotations, [:family_id]))
+    create(index(:session_rotations, [:user_id]))
+  end
+end
+`;
+
+  return generateFile(
+    { dir, filename: migrationFilename(dir, "create_session_rotations.exs"), content },
+    "add_auth_session_rotations_migration",
+  );
+};
+
+const add_auth_admin_tag_migration = async ({ AppDir, AppNameSnake, AppNameCamel }: ApiAppData) => {
+  const dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`),
+    content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.AddAdminAccessTag do
+  use Ecto.Migration
+
+  def change do
+    ${accessTagExecute("admin", "Use the admin app")}
+  end
+end
+`;
+
+  return generateFile(
+    { dir, filename: migrationFilename(dir, "add_admin_access_tag.exs"), content },
+    "add_auth_admin_tag_migration",
+  );
+};
+
 export {
+  add_auth_admin_tag_migration,
+  add_auth_session_rotations_migration,
   add_auth_migration,
   add_auth_oauth_tokens_migration,
   add_auth_oauth_states_migration,

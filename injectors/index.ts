@@ -117,5 +117,9 @@ const inject_once = (file: string, marker: string, injections: Injection[], call
     ? Promise.resolve([file])
     : inject_file({ file, injections }, caller);
 
-export { inject_file, inject_once, InjectType };
+const append_once = (file: string, marker: string, block: string, caller: string) =>
+  inject_once(file, marker, [[InjectType.REPLACE, /[\s\S]*/, (content: string) => `${content.trimEnd()}
+${block}`]], caller);
+
+export { append_once, inject_file, inject_once, InjectType };
 export type { FileInjection, Injection };

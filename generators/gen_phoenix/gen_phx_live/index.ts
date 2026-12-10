@@ -82,11 +82,10 @@ end
 const sse_module = (generator: ImmutableGenerator) => {
   const { AppData, generate, name, target } = generator,
     { AppNameCamel } = AppData,
-    { WebModule, Api } = target,
+    { WebModule } = target,
     { singleSnake, singleUpperCamel, pluralSnake } = name,
     { name: contextName } = generate.context as ImmutableContext,
-    { auth_tags } = generate.live as ImmutableLive,
-    signIn = Api === "web" ? "" : `${WebModule}.Plugs.ApiAuth`;
+    { auth_tags } = generate.live as ImmutableLive;
 
   return `defmodule ${WebModule}.${singleUpperCamel}Live.SSE do
   @moduledoc """
@@ -103,7 +102,7 @@ const sse_module = (generator: ImmutableGenerator) => {
   alias ${WebModule}.${singleUpperCamel}JSON
   alias ${WebModule}.${singleUpperCamel}Live.Stream, as: Callbacks
 
-${auth_plug(auth_tags, { signIn })}
+${auth_plug(auth_tags)}
   plug(:mount)
 
   @doc "Sends the ${pluralSnake}, then every change until the client leaves."

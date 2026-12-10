@@ -8,6 +8,8 @@
  * await add_api(apiAppData, { movePackages: true });
  * ```
  */
+import { existsSync } from "fs";
+import { add_auth_app_auth } from "../../injectors/add_auth/add_auth_app_auth";
 import {
   add_api_endpoint,
   add_api_router,
@@ -32,6 +34,7 @@ import {
   inject_api_to_config,
   inject_api_to_dev_config,
   inject_api_to_runtime_config,
+  inject_api_to_prod_config,
 } from "../../injectors/add_api";
 import { gen_gitignore_api } from "../../generators/init_configs/gen_gitignore_phoenix";
 import {
@@ -80,6 +83,7 @@ const injectApi = (apiAppData: ApiAppData) => {
       inject_api_to_config(apiAppData),
       inject_api_to_dev_config(apiAppData),
       inject_api_to_runtime_config(apiAppData),
+      inject_api_to_prod_config(apiAppData),
     ]),
   );
 };
@@ -99,6 +103,7 @@ const add_api = async (
     generators = await generateApi(apiAppData),
     injectors = await injectApi(apiAppData),
     swagger = await addSwagger(apiAppData),
+    joinExistingAuthApp = existsSync(apiAppData.AuthAppDir) ? add_auth_app_auth(apiAppData, ApiNameSnake) : [],
     releaseAfterApiConfigWritesConfigExs = [
       await inject_component_to_config(apiAppData, {
         name: ApiNameSnake,
@@ -113,7 +118,13 @@ const add_api = async (
     `\nWeb API ${AppNameSnake}_${ApiNameSnake} generated successfully!`,
   );
 
-  return [...generators, ...injectors, ...swagger, ...releaseAfterApiConfigWritesConfigExs].flat();
+  return [
+    ...generators,
+    ...injectors,
+    ...swagger,
+    ...joinExistingAuthApp.flat(),
+    ...releaseAfterApiConfigWritesConfigExs,
+  ].flat();
 };
 
 export { add_api };
