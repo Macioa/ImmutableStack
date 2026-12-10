@@ -645,6 +645,12 @@ dep or route.
 
 - **Exports:** `routes`
 
+## generators/gen_phoenix/gen_phx_live/access_tests.ts
+
+- **Exports:** `gen_phx_live_access_tests`
+- **Writes:** `${singleSnake}_access_db_test.exs`, `${singleSnake}_access_test.exs`
+- **Elixir modules:** `Ecto.Adapters.SQL.Sandbox`, `Ithibati.Identity.Sessions`
+
 ## generators/gen_phoenix/gen_phx_live/index.ts
 
 - **Exports:** `gen_phx_live`

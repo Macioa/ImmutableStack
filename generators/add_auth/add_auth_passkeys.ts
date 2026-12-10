@@ -1271,8 +1271,11 @@ const add_auth_web_test_helper = async ({ WebDir, AppNameCamel }: ApiAppData) =>
       filename: "test_helper.exs",
       content: `browser_tests? = System.get_env("BROWSER_TESTS") == "1"
 
-ExUnit.start(exclude: [:cluster | if(browser_tests?, do: [], else: [:e2e])])
-Ecto.Adapters.SQL.Sandbox.mode(${AppNameCamel}.Repo, :manual)
+ExUnit.start(exclude: [:cluster, :db | if(browser_tests?, do: [], else: [:e2e])])
+
+if :db in ExUnit.configuration()[:include] do
+  Ecto.Adapters.SQL.Sandbox.mode(${AppNameCamel}.Repo, :manual)
+end
 
 if browser_tests? do
   # A free port, so another project's Playwright server cannot collide with this one

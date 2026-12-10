@@ -24,8 +24,12 @@ const add_api_conn_case = async ({
     content = `defmodule ${ApiNameCamel}.ConnCase do
   use ExUnit.CaseTemplate
 
-  using do
+  using opts do
+    db = Keyword.get(opts, :db, true)
+
     quote do
+      if unquote(db), do: @moduletag(:db)
+
       import Plug.Conn
       import Phoenix.ConnTest
       alias ${ApiNameCamel}.Router.Helpers, as: Routes
@@ -46,7 +50,7 @@ const add_api_test_helper = async ({ AppDir, AppNameSnake, ApiNameSnake }: ApiAp
   const filename = "test_helper.exs",
     apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
     dir = join(AppDir || "", `${apiAppName}/test`),
-    content = `ExUnit.start()`;
+    content = `ExUnit.start(exclude: [:db])`;
 
   return generateFile({ filename, dir, content }, "add_api_test_helper");
 };
@@ -61,7 +65,7 @@ const add_api_error_json_test = async ({
     apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
     dir = join(AppDir || "", `${apiAppName}/test/${AppNameSnake}_${ApiNameSnake}/controllers`),
     content = `defmodule ${ApiNameCamel}.ErrorJSONTest do
-  use ${ApiNameCamel}.ConnCase, async: true
+  use ${ApiNameCamel}.ConnCase, async: true, db: false
 
   test "renders 404" do
     assert ${ApiNameCamel}.ErrorJSON.render("404.json", %{}) == %{errors: %{detail: "Not Found"}}

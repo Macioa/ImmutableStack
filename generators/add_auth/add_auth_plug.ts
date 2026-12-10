@@ -114,6 +114,7 @@ const add_auth_require_access_test = async ({
     filename = "require_access_test.exs",
     content = `defmodule ${ApiNameCamel}.Plugs.RequireAccessTest do
   use ExUnit.Case, async: true
+  @moduletag :db
 
   import Plug.Conn
   import Phoenix.ConnTest, only: [build_conn: 0]
