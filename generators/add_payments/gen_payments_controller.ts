@@ -8,7 +8,6 @@
  * gen_payments_controller(paymentsAppData(appData));
  * ```
  */
-import { join } from "@/utils/path";
 import { generateFile } from "..";
 import type { PaymentsAppData } from "./payments_app_data";
 
@@ -205,56 +204,6 @@ const controller = ({ Web }: PaymentsAppData) => `defmodule ${Web}.PaymentsJSONC
 end
 `;
 
-// Bearer tokens issued by the auth app, as the web app's ApiAuth plug checks them; also used by
-// gen for add_api apps whose routes require access tags
-const api_auth = ({ Web, AuthWeb }: Pick<PaymentsAppData, "Web" | "AuthWeb">) => `defmodule ${Web}.Plugs.ApiAuth do
-  @moduledoc """
-  Requires a bearer token issued by the auth app: a PASETO access token, checked by its
-  signature, or a session token, checked in the auth database.
-
-  ## Examples
-
-      plug ${Web}.Plugs.ApiAuth
-      ${Web}.Plugs.ApiAuth.user_from_token(token)
-  """
-  @behaviour Plug
-
-  import Plug.Conn
-  import Phoenix.Controller, only: [json: 2]
-
-  alias ${AuthWeb}.Accounts
-  alias ${AuthWeb}.Accounts.ApiToken
-
-  @impl Plug
-  def init(opts), do: opts
-
-  @impl Plug
-  def call(conn, _opts) do
-    case conn |> get_req_header("authorization") |> bearer() |> user_from_token() do
-      nil -> conn |> put_status(:unauthorized) |> json(%{error: "Not authenticated"}) |> halt()
-      user -> assign(conn, :current_user, user)
-    end
-  end
-
-  @doc "The user for an API access token or a session token, or nil"
-  def user_from_token(encoded) when is_binary(encoded) do
-    if ApiToken.access_token?(encoded), do: ApiToken.user_from_token(encoded), else: session_user(encoded)
-  end
-
-  def user_from_token(_encoded), do: nil
-
-  defp session_user(encoded) do
-    case Base.url_decode64(encoded) do
-      {:ok, token} -> Accounts.get_user_by_session_token(token)
-      :error -> nil
-    end
-  end
-
-  defp bearer(["Bearer " <> encoded]), do: encoded
-  defp bearer(_headers), do: nil
-end
-`;
-
 // The OpenAPI schemas PaymentsJSONController declares in __openapi__/0
 const api_schemas = ({ Web }: PaymentsAppData) => `defmodule ${Web}.ApiSchemas do
   @moduledoc """
@@ -404,14 +353,6 @@ const gen_payments_controller = async (data: PaymentsAppData) =>
       },
       "gen_payments_controller",
     ),
-    generateFile(
-      {
-        dir: join(data.ControllersDir, "../plugs"),
-        filename: "api_auth.ex",
-        content: api_auth(data),
-      },
-      "gen_payments_controller",
-    ),
   ]).then((files) => files.flat());
 
-export { api_auth, api_schemas, gen_payments_controller };
+export { api_schemas, gen_payments_controller };

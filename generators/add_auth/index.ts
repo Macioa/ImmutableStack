@@ -51,6 +51,7 @@ export {
   add_auth_invitations_migration,
   add_auth_two_factor_migration,
   add_auth_session_rotations_migration,
+  add_auth_admin_tag_migration,
 } from "./add_auth_migration";
 export { add_auth_oauth_controller } from "./add_auth_oauth_controller";
 export {

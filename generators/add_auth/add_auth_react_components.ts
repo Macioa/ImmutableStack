@@ -44,7 +44,7 @@ import {
 } from "antd";
 import { confirmAccount } from "../requests/Account";
 import { OAuthSignupModal, type OAuthSignup } from "./auth/OAuthSignupModal";
-import { selectUserdata, setUserdata, setToken } from "../state/User";
+import { selectUserdata, setUserdata } from "../state/User";
 import { AUTH_URL, logoutUser, requestCurrentUser } from "../requests/User";
 import {
   LoginModal,
@@ -116,9 +116,6 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
         if (data.type === "oauth_success" && data.userData) {
           if (data.userData.data) {
             dispatch(setUserdata(data.userData.data));
-          }
-          if (data.userData.access_token) {
-            dispatch(setToken(data.userData.access_token));
           }
           localStorage.removeItem("oauth_success");
         }

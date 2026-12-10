@@ -151,8 +151,8 @@ export const reconcile = <T extends Identified>(list: T[], next: T[]) => {
 `;
 
 const live = `/**
- * Opens a Server-Sent Events stream with the signed-in token and passes each message on.
- * A refused stream (signed out) retries with the token read again.
+ * Opens a Server-Sent Events stream and passes each message on. The HttpOnly access cookie
+ * authenticates it (withCredentials), so no token is read here. A refused stream retries.
  *
  * @module utils/live
  * @example
@@ -161,23 +161,16 @@ const live = `/**
  * \`\`\`
  */
 import { useEffect, useState } from "react";
-import { API_URL, readToken } from "../requests";
+import { API_URL } from "../requests";
 
 const RETRY_MS = 2000;
-
-const urlWithToken = (path: string) => {
-  const url = new URL(path, API_URL),
-    token = readToken();
-  if (token) url.searchParams.set("token", token);
-  return url;
-};
 
 export const useLiveStream = <M,>(path: string, onMessage: (message: M) => void) => {
   const [connected, setConnected] = useState(false),
     [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    const source = new EventSource(urlWithToken(path)),
+    const source = new EventSource(new URL(path, API_URL), { withCredentials: true }),
       retries: ReturnType<typeof setTimeout>[] = [],
       retry = () => retries.push(setTimeout(() => setAttempt((n) => n + 1), RETRY_MS));
 

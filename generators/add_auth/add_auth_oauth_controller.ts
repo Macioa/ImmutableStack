@@ -195,7 +195,12 @@ const add_auth_oauth_controller = async ({
           {:error, reason}
       end
 
+    result = swagger_return(result, get_session(conn, :oauth_redirect_to))
+
     case result do
+      {:swagger, user, back} ->
+        ${ApiNameCamel}.SwaggerOAuthController.authorize_signed_in(conn, user, back)
+
       {:pending, pending, email} ->
         popup_message(conn, %{
           type: "oauth_signup",
@@ -619,6 +624,11 @@ const add_auth_oauth_controller = async ({
     end
   end
 
+  # A sign-in started by Swagger's Authorize button goes back to it with a code, not to the UI.
+  defp swagger_return({:ok, user} = result, back),
+    do: if(${ApiNameCamel}.SwaggerOAuthController.authorize_url?(back), do: {:swagger, user, back}, else: result)
+
+  defp swagger_return(result, _back), do: result
 end
 `;
 

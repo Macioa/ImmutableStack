@@ -411,14 +411,13 @@ const api_schemas = (ApiNameCamel: string) => `defmodule ${ApiNameCamel}.ApiSche
   def grant_properties,
     do: %{access_token: %{type: "string"}, expires_in: %{type: "integer"}}
 
-  @doc "The user with an access token, plus any extra properties. The session token is only in the refresh cookie."
+  @doc "The user, plus any extra properties. Both tokens are only in HttpOnly cookies."
   def signed_in(extra \\\\ %{}),
     do: %{
       type: "object",
-      required: ~w(data access_token expires_in) ++ Enum.map(Map.keys(extra), &to_string/1),
+      required: ~w(data) ++ Enum.map(Map.keys(extra), &to_string/1),
       properties:
         %{data: user()}
-        |> Map.merge(grant_properties())
         |> Map.merge(extra)
     }
 
@@ -517,12 +516,8 @@ const add_auth_user_json = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
   @doc """
   Renders a user or list of users.
   """
-  def show(%{user: user, token: token}) when not is_nil(token) do
-    # token is the session (refresh) token: it stays in the HttpOnly refresh cookie and never
-    # reaches JavaScript. The body carries only the short-lived PASETO access_token.
-    Map.merge(%{data: transform(user)}, ${ApiNameCamel}.Accounts.ApiToken.grant_encoded(token))
-  end
 
+  # Tokens never appear here: the session and access tokens travel only in HttpOnly cookies.
   def show(%{user: user}) do
     %{data: transform(user)}
   end
@@ -1025,11 +1020,10 @@ const add_auth_user_session_json_controller = async ({ AuthLibDir, ApiNameCamel 
     end
   end
 
-  @doc "Renders the signed-in user with a bearer token, as every sign-in path answers."
+  @doc "Signs the user in with HttpOnly cookies and renders the user, as every sign-in path answers."
   def signed_in(conn, user, params \\\\ %{}, extra \\\\ %{}) do
     conn = UserAuth.log_in_user_json(conn, user, params)
-    token = conn |> get_session(:user_token) |> Base.url_encode64()
-    json(conn, Map.merge(${ApiNameCamel}.UserJSON.show(%{user: user, token: token}), extra))
+    json(conn, Map.merge(${ApiNameCamel}.UserJSON.show(%{user: user}), extra))
   end
 
   @doc "DELETE /api/users/sessions: revokes every session of the current user."
@@ -1081,23 +1075,19 @@ const add_auth_user_settings_json_controller = async ({ AuthLibDir, ApiNameCamel
   @doc "GET /api/users/settings: answers the current user."
   def show(conn, _params) do
     user = conn.assigns.current_user
-    user_token = get_session(conn, :user_token)
-    token = if user_token, do: Base.url_encode64(user_token), else: nil
 
     conn
     |> put_view(json: ${ApiNameCamel}.UserJSON)
-    |> render(:show, user: user, token: token)
+    |> render(:show, user: user)
   end
 
   @doc "PUT /api/users/settings: updates the current user settings."
   def update(conn, _params) do
     user = conn.assigns.current_user
-    user_token = get_session(conn, :user_token)
-    token = if user_token, do: Base.url_encode64(user_token), else: nil
 
     conn
     |> put_view(json: ${ApiNameCamel}.UserJSON)
-    |> render(:show, user: user, token: token)
+    |> render(:show, user: user)
   end
 end`;
 

@@ -166,11 +166,12 @@ ${repoConfigKey(dbData)}
   pool_size: 10
 `;
 
-// Prod keeps only the database's name: the connection comes from config/runtime.exs, and the
-// name never comes from a shared setting, so databases on one server stay separate
+// Prod keeps only the database's name and TLS: the connection comes from config/runtime.exs, and
+// the name never comes from a shared setting, so databases on one server stay separate
 const prodBlock = (dbData: DbAppData) => `
-# ${dbData.Name} database (immutable -add_db): its connection comes from config/runtime.exs
-${repoConfigKey(dbData)} database: "${dbData.OtpApp}"
+# ${dbData.Name} database (immutable -add_db): its connection comes from config/runtime.exs;
+# TLS unless DATABASE_SSL=false, with DATABASE_SSL_CA for a server signed by its own CA
+${repoConfigKey(dbData)} database: "${dbData.OtpApp}", ssl: true
 `;
 
 const appendOnce = (dbData: DbAppData, block: string) => (content: string) =>

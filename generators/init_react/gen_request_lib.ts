@@ -15,57 +15,66 @@ import { AppData } from "../../readers/get_app_data";
 // Request.API is the one path for UI requests: the requests store tracks each
 // call, it resolves the full typed response body, and failures reject with the server error.
 // The in-memory token and the 401 refresh-and-retry, with fetch stubbed
-const requestLibTest = `import { Request, registerAuth, readToken } from "./index";
+const requestLibTest = `import { Request, registerRefresh } from "./index";
 
 const json = (status: number, body: object) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  registerAuth({ read: () => null, refresh: () => Promise.resolve(null) });
+  registerRefresh(() => Promise.resolve(false));
 });
 
-it("keeps no token in localStorage and sends credentials", async () => {
+it("sends cookies, never an Authorization header, and stores nothing", async () => {
   const fetchMock = vi.fn().mockResolvedValue(json(200, { ok: true })),
     sent = () => fetchMock.mock.calls[0][1];
   vi.stubGlobal("fetch", fetchMock);
-  registerAuth({ read: () => "v4.public.mem", refresh: () => Promise.resolve(null) });
 
   await Request.API({ name: "get", route: "things" });
 
   expect(sent().credentials).toBe("include");
-  expect(sent().headers.Authorization).toBe("Bearer v4.public.mem");
-  expect(readToken()).toBe("v4.public.mem");
+  expect(sent().headers.Authorization).toBeUndefined();
   expect(Object.keys(localStorage)).toEqual([]);
 });
 
-it("refreshes once on a 401 and retries with the new token", async () => {
-  const tokens = { current: "expired" },
-    fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(json(401, { error: "Not authenticated" }))
-      .mockResolvedValueOnce(json(200, { data: 1 }));
+it("keeps request bodies out of the requests store", async () => {
+  const dispatch = vi.fn();
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(200, {})));
+
+  await Request.API(
+    {
+      name: "login",
+      route: "users/log_in",
+      options: { method: "POST", body: JSON.stringify({ password: "secret" }) },
+    },
+    dispatch,
+  );
+
+  expect(JSON.stringify(dispatch.mock.calls[0][0].payload.details)).not.toContain("secret");
+});
+
+it("refreshes the cookie once on a 401 and retries", async () => {
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(json(401, { error: "Not authenticated" }))
+    .mockResolvedValueOnce(json(200, { data: 1 }));
   vi.stubGlobal("fetch", fetchMock);
-  registerAuth({
-    read: () => tokens.current,
-    refresh: () => Promise.resolve((tokens.current = "fresh")),
-  });
+  registerRefresh(() => Promise.resolve(true));
 
   await expect(Request.API({ name: "get", route: "things" })).resolves.toEqual({ data: 1 });
-  expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe("Bearer fresh");
+  expect(fetchMock).toHaveBeenCalledTimes(2);
 });
 
 it("gives up with the 401 when the refresh fails", async () => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(401, { error: "Not authenticated" })));
-  registerAuth({ read: () => null, refresh: () => Promise.resolve(null) });
 
   await expect(Request.API({ name: "get", route: "things" })).rejects.toMatchObject({ status: 401 });
 });
 
 it("does not refresh a request that skips it", async () => {
-  const refresh = vi.fn().mockResolvedValue("fresh");
+  const refresh = vi.fn().mockResolvedValue(true);
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(401, {})));
-  registerAuth({ read: () => null, refresh });
+  registerRefresh(refresh);
 
   await expect(Request.API({ name: "token", route: "t", skipRefresh: true })).rejects.toBeTruthy();
   expect(refresh).not.toHaveBeenCalled();
@@ -156,29 +165,19 @@ type requestAPIinterface = {
 
 type RequestError = Error & { status?: number; data?: any };
 
-// The access token lives only in memory (Redux), never in localStorage: an XSS script finds
-// no long-lived secret to steal. Auth registers where to read it and how to refresh it from
-// the HttpOnly refresh cookie; until then requests go out without a token.
-type AuthSource = { read: () => string | null; refresh: () => Promise<string | null> };
+// Auth is cookie-only: the access and refresh tokens are HttpOnly cookies the browser (or the
+// native cookie jar) sends itself, so no token is ever readable here, in React or in Redux.
+// Auth registers only how to refresh the access cookie; until then a 401 is final.
+type Refresher = () => Promise<boolean>;
 
-const noAuth: AuthSource = { read: () => null, refresh: () => Promise.resolve(null) };
+// One slot, written once at startup by registerRefresh: it holds a function, never a token
+const refreshSlot: { refresh: Refresher } = { refresh: () => Promise.resolve(false) };
 
-// One slot, written once at startup by registerAuth: the token itself stays in Redux
-const authSlot: { source: AuthSource } = { source: noAuth };
-
-const registerAuth = (source: AuthSource) => {
-  authSlot.source = source;
+const registerRefresh = (refresh: Refresher) => {
+  refreshSlot.refresh = refresh;
 };
 
-// The current access token for API requests and socket connections
-const readToken = () => authSlot.source.read();
-
-const authHeaders = (): Record<string, string> => {
-  const token = readToken();
-  return token ? { Authorization: \`Bearer \${token}\` } : {};
-};
-
-// Credentials go with every request so the auth app sees its refresh cookie
+// Credentials go with every request so the API and auth apps see their cookies
 const defaultOptions: RequestInit = {
   method: "GET",
   credentials: "include",
@@ -193,7 +192,6 @@ const requestOptions = (options: RequestInit = {}): RequestInit => ({
   ...options,
   headers: {
     ...(defaultOptions.headers as Record<string, string>),
-    ...authHeaders(),
     ...(options.headers as Record<string, string>),
   },
 });
@@ -233,13 +231,21 @@ const checked = (res: Response) =>
 const send = ({ route, options, baseUrl = API_URL }: requestAPIinterface) =>
   fetch(new URL(route, baseUrl), requestOptions(options));
 
-// An expired access token answers 401: refresh it once from the cookie, then retry
+// An expired access cookie answers 401: refresh it once from the refresh cookie, then retry
 const sendWithRefresh = (details: requestAPIinterface) =>
   send(details).then((res) =>
     res.status !== 401 || details.skipRefresh
       ? res
-      : authSlot.source.refresh().then((token) => (token ? send(details) : res)),
+      : refreshSlot.refresh().then((refreshed) => (refreshed ? send(details) : res)),
   );
+
+// The requests store sees what was called, never the body: sign-in bodies carry passwords
+const trackedDetails = ({ name, route, baseUrl, options }: requestAPIinterface) => ({
+  name,
+  route,
+  baseUrl,
+  options: { method: options?.method ?? "GET" },
+});
 
 // Every request runs through here so the requests store can track it.
 // Resolves the full response body, which the generated *Response types describe.
@@ -253,7 +259,7 @@ const API = <T = any,>(details: requestAPIinterface, dispatch?: Dispatch) => {
     })
     .finally(() => dispatch?.(completeRequest(name)));
 
-  dispatch?.(addRequest({ name, details, request }));
+  dispatch?.(addRequest({ name, details: trackedDetails(details), request }));
   return request;
 };
 
@@ -274,8 +280,8 @@ type PartialResponse<T> = BaseQuery & CountResponse & { data: T[]; failed: any[]
 
 type AnyApiResponse<T> = ApiResponse<T> | CountResponse | PartialResponse<T>;
 
-export { readToken, registerAuth, withSlash, API_URL, dispatchSingle };
-export type { AuthSource };
+export { registerRefresh, withSlash, API_URL, dispatchSingle };
+export type { Refresher };
 export type { ApiResponse, CountResponse, PartialResponse, AnyApiResponse };
 
 export const { addRequest, completeRequest } = requestSlice.actions;

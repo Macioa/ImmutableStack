@@ -26,6 +26,7 @@ const MIGRATION_ORDER = [
   "add_two_factor_to_users.exs",
   // Refresh token rotation: references users
   "create_session_rotations.exs",
+  "add_admin_access_tag.exs",
 ];
 
 // Ecto requires unique versions, and users must migrate before tables that reference it
@@ -436,7 +437,29 @@ end
   );
 };
 
+// The access tag the admin app requires (the first account gets it when it claims the instance)
+const add_auth_admin_tag_migration = async ({ AppDir, AppNameSnake, AppNameCamel }: ApiAppData) => {
+  const dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`),
+    content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.AddAdminAccessTag do
+  use Ecto.Migration
+
+  def change do
+    execute(
+      "INSERT INTO access_tags (name, \\"desc\\", inserted_at, updated_at) VALUES ('admin', 'Use the admin app', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+      "DELETE FROM access_tags WHERE name = 'admin'"
+    )
+  end
+end
+`;
+
+  return generateFile(
+    { dir, filename: migrationFilename(dir, "add_admin_access_tag.exs"), content },
+    "add_auth_admin_tag_migration",
+  );
+};
+
 export {
+  add_auth_admin_tag_migration,
   add_auth_session_rotations_migration,
   add_auth_migration,
   add_auth_oauth_tokens_migration,

@@ -31,6 +31,7 @@ const add_api_endpoint = async ({
     apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
     dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`),
     signingKey = crypto.randomBytes(8).toString("hex"),
+    encryptionKey = crypto.randomBytes(8).toString("hex"),
     content = `defmodule ${ApiNameCamel}.Endpoint do
   @moduledoc """
   The API app's HTTP endpoint: static files, the /socket channels and the router, with the
@@ -52,7 +53,9 @@ const add_api_endpoint = async ({
     store: :cookie,
     key: "_${apiAppName}_key",
     signing_salt: "${signingKey}",
-    same_site: "Lax"
+    encryption_salt: "${encryptionKey}",
+    same_site: "Lax",
+    secure: Application.compile_env(:${apiAppName}, :secure_cookies, false)
   ]
 
   socket("/live", Phoenix.LiveView.Socket,

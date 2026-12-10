@@ -4,7 +4,7 @@ export { add_auth_config_root } from "./add_auth_config_root";
 export { add_auth_docker_config } from "./add_auth_docker_config";
 export { add_auth_custom_compiler } from "./add_auth_custom_compiler";
 
-export { add_auth_web_api_auth } from "./add_auth_web_api_auth";
+export { add_auth_app_auth, add_auth_apps_auth } from "./add_auth_app_auth";
 export { add_auth_keys } from "./add_auth_keys";
 export { add_auth_email } from "./add_auth_email";
 export { add_auth_require_2fa } from "./add_auth_require_2fa";

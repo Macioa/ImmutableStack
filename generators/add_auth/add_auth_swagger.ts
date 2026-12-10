@@ -72,6 +72,28 @@ const swagger_oauth_controller = ({ ApiNameCamel }: ApiAppData) => `defmodule ${
 
   def authorize(conn, _params), do: oauth_error(conn, "unsupported_response_type")
 
+  @doc """
+  Finishes an authorize request that sent the user to an OAuth provider first: the provider
+  callback passes the signed-in user and the /oauth/authorize URL it was told to return to,
+  and the code is issued here, so no session token is kept in the Phoenix session.
+  """
+  def authorize_signed_in(conn, user, back) do
+    params = URI.decode_query(URI.parse(back).query || "")
+
+    case params do
+      %{"response_type" => "code", "redirect_uri" => redirect_uri} ->
+        token = Accounts.generate_user_session_token(user)
+        redirect(conn, external: code_redirect(redirect_uri, token, params))
+
+      _other ->
+        oauth_error(conn, "unsupported_response_type")
+    end
+  end
+
+  @doc "True when a return URL is this endpoint's /oauth/authorize."
+  def authorize_url?(nil), do: false
+  def authorize_url?(url), do: String.starts_with?(url, ${ApiNameCamel}.Endpoint.url() <> "/oauth/authorize?")
+
   @doc "Trades a password or an authorization code for an access token."
   def token(conn, %{"grant_type" => "password", "username" => email, "password" => password}) do
     case Accounts.get_user_by_email_and_password(email, password) do
@@ -207,6 +229,46 @@ const swagger_oauth_controller_test = ({ ApiNameCamel, AppNameCamel }: ApiAppDat
 
     assert {400, _} = token(Map.put(exchange, :code_verifier, "wrong"))
     {200, body} = token(Map.put(exchange, :code_verifier, @verifier))
+    assert ApiToken.user_from_token(body["access_token"]).id == user.id
+  end
+
+  test "a provider sign-in back to /oauth/authorize gets a code without a session token", %{
+    user: user
+  } do
+    challenge = Base.url_encode64(:crypto.hash(:sha256, @verifier), padding: false)
+
+    back =
+      ${ApiNameCamel}.Endpoint.url() <>
+        "/oauth/authorize?" <>
+        URI.encode_query(%{
+          response_type: "code",
+          redirect_uri: @redirect,
+          state: "abc",
+          code_challenge: challenge
+        })
+
+    assert ${ApiNameCamel}.SwaggerOAuthController.authorize_url?(back)
+    refute ${ApiNameCamel}.SwaggerOAuthController.authorize_url?("http://localhost:5173/")
+
+    conn =
+      build_conn()
+      |> init_test_session(%{})
+      |> Phoenix.Controller.fetch_flash()
+      |> ${ApiNameCamel}.SwaggerOAuthController.authorize_signed_in(user, back)
+
+    refute get_session(conn, :user_token)
+
+    %{"code" => code, "state" => "abc"} =
+      conn |> redirected_to() |> URI.parse() |> Map.get(:query) |> URI.decode_query()
+
+    {200, body} =
+      token(%{
+        grant_type: "authorization_code",
+        code: code,
+        redirect_uri: @redirect,
+        code_verifier: @verifier
+      })
+
     assert ApiToken.user_from_token(body["access_token"]).id == user.id
   end
 end

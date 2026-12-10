@@ -2555,10 +2555,10 @@ const add_auth_account_security_test = async ({
 
   describe "registration" do
     test "password registration returns recovery codes once" do
-      %{"recovery_codes" => codes, "access_token" => _} =
+      %{"recovery_codes" => codes} =
         build_conn()
         |> post("/api/users/register", %{email: "new@example.com", password: @password})
-        |> json_response(201)
+        |> signed_in_response(201)
 
       assert length(codes) == 12
       assert RecoveryCodes.remaining(Accounts.get_user_by_email("new@example.com")) == 12
@@ -2601,7 +2601,7 @@ const add_auth_account_security_test = async ({
   describe "password sign-in with two factors" do
     test "without the requirement a password signs straight in", %{user: user} do
       enable_totp(user)
-      assert %{"access_token" => _} = user |> log_in() |> json_response(200)
+      assert %{} = user |> log_in() |> signed_in_response(200)
     end
 
     test "an authenticator code completes the sign-in once", %{user: user} do
@@ -2610,10 +2610,12 @@ const add_auth_account_security_test = async ({
       code = secret |> Base.decode32!(padding: false) |> NimbleTOTP.verification_code()
 
       %{"two_factor" => %{"challenge" => challenge, "methods" => ["totp"]}} = user |> log_in() |> json_response(200)
-      refute Map.has_key?(user |> log_in() |> json_response(200), "access_token")
+
+      refute user |> log_in() |> access_cookie()
 
       finish = fn -> build_conn() |> post("/api/users/log_in/two_factor", %{challenge: challenge, method: "totp", code: code}) end
-      assert %{"access_token" => _, "data" => %{"email" => _}} = finish.() |> json_response(200)
+
+      assert %{"data" => %{"email" => _}} = finish.() |> signed_in_response(200)
       assert %{"error" => "invalid_code"} = finish.() |> json_response(401)
     end
 
@@ -2625,10 +2627,10 @@ const add_auth_account_security_test = async ({
       %{"two_factor" => %{"challenge" => challenge}} = user |> log_in() |> json_response(200)
       build_conn() |> post("/api/users/log_in/two_factor/email", %{challenge: challenge}) |> json_response(200)
 
-      assert %{"access_token" => _} =
+      assert %{} =
                build_conn()
                |> post("/api/users/log_in/two_factor", %{challenge: challenge, method: "email", code: emailed_code()})
-               |> json_response(200)
+               |> signed_in_response(200)
     end
 
     test "a forged challenge is rejected" do
@@ -2649,7 +2651,7 @@ const add_auth_account_security_test = async ({
       |> put("/api/users/reset_password/#{token}", %{password: "a brand new password", password_confirmation: "a brand new password"})
       |> json_response(200)
 
-      assert %{"access_token" => _} = user |> log_in("a brand new password") |> json_response(200)
+      assert %{} = user |> log_in("a brand new password") |> signed_in_response(200)
     end
 
     test "an unknown email answers the same and sends nothing" do
@@ -2669,7 +2671,7 @@ const add_auth_account_security_test = async ({
       assert %{"status" => "updated"} =
                user |> api() |> put("/api/users/password", %{password: "first long password", password_confirmation: "first long password"}) |> json_response(200)
 
-      assert %{"access_token" => _} = user |> log_in("first long password") |> json_response(200)
+      assert %{} = user |> log_in("first long password") |> signed_in_response(200)
     end
   end
 end
@@ -3199,7 +3201,7 @@ const add_auth_account_identity_test = async ({
 
   describe "require_2fa" do
     test "off: an account without methods signs in with just a password", %{user: user} do
-      assert %{"access_token" => _} = user |> log_in() |> json_response(200)
+      assert %{} = user |> log_in() |> signed_in_response(200)
     end
 
     test "on: every account has email codes on and the requirement locked", %{user: user} do
@@ -3238,14 +3240,14 @@ const add_auth_account_identity_test = async ({
 
       code = emailed_code("Your sign-in code")
 
-      assert %{"access_token" => _} =
+      assert %{} =
                build_conn()
                |> post("/api/users/log_in/two_factor", %{
                  challenge: challenge,
                  method: "email",
                  code: code
                })
-               |> json_response(200)
+               |> signed_in_response(200)
     end
 
     test "turning it off restores the account's own settings", %{user: user} do
@@ -3253,7 +3255,7 @@ const add_auth_account_identity_test = async ({
       assert %{"two_factor" => _} = user |> log_in() |> json_response(200)
 
       require_2fa(false)
-      assert %{"access_token" => _} = user |> log_in() |> json_response(200)
+      assert %{} = user |> log_in() |> signed_in_response(200)
 
       assert %{"data" => %{"email_otp_enabled" => false}} =
                user |> api() |> get("/api/users/security") |> json_response(200)
@@ -3315,10 +3317,10 @@ const add_auth_account_identity_test = async ({
       pending = OAuthAccounts.pending(:github, profile, tokens)
       email = unique_email()
 
-      assert %{"access_token" => _, "data" => %{"email" => ^email}} =
+      assert %{"data" => %{"email" => ^email}} =
                build_conn()
                |> post("/api/oauth/signup", %{pending: pending, email: email})
-               |> json_response(201)
+               |> signed_in_response(201)
 
       assert %User{email: ^email} = OAuthAccounts.user_for(:github, "gh-1")
     end
@@ -3352,10 +3354,10 @@ const add_auth_account_identity_test = async ({
 
       code = emailed_code("Verify your email")
 
-      assert %{"access_token" => _} =
+      assert %{} =
                build_conn()
                |> post("/api/oauth/signup", %{pending: pending, email: email, code: code})
-               |> json_response(201)
+               |> signed_in_response(201)
     end
 
     test "a tampered pending token is refused" do
@@ -3431,10 +3433,11 @@ const add_auth_account_identity_test = async ({
 
       code = emailed_code("Your sign-in code")
 
-      assert %{"access_token" => _, "recovery_codes" => codes} =
+      assert %{"recovery_codes" => codes} =
                build_conn()
-               |> post("/api/users/log_in/two_factor", %{challenge: challenge, method: "email", code: code})
-               |> json_response(200)
+               |> post("/api/users/log_in/two_factor", %{challenge: challenge, method: "email", code: code
+               })
+               |> signed_in_response(200)
 
       assert length(codes) == 12
       assert %User{confirmed_at: %DateTime{}} = Repo.get_by!(User, email: email)
@@ -3446,10 +3449,12 @@ const add_auth_account_identity_test = async ({
     end
 
     test "off: sign-up signs in straight away" do
-      assert %{"access_token" => _, "recovery_codes" => _} =
+      assert %{"recovery_codes" => _} =
                build_conn()
-               |> post("/api/users/register", %{user: %{email: unique_email(), password: @password}})
-               |> json_response(201)
+               |> post("/api/users/register", %{
+                 user: %{email: unique_email(), password: @password}
+               })
+               |> signed_in_response(201)
     end
   end
 

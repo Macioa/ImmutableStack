@@ -118,6 +118,7 @@ import {
   add_auth_oauth_signup_modal,
   add_auth_two_factor_migration,
   add_auth_session_rotations_migration,
+  add_auth_admin_tag_migration,
   add_auth_session_rotation,
   add_auth_recovery_codes,
   add_auth_ithibati_migration,
@@ -129,7 +130,7 @@ import {
   add_auth_config_root,
   add_auth_docker_config,
   add_auth_custom_compiler,
-  add_auth_web_api_auth,
+  add_auth_apps_auth,
   add_auth_keys,
   add_auth_email,
   add_auth_require_2fa,
@@ -266,6 +267,7 @@ const add_auth_modules = async (apiAppData: ApiAppData) => {
         add_auth_oauth_signup_modal(apiAppData),
         add_auth_two_factor_migration(apiAppData),
         add_auth_session_rotations_migration(apiAppData),
+        add_auth_admin_tag_migration(apiAppData),
         add_auth_session_rotation(apiAppData),
         add_auth_api_token(apiAppData),
         add_auth_swagger(apiAppData),
@@ -306,7 +308,7 @@ const add_auth_config = async (apiAppData: ApiAppData) => {
       "\nRequiring auth tokens for the web API and sockets...",
     ),
     webApiAuth = await timed("web api auth", async () =>
-      [await add_auth_api_auth_plug(apiAppData), await add_auth_web_api_auth(apiAppData)].flat(2),
+      [await add_auth_api_auth_plug(apiAppData), await add_auth_apps_auth(apiAppData)].flat(3),
     ),
     _applied = log({ level: 2, color: "GREEN" }, "\nAuth enhancements applied successfully."),
     authPackagesToDepManager = await timed("auth packages", () =>

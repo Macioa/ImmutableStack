@@ -146,8 +146,7 @@ const add_auth_passkey_handler = async ({
 
   defp signed_in(conn, user, extra \\\\ %{}) do
     conn = UserAuth.log_in_user_json(conn, user)
-    token = conn |> get_session(:user_token) |> Base.url_encode64()
-    json(conn, Map.merge(${ApiNameCamel}.UserJSON.show(%{user: user, token: token}), extra))
+    json(conn, Map.merge(${ApiNameCamel}.UserJSON.show(%{user: user}), extra))
   end
 
   defp taken_or_invalid(changeset),
@@ -861,11 +860,11 @@ const add_auth_recovery_codes_test = async ({
     assert %{"error" => "invalid_code"} = old |> recover() |> json_response(422)
   end
 
-  test "a recovery code signs in once and returns a bearer token", %{user: user} do
+  test "a recovery code signs in once with HttpOnly cookies", %{user: user} do
     [code | _] = RecoveryCodes.regenerate(user)
 
     conn = recover(code)
-    %{"access_token" => _, "data" => %{"email" => email}} = json_response(conn, 200)
+    %{"data" => %{"email" => email}} = signed_in_response(conn, 200)
     %{value: token} = conn.resp_cookies["_${AppNameSnake}_${ApiNameSnake}_refresh"]
     assert email == user.email
     assert Sessions.get_user_by_session_token(token).id == user.id
@@ -1327,7 +1326,7 @@ const add_auth_passkey_requests = async ({ LibDir, AppNameSnake, ApiNameSnake }:
  */
 import type { Dispatch } from "redux";
 import { register, authenticate } from "ithibati";
-import { setUserdata, setToken } from "../state/User";
+import { setUserdata } from "../state/User";
 import { authAPI } from "./User";
 
 // Ceremonies keep their challenge in the auth app's session cookie, which authAPI sends.
@@ -1358,7 +1357,6 @@ const api = (
 
 const signedIn = (dispatch: Dispatch) => (res: any) => {
   if (res.data) dispatch(setUserdata(res.data));
-  if (res.access_token) dispatch(setToken(res.access_token));
   return res as { recovery_codes?: string[]; [key: string]: any };
 };
 
