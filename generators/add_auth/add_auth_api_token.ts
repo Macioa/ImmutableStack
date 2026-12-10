@@ -437,6 +437,7 @@ const api_auth_test = ({
   ApiNameCamel,
 }: ApiAppData) => `defmodule ${ApiNameCamel}.Plugs.ApiAuthTest do
   use ExUnit.Case, async: false
+  @moduletag :db
 
   import Plug.Conn
   import Plug.Test
@@ -484,6 +485,7 @@ end
 
 const socket_auth_test = ({ AppNameSnake, AppNameCamel, ApiNameCamel }: ApiAppData) => `defmodule ${ApiNameCamel}.SocketAuthTest do
   use ExUnit.Case, async: false
+  @moduletag :db
 
   alias Ithibati.Identity.Sessions
   alias ${ApiNameCamel}.Accounts.ApiToken

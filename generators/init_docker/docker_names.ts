@@ -29,6 +29,11 @@ const IMAGES = {
 const CONTAINER_PORT = 4000;
 const SYNTAX = "# syntax=docker/dockerfile:1";
 
+// A RUN that compiles: the build_env secret is loaded for it only
+const buildEnvRun = (command: string) => `RUN --mount=type=secret,id=build_env \\
+    set -a; [ -f /run/secrets/build_env ] && . /run/secrets/build_env; set +a; \\
+    ${command}`;
+
 // The shared Postgres stage a set of aspects needs: pg, pg_vector, pg_time_series_vector
 const pgStage = (aspects: DbAspect[]) =>
   ["pg", ...DB_ASPECTS.filter((a) => aspects.includes(a))].join("_");
@@ -73,6 +78,7 @@ export {
   IMAGES,
   CONTAINER_PORT,
   SYNTAX,
+  buildEnvRun,
   pgStage,
   baseStages,
   componentFile,

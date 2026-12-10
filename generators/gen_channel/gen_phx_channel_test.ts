@@ -20,7 +20,7 @@ const gen_phx_channel_test = (
   const filename = `${singleSnake}_channel_test.exs`,
     dir = join(WebDir, "test/channels"),
     content = `defmodule ${AppNameCamel}Web.${singleUpperCamel}ChannelTest do
-  use ${AppNameCamel}Web.ChannelCase
+  use ${AppNameCamel}Web.ChannelCase, db: false
 
   alias ${AppNameCamel}Web.${singleUpperCamel}Channel
 

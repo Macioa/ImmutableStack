@@ -654,6 +654,12 @@ dep or route.
 
 - **Exports:** `routes`
 
+## generators/gen_phoenix/gen_phx_live/access_tests.ts
+
+- **Exports:** `gen_phx_live_access_tests`
+- **Writes:** `${singleSnake}_access_db_test.exs`, `${singleSnake}_access_test.exs`
+- **Elixir modules:** `Ecto.Adapters.SQL.Sandbox`, `Ithibati.Identity.Sessions`
+
 ## generators/gen_phoenix/gen_phx_live/index.ts
 
 - **Exports:** `gen_phx_live`
@@ -808,9 +814,14 @@ dep or route.
 
 ## generators/init_configs/gen_keys.ts
 
-- **Exports:** `allowEnvKeys`, `gen_all_env_keys`, `gen_category_keys`, `gen_key_file`, `groupBlock`, `keysFile`, `KeyCategory`, `KeyGroup`
+- **Exports:** `gen_all_env_keys`, `gen_category_keys`, `gen_key_file`, `groupBlock`, `keysFile`, `KeyCategory`, `KeyGroup`
 - **Writes:** `.gitkeep`, `${category}.exs`
-- **Config:** `:${AppNameSnake}`, `:${appName}, :keys`
+- **Config:** `:${appName}, :keys`
+
+## generators/init_configs/gen_line_endings.ts
+
+- **Exports:** `gen_line_endings`
+- **Writes:** `.editorconfig`, `.gitattributes`
 
 ## generators/init_configs/gen_readme.ts
 
@@ -834,7 +845,7 @@ dep or route.
 
 ## generators/init_configs/index.ts
 
-- **Exports:** `gen_all_configs`, `gen_agents_md`, `gen_cursorrules`, `gen_cursorrules_phoenix`, `gen_cursorrules_react`, `gen_gitignore`, `gen_gitignore_phoenix`, `gen_gitignore_react`, `gen_readme`, `gen_readme_phoenix`, `gen_readme_react`, `gen_tool_versions`, `gen_dev_config_env`, `gen_docker_config_env`
+- **Exports:** `gen_all_configs`, `gen_agents_md`, `gen_cursorrules`, `gen_cursorrules_phoenix`, `gen_cursorrules_react`, `gen_gitignore`, `gen_gitignore_phoenix`, `gen_gitignore_react`, `gen_line_endings`, `gen_readme`, `gen_readme_phoenix`, `gen_readme_react`, `gen_tool_versions`, `gen_dev_config_env`, `gen_docker_config_env`
 
 ## generators/init_configs/typescript_style_rules.ts
 
@@ -842,12 +853,12 @@ dep or route.
 
 ## generators/init_docker/compose_parts.ts
 
-- **Exports:** `HEADER`, `indent`, `yamlEnv`, `sharedBuild`, `MIX_ENV_ARG`, `APP_ENV`, `POSTGRES_ENV`, `portEnv`, `mailpitService`, `healthy`
+- **Exports:** `HEADER`, `indent`, `yamlEnv`, `sharedBuild`, `MIX_ENV_ARG`, `BUILD_SECRETS`, `APP_ENV`, `POSTGRES_ENV`, `portEnv`, `mailpitService`, `healthy`
 - **Config:** `:imm_release_manager`
 
 ## generators/init_docker/docker_names.ts
 
-- **Exports:** `IMAGES`, `CONTAINER_PORT`, `SYNTAX`, `pgStage`, `baseStages`, `componentFile`, `dbEnvPrefix`, `portEnvs`, `runnable`, `servable`, `mobiles`, `databases`
+- **Exports:** `IMAGES`, `CONTAINER_PORT`, `SYNTAX`, `buildEnvRun`, `pgStage`, `baseStages`, `componentFile`, `dbEnvPrefix`, `portEnvs`, `runnable`, `servable`, `mobiles`, `databases`
 
 ## generators/init_docker/gen_docker_component.ts
 
@@ -948,7 +959,7 @@ dep or route.
 ## generators/init_phoenix/gen_infisical.ts
 
 - **Exports:** `gen_infisical`
-- **Elixir modules:** `Config.Provider`, `Config.Reader`, `Infisical.Api`, `Infisical.BrowserLogin`, `Infisical.ConfigProvider`, `Infisical.Project`, `Mix.Task`, `Mix.Tasks.Infisical.AddLocalKeys`
+- **Elixir modules:** `Config.Reader`, `Infisical.Api`, `Infisical.BrowserLogin`, `Infisical.Project`, `Infisical.Pull`, `Mix.Project`, `Mix.Task`, `Mix.Tasks.Infisical.AddLocalKeys`, `Mix.Tasks.Infisical.Pull`
 - **Deps:** `error`
 
 ## generators/init_phoenix/gen_lib_formatter.ts
@@ -1527,7 +1538,6 @@ dep or route.
 
 - **Exports:** `inject_phx_moduledocs`
 - **Elixir modules:** `Notes.Note`, `Phoenix.PubSub`
-- **Config:** `:connections`
 - **Routes:** `/notes`
 
 ## injectors/init_phoenix/inject_runtime_cors.ts
@@ -1540,8 +1550,6 @@ dep or route.
 
 - **Exports:** `inject_runtime_keys`
 - **Edits:** `config`
-- **Elixir modules:** `Infisical.ConfigProvider`
-- **Config:** `:${app}, :connections`, `:${app}, :keys`
 
 ## injectors/init_phoenix/inject_scrinever_to_repo.ts
 

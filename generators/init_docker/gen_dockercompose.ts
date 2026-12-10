@@ -17,6 +17,7 @@ import {
   indent,
   yamlEnv,
   sharedBuild,
+  BUILD_SECRETS,
   MIX_ENV_ARG,
   APP_ENV,
   POSTGRES_ENV,
@@ -87,7 +88,7 @@ ${indent(2)(sharedBuild("elixir.dockerfile", "elixir_toolchain"))}
     - ../:/app:cached
     - dev_build:/app/_build
   environment:
-${indent(4)(yamlEnv([["MIX_ENV", "docker"], ["NODE_ENV", "development"], ["DATABASE_HOST", db], ...APP_ENV.slice(2)]))}
+${indent(4)(yamlEnv([["MIX_ENV", "docker"], ["NODE_ENV", "development"], ["DATABASE_HOST", db], ...APP_ENV.slice(1)]))}
   ports:
     - "5173-5183:5173-5183"
   depends_on:
@@ -111,6 +112,8 @@ ${services.map(indent(2)).join("\n\n")}
 volumes:
   ${db}_data:
   dev_build:
+
+${BUILD_SECRETS}
 `;
 };
 

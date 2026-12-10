@@ -1,5 +1,5 @@
 /**
- * Moves each config/<env>.exs to config/<env>/config.exs, makes config.exs import each env's external_service_keys and connections files, adds allow_env_keys to the existing env configs, and generates the keys and connections files.
+ * Moves each config/<env>.exs to config/<env>/config.exs, makes config.exs import each env's config (never its keys or connections files: <App>.Secrets compiles those in), and generates the keys and connections files.
  *
  * @module injectors/init_phoenix/inject_env_config_folders
  * @example
@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, renameSync } from "fs";
 import { join } from "@/utils/path";
 import { inject_file, InjectType } from "..";
 import { AppData } from "@/readers/get_app_data";
-import { allowEnvKeys, gen_all_env_keys } from "@/generators/init_configs/gen_keys";
+import { gen_all_env_keys } from "@/generators/init_configs/gen_keys";
 import { gen_all_env_connections } from "@/generators/init_configs/gen_connections";
 import { CONFIG_ENVS, ConfigEnv, envConfigDir, envConfigFile } from "@/utils/config_paths";
 
@@ -24,7 +24,7 @@ const move_env_config = (UmbrellaDir: string, env: ConfigEnv) => {
   return envConfigFile(UmbrellaDir, env);
 };
 
-const import_env_folders = (UmbrellaDir: string) =>
+const import_env_folders = ({ UmbrellaDir, AppNameCamel }: AppData) =>
   inject_file(
     {
       file: join(UmbrellaDir, "config", "config.exs"),
@@ -32,35 +32,10 @@ const import_env_folders = (UmbrellaDir: string) =>
         [
           InjectType.REPLACE,
           /# Import environment specific config\.[^\n]*\n# of this file[^\n]*\nimport_config "#\{config_env\(\)\}\.exs"/,
-          `# Import environment specific config, then every file in
-# config/<env>/external_service_keys/ and config/<env>/connections/. These must remain at the
-# bottom of this file so they override the configuration defined above.
-import_config "#{config_env()}/config.exs"
-
-for keys <- "#{config_env()}/external_service_keys/*.exs" |> Path.expand(__DIR__) |> Path.wildcard() |> Enum.sort(),
-    do: import_config(keys)
-
-for connections <- "#{config_env()}/connections/*.exs" |> Path.expand(__DIR__) |> Path.wildcard() |> Enum.sort(),
-    do: import_config(connections)`,
-        ],
-      ],
-    },
-    "inject_env_config_folders",
-  );
-
-const inject_allow_env_keys = ({ UmbrellaDir, AppNameSnake }: AppData, env: ConfigEnv) =>
-  inject_file(
-    {
-      file: envConfigFile(UmbrellaDir, env),
-      injections: [
-        [
-          InjectType.REPLACE,
-          /[\s\S]*/,
-          (content: string) =>
-            content.includes("allow_env_keys")
-              ? content
-              : `${content.trimEnd()}
-${allowEnvKeys(AppNameSnake, env)}`,
+          `# Import environment specific config. The files in config/<env>/external_service_keys/ and
+# config/<env>/connections/ are never imported: ${AppNameCamel}.Secrets compiles them in. This must remain
+# at the bottom of this file so it overrides the configuration defined above.
+import_config "#{config_env()}/config.exs"`,
         ],
       ],
     },
@@ -69,21 +44,10 @@ ${allowEnvKeys(AppNameSnake, env)}`,
 
 const inject_env_config_folders = async (appdata: AppData) => {
   const moved = CONFIG_ENVS.map((env) => move_env_config(appdata.UmbrellaDir, env)),
-    imports = await import_env_folders(appdata.UmbrellaDir),
-    allowKeysInExistingOnlySinceDevAndDockerGenerateWithIt = await Promise.all(
-      CONFIG_ENVS.filter((env) => existsSync(envConfigFile(appdata.UmbrellaDir, env))).map((env) =>
-        inject_allow_env_keys(appdata, env),
-      ),
-    ),
+    imports = await import_env_folders(appdata),
     keys = await gen_all_env_keys(appdata),
     connections = await gen_all_env_connections(appdata);
-  return [
-    moved,
-    imports,
-    allowKeysInExistingOnlySinceDevAndDockerGenerateWithIt,
-    keys,
-    connections,
-  ].flat(3);
+  return [moved, imports, keys, connections].flat(3);
 };
 
 export { inject_env_config_folders };

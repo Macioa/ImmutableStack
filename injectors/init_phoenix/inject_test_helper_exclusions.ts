@@ -24,7 +24,7 @@ const inject_test_helper_exclusions = async ({ UmbrellaDir }: AppData) => {
         return fs.existsSync(mixExsPath);
       }),
     injections: Injection[] = [
-      [InjectType.REPLACE, /ExUnit\.start\(\)/, `ExUnit.start(exclude: [:cluster])`],
+      [InjectType.REPLACE, /ExUnit\.start\(\)/, `ExUnit.start(exclude: [:cluster, :db])`],
     ],
     injectedHelpers = await Promise.all(
       elixirApps.map(async (appName) => {

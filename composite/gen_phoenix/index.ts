@@ -17,6 +17,7 @@ import { inject_router } from "@/injectors/gen_phoenix/inject_router";
 import { mark_schema } from "@/injectors/gen_phoenix/mark_schema";
 import { inject_gen_db } from "@/injectors/gen_phoenix/inject_gen_db";
 import { gen_phx_live } from "@/generators/gen_phoenix/gen_phx_live";
+import { gen_phx_live_access_tests } from "@/generators/gen_phoenix/gen_phx_live/access_tests";
 import { inject_live_router } from "@/injectors/gen_phoenix/inject_live_router";
 
 const gen_phx = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
@@ -47,6 +48,7 @@ const gen_phx = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
     res.push(
       await Promise.all([
         gen_phx_live(generator),
+        gen_phx_live_access_tests(generator),
         gen.http_controller ? null : gen_json_handler(generator, genTypes),
         inject_live_router(generator),
       ]),

@@ -1,5 +1,5 @@
 /**
- * Adds release settings to config/runtime.exs: the endpoints start only with PHX_SERVER, and component releases without the Repo or web endpoint skip DATABASE_URL and SECRET_KEY_BASE.
+ * Adds release settings to config/runtime.exs: the endpoints start only with PHX_SERVER, component releases without the Repo or web endpoint skip DATABASE_URL and SECRET_KEY_BASE, and SECRET_KEY_BASE comes from the compiled <App>.Secrets.
  *
  * @module injectors/release/inject_release_runtime_config
  * @example
@@ -52,14 +52,25 @@ const withEndpointGuard = (camel: string) => (content: string) =>
         )
         .replace(/(\n\s*secret_key_base: secret_key_base\n)/, "$1  end\n");
 
+// The web endpoint's secret, compiled into <App>.Secrets: never read from the env at start
+const withCompiledSecret = (camel: string) => (content: string) =>
+  content
+    .replace('System.get_env("SECRET_KEY_BASE") ||', `${camel}.Secrets.env("SECRET_KEY_BASE") ||`)
+    .replace(
+      "environment variable SECRET_KEY_BASE is missing.",
+      "SECRET_KEY_BASE was not set when this release was built (env var or Infisical at build).",
+    );
+
 const inject_release_runtime_config = ({ UmbrellaDir, AppNameSnake, AppNameCamel }: AppData) => {
   const injections: Injection[] = [
     [
       T.REPLACE,
       /[\s\S]*/,
       (content: string) =>
-        withEndpointGuard(AppNameCamel)(
-          withRepoGuard(AppNameCamel)(withPhxServer(AppNameSnake, AppNameCamel)(content)),
+        withCompiledSecret(AppNameCamel)(
+          withEndpointGuard(AppNameCamel)(
+            withRepoGuard(AppNameCamel)(withPhxServer(AppNameSnake, AppNameCamel)(content)),
+          ),
         ),
     ],
   ];

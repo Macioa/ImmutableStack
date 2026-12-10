@@ -51,7 +51,7 @@ const add_db_mix_exs = ({ DbDir, OtpApp, OtpAppCamel, Database, Main, PrivDir }:
       setup: ["deps.get", "ecto.setup"],
       "ecto.setup": ["ecto.create", "ecto.migrate", "run #{__DIR__}/${PrivDir}/seeds.exs"],
       "ecto.reset": ["ecto.drop", "ecto.setup"],
-      test: ["ecto.create --quiet", "ecto.migrate --quiet", "test"]
+      "test.db": ["ecto.create --quiet", "ecto.migrate --quiet", "test --include db"]
     ]
   end
 end
@@ -220,6 +220,8 @@ const add_db_data_case = ({ LibDir, AppNameCamel, Repo }: DbAppData) => {
 
   using do
     quote do
+      @moduletag :db
+
       alias ${Repo}
 
       import Ecto

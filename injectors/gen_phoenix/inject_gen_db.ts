@@ -31,7 +31,7 @@ const inject_gen_db = async ({ AppData, target }: ImmutableGenerator) => {
     dep = `{:${OtpApp}, in_umbrella: true}`,
     mainDep = new RegExp(`(\\{:${AppNameSnake}_db, in_umbrella: true\\},?\\n)`),
     owner = /( *)pid = Ecto\.Adapters\.SQL\.Sandbox\.start_owner!\([^\n]*\n *on_exit\([^\n]*\n/,
-    mainMode = /(Ecto\.Adapters\.SQL\.Sandbox\.mode\([^\n]*\n)/;
+    mainMode = /( *)(Ecto\.Adapters\.SQL\.Sandbox\.mode\([^\n]*\n)/;
 
   return Db.Main
     ? []
@@ -52,7 +52,7 @@ const inject_gen_db = async ({ AppData, target }: ImmutableGenerator) => {
           content.replace(/\nend\s*$/, "\n\n  use Scrivener\nend\n"),
         ),
         once(path.join(LibDir, "test/test_helper.exs"), `mode(${Repo},`, (content) =>
-          content.replace(mainMode, `$1Ecto.Adapters.SQL.Sandbox.mode(${Repo}, :manual)\n`),
+          content.replace(mainMode, `$1$2$1Ecto.Adapters.SQL.Sandbox.mode(${Repo}, :manual)\n`),
         ),
       ]);
 };

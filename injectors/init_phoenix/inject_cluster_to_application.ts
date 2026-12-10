@@ -12,6 +12,7 @@ import fs from "fs";
 import path from "path";
 import { inject_file, Injection, InjectType as T } from "../index";
 import { AppData } from "../../readers/get_app_data";
+import { toUpperCamel } from "../../utils/string";
 
 const DNS_CLUSTER_CHILD = /\{DNSCluster,[^\n]*\n/;
 const CHILDREN_START = /children = \[\s*\n/;
@@ -24,11 +25,11 @@ const clusterChildren = (camel: string) =>
       ${camel}.ClusterMonitor,
 `;
 
-// CLUSTER_HOSTS: config/<env>/connections/cluster.exs (or Infisical, via runtime.exs) first,
-// then the env var, then the two local nodes
+// CLUSTER_HOSTS: compiled into <App>.Secrets (env var, connections/cluster.exs or Infisical at
+// build) first, then the env var at start, then the two local nodes
 const topologies = (app: string) => `    cluster_hosts =
       [
-        get_in(Application.get_env(:${app}, :connections, []), [:cluster, :cluster, :hosts]),
+        ${toUpperCamel(app)}.Secrets.connection(:cluster, :cluster, :hosts),
         System.get_env("CLUSTER_HOSTS")
       ]
       |> Enum.find("a@localhost,b@localhost", &(&1 not in [nil, ""]))

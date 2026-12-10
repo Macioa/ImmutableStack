@@ -18,8 +18,12 @@ const gen_phx_channel_case = ({ WebDir, AppNameCamel }: AppData) => {
     content = `defmodule ${AppNameCamel}Web.ChannelCase do
   use ExUnit.CaseTemplate
 
-  using do
+  using opts do
+    db = Keyword.get(opts, :db, true)
+
     quote do
+      if unquote(db), do: @moduletag(:db)
+
       import Phoenix.ChannelTest
       import ${AppNameCamel}Web.ChannelCase
 
@@ -28,8 +32,11 @@ const gen_phx_channel_case = ({ WebDir, AppNameCamel }: AppData) => {
   end
 
   setup tags do
-    pid = Ecto.Adapters.SQL.Sandbox.start_owner!(${AppNameCamel}.Repo, shared: not tags[:async])
-    on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(pid) end)
+    if tags[:db] do
+      pid = Ecto.Adapters.SQL.Sandbox.start_owner!(${AppNameCamel}.Repo, shared: not tags[:async])
+      on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(pid) end)
+    end
+
     :ok
   end
 end
