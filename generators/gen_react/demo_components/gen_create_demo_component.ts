@@ -95,7 +95,6 @@ const gen_create_demo_component = async (generator: ImmutableGenerator, genTypes
  */
 import React, { useState } from "react";
 import { useDispatch } from "react-redux";
-import type { Dispatch } from "redux";
 import type { ${singleUpperCamel} as ${singleUpperCamel}T, ${singleUpperCamel}WriteProps } from "../../state/${singleUpperCamel}";
 import type { FieldKinds, Fields } from "../../utils/form";
 import { fieldSetter, formPayload } from "../../utils/form";

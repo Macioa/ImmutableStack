@@ -165,6 +165,8 @@ import { API_URL } from "../requests";
 
 const RETRY_MS = 2000;
 
+const next = (n: number) => n + 1;
+
 export const useLiveStream = <M,>(path: string, onMessage: (message: M) => void) => {
   const [connected, setConnected] = useState(false),
     [attempt, setAttempt] = useState(0);
@@ -172,7 +174,7 @@ export const useLiveStream = <M,>(path: string, onMessage: (message: M) => void)
   useEffect(() => {
     const source = new EventSource(new URL(path, API_URL), { withCredentials: true }),
       retries: ReturnType<typeof setTimeout>[] = [],
-      retry = () => retries.push(setTimeout(() => setAttempt((n) => n + 1), RETRY_MS));
+      retry = () => retries.push(setTimeout(setAttempt, RETRY_MS, next));
 
     source.onopen = () => setConnected(true);
     source.onerror = () => {
