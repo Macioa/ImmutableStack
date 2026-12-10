@@ -102,7 +102,7 @@ const context = (generator: SecureGenerator) => {
   alias ${Schema}, as: Secret
 
   @kind "${name.singleSnake}"
-  @fields ${JSON.stringify(fields).replace(/"/g, "").replace(/^\[/, "~w(").replace(/\]$/, ")").replace(/,/g, " ")}
+  @fields ~w(${fields.join(" ")})
 
   def kind, do: @kind
   def fields, do: @fields

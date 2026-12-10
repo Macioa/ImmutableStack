@@ -55,13 +55,17 @@ const run_secure_gen = async (filePath: string, { quick }: RunSecureGenOptions) 
 
   await run_command(async () => {
     log({ level: 1, color: "BLUE" }, `\nGenerating vault server components...`);
-    await timed("vault phoenix", async () => [
-      await api_auth(generator),
-      await gen_vault_entity(generator),
-      await gen_vault_core(generator),
-      await gen_vault_controllers(generator),
-      await inject_vault(generator),
-    ]);
+    // The four write disjoint files (api_auth touches the router too); inject_vault edits the
+    // router after api_auth, so it alone stays sequential.
+    await timed("vault phoenix", async () => {
+      await Promise.all([
+        api_auth(generator),
+        gen_vault_entity(generator),
+        gen_vault_core(generator),
+        gen_vault_controllers(generator),
+      ]);
+      return inject_vault(generator);
+    });
 
     log({ level: 1, color: "BLUE" }, `\nGenerating vault origin and front end components...`);
     await timed("vault front end", () =>

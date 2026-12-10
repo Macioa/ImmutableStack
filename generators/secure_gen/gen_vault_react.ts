@@ -287,7 +287,7 @@ secure-vault-field { display: block; width: 100%; }
 
 const requests = (generator: SecureGenerator) => {
   const { name } = generator,
-    { singleUpperCamel, pluralUpperCamel } = name,
+    { singleUpperCamel, singleLowerCamel, pluralUpperCamel } = name,
     path = kindPath(generator).slice(1);
   return `/**
  * ${singleUpperCamel} vault requests: list, create and delete records and mint single-use vault
@@ -309,7 +309,7 @@ type ${singleUpperCamel}VaultRecord = {
   set: Record<${singleUpperCamel}VaultField, boolean>;
 };
 
-const ${singleUpperCamel.charAt(0).toLowerCase() + singleUpperCamel.slice(1)}VaultFields: ${singleUpperCamel}VaultField[] = ${JSON.stringify(generator.fields)};
+const ${singleLowerCamel}VaultFields: ${singleUpperCamel}VaultField[] = ${JSON.stringify(generator.fields)};
 
 const list${pluralUpperCamel}Vault = () =>
   Request.API<{ data: ${singleUpperCamel}VaultRecord[] }>({ name: "list${pluralUpperCamel}Vault", route: "${path}" });
@@ -332,7 +332,7 @@ export {
   create${singleUpperCamel}Vault,
   delete${singleUpperCamel}Vault,
   mint${singleUpperCamel}VaultToken,
-  ${singleUpperCamel.charAt(0).toLowerCase() + singleUpperCamel.slice(1)}VaultFields,
+  ${singleLowerCamel}VaultFields,
 };
 export type { ${singleUpperCamel}VaultField, ${singleUpperCamel}VaultRecord };
 `;
@@ -340,8 +340,7 @@ export type { ${singleUpperCamel}VaultField, ${singleUpperCamel}VaultRecord };
 
 const panel = (generator: SecureGenerator) => {
   const { name, generate, validation } = generator,
-    { singleUpperCamel, pluralUpperCamel, singleSnake } = name,
-    lower = singleUpperCamel.charAt(0).toLowerCase() + singleUpperCamel.slice(1),
+    { singleUpperCamel, singleLowerCamel, pluralUpperCamel, singleSnake } = name,
     component = generate.component || `${singleUpperCamel}VaultPanel`;
   return `/**
  * ${component}: the signed-in user's ${name.pluralSnake}. Every field is written and revealed only
@@ -362,7 +361,7 @@ import {
   create${singleUpperCamel}Vault,
   delete${singleUpperCamel}Vault,
   mint${singleUpperCamel}VaultToken,
-  ${lower}VaultFields,
+  ${singleLowerCamel}VaultFields,
 } from "@requests/vault/${singleSnake}";
 import type { ${singleUpperCamel}VaultField, ${singleUpperCamel}VaultRecord } from "@requests/vault/${singleSnake}";
 
@@ -430,7 +429,7 @@ function ${component}() {
       {error && <p className="vault-error" role="alert">{error}</p>}
       {records.map((record) => (
         <div className="vault-record" key={record.id}>
-          {${lower}VaultFields.map((field) => (
+          {${singleLowerCamel}VaultFields.map((field) => (
             <FieldRow key={field} id={record.id} field={field} isSet={record.set[field]} onSaved={load} />
           ))}
           <button type="button" className="vault-delete" onClick={() => remove(record.id)}>Delete</button>

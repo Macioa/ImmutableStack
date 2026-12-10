@@ -1188,7 +1188,7 @@ dep or route.
 
 - **Exports:** `gen_vault_controllers`, `webLibDir`, `webModule`
 - **Writes:** `vault_io_controller.ex`, `${snake}.ex`, `vault_io_${name.singleSnake}_test.exs`
-- **Elixir modules:** `AppData.AppNameCamel`, `AppData.AppNameSnake`, `Ecto.Changeset`, `Plugs.ApiAuth`, `Plugs.RequireAccess`, `Vault.Tokens`
+- **Elixir modules:** `AppData.AppNameCamel`, `AppData.AppNameSnake`, `Ecto.Changeset`, `Plugs.ApiAuth`, `Vault.Tokens`
 - **Routes:** `/vault_api/reveal`, `/vault_api/write`
 
 ## generators/secure_gen/gen_vault_core.ts

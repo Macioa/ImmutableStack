@@ -25,8 +25,10 @@ const API_SCOPE = /^  scope "\/api", [\w.]+ do\n\s*pipe_through[\s(]{1,3}:api\)?
 
 const kindPath = ({ name }: SecureGenerator) => `/${name.singleSnake}_vault`;
 
+type FileInjection = { file: string; injection: Injection };
+
 // list / create / delete / mint_token for the kind, in its API's authenticated /api scope
-const inject_kind_routes = (generator: SecureGenerator) => {
+const kind_routes_injection = (generator: SecureGenerator): FileInjection => {
   const { target, generate } = generator,
     controller = generate.http_controller,
     path = kindPath(generator),
@@ -35,22 +37,22 @@ const inject_kind_routes = (generator: SecureGenerator) => {
       `\nget "${path}", ${controller}, :index` +
       `\npost "${path}", ${controller}, :create` +
       `\ndelete "${path}/:id", ${controller}, :delete` +
-      `\npost "${path}/:id/vault_token", ${controller}, :mint_token`,
-    injections: Injection[] = [
-      [
-        InjectType.REPLACE,
-        API_SCOPE,
-        (content: string) =>
-          content.includes(`"${path}", ${controller}`)
-            ? content
-            : content.replace(API_SCOPE, (match) => `${match}${routes}`),
-      ],
-    ];
-  return inject_file({ file, injections }, "inject_vault_kind_routes");
+      `\npost "${path}/:id/vault_token", ${controller}, :mint_token`;
+  return {
+    file,
+    injection: [
+      InjectType.REPLACE,
+      API_SCOPE,
+      (content: string) =>
+        content.includes(`"${path}", ${controller}`)
+          ? content
+          : content.replace(API_SCOPE, (match) => `${match}${routes}`),
+    ],
+  };
 };
 
 // The vault iframe's API: no user auth (it carries a vault token), JSON only
-const inject_vault_scope = (generator: SecureGenerator) => {
+const vault_scope_injection = (generator: SecureGenerator): FileInjection => {
   const file = join(webLibDir(generator), "router.ex"),
     scope = `  pipeline :vault_api do
     plug(:accepts, ["json"])
@@ -63,18 +65,32 @@ const inject_vault_scope = (generator: SecureGenerator) => {
     post("/write", VaultIoController, :write)
   end
 
-`,
-    injections: Injection[] = [
-      [
-        InjectType.REPLACE,
-        /^  pipeline :api do/m,
-        (content: string) =>
-          content.includes("VaultIoController")
-            ? content
-            : content.replace(/^  pipeline :api do/m, `${scope}  pipeline :api do`),
-      ],
-    ];
-  return inject_file({ file, injections }, "inject_vault_scope");
+`;
+  return {
+    file,
+    injection: [
+      InjectType.REPLACE,
+      /^  pipeline :api do/m,
+      (content: string) =>
+        content.includes("VaultIoController")
+          ? content
+          : content.replace(/^  pipeline :api do/m, `${scope}  pipeline :api do`),
+    ],
+  };
+};
+
+// Both router edits. When the kind's API is the main web app they land in one router.ex, so they
+// are applied (in order) in a single read/write; a separate add_api target gives two files.
+const inject_routers = (generator: SecureGenerator) => {
+  const byFile = new Map<string, Injection[]>();
+  [kind_routes_injection(generator), vault_scope_injection(generator)].forEach(
+    ({ file, injection }) => byFile.set(file, [...(byFile.get(file) || []), injection]),
+  );
+  return Promise.all(
+    [...byFile].map(([file, injections]) =>
+      inject_file({ file, injections }, "inject_vault_routers"),
+    ),
+  );
 };
 
 const inject_token_store = ({ AppData }: SecureGenerator) => {
@@ -146,12 +162,12 @@ const inject_vault_config = ({ AppData }: SecureGenerator) => {
   ]);
 };
 
-// Sequential where two touch one router (the kind's API may be the main web app)
-const inject_vault = async (generator: SecureGenerator) => [
-  await inject_kind_routes(generator),
-  await inject_vault_scope(generator),
-  await inject_token_store(generator),
-  await inject_vault_config(generator),
-];
+// The routers, the supervisor and the config files are all disjoint, so they run together.
+const inject_vault = (generator: SecureGenerator) =>
+  Promise.all([
+    inject_routers(generator),
+    inject_token_store(generator),
+    inject_vault_config(generator),
+  ]);
 
 export { inject_vault, VAULT_DEV_ORIGIN, kindPath };

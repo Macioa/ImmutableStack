@@ -12,14 +12,10 @@
  */
 import { join } from "@/utils/path";
 import { generateFile, generateFileOnce } from "@/generators/index";
-import { AUTH_API } from "@/generators/add_payments/payments_app_data";
+import { auth_plug } from "@/generators/gen_phoenix/gen_phx_controller";
 import type { SecureGenerator } from "@/readers/secure_genfile";
 import { contextModule } from "./gen_vault_core";
 import { sampleValue } from "./gen_vault_entity";
-
-// Atoms by convention, quoted when the name is not a plain identifier (e.g. :"billing:read")
-const access_atom = (tag: string) =>
-  /^[a-z_][a-zA-Z0-9_]*$/.test(tag) ? `:${tag}` : `:${JSON.stringify(tag)}`;
 
 const webModule = ({ AppData }: SecureGenerator) => `${AppData.AppNameCamel}Web`;
 const webLibDir = ({ AppData }: SecureGenerator) =>
@@ -29,7 +25,7 @@ const webTestDir = ({ AppData }: SecureGenerator) =>
 
 const kind_controller = (generator: SecureGenerator) => {
   const { auth_tags, generate, target, name } = generator,
-    signIn = target.Api === "web" ? "" : `plug ${target.WebModule}.Plugs.ApiAuth\n  `;
+    signIn = target.Api === "web" ? "" : `${target.WebModule}.Plugs.ApiAuth`;
   return `defmodule ${target.WebModule}.${generate.http_controller} do
   @moduledoc """
   The signed-in user's ${name.pluralSnake}: list, create and delete records, and mint the single-use
@@ -40,11 +36,7 @@ const kind_controller = (generator: SecureGenerator) => {
   alias ${contextModule(generator)}, as: Vault
   alias ${generator.AppData.AppNameCamel}.Vault.Tokens
 
-  ${signIn}plug ${AUTH_API.ApiNameCamel}.Plugs.RequireAccess, [${auth_tags.map(access_atom).join(", ")}]
-
-  @doc false
-  def __auth_tags__, do: ${JSON.stringify(auth_tags)}
-
+  ${auth_plug(auth_tags, { signIn })}
   def index(conn, _params), do: json(conn, %{data: Vault.list_for_user(user_id(conn))})
 
   def create(conn, _params) do

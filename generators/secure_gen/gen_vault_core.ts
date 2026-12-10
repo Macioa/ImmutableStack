@@ -21,14 +21,17 @@ const vaultTestDir = ({ LibDir, AppNameSnake }: AppData) =>
   join(LibDir, "test", AppNameSnake, "vault");
 const kindsDir = (appData: AppData) => join(vaultDir(appData), "kinds");
 
-const token_store = ({ AppNameCamel }: AppData) => `defmodule ${AppNameCamel}.Vault.TokenStore do
+const token_store = ({
+  AppNameCamel,
+  AppNameSnake,
+}: AppData) => `defmodule ${AppNameCamel}.Vault.TokenStore do
   @moduledoc """
   Single-use vault token ids (jti) in ETS. A token is consumed once; a sweep drops expired ids.
   Per node: behind a load balancer, pin vault routes to one node or move this store to a shared one.
   """
   use GenServer
 
-  @table :${AppNameCamel.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase()}_vault_single_use_tokens
+  @table :${AppNameSnake}_vault_single_use_tokens
 
   def start_link(_opts), do: GenServer.start_link(__MODULE__, [], name: __MODULE__)
 
