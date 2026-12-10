@@ -8,7 +8,6 @@
  * await gen_dev_config_env(appData);
  * ```
  */
-import { allowEnvKeys } from "@/generators/init_configs/gen_keys";
 import { envConfigDir } from "@/utils/config_paths";
 
 import { generateFile } from "@/generators/index";
@@ -89,7 +88,7 @@ config :phoenix, :plug_init_mode, :runtime
 # Set a higher stacktrace during development. Avoid configuring such
 # in production as building large stacktraces may be expensive.
 config :phoenix, :stacktrace_depth, 20
-${allowEnvKeys(AppNameSnake, "dev")}`;
+`;
 
   return generateFile(
     {

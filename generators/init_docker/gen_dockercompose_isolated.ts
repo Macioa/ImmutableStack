@@ -25,6 +25,7 @@ import {
   indent,
   yamlEnv,
   sharedBuild,
+  BUILD_SECRETS,
   MIX_ENV_ARG,
   APP_ENV,
   POSTGRES_ENV,
@@ -130,6 +131,8 @@ volumes:
 ${databases(components)
   .map(({ app }) => `  ${app}_data:`)
   .join("\n")}
+
+${BUILD_SECRETS}
 `;
 };
 

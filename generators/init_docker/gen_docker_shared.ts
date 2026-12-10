@@ -19,7 +19,10 @@ const elixirShared = () => `${SYNTAX}
 # compose builds each stage once, and a release dockerfile inlines them.
 #   elixir_toolchain: OS packages, Hex and Rebar (also the dev container that mounts the source)
 #   elixir_deps:      dependencies, cached until a manifest or config changes
-#   elixir_build:     the whole umbrella compiled, ready for any component's release
+#   elixir_build:     the whole umbrella compiled, ready for any component's release. Secrets
+#                     compile into <App>.Secrets here, from the build_env build secret (a dotenv
+#                     file: INFISICAL_CLIENT_ID/_SECRET/_PROJECT_ID, SECRET_KEY_BASE, <GROUP>_<KEY>),
+#                     mounted for this one RUN only: no layer or runtime env holds it
 #   elixir_server:    the whole umbrella as one server (the single server compose)
 #   elixir_runtime:   what a release needs to run
 
@@ -43,7 +46,9 @@ RUN mix deps.get && mix deps.compile --skip-umbrella-children
 
 FROM elixir_deps AS elixir_build
 COPY apps apps
-RUN mix compile && mix phx.digest
+RUN --mount=type=secret,id=build_env \\
+    set -a; [ -f /run/secrets/build_env ] && . /run/secrets/build_env; set +a; \\
+    mix compile && mix phx.digest
 
 FROM elixir_build AS elixir_server
 # Every app runs here, so every spec is written (when auto_swagger is on)

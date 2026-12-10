@@ -29,11 +29,6 @@ const COMMON_VARIABLES = `variable "image_tag" {
 variable "db_password" {
   type      = string
   sensitive = true
-}
-
-variable "secret_key_base" {
-  type      = string
-  sensitive = true
 }`;
 
 // Who may reach the apps: no default, so a release never opens them to the whole internet by accident
@@ -52,7 +47,6 @@ const appEnv = (
   component: Component,
   dbHost: (db: Component) => string,
 ): [string, string][] => [
-  ["SECRET_KEY_BASE", "var.secret_key_base"],
   ["DATABASE_USER", `"postgres"`],
   ["DATABASE_PASSWORD", "var.db_password"],
   ...portEnvs(component).map((env): [string, string] => [env, `"${CONTAINER_PORT}"`]),

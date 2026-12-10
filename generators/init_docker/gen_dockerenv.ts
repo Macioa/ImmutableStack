@@ -18,7 +18,10 @@ const dockerEnv = ({ AppNameSnake }: AppData) => `COMPOSE_PROJECT_NAME=${AppName
 COMPOSE_PROFILES=dev
 MIX_ENV=prod
 PHX_HOST=localhost
-# Local only: production sets its own
+# Also the build_env build secret: every value here is compiled into the app at build, never
+# passed to a running container. Add INFISICAL_CLIENT_ID / INFISICAL_CLIENT_SECRET /
+# INFISICAL_PROJECT_ID to pull from Infisical, or <GROUP>_<KEY> (e.g. EMAIL_API_KEY) directly.
+# Local only: production builds with its own
 SECRET_KEY_BASE=${crypto.randomBytes(48).toString("hex")}
 `;
 
