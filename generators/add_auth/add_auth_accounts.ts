@@ -1664,6 +1664,7 @@ const add_auth_account_schema = async ({ AuthLibDir, ApiNameCamel, AppNameCamel 
           name: String.t() | nil,
           parent_account_id: Ecto.UUID.t() | nil,
           owner_id: Ecto.UUID.t() | nil,
+          require_2fa: boolean(),
           parent_account: Account.t() | nil,
           owner: %User{} | nil,
           master_account: Account.t() | nil,
@@ -1676,6 +1677,8 @@ const add_auth_account_schema = async ({ AuthLibDir, ApiNameCamel, AppNameCamel 
     field :name, :string
     belongs_to :parent_account, Account, foreign_key: :parent_account_id
     belongs_to :owner, User, foreign_key: :owner_id
+    # Two-factor for this account and every account below it; see Accounts.TwoFactor
+    field :require_2fa, :boolean, default: false
     field :master_account, :any, virtual: true, default: nil
     field :parent_accounts, {:array, :map}, virtual: true, default: []
     field :access_tags, {:array, :map}, virtual: true, default: []
@@ -1687,7 +1690,7 @@ const add_auth_account_schema = async ({ AuthLibDir, ApiNameCamel, AppNameCamel 
   @doc false
   def changeset(account, attrs) do
     account
-    |> cast(attrs, [:name, :parent_account_id, :owner_id])
+    |> cast(attrs, [:name, :parent_account_id, :owner_id, :require_2fa])
     |> validate_required([:name, :owner_id])
     |> assoc_constraint(:parent_account)
     |> assoc_constraint(:owner)

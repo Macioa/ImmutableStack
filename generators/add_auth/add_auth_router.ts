@@ -122,6 +122,7 @@ defmodule ${ApiNameCamel}.Router do
     post("/users/security/email", SecurityJSONController, :send_email_code)
     put("/users/security/email", SecurityJSONController, :enable_email)
     delete("/users/security/email", SecurityJSONController, :disable_email)
+    put("/accounts/:id/require_2fa", SecurityJSONController, :update_account)
     post("/users/email", AccountEmailJSONController, :create)
     put("/users/email", AccountEmailJSONController, :update)
     get("/users/oauth", OAuthAccountJSONController, :index)

@@ -202,6 +202,7 @@ const add_auth_accounts_migration = async ({
       add :name, :string, null: false
       add :parent_account_id, references(:accounts, type: :uuid, on_delete: :nilify_all)
       add :owner_id, references(:users, type: :uuid, on_delete: :delete_all), null: false
+      add :require_2fa, :boolean, null: false, default: false
 
       timestamps(type: :utc_datetime)
     end
