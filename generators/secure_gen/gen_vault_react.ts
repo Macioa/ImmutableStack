@@ -17,6 +17,9 @@ import { kindPath, VAULT_DEV_ORIGIN } from "@/injectors/secure_gen/inject_vault"
 
 const tsDir = ({ AppData }: SecureGenerator) => join(AppData.LibDir, "lib", "typescript");
 
+const componentName = ({ generate, name }: SecureGenerator) =>
+  generate.component || `${name.singleUpperCamel}VaultPanel`;
+
 const host_element = `/**
  * <secure-vault-field>: hosts the vault iframe in a closed shadow root. It forwards the --v-* theme,
  * declarative rules and single-use vault tokens, and re-emits validation and write events. It never
@@ -454,9 +457,9 @@ export { StepUp };
 `;
 
 const panel = (generator: SecureGenerator) => {
-  const { name, generate, validation } = generator,
+  const { name, validation } = generator,
     { singleUpperCamel, singleLowerCamel, pluralUpperCamel, singleSnake } = name,
-    component = generate.component || `${singleUpperCamel}VaultPanel`;
+    component = componentName(generator);
   return `/**
  * ${component}: the signed-in user's ${name.pluralSnake}. Every field is written and revealed only
  * inside the vault iframe; this component keeps ids and set-flags, never a value.
@@ -544,12 +547,13 @@ function FieldRow({ id, field, isSet, onSaved }: { id: string; field: ${singleUp
 function ${component}() {
   const [records, setRecords] = useState<${singleUpperCamel}VaultRecord[]>([]),
     [error, setError] = useState(""),
+    showError = (e: Error) => setError(e.message),
     load = useCallback(
-      () => list${pluralUpperCamel}Vault().then(({ data }) => setRecords(data)).catch((e) => setError(e.message)),
+      () => list${pluralUpperCamel}Vault().then(({ data }) => setRecords(data)).catch(showError),
       [],
     ),
-    create = () => create${singleUpperCamel}Vault().then(load).catch((e) => setError(e.message)),
-    remove = (id: string) => delete${singleUpperCamel}Vault(id).then(load).catch((e) => setError(e.message)),
+    create = () => create${singleUpperCamel}Vault().then(load).catch(showError),
+    remove = (id: string) => delete${singleUpperCamel}Vault(id).then(load).catch(showError),
     userId = useSelector(selectUserdata)?.id ?? null;
 
   // Signing in, out or as someone else reloads the list, so no user sees another's records
@@ -594,8 +598,9 @@ const panel_css = `.vault-panel .vault-record { display: grid; gap: 8px; padding
 const gen_vault_react = async (generator: SecureGenerator) => {
   const dir = tsDir(generator),
     components = join(dir, "components", "vault"),
+    requestsDir = join(dir, "requests", "vault"),
     caller = "gen_vault_react",
-    component = generator.generate.component || `${generator.name.singleUpperCamel}VaultPanel`;
+    component = componentName(generator);
   return Promise.all([
     generateFile(
       { dir: components, filename: "secure-vault-field.ts", content: host_element },
@@ -603,17 +608,14 @@ const gen_vault_react = async (generator: SecureGenerator) => {
     ),
     generateFile({ dir: components, filename: "VaultField.tsx", content: vault_field }, caller),
     generateFile({ dir: components, filename: "StepUp.tsx", content: step_up_component }, caller),
-    generateFile(
-      { dir: join(dir, "requests", "vault"), filename: "step_up.ts", content: step_up_requests },
-      caller,
-    ),
+    generateFile({ dir: requestsDir, filename: "step_up.ts", content: step_up_requests }, caller),
     generateFileOnce(
       { dir: components, filename: "vault.css", content: vault_css + panel_css },
       caller,
     ),
     generateFile(
       {
-        dir: join(dir, "requests", "vault"),
+        dir: requestsDir,
         filename: `${generator.name.singleSnake}.ts`,
         content: requests(generator),
       },

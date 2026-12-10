@@ -21,7 +21,6 @@ type RunSecureGenfileOptions = { quick: boolean };
 
 const secure_genfile_name = (genName: string) => `.secure_genfile_${genName}.ts`;
 
-// Creates .secure_genfile_<name>.ts in the current dir unless it is already there
 const run_secure_genfile = async (genName: string, { quick }: RunSecureGenfileOptions) => {
   const filename = secure_genfile_name(genName),
     file = join(process.cwd(), filename),

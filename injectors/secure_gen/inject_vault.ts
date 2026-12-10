@@ -13,7 +13,7 @@
 import { randomBytes } from "crypto";
 import { existsSync } from "fs";
 import { join } from "@/utils/path";
-import { inject_file, InjectType, Injection } from "@/injectors/index";
+import { append_once, inject_file, InjectType, Injection } from "@/injectors/index";
 import type { SecureGenerator } from "@/readers/secure_genfile";
 import { webLibDir, webModule } from "@/generators/secure_gen/gen_vault_controllers";
 
@@ -27,6 +27,13 @@ const kindPath = ({ name }: SecureGenerator) => `/${name.singleSnake}_vault`;
 
 type FileInjection = { file: string; injection: Injection };
 
+const after_api_scope = (marker: string, routes: string): Injection => [
+  InjectType.REPLACE,
+  API_SCOPE,
+  (content: string) =>
+    content.includes(marker) ? content : content.replace(API_SCOPE, (match) => `${match}${routes}`),
+];
+
 // list / create / delete / mint_token for the kind, in its API's authenticated /api scope
 const kind_routes_injection = (generator: SecureGenerator): FileInjection => {
   const { target, generate } = generator,
@@ -38,17 +45,7 @@ const kind_routes_injection = (generator: SecureGenerator): FileInjection => {
       `\npost "${path}", ${controller}, :create` +
       `\ndelete "${path}/:id", ${controller}, :delete` +
       `\npost "${path}/:id/vault_token", ${controller}, :mint_token`;
-  return {
-    file,
-    injection: [
-      InjectType.REPLACE,
-      API_SCOPE,
-      (content: string) =>
-        content.includes(`"${path}", ${controller}`)
-          ? content
-          : content.replace(API_SCOPE, (match) => `${match}${routes}`),
-    ],
-  };
+  return { file, injection: after_api_scope(`"${path}", ${controller}`, routes) };
 };
 
 // The vault iframe's API: no user auth (it carries a vault token), JSON only
@@ -87,17 +84,7 @@ const step_up_injection = (generator: SecureGenerator): FileInjection => {
       `\npost "/vault/step_up/password", VaultStepUpController, :password` +
       `\npost "/vault/step_up/challenge", VaultStepUpController, :challenge` +
       `\npost "/vault/step_up/passkey", VaultStepUpController, :passkey`;
-  return {
-    file,
-    injection: [
-      InjectType.REPLACE,
-      API_SCOPE,
-      (content: string) =>
-        content.includes("VaultStepUpController")
-          ? content
-          : content.replace(API_SCOPE, (match) => `${match}${routes}`),
-    ],
-  };
+  return { file, injection: after_api_scope("VaultStepUpController", routes) };
 };
 
 // The router edits. Those for one router.ex (the kind's API may be the main web app) are applied
@@ -158,22 +145,10 @@ if config_env() == :prod do
 end
 `;
 
+const VAULT_MARKER = "# ** VAULT **";
+
 const appendOnce = (file: string, text: string, caller: string) =>
-  existsSync(file)
-    ? inject_file(
-        {
-          file,
-          injections: [
-            [
-              InjectType.REPLACE,
-              /[\s\S]*/,
-              (c: string) => (c.includes("# ** VAULT **") ? c : `${c.trimEnd()}\n${text}`),
-            ],
-          ],
-        },
-        caller,
-      )
-    : [];
+  existsSync(file) ? append_once(file, VAULT_MARKER, text, caller) : [];
 
 const inject_vault_config = ({ AppData }: SecureGenerator) => {
   const { UmbrellaDir } = AppData,

@@ -272,10 +272,16 @@ window.addEventListener("message", async (event) => {
   verifiedParentOrigin = event.origin;
 
   const { type, token, theme, placeholder, rules } = event.data || {};
-  if (type === "INIT_THEME") widget.applyTheme(theme);
-  if (type === "REVEAL_SECRET" && token) await widget.executeReveal(token);
-  if (type === "SETUP_WRITE") widget.setupWriteMode(placeholder, rules);
-  if (type === "COMMIT_WRITE" && token) await widget.submitWrite(token);
+  switch (type) {
+    case "INIT_THEME":
+      return widget.applyTheme(theme);
+    case "REVEAL_SECRET":
+      return token && (await widget.executeReveal(token));
+    case "SETUP_WRITE":
+      return widget.setupWriteMode(placeholder, rules);
+    case "COMMIT_WRITE":
+      return token && (await widget.submitWrite(token));
+  }
 });
 
 // Announce readiness to each configured parent origin; only the real parent's origin receives it
