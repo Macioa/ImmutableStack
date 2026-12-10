@@ -14,8 +14,9 @@ import path from "path";
 import { inject_file, Injection, InjectType as T } from "../index";
 import { AppData } from "../../readers/get_app_data";
 import { rootStaticPlug } from "./inject_static_ouput_to_endpoint";
+import { AUTH_API } from "../../generators/add_payments/payments_app_data";
 
-const webModule = (lib: string, web: string) => {
+const webModule = (lib: string, _web: string) => {
   const injections: Injection[] = [
     [T.AFTER, /def router do[\s\S]*?import Phoenix\.Controller\n/, `      import Phoenix.LiveView.Router\n`],
     [
@@ -44,15 +45,7 @@ const endpoint = (lib: string, AppNameSnake: string) => {
   return inject_file({ file: path.join(lib, "endpoint.ex"), injections, formatFirst: true }, "inject_live_view_to_web");
 };
 
-const sse_router_block = (web: string, signIn: boolean) => `pipeline :sse do
-    plug(:sse_token)${signIn ? `\n    plug(${web}.Plugs.ApiAuth)` : ""}
-  end
-
-  defp sse_token(conn, _opts) do
-    case fetch_query_params(conn).query_params do
-      %{"token" => token} -> put_req_header(conn, "authorization", "Bearer " <> token)
-      _params -> conn
-    end
+const sse_router_block = (web: string, signIn: boolean) => `pipeline :sse do${signIn ? `\n    plug(${AUTH_API.ApiNameCamel}.Plugs.ApiAuth)` : ""}
   end
 
   scope "/sse", ${web} do

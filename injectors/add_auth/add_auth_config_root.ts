@@ -61,6 +61,18 @@ ${logger}`,
 config :ithibati, initial_claim: :operator_code
 `,
       ],
+      [
+        InjectType.REPLACE,
+        /[\s\S]*/,
+        (content: string) =>
+          content.includes("refresh_cookie:")
+            ? content
+            : `${content.trimEnd()}
+
+# The HttpOnly refresh cookie: Secure and SameSite=Strict in prod (${ApiNameCamel}.UserAuth defaults)
+config :${AppNameSnake}, ${ApiNameCamel}.UserAuth, refresh_cookie: [secure: true, same_site: "Strict"]
+`,
+      ],
     ];
 
   return Promise.all([

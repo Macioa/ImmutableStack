@@ -8,7 +8,8 @@
  * add_auth_api_token(apiAppData);
  * ```
  */
-import { join } from "../../utils/path";
+
+import { edit_once } from "../../utils/edit_once";import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 
@@ -181,6 +182,7 @@ const api_token_controller = ({
   use ${ApiNameCamel}, :controller
 
   alias ${ApiNameCamel}.Accounts.ApiToken
+  alias ${ApiNameCamel}.UserAuth
 
   # Bodies built inline here, declared for mix swagger.update
   @doc false
@@ -191,32 +193,51 @@ const api_token_controller = ({
         responses: %{
           200 => %{
             type: "object",
-            required: ["access_token", "expires_in"],
+            required: ["expires_in"],
             properties: ${ApiNameCamel}.ApiSchemas.grant_properties()
           }
         }
       }
     }
 
-  @doc "Trades the session (refresh) token for a fresh access token."
+  @doc """
+  Trades the refresh token for a fresh access token.
+
+  A browser sends the HttpOnly refresh cookie: it is rotated, and the response sets the new one.
+  A parallel refresh with an already rotated cookie answers 409 so the client retries with the
+  cookie the first response set. Scripts without the cookie may still send a session token as a
+  Bearer header; that token is not rotated.
+  """
   def create(conn, _params) do
-    case conn |> session_token() |> ApiToken.grant() do
-      grant when map_size(grant) == 0 -> conn |> put_status(:unauthorized) |> json(%{error: "Not authenticated"})
-      grant -> json(conn, grant)
+    case UserAuth.refresh_token(conn) do
+      nil -> conn |> session_token() |> ApiToken.grant() |> answer(conn)
+      _cookie -> conn |> UserAuth.rotate_refresh_cookie() |> rotated()
     end
   end
+
+  defp rotated({:ok, conn, _token}), do: json(conn, %{expires_in: ApiToken.ttl()})
+
+  defp rotated({:error, conn, :rotated}), do: conn |> put_status(:conflict) |> json(%{error: "Refresh token already rotated"})
+  defp rotated({:error, conn, _reason}), do: answer(%{}, conn)
+
+  defp answer(grant, conn) when map_size(grant) == 0,
+    do: conn |> put_status(:unauthorized) |> json(%{error: "Not authenticated"})
+
+  defp answer(grant, conn), do: json(conn, grant)
 
   defp session_token(conn) do
     case get_req_header(conn, "authorization") do
       ["Bearer " <> encoded] -> ApiToken.decode_session(encoded)
-      _none -> get_session(conn, :user_token)
+      _none -> nil
     end
   end
 end
 `;
 
 const api_token_test = ({
+  AppNameSnake,
   AppNameCamel,
+  ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => `defmodule ${ApiNameCamel}.ApiTokenTest do
   use ${ApiNameCamel}.ConnCase, async: false
@@ -284,16 +305,18 @@ const api_token_test = ({
   end
 
   describe "endpoints" do
-    test "log in returns the session token and an access token", %{user: user} do
-      body =
-        build_conn()
-        |> post("/api/users/log_in", %{email: user.email, password: @password})
-        |> json_response(200)
+    test "log in sets both tokens in HttpOnly cookies and returns neither in the body",
+         %{user: user} do
+      conn = build_conn() |> post("/api/users/log_in", %{email: user.email, password: @password})
+      _body = signed_in_response(conn, 200)
+      cookie = conn.resp_cookies["_${AppNameSnake}_${ApiNameSnake}_refresh"]
+      access_cookie = conn.resp_cookies["_${AppNameSnake}_access"]
 
-      assert %{"token" => session, "access_token" => access, "expires_in" => 900} = body
-      assert {:ok, %{"sub" => sub}} = ApiToken.verify(access)
+      assert %{path: "/", max_age: 900} = access_cookie
+      assert {:ok, %{"sub" => sub}} = ApiToken.verify(access_cookie.value)
       assert sub == to_string(user.id)
-      assert Accounts.get_user_by_session_token(Base.url_decode64!(session)).id == user.id
+      assert %{http_only: true, secure: true, same_site: "Strict", path: "/api/users"} = cookie
+      assert Accounts.get_user_by_session_token(cookie.value).id == user.id
     end
 
     test "POST /api/users/token trades the session token for a new access token", %{user: user} do
@@ -313,13 +336,106 @@ const api_token_test = ({
       assert raw |> Base.url_encode64() |> bearer() |> post("/api/users/token") |> json_response(401)
     end
   end
+
+  describe "refresh cookie rotation" do
+    @cookie "_${AppNameSnake}_${ApiNameSnake}_refresh"
+
+    defp signed_in(user) do
+      conn = build_conn() |> post("/api/users/log_in", %{email: user.email, password: @password})
+      conn.resp_cookies[@cookie].value
+    end
+
+    defp refresh(token), do: build_conn() |> put_req_cookie(@cookie, token) |> post("/api/users/token")
+
+    defp rotation(token),
+      do: Repo.get_by!(Accounts.SessionRotation, token_hash: Accounts.SessionRotation.digest(token))
+
+    test "trades the cookie for a new one and an access token", %{user: user} do
+      old = signed_in(user)
+      conn = refresh(old)
+      new = conn.resp_cookies[@cookie].value
+
+      assert %{"expires_in" => 900} = signed_in_response(conn, 200)
+      assert ApiToken.user_from_token(access_cookie(conn)).id == user.id
+      assert new != old
+      assert Accounts.get_user_by_session_token(old) == nil
+      assert Accounts.get_user_by_session_token(new).id == user.id
+      assert rotation(old).family_id == rotation(new).family_id
+      assert rotation(old).consumed_at
+    end
+
+    test "a parallel refresh within the grace window answers 409 and keeps the family", %{user: user} do
+      old = signed_in(user)
+      new = refresh(old).resp_cookies[@cookie].value
+
+      assert refresh(old) |> json_response(409)
+      assert Accounts.get_user_by_session_token(new).id == user.id
+    end
+
+    test "reusing a rotated token after the grace window revokes the whole family", %{user: user} do
+      old = signed_in(user)
+      new = refresh(old).resp_cookies[@cookie].value
+
+      old
+      |> rotation()
+      |> Ecto.Changeset.change(consumed_at: DateTime.add(DateTime.utc_now(), -3600))
+      |> Repo.update!()
+
+      conn = refresh(old)
+      assert json_response(conn, 401)
+      assert conn.resp_cookies[@cookie].max_age == 0
+      assert Accounts.get_user_by_session_token(new) == nil
+      assert refresh(new) |> json_response(401)
+    end
+
+    test "a session from before rotation starts a family on its first refresh", %{user: user} do
+      legacy = Sessions.generate_session_token(user)
+      conn = refresh(legacy)
+
+      assert signed_in_response(conn, 200)
+      assert Accounts.get_user_by_session_token(conn.resp_cookies[@cookie].value).id == user.id
+      assert Accounts.get_user_by_session_token(legacy) == nil
+    end
+
+    test "with no cookie and no bearer the endpoint answers 401" do
+      assert build_conn() |> post("/api/users/token") |> json_response(401)
+    end
+
+    test "the access cookie alone authenticates the auth app's own API", %{user: user} do
+      access = user |> signed_in() |> refresh() |> access_cookie()
+
+      assert %{"data" => %{"email" => email}} =
+               build_conn()
+               |> put_req_cookie("_${AppNameSnake}_access", access)
+               |> get("/api/users/settings")
+               |> json_response(200)
+
+      assert email == user.email
+    end
+
+    test "an access token still works as a bearer header for API clients", %{user: user} do
+      access = user |> signed_in() |> refresh() |> access_cookie()
+
+      assert %{"data" => _} =
+               access |> bearer() |> get("/api/users/settings") |> json_response(200)
+    end
+
+    test "log out revokes the cookie's session and expires the cookie", %{user: user} do
+      token = signed_in(user)
+      conn = build_conn() |> put_req_cookie(@cookie, token) |> delete("/api/users/log_out")
+
+      assert conn.resp_cookies[@cookie].max_age == 0
+      assert conn.resp_cookies["_${AppNameSnake}_access"].max_age == 0
+      assert Accounts.get_user_by_session_token(token) == nil
+    end
+  end
 end
 `;
 
 const api_auth_test = ({
   AppNameCamel,
   ApiNameCamel,
-}: ApiAppData) => `defmodule ${AppNameCamel}Web.Plugs.ApiAuthTest do
+}: ApiAppData) => `defmodule ${ApiNameCamel}.Plugs.ApiAuthTest do
   use ExUnit.Case, async: false
 
   import Plug.Conn
@@ -328,7 +444,7 @@ const api_auth_test = ({
   alias Ithibati.Identity.Sessions
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.ApiToken
-  alias ${AppNameCamel}Web.Plugs.ApiAuth
+  alias ${ApiNameCamel}.Plugs.ApiAuth
 
   setup do
     :ok = Ecto.Adapters.SQL.Sandbox.checkout(${AppNameCamel}.AuthRepo)
@@ -366,40 +482,135 @@ const api_auth_test = ({
 end
 `;
 
-const add_auth_api_token = (apiAppData: ApiAppData) =>
-  Promise.all([
-    generateFile(
-      {
-        dir: join(apiAppData.AuthLibDir, "accounts"),
-        filename: "api_token.ex",
-        content: api_token_module(apiAppData),
-      },
-      "add_auth_api_token",
-    ),
-    generateFile(
-      {
-        dir: join(apiAppData.AuthLibDir, "controllers"),
-        filename: "api_token_json_controller.ex",
-        content: api_token_controller(apiAppData),
-      },
-      "add_auth_api_token",
-    ),
-    generateFile(
-      {
-        dir: apiAppData.AuthTestDir,
-        filename: "api_token_test.exs",
-        content: api_token_test(apiAppData),
-      },
-      "add_auth_api_token",
-    ),
-    generateFile(
-      {
-        dir: join(apiAppData.WebDir || "", `test/${apiAppData.AppNameSnake}_web/plugs`),
-        filename: "api_auth_test.exs",
-        content: api_auth_test(apiAppData),
-      },
+const socket_auth_test = ({ AppNameSnake, AppNameCamel, ApiNameCamel }: ApiAppData) => `defmodule ${ApiNameCamel}.SocketAuthTest do
+  use ExUnit.Case, async: false
+
+  alias Ithibati.Identity.Sessions
+  alias ${ApiNameCamel}.Accounts.ApiToken
+  alias ${ApiNameCamel}.SocketAuth
+
+  setup do
+    :ok = Ecto.Adapters.SQL.Sandbox.checkout(${AppNameCamel}.AuthRepo)
+    owner = ${ApiNameCamel}.IthibatiHelpers.claim_instance!()
+    user = ${ApiNameCamel}.IthibatiHelpers.register_user!()
+
+    {:ok,
+     user: user,
+     owner: owner,
+     access: ApiToken.issue(user, Sessions.generate_session_token(user))}
+  end
+
+  defp socket, do: %Phoenix.Socket{assigns: %{}}
+
+  test "the access cookie signs the socket in", %{user: user, access: access} do
+    {:ok, socket} = SocketAuth.connect(%{}, socket(), %{session: %{"access_token" => access}})
+    assert socket.assigns.current_user.id == user.id
+    assert SocketAuth.id(socket)
+  end
+
+  test "a socket with no cookie or token is refused" do
+    assert SocketAuth.connect(%{}, socket(), %{session: %{"access_token" => nil}}) == :error
+    assert SocketAuth.connect(%{}, socket(), %{}) == :error
+  end
+
+  test "a bad token is refused" do
+    assert SocketAuth.connect(%{"token" => "nope"}, socket(), %{}) == :error
+  end
+
+  test "only CORS origins may open a socket" do
+    [allowed | _] = List.wrap(Application.get_env(:${AppNameSnake}, CORSPlug)[:origin])
+    assert SocketAuth.origin?(URI.parse(allowed))
+    refute SocketAuth.origin?(URI.parse("https://evil.example.com"))
+  end
+
+  test "tags: refuses a user without the tag and admits the claimed admin", %{
+    access: access,
+    owner: owner
+  } do
+    info = %{session: %{"access_token" => access}}
+    assert SocketAuth.connect(%{}, socket(), info, tags: ["admin"]) == :error
+
+    owner_access = ApiToken.issue(owner, Sessions.generate_session_token(owner))
+    owner_info = %{session: %{"access_token" => owner_access}}
+
+    {:ok, socket} = SocketAuth.connect(%{}, socket(), owner_info, tags: ["admin"])
+    assert socket.assigns.current_user.id == owner.id
+  end
+
+  test "the admin API pipeline: 401 signed out, 403 without the admin tag, passes for an admin",
+       %{access: access, owner: owner} do
+    pipeline = fn conn ->
+      conn
+      |> Phoenix.Controller.put_format("json")
+      |> ${ApiNameCamel}.Plugs.ApiAuth.call([])
+      |> then(&if(&1.halted, do: &1, else: ${ApiNameCamel}.Plugs.RequireAccess.call(&1, ${ApiNameCamel}.Plugs.RequireAccess.init(tag: :admin))))
+    end
+
+    assert Plug.Test.conn(:get, "/api") |> pipeline.() |> Map.get(:status) == 401
+
+    plain = Plug.Test.conn(:get, "/api") |> Plug.Conn.put_req_header("authorization", "Bearer " <> access) |> pipeline.()
+    assert plain.status == 403
+
+    owner_access = ApiToken.issue(owner, Sessions.generate_session_token(owner))
+    admin = Plug.Test.conn(:get, "/api") |> Plug.Conn.put_req_header("authorization", "Bearer " <> owner_access) |> pipeline.()
+    refute admin.halted
+  end
+end
+`;
+
+const auth_cookie_helpers = ({ ApiNameCamel }: ApiAppData) => `defmodule ${ApiNameCamel}.AuthCookieHelpers do
+  @moduledoc """
+  Test helpers for cookie-only sign-in: the access token is in an HttpOnly cookie, never in a body.
+
+  ## Examples
+
+      assert %{"data" => _} = conn |> post("/api/users/log_in", params) |> signed_in_response(200)
+  """
+  import ExUnit.Assertions
+  import Phoenix.ConnTest, only: [json_response: 2]
+
+  @doc "The access cookie's value on a response, or nil."
+  def access_cookie(conn) do
+    case conn.resp_cookies[${ApiNameCamel}.UserAuth.access_cookie()] do
+      %{value: value} -> value
+      _none -> nil
+    end
+  end
+
+  @doc "Asserts a sign-in set the HttpOnly, Secure, Strict access cookie and kept tokens out of the body."
+  def signed_in_response(conn, status) do
+    cookie = conn.resp_cookies[${ApiNameCamel}.UserAuth.access_cookie()]
+    assert %{value: "v4.public." <> _, http_only: true, secure: true, same_site: "Strict"} = cookie
+    body = json_response(conn, status)
+    refute Map.has_key?(body, "access_token")
+    refute Map.has_key?(body, "token")
+    body
+  end
+end
+`;
+
+const add_auth_api_token = (apiAppData: ApiAppData) => {
+  const { AuthLibDir, AuthTestDir, AuthAppDir, ApiNameCamel } = apiAppData,
+    support = join(AuthAppDir, "test/support"),
+    files: [string, string, string][] = [
+      [join(AuthLibDir, "accounts"), "api_token.ex", api_token_module(apiAppData)],
+      [join(AuthLibDir, "controllers"), "api_token_json_controller.ex", api_token_controller(apiAppData)],
+      [AuthTestDir, "api_token_test.exs", api_token_test(apiAppData)],
+      [join(AuthTestDir, "plugs"), "api_auth_test.exs", api_auth_test(apiAppData)],
+      [join(AuthTestDir, "plugs"), "socket_auth_test.exs", socket_auth_test(apiAppData)],
+      [support, "auth_cookie_helpers.ex", auth_cookie_helpers(apiAppData)],
+    ];
+
+  return Promise.all([
+    ...files.map(([dir, filename, content]) => generateFile({ dir, filename, content }, "add_auth_api_token")),
+    edit_once(
+      join(support, "conn_case.ex"),
+      "AuthCookieHelpers",
+      /import Phoenix\.ConnTest\n/,
+      (m) => `${m}      import ${ApiNameCamel}.AuthCookieHelpers\n`,
       "add_auth_api_token",
     ),
   ]);
+};
 
 export { add_auth_api_token };

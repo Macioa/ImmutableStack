@@ -132,6 +132,7 @@ const DATABASE_OPTIONS = [
   "name",
   "pool_size",
   "ssl",
+  "ssl_ca",
   "ipv6",
   "url",
 ];

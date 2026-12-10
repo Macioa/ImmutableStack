@@ -11,7 +11,7 @@
  */
 import { existsSync } from "fs";
 import { join } from "@/utils/path";
-import { inject_file, Injection, InjectType as T } from "..";
+import { append_once, inject_file, Injection, InjectType as T } from "..";
 import { CONFIG_ENVS, ConfigEnv, envConfigFile, envConnectionFile } from "@/utils/config_paths";
 import {
   databaseGroup,
@@ -166,39 +166,27 @@ ${repoConfigKey(dbData)}
   pool_size: 10
 `;
 
-// Prod keeps only the database's name: the connection comes from config/runtime.exs, and the
-// name never comes from a shared setting, so databases on one server stay separate
 const prodBlock = (dbData: DbAppData) => `
 # ${dbData.Name} database (immutable -add_db): its connection comes from config/runtime.exs
-${repoConfigKey(dbData)} database: "${dbData.OtpApp}"
+${repoConfigKey(dbData)} database: "${dbData.OtpApp}", ssl: true
 `;
 
-const appendOnce = (dbData: DbAppData, block: string) => (content: string) =>
-  content.includes(repoConfigKey(dbData)) ? content : `${content.trimEnd()}\n${block}`;
+const appendIfPresent = (file: string, marker: string, block: string, caller: string) =>
+  existsSync(file) ? append_once(file, marker, block, caller) : Promise.resolve([]);
+
+const ENV_BLOCKS: [ConfigEnv, (dbData: DbAppData) => string][] = [
+  ["dev", devBlock],
+  ["test", testBlock],
+  ["docker", dockerBlock],
+  ["prod", prodBlock],
+];
 
 const inject_db_env_configs = (dbData: DbAppData) =>
-  Promise.all([
-    injectIf(
-      envConfigFile(dbData.UmbrellaDir, "dev"),
-      appendOnce(dbData, devBlock(dbData)),
-      "inject_db_dev_config",
+  Promise.all(
+    ENV_BLOCKS.map(([env, block]) =>
+      appendIfPresent(envConfigFile(dbData.UmbrellaDir, env), repoConfigKey(dbData), block(dbData), `inject_db_${env}_config`),
     ),
-    injectIf(
-      envConfigFile(dbData.UmbrellaDir, "test"),
-      appendOnce(dbData, testBlock(dbData)),
-      "inject_db_test_config",
-    ),
-    injectIf(
-      envConfigFile(dbData.UmbrellaDir, "docker"),
-      appendOnce(dbData, dockerBlock(dbData)),
-      "inject_db_docker_config",
-    ),
-    injectIf(
-      envConfigFile(dbData.UmbrellaDir, "prod"),
-      appendOnce(dbData, prodBlock(dbData)),
-      "inject_db_prod_config",
-    ),
-  ]).then((files) => files.flat());
+  ).then((files) => files.flat());
 
 // Every env reads each database's connection at boot through ImmReleaseManager.Db: DATABASE_<OPTION>
 // shared by every database, <NAME>_DATABASE_<OPTION> overriding it for one. Moving a database onto or

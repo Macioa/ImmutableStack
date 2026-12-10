@@ -98,12 +98,13 @@ defmodule ${ApiNameCamel}.Router do
     get("/oauth/providers", OAuthController, :providers)
     post("/oauth/token", SwaggerOAuthController, :token)
     delete("/users/log_out", UserSessionJSONController, :delete)
+    # Authenticates itself with the refresh cookie, so it works after a reload with no access token
+    post("/users/token", ApiTokenJSONController, :create)
   end
 
   scope "/api", ${ApiNameCamel} do
     pipe_through(:api_authenticated)
 
-    post("/users/token", ApiTokenJSONController, :create)
     get("/users/settings", UserSettingsJSONController, :show)
     put("/users/settings", UserSettingsJSONController, :update)
     delete("/users/sessions", UserSessionJSONController, :delete_all)

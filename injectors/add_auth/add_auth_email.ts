@@ -9,7 +9,7 @@
  * ```
  */
 import { join } from "@/utils/path";
-import { inject_once, InjectType } from "..";
+import { append_once, inject_once, InjectType } from "..";
 import { generateFile } from "@/generators/index";
 import { ApiAppData } from "@/generators/add_api";
 import { EMAIL_KEYS } from "@/generators/add_auth/email_providers";
@@ -18,15 +18,6 @@ import { gen_category_keys } from "@/generators/init_configs/gen_keys";
 import { ConfigEnv, envConfigFile } from "@/utils/config_paths";
 
 const RUNTIME_MARKER = "# Email (external_service_keys/email.exs)";
-
-// Appends a block once, keyed by a marker string
-const appendOnce = (file: string, marker: string, block: string) =>
-  inject_once(
-    file,
-    marker,
-    [[InjectType.REPLACE, /[\s\S]*/, (content: string) => `${content.trimEnd()}\n${block}`]],
-    "add_auth_email",
-  );
 
 const mailerModule = ({
   AppNameCamel,
@@ -138,7 +129,7 @@ const envBlocks: [ConfigEnv, (apiAppData: ApiAppData) => string][] = [
 const add_env_email = (apiAppData: ApiAppData) =>
   Promise.all(
     envBlocks.map(([env, block]) =>
-      appendOnce(envConfigFile(apiAppData.UmbrellaDir, env), "# Email:", block(apiAppData)),
+      append_once(envConfigFile(apiAppData.UmbrellaDir, env), "# Email:", block(apiAppData), "add_auth_email"),
     ),
   );
 

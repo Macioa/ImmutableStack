@@ -30,9 +30,9 @@ const add_auth_user_requests = async ({
  * \`\`\`
  */
 import type { Dispatch } from "redux";
-import { setUserdata, setToken } from "../state/User";
-import { storeToken, withSlash, Request } from "./index";
-import type { requestAPIinterface } from "./index";
+import { setUserdata } from "../state/User";
+import { registerRefresh, withSlash, Request } from "./index";
+import type { requestAPIinterface, RequestError } from "./index";
 import type { User } from "../state/User";
 import type {
   UserResponse,
@@ -75,10 +75,6 @@ const requestCurrentUser = (dispatch: Dispatch) => {
       if (res.data) {
         dispatch(setUserdata(res.data));
       }
-      if (res.token) {
-        storeToken(res.token);
-        dispatch(setToken(res.token));
-      }
     },
   ) as Promise<UserResponse>;
 };
@@ -113,10 +109,6 @@ const loginUser = (
     "loginUser",
     (res: any) => {
       if (res.data) dispatch(setUserdata(res.data));
-      if (res.token) {
-        storeToken(res.token);
-        dispatch(setToken(res.token));
-      }
     },
   ) as Promise<UserResponse>;
 // ** IMMUTABLE User REQUEST_API a1b2c3d4-e5f6-7890-abcd-ef1234567890 **
@@ -136,10 +128,6 @@ const registerUser = (
     "registerUser",
     (res: any) => {
       if (res.data) dispatch(setUserdata(res.data));
-      if (res.token) {
-        storeToken(res.token);
-        dispatch(setToken(res.token));
-      }
     },
   ) as Promise<UserResponse>;
 // ** IMMUTABLE User REQUEST_API b2c3d4e5-f6a7-8901-bcde-f12345678901 **
@@ -155,8 +143,6 @@ const logoutUser = (dispatch: Dispatch) =>
     "logoutUser",
     () => {
       dispatch(setUserdata(null as any));
-      storeToken(null);
-      dispatch(setToken(""));
     },
   ) as Promise<CountUserResponse>;
 // ** IMMUTABLE User REQUEST_API c3d4e5f6-g7h8-9012-cdef-012345678901 **
@@ -218,6 +204,43 @@ const initiateOAuth = (
 };
 // ** IMMUTABLE User REQUEST_API d4e5f6g7-h8i9-0123-def0-123456789012 **
 
+// ** IMMUTABLE User REQUEST_API 5b0e7c1a-refresh-access-token **
+const REFRESH_RETRY_MS = 300;
+
+const tokenRequest = (dispatch: Dispatch) =>
+  authAPI<{ expires_in: number }>(
+    {
+      name: "refreshAccessToken", route: "api/users/token", options: { method: "POST" }, skipRefresh: true },
+    dispatch,
+  );
+
+const ROTATED_BY_PARALLEL_REFRESH = 409;
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const refreshAccessToken = (dispatch: Dispatch, retries = 1): Promise<boolean> =>
+  tokenRequest(dispatch)
+    .then(() => true)
+    .catch((error: RequestError) =>
+      error.status === ROTATED_BY_PARALLEL_REFRESH && retries > 0
+        ? wait(REFRESH_RETRY_MS).then(() => refreshAccessToken(dispatch, retries - 1))
+        : false,
+    );
+
+const restoreSession = (dispatch: Dispatch): Promise<boolean> =>
+  requestCurrentUser(dispatch).then(
+    () => true,
+    () => false,
+  );
+
+type AuthStore = { dispatch: Dispatch };
+
+const connectAuth = (store: AuthStore) => {
+  registerRefresh(() => refreshAccessToken(store.dispatch));
+  return restoreSession(store.dispatch);
+};
+// ** IMMUTABLE User REQUEST_API 5b0e7c1a-refresh-access-token **
+
 export {
   AUTH_URL,
   authAPI,
@@ -228,11 +251,92 @@ export {
   logoutUser,
   initiateOAuth,
   requestOAuthProviders,
+  refreshAccessToken,
+  restoreSession,
+  connectAuth,
 };
 export type { OAuthProvider };
 `;
 
   return generateFile({ dir, filename, content }, "add_auth_user_requests");
+};
+
+// refreshAccessToken: the cookie trade, the 409 retry, and a failed refresh keeping the token
+const add_auth_user_refresh_test = async ({ LibDir }: ApiAppData) => {
+  const dir = join(LibDir || "", "lib/typescript/requests"),
+    content = `import { refreshAccessToken, restoreSession, connectAuth } from "./User";
+import { setUserdata } from "../state/User";
+
+const json = (status: number, body: object) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+const user = { id: "1", email: "a@example.com" };
+
+afterEach(() => vi.unstubAllGlobals());
+
+it("refreshes the HttpOnly access cookie and dispatches no token", async () => {
+  const dispatch = vi.fn(),
+    fetchMock = vi.fn().mockResolvedValue(json(200, { expires_in: 900 }));
+  vi.stubGlobal("fetch", fetchMock);
+
+  await expect(refreshAccessToken(dispatch)).resolves.toBe(true);
+  expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: "POST", credentials: "include" });
+  expect(JSON.stringify(dispatch.mock.calls)).not.toContain("v4.public");
+});
+
+it("retries once after a 409 from a parallel rotation", async () => {
+  const dispatch = vi.fn();
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValueOnce(json(409, { error: "Refresh token already rotated" }))
+      .mockResolvedValueOnce(json(200, { expires_in: 900 })),
+  );
+
+  await expect(refreshAccessToken(dispatch)).resolves.toBe(true);
+});
+
+it("answers false when the refresh cookie is gone", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(401, { error: "Not authenticated" })));
+
+  await expect(refreshAccessToken(vi.fn())).resolves.toBe(false);
+});
+
+it("restores the signed-in user's settings on boot", async () => {
+  const dispatch = vi.fn(),
+    fetchMock = vi.fn().mockResolvedValue(json(200, { data: user }));
+  vi.stubGlobal("fetch", fetchMock);
+
+  await expect(restoreSession(dispatch)).resolves.toBe(true);
+  expect(String(fetchMock.mock.calls[0][0])).toContain("api/users/settings");
+  expect(dispatch).toHaveBeenCalledWith(setUserdata(user as never));
+});
+
+it("refreshes an expired access cookie on boot, then loads the user", async () => {
+  const dispatch = vi.fn(),
+    fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json(401, { error: "Not authenticated" }))
+      .mockResolvedValueOnce(json(200, { expires_in: 900 }))
+      .mockResolvedValueOnce(json(200, { data: user }));
+  vi.stubGlobal("fetch", fetchMock);
+
+  await expect(connectAuth({ dispatch })).resolves.toBe(true);
+  expect(String(fetchMock.mock.calls[1][0])).toContain("api/users/token");
+  expect(dispatch).toHaveBeenCalledWith(setUserdata(user as never));
+});
+
+it("stays signed out with no cookies", async () => {
+  const dispatch = vi.fn();
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(401, { error: "Not authenticated" })));
+
+  await expect(connectAuth({ dispatch })).resolves.toBe(false);
+  expect(dispatch).not.toHaveBeenCalledWith(setUserdata(user as never));
+});
+`;
+
+  return generateFile({ dir, filename: "User.refresh.test.ts", content }, "add_auth_user_refresh_test");
 };
 
 const add_auth_user_response = async ({ LibDir }: ApiAppData) => {
@@ -318,12 +422,11 @@ type User = {
 // ** IMMUTABLE User APPSTATE 5f91e83a-2224-4eef-a1f2-cdc4f5863fba **
 interface UserStoreState {
   userdata: User | null;
-  token: string | null;
 }
 // ** IMMUTABLE User APPSTATE 5f91e83a-2224-4eef-a1f2-cdc4f5863fba **
 
 // ** IMMUTABLE User INITIAL_APPSTATE e3c55e4a-8283-4d3a-a29e-8510132f832a **
-const initialUserStoreStateState: UserStoreState = { userdata: null, token: null };
+const initialUserStoreStateState: UserStoreState = { userdata: null };
 // ** IMMUTABLE User INITIAL_APPSTATE e3c55e4a-8283-4d3a-a29e-8510132f832a **
 
 const userSlice = createSlice({
@@ -335,11 +438,6 @@ const userSlice = createSlice({
       state.userdata = action.payload;
     },
     // ** IMMUTABLE User REDUCER f65d0bf8-fd5f-434c-bbeb-0d897d641d45 **
-    // ** IMMUTABLE User REDUCER 3aa3731c-649f-46e1-b028-e56a96715e27 **
-    setToken(state: UserStoreState, action: PayloadAction<string>) {
-      state.token = action.payload;
-    },
-    // ** IMMUTABLE User REDUCER 3aa3731c-649f-46e1-b028-e56a96715e27 **
   },
 });
 const UserReducer = userSlice.reducer;
@@ -348,10 +446,6 @@ const UserReducer = userSlice.reducer;
 const selectUserdata = (state: GenericAppState) => state.UserStore.userdata;
 // ** IMMUTABLE User SELECTOR 1311feef-8b6f-4a8d-87e7-3090e82916da **
 
-// ** IMMUTABLE User SELECTOR 5e973f17-d954-47aa-8eb3-3f93a82b557b **
-const selectToken = (state: GenericAppState) => state.UserStore.token;
-// ** IMMUTABLE User SELECTOR 5e973f17-d954-47aa-8eb3-3f93a82b557b **
-
 // ** IMMUTABLE User GENERIC_APPSTATE 6a5d9da8-b06b-4d18-8da6-d2e26d40887c **
 interface GenericAppState {
   UserStore: UserStoreState;
@@ -359,15 +453,10 @@ interface GenericAppState {
 }
 // ** IMMUTABLE User GENERIC_APPSTATE 6a5d9da8-b06b-4d18-8da6-d2e26d40887c **
 
-const { setUserdata, setToken } = userSlice.actions;
-export { setUserdata, setToken };
+const { setUserdata } = userSlice.actions;
+export { setUserdata };
 export type { User, Account, UserStoreState, GenericAppState };
-export {
-  initialUserStoreStateState,
-  UserReducer,
-  selectUserdata,
-  selectToken,
-};
+export { initialUserStoreStateState, UserReducer, selectUserdata };
 export default userSlice;
 `;
 
@@ -379,9 +468,7 @@ const add_auth_user_state_test = async ({ LibDir }: ApiAppData) => {
     filename = "User.test.tsx",
     content = `import userSlice, {
   setUserdata,
-  setToken,
   selectUserdata,
-  selectToken,
   initialUserStoreStateState,
   type User,
 } from "./User";
@@ -403,10 +490,8 @@ it("setUserdata(state: UserStoreState, action: PayloadAction<User>", () => {
 // ** IMMUTABLE User REDUCER TEST f343e76a-d7db-4ece-bf87-36883c03c149 **
 
 // ** IMMUTABLE User REDUCER TEST f1b784e1-cd6e-49c9-9ba7-9a1dd12e4a96 **
-it("setToken(state: UserStoreState, action: PayloadAction<string>", () => {
-  const token = "test-token-123",
-    state = userSlice.reducer(initialUserStoreStateState, setToken(token));
-  expect(state.token).toEqual(token);
+it("holds no auth token: auth is HttpOnly cookies only", () => {
+  expect(Object.keys(initialUserStoreStateState)).toEqual(["userdata"]);
 });
 // ** IMMUTABLE User REDUCER TEST f1b784e1-cd6e-49c9-9ba7-9a1dd12e4a96 **
 
@@ -426,15 +511,6 @@ it("selectUserdata = (state: GenericAppState)", () => {
   expect(selectedUserdata).toEqual(user);
 });
 // ** IMMUTABLE User SELECTOR TEST 82c1b7e6-2f10-43c0-a09e-c0fdeed85c01 **
-
-// ** IMMUTABLE User SELECTOR TEST 8349ac8b-9808-472f-b528-59589fe2e732 **
-it("selectToken", () => {
-  const token = "test-token-456",
-    state = userSlice.reducer(initialUserStoreStateState, setToken(token)),
-    selectedToken = selectToken({ UserStore: state });
-  expect(selectedToken).toEqual(token);
-});
-// ** IMMUTABLE User SELECTOR TEST 8349ac8b-9808-472f-b528-59589fe2e732 **
 `;
 
   return generateFile({ dir, filename, content }, "add_auth_user_state_test");
@@ -445,4 +521,5 @@ export {
   add_auth_user_response,
   add_auth_user_state,
   add_auth_user_state_test,
+  add_auth_user_refresh_test,
 };

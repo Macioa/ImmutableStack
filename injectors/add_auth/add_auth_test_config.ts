@@ -35,7 +35,9 @@ config :${AppNameSnake}_${ApiNameSnake}, ${ApiNameCamel}.Endpoint,
 config :${AppNameSnake}_web, ${AppNameCamel}Web.Endpoint, server: browser_tests?, check_origin: false
 
 # runtime.exs puts the web endpoint on PORT (4000) in every environment.
-config :${AppNameSnake}, CORSPlug, origin: ["http://localhost:#{System.get_env("PORT", "4000")}", "http://localhost:4002"]
+config :${AppNameSnake}, CORSPlug,
+  origin: ["http://localhost:#{System.get_env("PORT", "4000")}", "http://localhost:4002"],
+  credentials: true
 
 # test_helper starts \`playwright run-server\` with node: on Windows the Erlang port
 # cannot execute the playwright CLI script directly.

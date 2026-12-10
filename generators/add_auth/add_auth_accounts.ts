@@ -122,7 +122,7 @@ const add_auth_accounts_context = async ({
   @doc """
   Appends the first-account claim to a multi whose \`:account\` step inserts a user.
 
-  The first account becomes the admin holding the "invitations" tag. With
+  The first account becomes the admin holding the "invitations" and "admin" tags. With
   \`config :ithibati, initial_claim: :operator_code\` (prod) only a sign-up that
   carries the operator's proof claims; elsewhere the first sign-up of any kind does.
   """
@@ -131,6 +131,7 @@ const add_auth_accounts_context = async ({
       multi
       |> Ithibati.Identity.Instance.claim(authorization: authorization)
       |> Ecto.Multi.insert(:admin, &%UserAccess{user_id: &1.account.id, tag_id: "invitations"})
+      |> Ecto.Multi.insert(:admin_app, &%UserAccess{user_id: &1.account.id, tag_id: "admin"})
     else
       multi
     end
@@ -289,9 +290,14 @@ const add_auth_accounts_context = async ({
   ## Session
 
   @doc """
-  Generates a session token.
+  Generates a session token that opens a new rotation family.
   """
-  def generate_user_session_token(user), do: Ithibati.Identity.Sessions.generate_session_token(user)
+  def generate_user_session_token(user), do: ${ApiNameCamel}.Accounts.SessionRotation.start(user)
+
+  @doc """
+  Trades a session (refresh) token for a new one: {:ok, token, user}, {:error, :rotated | :reused} or :error.
+  """
+  def rotate_user_session_token(token), do: ${ApiNameCamel}.Accounts.SessionRotation.rotate(token)
 
   @doc """
   Gets the user with the given signed token.

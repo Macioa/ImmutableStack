@@ -32,10 +32,9 @@ const access_atom = (tag: string) =>
   /^[a-z_][a-zA-Z0-9_]*$/.test(tag) ? `:${tag}` : `:${JSON.stringify(tag)}`;
 
 // RequireAccess for the genfile's auth_tags; __auth_tags__/0 lets mix swagger.update document them.
-// The main web app signs users in through its :api pipeline; an add_api app does it here.
-const auth_plug = (tags: string[] = [], { signIn = "" }: { signIn?: string } = {}) =>
+const auth_plug = (tags: string[] = []) =>
   tags.length
-    ? `${signIn ? `plug ${signIn}\n` : ""}plug ${AUTH_API.ApiNameCamel}.Plugs.RequireAccess, [${tags.map(access_atom).join(", ")}]
+    ? `plug ${AUTH_API.ApiNameCamel}.Plugs.RequireAccess, [${tags.map(access_atom).join(", ")}]
 
 @doc false
 def __auth_tags__, do: ${JSON.stringify(tags)}
@@ -98,7 +97,7 @@ JSON endpoints for ${pluralSnake}: index, create, show, update and delete, one o
 use ${WebModule}, :controller
 plug ${AppNameCamel}.Plugs.ListAsJSON
 plug ${AppNameCamel}.Plugs.ValidateBinaryId, fallback: ${WebModule}.FallbackController
-${auth_plug(auth_tags, { signIn: generator.target.Api === "web" ? "" : `${WebModule}.Plugs.ApiAuth` })}
+${auth_plug(auth_tags)}
 alias ${AppNameCamel}.Utils.Paginate
 
 alias ${AppNameCamel}.${contextName}

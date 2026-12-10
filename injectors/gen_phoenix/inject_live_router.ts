@@ -20,7 +20,7 @@ const API_SCOPE = /^  scope "\/api", [\w.]+ do\n/m;
 
 const inject_live_router = async (generator: ImmutableGenerator) => {
   const { name, target, AppData } = generator,
-    { WebDir, WebLib, WebModule, Api } = target,
+    { WebDir, WebLib, WebModule, Api: _Api } = target,
     { singleSnake, singleUpperCamel } = name,
     file = path.join(WebDir || ".", `lib/${WebLib}/router.ex`),
     route = `\n    get("/${singleSnake}", ${singleUpperCamel}Live.SSE, [])`,
@@ -30,7 +30,7 @@ const inject_live_router = async (generator: ImmutableGenerator) => {
         ? content
         : content.replace(
             API_SCOPE,
-            (match) => `  ${sse_router_block(WebModule, Api === "web" && has_auth_app(AppData))}${match.trimStart()}`,
+            (match) => `  ${sse_router_block(WebModule, has_auth_app(AppData))}${match.trimStart()}`,
           ),
     injections: Injection[] = [
       [
