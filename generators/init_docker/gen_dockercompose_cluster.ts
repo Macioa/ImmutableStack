@@ -11,7 +11,15 @@
 import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { get_components, type Component } from "@/readers/get_components";
-import { HEADER, indent, yamlEnv, sharedBuild, MIX_ENV_ARG, mailpitService } from "./compose_parts";
+import {
+  HEADER,
+  indent,
+  yamlEnv,
+  sharedBuild,
+  MIX_ENV_ARG,
+  BUILD_SECRETS,
+  mailpitService,
+} from "./compose_parts";
 import { serverEnv, endpointPorts, dbService } from "./gen_dockercompose";
 
 const NODES = [1, 2, 3];
@@ -76,6 +84,8 @@ ${services.map(indent(2)).join("\n\n")}
 
 volumes:
   ${db}_data:
+
+${BUILD_SECRETS}
 `;
 };
 

@@ -176,6 +176,15 @@ dep or route.
 
 - **Exports:** `run_repair`
 
+## composite/secure_gen/command.ts
+
+- **Exports:** `run_secure_gen`
+- **Elixir modules:** `AppData.AppNameSnake`
+
+## composite/secure_genfile/command.ts
+
+- **Exports:** `run_secure_genfile`, `secure_genfile_name`
+
 ## composite/settings/command.ts
 
 - **Exports:** `run_settings`
@@ -805,9 +814,9 @@ dep or route.
 
 ## generators/init_configs/gen_keys.ts
 
-- **Exports:** `allowEnvKeys`, `gen_all_env_keys`, `gen_category_keys`, `gen_key_file`, `groupBlock`, `keysFile`, `KeyCategory`, `KeyGroup`
+- **Exports:** `gen_all_env_keys`, `gen_category_keys`, `gen_key_file`, `groupBlock`, `keysFile`, `KeyCategory`, `KeyGroup`
 - **Writes:** `.gitkeep`, `${category}.exs`
-- **Config:** `:${AppNameSnake}`, `:${appName}, :keys`
+- **Config:** `:${appName}, :keys`
 
 ## generators/init_configs/gen_line_endings.ts
 
@@ -844,12 +853,12 @@ dep or route.
 
 ## generators/init_docker/compose_parts.ts
 
-- **Exports:** `HEADER`, `indent`, `yamlEnv`, `sharedBuild`, `MIX_ENV_ARG`, `APP_ENV`, `POSTGRES_ENV`, `portEnv`, `mailpitService`, `healthy`
+- **Exports:** `HEADER`, `indent`, `yamlEnv`, `sharedBuild`, `MIX_ENV_ARG`, `BUILD_SECRETS`, `APP_ENV`, `POSTGRES_ENV`, `portEnv`, `mailpitService`, `healthy`
 - **Config:** `:imm_release_manager`
 
 ## generators/init_docker/docker_names.ts
 
-- **Exports:** `IMAGES`, `CONTAINER_PORT`, `SYNTAX`, `pgStage`, `baseStages`, `componentFile`, `dbEnvPrefix`, `portEnvs`, `runnable`, `servable`, `mobiles`, `databases`
+- **Exports:** `IMAGES`, `CONTAINER_PORT`, `SYNTAX`, `buildEnvRun`, `pgStage`, `baseStages`, `componentFile`, `dbEnvPrefix`, `portEnvs`, `runnable`, `servable`, `mobiles`, `databases`
 
 ## generators/init_docker/gen_docker_component.ts
 
@@ -950,7 +959,7 @@ dep or route.
 ## generators/init_phoenix/gen_infisical.ts
 
 - **Exports:** `gen_infisical`
-- **Elixir modules:** `Config.Provider`, `Config.Reader`, `Infisical.Api`, `Infisical.BrowserLogin`, `Infisical.ConfigProvider`, `Infisical.Project`, `Mix.Task`, `Mix.Tasks.Infisical.AddLocalKeys`
+- **Elixir modules:** `Config.Reader`, `Infisical.Api`, `Infisical.BrowserLogin`, `Infisical.Project`, `Infisical.Pull`, `Mix.Project`, `Mix.Task`, `Mix.Tasks.Infisical.AddLocalKeys`, `Mix.Tasks.Infisical.Pull`
 - **Deps:** `error`
 
 ## generators/init_phoenix/gen_lib_formatter.ts
@@ -1192,6 +1201,43 @@ dep or route.
 ## generators/release/terraform/tf_gcp.ts
 
 - **Exports:** `tf_gcp`
+
+## generators/secure_gen/gen_vault_controllers.ts
+
+- **Exports:** `gen_vault_controllers`, `webLibDir`, `webModule`
+- **Writes:** `vault_io_controller.ex`, `vault_step_up_controller.ex`, `${snake}.ex`, `vault_io_${name.singleSnake}_test.exs`
+- **Elixir modules:** `AppData.AppNameCamel`, `AppData.AppNameSnake`, `Ecto.Changeset`, `Ithibati.Identity.Passkeys`, `Plugs.ApiAuth`, `Vault.Guard`, `Vault.Tokens`
+- **Routes:** `/vault_api/reveal`, `/vault_api/write`
+
+## generators/secure_gen/gen_vault_core.ts
+
+- **Exports:** `gen_vault_core`, `vaultDir`, `vaultTestDir`, `kindsDir`, `contextModule`
+- **Writes:** `cipher.ex`, `cipher_test.exs`, `encrypted.ex`, `guard.ex`, `guard_test.exs`, `registry.ex`, `token_store.ex`, `tokens.ex`, `tokens_test.exs`
+- **Elixir modules:** `AppData.AppNameCamel`, `Ecto.Type`, `Ecto.UUID`, `ExUnit.Case`, `Vault.Cipher`, `Vault.CipherTest`, `Vault.Encrypted`, `Vault.Guard`, `Vault.GuardTest`, `Vault.Registry`, `Vault.TokenStore`, `Vault.Tokens`, `Vault.TokensTest`
+- **Config:** `:${AppNameSnake}`
+- **Deps:** `ok`
+
+## generators/secure_gen/gen_vault_entity.ts
+
+- **Exports:** `gen_vault_entity`, `schemaModule`, `sampleValue`
+- **Writes:** `${name.singleSnake}.ex`, `${name.singleSnake}_vault_test.exs`
+- **Elixir modules:** `AppData.AppNameCamel`, `Db.Repo`, `Ecto.Changeset`, `Ecto.Migration`, `Ecto.Query`, `Ecto.Schema`, `Ecto.UUID`, `Migrations.Create`, `Vault.Encrypted`, `Vault.Tokens`
+
+## generators/secure_gen/gen_vault_origin.ts
+
+- **Exports:** `gen_vault_origin`, `vaultAppDir`
+- **Writes:** `README.md`, `index.html`, `package.json`, `server.mjs`, `vault-widget.js`
+- **Elixir modules:** `AppData.AppNameSnake`
+
+## generators/secure_gen/gen_vault_react.ts
+
+- **Exports:** `list${pluralUpperCamel`, `${component`, `StepUp`, `VaultField`, `VAULT_ORIGIN`, `gen_vault_react`, `stepUpStatus`, `stepUpWithPassword`, `stepUpWithPasskey`
+- **Writes:** `StepUp.tsx`, `VaultField.tsx`, `secure-vault-field.ts`, `step_up.ts`, `vault.css`, `${component}.tsx`, `${generator.name.singleSnake}.ts`
+- **Elixir modules:** `Request.API`
+
+## generators/secure_gen/secure_genfile_template.ts
+
+- **Exports:** `Immutable`, `secure_genfile_template`
 
 ## injectors/add_api/index.ts
 
@@ -1492,7 +1538,6 @@ dep or route.
 
 - **Exports:** `inject_phx_moduledocs`
 - **Elixir modules:** `Notes.Note`, `Phoenix.PubSub`
-- **Config:** `:connections`
 - **Routes:** `/notes`
 
 ## injectors/init_phoenix/inject_runtime_cors.ts
@@ -1505,8 +1550,6 @@ dep or route.
 
 - **Exports:** `inject_runtime_keys`
 - **Edits:** `config`
-- **Elixir modules:** `Infisical.ConfigProvider`
-- **Config:** `:${app}, :connections`, `:${app}, :keys`
 
 ## injectors/init_phoenix/inject_scrinever_to_repo.ts
 
@@ -1637,3 +1680,11 @@ dep or route.
 - **Edits:** `config/runtime.exs`
 - **Elixir modules:** `Web.Endpoint`
 - **Config:** `:${app}_web`
+
+## injectors/secure_gen/inject_vault.ts
+
+- **Exports:** `inject_vault`, `VAULT_DEV_ORIGIN`, `kindPath`
+- **Edits:** `config`
+- **Elixir modules:** `Vault.TokenStore.Keeper`
+- **Config:** `:${AppNameSnake}`, `:${AppNameSnake}, CORSPlug`
+- **Routes:** `/reveal`, `/write`

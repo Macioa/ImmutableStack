@@ -1,5 +1,5 @@
 /**
- * Writes the native Infisical integration (no CLI): a config provider that fills blank external service keys and connection settings on start, and mix infisical.add_local_keys to push local values up.
+ * Writes the native Infisical integration (no CLI) and <App>.Secrets: every key and connection setting is resolved at compile time (env var, keys file, Infisical) and compiled into Secrets, never into config or the running app's env. Also mix infisical.pull (log in, rebuild Secrets) and mix infisical.add_local_keys (push local values up).
  *
  * @module generators/init_phoenix/gen_infisical
  * @example
@@ -12,69 +12,80 @@ import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { AppData } from "../../readers/get_app_data";
 
-// Native Infisical pull (no CLI): config/runtime.exs fills blank external service keys and
-// connection settings on start, and mix infisical.add_local_keys pushes local values up
+// Native Infisical pull (no CLI), run when <App>.Secrets compiles: secrets are baked into that
+// module, so a release starts without secret env vars or config files
 type Names = Pick<AppData, "AppNameCamel" | "AppNameSnake">;
 
-const configProvider = ({
-  AppNameCamel,
-  AppNameSnake: _AppNameSnake,
-}: Names) => `defmodule ${AppNameCamel}.Infisical.ConfigProvider do
+const pull = ({ AppNameCamel, AppNameSnake }: Names) => `defmodule ${AppNameCamel}.Infisical.Pull do
   @moduledoc """
-  Fills blank external service keys and connection settings from Infisical before the app starts.
+  Resolves every external service key and connection setting at compile time, for ${AppNameCamel}.Secrets.
 
-  Every key listed in config/<env>/external_service_keys/*.exs (\`:keys\`) and every setting in
-  config/<env>/connections/*.exs (\`:connections\`, except infisical.exs, which holds Infisical's
-  own connection) is read from Infisical as <GROUP>_<KEY>, e.g. email.api_key -> EMAIL_API_KEY,
-  auth_database.host -> AUTH_DATABASE_HOST. Both are filled from one pull. A value written in a
-  file still wins. Pulled values live only in the application env in memory: nothing is written
-  to disk.
+  Reads config/<env>/external_service_keys/*.exs (\`:keys\`) and config/<env>/connections/*.exs
+  (\`:connections\`; infisical.exs holds Infisical's own connection) with Config.Reader: they are
+  never imported into the app config, so no value lands in sys.config. Each setting is named
+  <GROUP>_<KEY>, e.g. email.api_key -> EMAIL_API_KEY, auth_database.host -> AUTH_DATABASE_HOST.
 
-  Auth: in :dev, a saved browser session, or the Infisical login page opens automatically.
+  Order: an env var of that name at compile time, then the value written in the file, then
+  Infisical for whatever is still blank. Nothing is written to disk.
+
+  Infisical auth: in :dev, the saved browser session (\`mix infisical.pull\` logs in and rebuilds).
   Elsewhere, universal auth from INFISICAL_CLIENT_ID / INFISICAL_CLIENT_SECRET /
-  INFISICAL_PROJECT_ID, injected by the host (Docker Compose, Kubernetes, Fly.io, ECS...).
-
-  config/runtime.exs calls \`pull/2\` in every env, so \`mix phx.server\` and \`mix release\`
-  run the same code. It also works as a release \`Config.Provider\`, but runtime.exs runs before
-  release providers, so the call stays in runtime.exs where the keys are read.
+  INFISICAL_PROJECT_ID, given to the build (a Docker build secret), never to the running app.
 
   ## Examples
 
-      # config/runtime.exs or a release's config_providers
-      config_providers: [{${AppNameCamel}.Infisical.ConfigProvider, []}]
+      ${AppNameCamel}.Infisical.Pull.resolve(:${AppNameSnake}, :prod, ${AppNameCamel}.Infisical.Pull.files("config", :prod))
   """
-  @behaviour Config.Provider
 
-  # The app env roots filled from Infisical, each shaped <type>: [<group>: [<key>: value]]
+  # The app config roots resolved, each shaped <type>: [<group>: [<key>: value]]
   @roots [:keys, :connections]
 
   alias ${AppNameCamel}.Infisical.{Api, BrowserLogin, Project}
 
-  @impl true
-  def init(opts), do: opts
-
-  @impl true
-  def load(config, opts) do
-    app = Keyword.fetch!(opts, :app)
-    app_config = Keyword.get(config, app, [])
-    roots = Keyword.take(app_config, @roots)
-    infisical = Keyword.get(app_config, :infisical, [])
-    Config.Reader.merge(config, [{app, fill(roots, infisical, app, opts[:env])}])
+  @doc "The keys and connections files of an env, sorted."
+  def files(config_dir, env) do
+    "#{env}/{external_service_keys,connections}/*.exs"
+    |> Path.expand(config_dir)
+    |> Path.wildcard()
+    |> Enum.sort()
   end
 
-  @doc "Returns the app's :keys and :connections, as a keyword list, with blanks filled from Infisical."
-  def pull(app, env) do
-    roots = for root <- @roots, do: {root, Application.get_env(app, root, [])}
-    fill(roots, Application.get_env(app, :infisical, []), app, env)
+  @doc "Touched by \`mix infisical.pull\`: an external resource of ${AppNameCamel}.Secrets, so it rebuilds."
+  def stamp(build_path), do: Path.join(build_path, "infisical_pull.stamp")
+
+  @doc "The app's :keys, :connections and :infisical settings read from the given files."
+  def read(app, env, files) do
+    files
+    |> Enum.reduce([], &Config.Reader.merge(&2, Config.Reader.read!(&1, env: env, target: :host)))
+    |> Keyword.get(app, [])
   end
 
-  # Blank keys pull and warn when missing. Blank connections are optional: filled by any pull,
-  # but alone they pull only with a machine login, so nothing changes when none is set up
-  defp fill(roots, infisical, app, env) do
-    settings = settings(infisical, app, env)
+  @doc "%{keys: tree, connections: tree}: env vars, then files, then Infisical for blanks."
+  def resolve(app, env, files) do
+    app_config = read(app, env, files)
+    roots = for root <- @roots, do: {root, app_config |> Keyword.get(root, []) |> from_env()}
+    settings = settings(Keyword.get(app_config, :infisical, []), app, env)
+
+    roots
+    |> fill(settings, env)
+    |> Map.new()
+  end
+
+  @doc "Every <GROUP>_<KEY> name of a resolved tree, to watch for env changes."
+  def names(resolved) do
+    for {_root, tree} <- resolved,
+        {_category, groups} <- tree,
+        {group, values} <- groups,
+        {name, _value} <- values,
+        do: env_name(group, name)
+  end
+
+  defp from_env(tree), do: merge(tree, &System.get_env/1, true)
+
+  defp fill(roots, settings, env) do
     wanted = roots |> Keyword.take([:keys]) |> blank_names()
 
-    case pull?(env) and (wanted != [] or connections_pull?(roots, settings)) do
+    case pull?(roots, settings, env) do
       false ->
         roots
 
@@ -82,20 +93,17 @@ const configProvider = ({
         secrets = fetch(settings, env)
 
         roots
-        |> Enum.map(fn {root, tree} -> {root, merge(tree, secrets)} end)
+        |> Enum.map(fn {root, tree} -> {root, merge(tree, &Map.get(secrets, &1), false)} end)
         |> tap(&warn_missing(&1, wanted))
     end
   end
 
-  defp connections_pull?(roots, %{client_id: id, client_secret: secret}),
-    do: id not in [nil, ""] and secret not in [nil, ""] and blank_names(Keyword.drop(roots, [:keys])) != []
+  defp pull?(roots, _settings, :dev), do: blank_names(roots) != [] and BrowserLogin.saved?()
 
-  # Dev pulls only for the server (mix phx.server sets :serve_endpoints), so mix tasks
-  # such as ecto.migrate never open the login page
-  defp pull?(:dev), do: Application.get_env(:phoenix, :serve_endpoints, false)
-  defp pull?(_env), do: true
+  defp pull?(roots, %{client_id: id, client_secret: secret}, _env),
+    do: id not in [nil, ""] and secret not in [nil, ""] and blank_names(roots) != []
 
-  @doc "Connection settings; runtime env vars win over the values baked in at build time."
+  @doc "Connection settings, from infisical.exs and the build's env vars."
   def settings(infisical, app, env) do
     %{
       app: app,
@@ -117,24 +125,17 @@ const configProvider = ({
       {:error, reason} -> skip(reason)
     end
   rescue
-    # Never let a key pull stop the server from starting
+    # Never let a key pull stop the build
     error -> skip(Exception.message(error))
   end
 
-  # Dev: browser session, project found or created on first run; an expired session logs in once more
+  # Dev: the saved session, project found or created on first run
   defp fetch_secrets(settings, :dev) do
-    with {:ok, token} <- BrowserLogin.token(settings),
-         {:error, :unauthorized} <- dev_secrets(settings, token),
-         {:ok, fresh} <- BrowserLogin.login(settings),
-         do: dev_secrets(settings, fresh)
+    with {:ok, token} <- BrowserLogin.token(settings), do: dev_secrets(settings, token)
   end
 
   defp fetch_secrets(%{project_id: blank}, _env) when blank in [nil, ""],
     do: {:error, "INFISICAL_PROJECT_ID is not set"}
-
-  defp fetch_secrets(%{client_id: id, client_secret: secret}, _env)
-       when id in [nil, ""] or secret in [nil, ""],
-       do: {:error, "INFISICAL_CLIENT_ID / INFISICAL_CLIENT_SECRET are not set"}
 
   defp fetch_secrets(settings, _env) do
     with {:ok, token} <- Api.universal_auth(settings), do: Api.secrets(settings, token)
@@ -145,18 +146,23 @@ const configProvider = ({
          do: Api.secrets(%{settings | project_id: project_id}, token)
   end
 
-  defp merge(tree, secrets) do
+  # lookup.(name) fills blanks; with override, a found value also replaces the file's value
+  defp merge(tree, lookup, override) do
     for {category, groups} <- tree do
       {category,
        for {group, values} <- groups do
          {group,
-          for({name, value} <- values, do: {name, pick(value, secrets, env_name(group, name))})}
+          for(
+            {name, value} <- values,
+            do: {name, pick(value, lookup.(env_name(group, name)), override)}
+          )}
        end}
     end
   end
 
-  defp pick(value, secrets, name) when value in ["", nil], do: Map.get(secrets, name, value)
-  defp pick(value, _secrets, _name), do: value
+  defp pick(value, found, _override) when found in ["", nil], do: value
+  defp pick(value, found, override) when override or value in ["", nil], do: found
+  defp pick(value, _found, _override), do: value
 
   defp blank_names(roots) do
     for {_root, tree} <- roots,
@@ -180,6 +186,75 @@ const configProvider = ({
     IO.puts(:stderr, "[infisical] warning: keys not pulled: #{reason}")
     %{}
   end
+end
+`;
+
+const secrets = ({ AppNameCamel, AppNameSnake }: Names) => `defmodule ${AppNameCamel}.Secrets do
+  @moduledoc """
+  Every secret, compiled into this module: external service keys, connection settings and the
+  env secrets below. Resolved once at compile time (see ${AppNameCamel}.Infisical.Pull): env var, then
+  config/<env>/external_service_keys/ and connections/ files, then Infisical. The values live
+  only in this module's compiled code, never in sys.config, runtime.exs or the running app's env,
+  so a release starts with no secret env vars or files.
+
+  Rebuilds when a keys or connections file changes, when one of the env vars it reads changes,
+  or after \`mix infisical.pull\`. A Docker build compiles it fresh in the build stage.
+
+  ## Examples
+
+      ${AppNameCamel}.Secrets.key(:email, :email, :api_key)
+      ${AppNameCamel}.Secrets.env("SECRET_KEY_BASE")
+  """
+  alias ${AppNameCamel}.Infisical.Pull
+
+  # Plain env var secrets, read at compile time
+  @env_names ~w(SECRET_KEY_BASE)
+
+  @files Pull.files(Path.expand("../../../../config", __DIR__), Mix.env())
+  @stamp Pull.stamp(Mix.Project.build_path())
+  # An old stamp until the first \`mix infisical.pull\`, so it never forces a rebuild by itself
+  unless File.exists?(@stamp), do: File.touch!(@stamp, 0)
+  for file <- [@stamp | @files], do: @external_resource(file)
+
+  @resolved Pull.resolve(:${AppNameSnake}, Mix.env(), @files)
+  @watched @env_names ++ Pull.names(@resolved)
+  @watched_hash :erlang.phash2(Enum.map(@watched, &System.get_env/1))
+  @env Map.new(@env_names, &{&1, System.get_env(&1)})
+  @connection_env for {_type, groups} <- @resolved.connections,
+                      {group, values} <- groups,
+                      {name, value} <- values,
+                      value not in ["", nil],
+                      into: %{},
+                      do: {String.upcase("#{group}_#{name}"), to_string(value)}
+
+  @doc false
+  def __mix_recompile__?,
+    do: :erlang.phash2(Enum.map(@watched, &System.get_env/1)) != @watched_hash
+
+  @doc "A key from external_service_keys/, or nil when it has none."
+  def key(category, group, name),
+    do: @resolved.keys |> get([category, group, name]) |> present()
+
+  @doc "Every key of a category, with \\"\\" for missing values."
+  def keys(category) do
+    for {group, values} <- Keyword.get(@resolved.keys, category, []),
+        do: {group, for({name, _} <- values, do: {name, key(category, group, name) || ""})}
+  end
+
+  @doc "A connection setting from connections/, or nil when it has none."
+  def connection(type, group, name),
+    do: @resolved.connections |> get([type, group, name]) |> present()
+
+  @doc "Connection settings by env var name (e.g. AUTH_DATABASE_HOST), only the set ones."
+  def connection_env, do: @connection_env
+
+  @doc "A plain env secret (#{Enum.join(@env_names, ", ")}) as it was at compile time, or nil."
+  def env(name), do: @env |> Map.get(name) |> present()
+
+  defp get(tree, path), do: Enum.reduce(path, tree, &Keyword.get(&2 || [], &1))
+
+  defp present(value) when value in ["", nil], do: nil
+  defp present(value), do: value
 end
 `;
 
@@ -438,6 +513,9 @@ const browserLogin = ({
     _ -> :ok
   end
 
+  @doc "Whether a login session is saved."
+  def saved?, do: saved_token() != nil
+
   defp session_file, do: Path.join([System.user_home!(), ".${AppNameSnake}", "infisical_session"])
 
   defp saved_token do
@@ -535,7 +613,7 @@ const addLocalKeysTask = ({
   """
   use Mix.Task
 
-  alias ${AppNameCamel}.Infisical.{Api, BrowserLogin, ConfigProvider, Project}
+  alias ${AppNameCamel}.Infisical.{Api, BrowserLogin, Project, Pull}
 
   @app :${AppNameSnake}
 
@@ -544,10 +622,11 @@ const addLocalKeysTask = ({
     Mix.Task.run("compile")
     {:ok, _} = Application.ensure_all_started(:req)
 
-    settings =
-      @app |> Application.get_env(:infisical, []) |> ConfigProvider.settings(@app, Mix.env())
+    # The files are read, not imported into config: ${AppNameCamel}.Secrets compiles them in
+    app_config = Pull.read(@app, Mix.env(), Pull.files("config", Mix.env()))
+    settings = app_config |> Keyword.get(:infisical, []) |> Pull.settings(@app, Mix.env())
 
-    local = local_keys(for root <- [:keys, :connections], do: Application.get_env(@app, root, []))
+    local = local_keys(for root <- [:keys, :connections], do: Keyword.get(app_config, root, []))
 
     case local do
       [] -> Mix.shell().info("[infisical] No local keys to add.")
@@ -637,13 +716,57 @@ const addLocalKeysTask = ({
 end
 `;
 
+const pullTask = ({ AppNameCamel, AppNameSnake }: Names) => `defmodule Mix.Tasks.Infisical.Pull do
+  @shortdoc "Logs in to Infisical if needed, then rebuilds ${AppNameCamel}.Secrets with fresh values"
+  @moduledoc """
+  Secrets are pulled from Infisical when ${AppNameCamel}.Secrets compiles, not when the app starts. Run
+  this after changing a secret in Infisical: it logs in (dev opens the browser when there is no
+  saved session), then marks ${AppNameCamel}.Secrets stale and recompiles it.
+
+      mix infisical.pull              # dev
+      MIX_ENV=prod mix infisical.pull # prod, with INFISICAL_CLIENT_ID / _SECRET / _PROJECT_ID
+
+  ## Examples
+
+      mix infisical.pull
+  """
+  use Mix.Task
+
+  alias ${AppNameCamel}.Infisical.{BrowserLogin, Pull}
+
+  @app :${AppNameSnake}
+
+  @impl true
+  def run(_args) do
+    Mix.Task.run("loadpaths")
+    login(Mix.env())
+    File.touch!(Pull.stamp(Mix.Project.build_path()))
+    Mix.Task.run("compile")
+  end
+
+  defp login(:dev) do
+    {:ok, _} = Application.ensure_all_started(:req)
+
+    @app
+    |> Pull.read(:dev, Pull.files("config", :dev))
+    |> Keyword.get(:infisical, [])
+    |> Pull.settings(@app, :dev)
+    |> BrowserLogin.token()
+  end
+
+  defp login(_env), do: :ok
+end
+`;
+
 // [filename, dir under lib/, content]
 const FILES = ({ AppNameSnake }: Names): [string, string[], (names: Names) => string][] => [
-  ["config_provider.ex", [AppNameSnake, "infisical"], configProvider],
+  ["pull.ex", [AppNameSnake, "infisical"], pull],
+  ["secrets.ex", [AppNameSnake], secrets],
   ["api.ex", [AppNameSnake, "infisical"], api],
   ["browser_login.ex", [AppNameSnake, "infisical"], browserLogin],
   ["project.ex", [AppNameSnake, "infisical"], project],
   ["infisical.add_local_keys.ex", ["mix", "tasks"], addLocalKeysTask],
+  ["infisical.pull.ex", ["mix", "tasks"], pullTask],
 ];
 
 const gen_infisical = (appData: AppData) =>
