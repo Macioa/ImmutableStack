@@ -60,8 +60,19 @@ defmodule Mix.Tasks.Compile.CustomCompiler do
   defp copied_dir?(path), do: match?({:ok, %File.Stat{type: :directory}}, File.lstat(path))
 
   defp build_uis(_args) do
-    # A component's release build: imm_release_manager builds the UIs it holds
-    if System.get_env("IMM_RELEASE_SHAKE") == "true", do: {:ok, []}, else: build_all_uis()
+    # A component's release build: imm_release_manager builds the UIs it holds.
+    # With UI_DEV_URL set, Vite serves the UI, so priv/static/ui is left alone
+    # (another node may be serving it, and a rebuild empties it first)
+    cond do
+      System.get_env("IMM_RELEASE_SHAKE") == "true" -> {:ok, []}
+      dev_url = System.get_env("UI_DEV_URL") -> skip_ui_build(dev_url)
+      true -> build_all_uis()
+    end
+  end
+
+  defp skip_ui_build(dev_url) do
+    IO.puts("UI_DEV_URL is set: skipping the UI build, the UI is served at #{dev_url}")
+    {:ok, []}
   end
 
   defp build_all_uis do

@@ -468,6 +468,8 @@ const panel = (generator: SecureGenerator) => {
  * \`\`\`
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useSelector } from "react-redux";
+import { selectUserdata } from "@state/User";
 import { VaultField } from "./VaultField";
 import type { VaultFieldHandle } from "./VaultField";
 import type { VaultRules } from "./secure-vault-field";
@@ -547,11 +549,15 @@ function ${component}() {
       [],
     ),
     create = () => create${singleUpperCamel}Vault().then(load).catch((e) => setError(e.message)),
-    remove = (id: string) => delete${singleUpperCamel}Vault(id).then(load).catch((e) => setError(e.message));
+    remove = (id: string) => delete${singleUpperCamel}Vault(id).then(load).catch((e) => setError(e.message)),
+    userId = useSelector(selectUserdata)?.id ?? null;
 
+  // Signing in, out or as someone else reloads the list, so no user sees another's records
   useEffect(() => {
+    setRecords([]);
+    setError("");
     load();
-  }, [load]);
+  }, [load, userId]);
 
   return (
     <section className="panel vault-panel">
