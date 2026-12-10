@@ -789,11 +789,14 @@ export const EmailCodesPanel: React.FC<PanelProps> = ({
         message.success("Email codes turned on");
       });
 
-  // require_2fa on the server: email codes are on for every account and cannot be turned off
-  if (security?.required_by_server)
+  // require_2fa on the server or an account: email codes are on and cannot be turned off
+  if (security?.required_by_server || security?.required_by_account)
     return (
       <PanelHeader title="Email codes">
-        <Tag color="green">On</Tag> Required by this server for every account.
+        <Tag color="green">On</Tag>{" "}
+        {security?.required_by_server
+          ? "Required by this server for every account."
+          : "Required by your account."}
         A code is sent to {email} when you sign in with a password; you can use
         an authenticator app instead.
       </PanelHeader>
@@ -1300,7 +1303,7 @@ export const TwoFactorPanel: React.FC<PanelProps> = ({
   go,
 }) => {
   const noMethods = !security?.methods.length,
-    locked = !!security?.required_by_server;
+    locked = !!security?.required_by_server || !!security?.required_by_account;
 
   return (
     <>
@@ -1803,6 +1806,8 @@ type Security = {
   email_available: boolean;
   // The server's require_2fa: email codes count as on and the requirement is locked
   required_by_server: boolean;
+  // An account the user owns, or one above it, requires two-factor (only while the server does not)
+  required_by_account: boolean;
   has_password: boolean;
   recovery_codes_remaining: number;
 };
@@ -1978,7 +1983,7 @@ const add_auth_two_factor = async ({
   import Ecto.Query, warn: false
 
   alias Ecto.Changeset
-  alias ${ApiNameCamel}.Accounts.{User, UserNotifier, UserToken}
+  alias ${ApiNameCamel}.Accounts.{Account, User, UserNotifier, UserToken}
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
   @issuer "${AppNameCamel}"
@@ -1999,8 +2004,70 @@ const add_auth_two_factor = async ({
   """
   def server_required?, do: Application.get_env(:${AppNameSnake}, :require_2fa, false) == true
 
-  defp email_on?(%User{email_otp_enabled_at: enabled_at}),
-    do: server_required?() or not is_nil(enabled_at)
+  @doc """
+  Whether an account the user owns, or any account above it, sets \`require_2fa\`.
+  Only read while the server's require_2fa is off; see enforced_by/1.
+  """
+  def account_required?(%User{id: user_id}),
+    do:
+      from(a in Account, where: a.owner_id == ^user_id)
+      |> account_chain()
+      |> where([a], a.require_2fa == true)
+      |> Repo.exists?()
+
+  @doc """
+  What forces two-factor on for the user, highest first: \`:required_by_server\`, then
+  \`:required_by_account\`, or nil when the user decides. Accounts are not read while
+  the server requires it.
+  """
+  def enforced_by(%User{} = user) do
+    cond do
+      server_required?() -> :required_by_server
+      account_required?(user) -> :required_by_account
+      true -> nil
+    end
+  end
+
+  @doc "Whether the server or one of the user's accounts forces two-factor on."
+  def enforced?(%User{} = user), do: enforced_by(user) != nil
+
+  @doc """
+  Sets \`require_2fa\` on an account, which then covers it and every account below it.
+  Only the owner of that account, or of an account above it, can change it.
+  """
+  def set_account_required(%User{id: user_id}, %Account{id: account_id} = account, enabled) do
+    owner? =
+      from(a in Account, where: a.id == ^account_id)
+      |> account_chain()
+      |> where([a], a.owner_id == ^user_id)
+      |> Repo.exists?()
+
+    if owner?,
+      do: account |> Changeset.change(require_2fa: enabled == true) |> Repo.update(),
+      else: {:error, :forbidden}
+  end
+
+  # The given accounts and every account above them, walking parent_account_id.
+  defp account_chain(base) do
+    chain =
+      base
+      |> select([a], %{id: a.id, parent_account_id: a.parent_account_id})
+      |> union_all(
+        ^from(a in Account,
+          join: c in "account_chain",
+          on: c.parent_account_id == a.id,
+          select: %{id: a.id, parent_account_id: a.parent_account_id}
+        )
+      )
+
+    Account
+    |> recursive_ctes(true)
+    |> with_cte("account_chain", as: ^chain)
+    |> join(:inner, [a], c in "account_chain", on: c.id == a.id)
+  end
+
+  defp email_on?(%User{email_otp_enabled_at: enabled_at} = user),
+    do: not is_nil(enabled_at) or enforced?(user)
 
   @doc "The second factors the user has set up and can use right now."
   def methods(%User{} = user),
@@ -2034,17 +2101,20 @@ const add_auth_two_factor = async ({
 
   @doc "Whether password sign-in must be followed by a second factor."
   def required?(%User{two_factor_enabled: enabled} = user),
-    do: (server_required?() or enabled) and methods(user) != []
+    do: (enabled or enforced?(user)) and methods(user) != []
 
   @doc "Everything the account security page shows."
   def status(%User{} = user) do
+    enforced_by = enforced_by(user)
+
     %{
       two_factor_enabled: required?(user),
       methods: methods(user),
       totp_enabled: not is_nil(user.totp_enabled_at),
       email_otp_enabled: email_on?(user),
       email_available: email_available?(),
-      required_by_server: server_required?(),
+      required_by_server: enforced_by == :required_by_server,
+      required_by_account: enforced_by == :required_by_account,
       has_password: not is_nil(user.hashed_password)
     }
   end
@@ -2054,9 +2124,10 @@ const add_auth_two_factor = async ({
     do: {:error, :no_methods}
 
   def set_required(%User{} = user, enabled) do
-    if server_required?() and enabled != true,
-      do: {:error, :required_by_server},
-      else: save(user, two_factor_enabled: enabled == true)
+    case {enabled == true, enforced_by(user)} do
+      {false, by} when not is_nil(by) -> {:error, by}
+      {on, _} -> save(user, two_factor_enabled: on)
+    end
   end
 
   ## Authenticator app
@@ -2118,11 +2189,12 @@ const add_auth_two_factor = async ({
     with {:ok, user} <- verify_email(user, code), do: save(user, email_otp_enabled_at: now())
   end
 
-  @doc "Turns off email codes, unless the server requires them."
+  @doc "Turns off email codes, unless the server or an account requires them."
   def disable_email(%User{} = user) do
-    if server_required?(),
-      do: {:error, :required_by_server},
-      else: update_and_relax(user, email_otp_enabled_at: nil)
+    case enforced_by(user) do
+      nil -> update_and_relax(user, email_otp_enabled_at: nil)
+      by -> {:error, by}
+    end
   end
 
   defp verify_email(%User{} = user, code) do
@@ -2745,6 +2817,7 @@ export const security = (overrides = {}) => ({
     email_otp_enabled: false,
     email_available: true,
     required_by_server: false,
+    required_by_account: false,
     has_password: true,
     recovery_codes_remaining: 12,
     ...overrides,
@@ -3161,7 +3234,7 @@ const add_auth_account_identity_test = async ({
 
   alias Ithibati.Identity.Sessions
   alias ${ApiNameCamel}.Accounts
-  alias ${ApiNameCamel}.Accounts.{OAuthAccounts, User}
+  alias ${ApiNameCamel}.Accounts.{Account, OAuthAccounts, TwoFactor, User}
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
   @password "correct horse battery"
@@ -3198,6 +3271,103 @@ const add_auth_account_identity_test = async ({
   defp provider_account(id, email \\\\ nil),
     do:
       {%{"id" => id, "email" => email}, %{"access_token" => "token-#{id}", "expires_in" => 3600}}
+
+  defp account(owner, parent \\\\ nil, require_2fa \\\\ false),
+    do:
+      %Account{}
+      |> Account.changeset(%{
+        name: "Account #{System.unique_integer([:positive])}",
+        owner_id: owner.id,
+        parent_account_id: parent && parent.id,
+        require_2fa: require_2fa
+      })
+      |> Repo.insert!()
+
+  defp other_user do
+    {:ok, other} = Accounts.register_user(%{email: unique_email(), password: @password})
+    other
+  end
+
+  describe "account require_2fa" do
+    test "an account that requires it locks its owner's two-factor on", %{user: user} do
+      account(user, nil, true)
+
+      assert %{"data" => status} =
+               user |> api() |> get("/api/users/security") |> json_response(200)
+
+      assert %{
+               "two_factor_enabled" => true,
+               "email_otp_enabled" => true,
+               "required_by_server" => false,
+               "required_by_account" => true
+             } = status
+
+      assert %{"error" => "required_by_account"} =
+               user
+               |> api()
+               |> put("/api/users/security", %{two_factor_enabled: false})
+               |> json_response(422)
+
+      assert %{"error" => "required_by_account"} =
+               user |> api() |> delete("/api/users/security/email") |> json_response(422)
+
+      assert %{"two_factor" => %{"methods" => ["email"]}} =
+               user |> log_in() |> json_response(200)
+    end
+
+    test "a parent account that requires it covers the owners of every account below", %{
+      user: user
+    } do
+      top = account(other_user(), nil, true)
+      middle = account(other_user(), top)
+      account(user, middle)
+
+      assert TwoFactor.enforced_by(user) == :required_by_account
+      assert {:error, :required_by_account} = TwoFactor.set_required(user, false)
+    end
+
+    test "an account below one that requires it does not cover the accounts above", %{
+      user: user
+    } do
+      top = account(user)
+      account(other_user(), top, true)
+
+      assert TwoFactor.enforced_by(user) == nil
+    end
+
+    test "the server wins: while it requires two-factor, accounts are not the reason", %{
+      user: user
+    } do
+      account(user, nil, true)
+      require_2fa(true)
+
+      assert TwoFactor.enforced_by(user) == :required_by_server
+      assert %{required_by_server: true, required_by_account: false} = TwoFactor.status(user)
+    end
+
+    test "with nothing above requiring it, the user can turn two-factor on and off", %{
+      user: user
+    } do
+      account(user)
+      {:ok, user} = user |> Ecto.Changeset.change(email_otp_enabled_at: DateTime.utc_now(:second)) |> Repo.update()
+
+      assert {:ok, user} = TwoFactor.set_required(user, true)
+      assert TwoFactor.required?(user)
+      assert {:ok, user} = TwoFactor.set_required(user, false)
+      refute TwoFactor.required?(user)
+    end
+
+    test "only the owner of an account or of one above it can set require_2fa", %{user: user} do
+      top = account(user)
+      below = account(other_user(), top)
+      above = account(other_user())
+      mine = account(user, above)
+
+      assert {:ok, %Account{require_2fa: true}} = TwoFactor.set_account_required(user, below, true)
+      assert {:ok, %Account{require_2fa: true}} = TwoFactor.set_account_required(user, mine, true)
+      assert {:error, :forbidden} = TwoFactor.set_account_required(user, above, true)
+    end
+  end
 
   describe "require_2fa" do
     test "off: an account without methods signs in with just a password", %{user: user} do

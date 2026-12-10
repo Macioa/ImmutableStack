@@ -480,7 +480,7 @@ const api_schemas = (ApiNameCamel: string) => `defmodule ${ApiNameCamel}.ApiSche
         data: %{
           type: "object",
           required:
-            ~w(two_factor_enabled methods totp_enabled email_otp_enabled email_available required_by_server has_password recovery_codes_remaining),
+            ~w(two_factor_enabled methods totp_enabled email_otp_enabled email_available required_by_server required_by_account has_password recovery_codes_remaining),
           properties: %{
             two_factor_enabled: %{type: "boolean"},
             methods: %{type: "array", items: %{type: "string", enum: ["totp", "email"]}},
@@ -488,6 +488,7 @@ const api_schemas = (ApiNameCamel: string) => `defmodule ${ApiNameCamel}.ApiSche
             email_otp_enabled: %{type: "boolean"},
             email_available: %{type: "boolean"},
             required_by_server: %{type: "boolean"},
+            required_by_account: %{type: "boolean"},
             has_password: %{type: "boolean"},
             recovery_codes_remaining: %{type: "integer"}
           }
