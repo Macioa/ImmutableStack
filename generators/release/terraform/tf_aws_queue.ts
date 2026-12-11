@@ -54,11 +54,12 @@ resource "aws_sqs_queue" "${key(q.id)}" {
 const publishPolicy = (q: ReleaseQueue) =>
   q.publishers.length
     ? `resource "aws_iam_role_policy" "publish_${key(q.id)}" {
+  # imm_queue calls CreateQueue and SetQueueAttributes on its first publish
   name = "publish-${q.id}"
   role = aws_iam_role.task.id
   policy = jsonencode({
     Version   = "2012-10-17"
-    Statement = [{ Effect = "Allow", Action = ["sqs:SendMessage", "sqs:GetQueueUrl", "sqs:GetQueueAttributes"], Resource = ${queueRef(q)}.arn }]
+    Statement = [{ Effect = "Allow", Action = ["sqs:SendMessage", "sqs:GetQueueUrl", "sqs:GetQueueAttributes", "sqs:CreateQueue", "sqs:SetQueueAttributes"], Resource = ${queueRef(q)}.arn }]
   })
 }`
     : "";

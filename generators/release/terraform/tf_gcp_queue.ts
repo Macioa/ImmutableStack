@@ -13,6 +13,7 @@
 import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
 import { CONTAINER_PORT } from "@/generators/init_docker/docker_names";
+import { toUpperCamel } from "@/utils/string";
 import { cloudName, releaseEnv } from "./tf_common";
 import { functionWorkers, queueOfWorker, type ReleaseQueue } from "./tf_queues";
 import type { Release } from "../gen_release_dockerfile";
@@ -31,6 +32,10 @@ const accountId = (...parts: string[]) =>
     .padEnd(6, "0");
 
 const serviceAccountName = (component: Component) => `${component.name}_sa`;
+
+// imm_queue routes a push by subscription name: the queue id, or "<id>.<worker module>" on a pub_sub
+const subscriptionName = ({ id, type }: ReleaseQueue, worker: Component) =>
+  type === "queue" ? id : `${id}.${toUpperCamel(worker.app)}`;
 
 // imm_queue names the topic by the queue id, so the broker keeps that name
 const topicRef = ({ id, owned }: ReleaseQueue, suffix: string = "") =>
@@ -146,7 +151,7 @@ resource "google_service_account_iam_member" "${worker.name}_push_token" {
 }
 
 resource "google_pubsub_subscription" "${worker.name}" {
-  name                 = "${q.id}-${worker.name.replace(/_/g, "-")}"
+  name                 = "${subscriptionName(q, worker)}"
   topic                = ${topicRef(q)}.id
   ack_deadline_seconds = 600
   push_config {
