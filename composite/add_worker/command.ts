@@ -18,8 +18,25 @@ import { AppData } from "@/readers/get_app_data";
 import { setUmbrellaDirCache, writeLog } from "@/utils/history_cache";
 import { log } from "@/utils/logger";
 import { run_command, start_quick_mode } from "@/utils/quick";
+import { inject_process_on, PROCESS_ON_VALUES } from "@/injectors/add_worker/inject_process_on";
+import type { FunctionProcessOn } from "@/readers/get_process_on";
 
-type RunAddWorkerOptions = { queue?: string; quick: boolean };
+type RunAddWorkerOptions = { queue?: string; quick: boolean; processOn?: string; env?: string };
+
+/** -process_on needs -env, and is lambda or cloud_run */
+const exit_if_bad_process_on = (
+  { processOn, env }: { processOn?: string; env?: string },
+  usage: string[],
+) => {
+  if (!processOn && !env) return true;
+  if (!processOn || !env || !/^[a-z0-9_]+$/.test(env))
+    return (console.error(usage.join("\n")), process.exit(1));
+  if (!PROCESS_ON_VALUES.includes(processOn as FunctionProcessOn))
+    return (
+      console.error(`-process_on must be one of: ${PROCESS_ON_VALUES.join(", ")}`), process.exit(1)
+    );
+  return true;
+};
 
 /** Exits when the worker's app, or (without -queue) its own queue's app, is taken */
 const exit_if_worker_taken = (appData: AppData, name: string, queue?: string) => {
@@ -41,11 +58,34 @@ const exit_if_worker_taken = (appData: AppData, name: string, queue?: string) =>
   );
 };
 
+/** Where the queue's workers run in env, only when -process_on is given */
+const write_process_on = (
+  appData: AppData,
+  {
+    name,
+    queue,
+    processOn,
+    env,
+  }: { name: string; queue?: string; processOn?: string; env?: string },
+) =>
+  processOn && env
+    ? inject_process_on(appData, {
+        queue: baseName(queue || name),
+        processOn: processOn as FunctionProcessOn,
+        env,
+      })
+    : [];
+
 /** Generates the worker, fetches deps and logs it */
-const generate_worker = (appData: AppData, name: string, queue?: string) => {
+const generate_worker = (
+  appData: AppData,
+  name: string,
+  { queue, processOn, env }: Omit<RunAddWorkerOptions, "quick">,
+) => {
   const { UmbrellaDir } = appData;
   return run_command(async () => {
     await add_worker(appData, { name, queue });
+    await write_process_on(appData, { name, queue, processOn, env });
     await mix_deps_get(UmbrellaDir, "add_worker", { skipUi: true });
     writeLog(UmbrellaDir, `add_worker_${name}`);
   });
@@ -55,7 +95,7 @@ const generate_worker = (appData: AppData, name: string, queue?: string) => {
 const run_add_worker = async (
   appData: AppData,
   name: string,
-  { queue, quick }: RunAddWorkerOptions,
+  { queue, quick, processOn, env }: RunAddWorkerOptions,
 ) => {
   const { AppNameSnake, UmbrellaDir } = appData,
     _free = exit_if_worker_taken(appData, name, queue),
@@ -65,9 +105,9 @@ const run_add_worker = async (
       { level: 1, color: "GREEN" },
       `\n\n Generating worker: ${name}${queue ? ` for queue ${queue}` : " with its own queue"}\n\n`,
     ),
-    _added = await generate_worker(appData, name, queue);
+    _added = await generate_worker(appData, name, { queue, processOn, env });
 
   log({ level: 1, color: "GREEN" }, `\n\nWorker ${name} generated.\n`);
 };
 
-export { run_add_worker };
+export { run_add_worker, exit_if_bad_process_on };

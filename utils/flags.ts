@@ -1,5 +1,5 @@
 /**
- * Parses command flags (-sqlite, -cache, -quick, -agents, -cloud, db aspects) and the positional args left after them.
+ * Parses command flags (-sqlite, -cache, -quick, -agents, -cloud, -process_on, -env, db aspects) and the positional args left after them.
  *
  * @module utils/flags
  * @example
@@ -19,6 +19,8 @@ type Flags = {
   agents: string[];
   aspects: DbAspect[];
   cloud?: string;
+  processOn?: string;
+  env?: string;
 };
 
 const DEFAULT_FLAGS: Flags = {
@@ -51,6 +53,8 @@ const VALUE_FLAGS: Record<string, (value: string) => Partial<Flags>> = {
       .filter(Boolean),
   }),
   "-cloud": (value) => ({ cloud: value.trim().toLowerCase() }),
+  "-process_on": (value) => ({ processOn: value.trim().toLowerCase() }),
+  "-env": (value) => ({ env: value.trim().toLowerCase() }),
 };
 
 const isFlag = (arg: string) => arg in FLAGS || arg in VALUE_FLAGS || arg in ASPECT_FLAGS;

@@ -1,5 +1,6 @@
 /**
- * Writes the Terraform file for a release on the chosen cloud (gcp, aws or azure) once.
+ * Writes the Terraform file for a release on the chosen cloud (gcp, aws or azure) once, as main.tf in
+ * the release's own folder: docker/build/<env>/<env>__<components>__<cloud>/main.tf.
  *
  * @module generators/release/gen_release_terraform
  * @example
@@ -10,7 +11,7 @@
  */
 import { generateFileOnce } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
-import { releaseName, releaseDir, type Release } from "./gen_release_dockerfile";
+import { releaseName, terraformDir, type Release } from "./gen_release_dockerfile";
 import { tf_gcp } from "./terraform/tf_gcp";
 import { tf_aws } from "./terraform/tf_aws";
 import { tf_azure } from "./terraform/tf_azure";
@@ -22,17 +23,15 @@ const PROVIDERS: Record<Cloud, (appData: AppData, release: Release, name: string
   azure: tf_azure,
 };
 
-// Next to the release dockerfile, with its name: prod__web-auth.dockerfile, prod__web-auth.tf
-const gen_release_terraform = (appData: AppData, release: Release, cloud: Cloud) => {
-  const name = releaseName(release);
-  return generateFileOnce(
+// Beside the release dockerfile, in a folder of its own: prod__web-auth__gcp/main.tf
+const gen_release_terraform = (appData: AppData, release: Release, cloud: Cloud) =>
+  generateFileOnce(
     {
-      dir: releaseDir(appData, release),
-      filename: `${name}.tf`,
-      content: PROVIDERS[cloud](appData, release, name),
+      dir: terraformDir(appData, release, cloud),
+      filename: "main.tf",
+      content: PROVIDERS[cloud](appData, release, releaseName(release)),
     },
     "gen_release_terraform",
   );
-};
 
 export { gen_release_terraform };

@@ -12,13 +12,19 @@ import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
 import { CONTAINER_PORT, runnable, databases } from "@/generators/init_docker/docker_names";
 import {
-  COMMON_VARIABLES,
-  INGRESS_VARIABLE,
+  SECRET_VARIABLES,
+  INFISICAL_PROVIDER,
+  infisical,
+  dbPasswords,
+  hasEndpoint,
+  releaseEnv,
+  queueVariables,
   cloudName,
-  appEnv,
   header,
   timeSeriesComment,
 } from "./tf_common";
+import { releaseQueues, functionWorkers, type ReleaseQueue } from "./tf_queues";
+import { awsQueues } from "./tf_aws_queue";
 import type { Release } from "../gen_release_dockerfile";
 
 const dbHost = (db: Component) => `aws_db_instance.${db.app}.address`;
@@ -33,7 +39,7 @@ const database = (env: string) => (db: Component) =>
   allocated_storage         = 20
   db_name                   = "${db.app}"
   username                  = "postgres"
-  password                  = var.db_password
+  password                  = local.db_passwords["${db.app}"]
   db_subnet_group_name      = aws_db_subnet_group.app.name
   vpc_security_group_ids    = [aws_security_group.app.id]
   final_snapshot_identifier = "${cloudName(env, db.app)}-final"
@@ -42,10 +48,49 @@ const database = (env: string) => (db: Component) =>
 const containerEnv = (pairs: [string, string][]) =>
   pairs.map(([name, value]) => `        { name = "${name}", value = ${value} }`).join(",\n");
 
+// Who may reach the web components: not emitted when the release serves no HTTP
+const INGRESS_VARIABLE = `variable "ingress_cidrs" {
+  type        = list(string)
+  description = "CIDR blocks allowed to reach the web containers, e.g. a load balancer's subnet"
+  default     = ["0.0.0.0/0"]
+}`;
+
+const webIngress = (web: boolean) =>
+  web
+    ? `
+  ingress {
+    from_port   = ${CONTAINER_PORT}
+    to_port     = ${CONTAINER_PORT}
+    protocol    = "tcp"
+    cidr_blocks = var.ingress_cidrs
+  }`
+    : "";
+
+// The task's own role and its logs, when the release has off-server queues to publish to
+const taskExtras = (appData: AppData, env: string, component: Component, queues: boolean) =>
+  queues
+    ? {
+        role: `\n  task_role_arn            = aws_iam_role.task.arn`,
+        logs: `
+      logConfiguration = {
+        logDriver = "awslogs"
+        options = {
+          awslogs-group         = aws_cloudwatch_log_group.tasks.name
+          awslogs-region        = var.region
+          awslogs-stream-prefix = "${component.name}"
+        }
+      }`,
+      }
+    : { role: "", logs: "" };
+
 const service =
-  (appData: AppData, { env, components }: Release) =>
-  (component: Component) =>
-    `resource "aws_ecr_repository" "${component.name}" {
+  (appData: AppData, { env, components }: Release, queues: ReleaseQueue[]) =>
+  (component: Component) => {
+    const extras = taskExtras(appData, env, component, queues.length > 0),
+      ports = hasEndpoint(appData, component)
+        ? `\n      portMappings = [{ containerPort = ${CONTAINER_PORT} }]`
+        : "";
+    return `resource "aws_ecr_repository" "${component.name}" {
   name = "${cloudName(env, appData.AppNameSnake, component.name)}"
 }
 
@@ -55,16 +100,15 @@ resource "aws_ecs_task_definition" "${component.name}" {
   network_mode             = "awsvpc"
   cpu                      = 256
   memory                   = 512
-  execution_role_arn       = aws_iam_role.task_execution.arn
+  execution_role_arn       = aws_iam_role.task_execution.arn${extras.role}
   container_definitions = jsonencode([
     {
       name         = "${component.name}"
       image        = "\${aws_ecr_repository.${component.name}.repository_url}:\${var.image_tag}"
-      essential    = true
-      portMappings = [{ containerPort = ${CONTAINER_PORT} }]
+      essential    = true${ports}
       environment = [
-${containerEnv(appEnv(appData, components, component, dbHost))}
-      ]
+${containerEnv(releaseEnv(appData, components, component, dbHost))}
+      ]${extras.logs}
     }
   ])
 }
@@ -76,19 +120,32 @@ resource "aws_ecs_service" "${component.name}" {
   desired_count   = 1
   launch_type     = "FARGATE"
   network_configuration {
-    subnets          = var.subnet_ids
+    subnets          = local.subnet_ids
     security_groups  = [aws_security_group.app.id]
     assign_public_ip = var.assign_public_ip
   }
 }`;
+  };
 
-const tf_aws = (appData: AppData, release: Release, name: string) => `${header("aws", name)}
+// Off-server workers run as functions instead of ECS services
+const services = (appData: AppData, release: Release, queues: ReleaseQueue[]) => {
+  const workers = functionWorkers(queues);
+  return runnable(release.components)
+    .filter((c) => !workers.includes(c))
+    .map(service(appData, release, queues));
+};
+
+const tf_aws = (appData: AppData, release: Release, name: string) => {
+  const queues = releaseQueues(appData, release, "aws"),
+    web = runnable(release.components).some((c) => hasEndpoint(appData, c));
+  return `${header("aws", name)}
 terraform {
   required_providers {
     aws = {
       source  = "hashicorp/aws"
       version = "~> 5.0"
     }
+${INFISICAL_PROVIDER}
   }
 }
 
@@ -97,12 +154,16 @@ variable "region" {
   default = "us-east-1"
 }
 
+# Empty: the account's default VPC
 variable "vpc_id" {
-  type = string
+  type    = string
+  default = null
 }
 
+# Empty: the subnets of that VPC
 variable "subnet_ids" {
-  type = list(string)
+  type    = list(string)
+  default = null
 }
 
 # Public IPs only when the subnets have no NAT and the tasks must pull images themselves
@@ -111,13 +172,33 @@ variable "assign_public_ip" {
   default = false
 }
 
-${INGRESS_VARIABLE}
-
-${COMMON_VARIABLES}
+${web ? `${INGRESS_VARIABLE}\n\n` : ""}${SECRET_VARIABLES}
+${queues.length ? `\n${queueVariables(queues)}\n` : ""}
+${infisical(release.env)}
 
 provider "aws" {
   region = var.region
 }
+
+data "aws_vpc" "default" {
+  count   = var.vpc_id == null ? 1 : 0
+  default = true
+}
+
+data "aws_subnets" "default" {
+  count = var.subnet_ids == null ? 1 : 0
+  filter {
+    name   = "vpc-id"
+    values = [local.vpc_id]
+  }
+}
+
+locals {
+  vpc_id     = var.vpc_id != null ? var.vpc_id : data.aws_vpc.default[0].id
+  subnet_ids = var.subnet_ids != null ? var.subnet_ids : data.aws_subnets.default[0].ids
+}
+
+${dbPasswords(appData, release.components)}
 
 resource "aws_ecs_cluster" "app" {
   name = "${cloudName(release.env, appData.AppNameSnake)}"
@@ -139,19 +220,13 @@ resource "aws_iam_role_policy_attachment" "task_execution" {
 # Components and databases reach each other inside the VPC
 resource "aws_security_group" "app" {
   name   = "${cloudName(release.env, appData.AppNameSnake)}"
-  vpc_id = var.vpc_id
+  vpc_id = local.vpc_id
   ingress {
     from_port = 0
     to_port   = 0
     protocol  = "-1"
     self      = true
-  }
-  ingress {
-    from_port   = ${CONTAINER_PORT}
-    to_port     = ${CONTAINER_PORT}
-    protocol    = "tcp"
-    cidr_blocks = var.ingress_cidrs
-  }
+  }${webIngress(web)}
   egress {
     from_port   = 0
     to_port     = 0
@@ -162,10 +237,11 @@ resource "aws_security_group" "app" {
 
 resource "aws_db_subnet_group" "app" {
   name       = "${cloudName(release.env, appData.AppNameSnake)}"
-  subnet_ids = var.subnet_ids
+  subnet_ids = local.subnet_ids
 }
 
-${[...databases(release.components).map(database(release.env)), ...runnable(release.components).map(service(appData, release))].join("\n\n")}
+${[...databases(release.components).map(database(release.env)), ...services(appData, release, queues), awsQueues(appData, release, queues)].filter(Boolean).join("\n\n")}
 `;
+};
 
 export { tf_aws };

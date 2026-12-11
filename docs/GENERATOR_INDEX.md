@@ -72,7 +72,7 @@ dep or route.
 
 ## composite/add_worker/command.ts
 
-- **Exports:** `run_add_worker`
+- **Exports:** `run_add_worker`, `exit_if_bad_process_on`
 
 ## composite/add_worker/index.ts
 
@@ -1185,17 +1185,26 @@ dep or route.
 
 ## generators/release/gen_release_dockerfile.ts
 
-- **Exports:** `gen_release_dockerfile`, `releaseName`, `releaseDir`
+- **Exports:** `gen_release_dockerfile`, `releaseName`, `releaseDir`, `terraformName`, `terraformDir`
 - **Writes:** `${releaseName(release)}.dockerfile`
 
 ## generators/release/gen_release_terraform.ts
 
 - **Exports:** `gen_release_terraform`
-- **Writes:** `${name}.tf`
+- **Writes:** `main.tf`
+
+## generators/release/gen_release_tfvars.ts
+
+- **Exports:** `gen_release_tfvars`
+- **Writes:** `${terraformName(release, cloud)}.auto.tfvars`
 
 ## generators/release/terraform/tf_aws.ts
 
 - **Exports:** `tf_aws`
+
+## generators/release/terraform/tf_aws_queue.ts
+
+- **Exports:** `awsQueues`
 
 ## generators/release/terraform/tf_azure.ts
 
@@ -1204,11 +1213,19 @@ dep or route.
 
 ## generators/release/terraform/tf_common.ts
 
-- **Exports:** `CLOUDS`, `COMMON_VARIABLES`, `INGRESS_VARIABLE`, `cloudName`, `appEnv`, `header`, `timeSeriesUnsupported`, `timeSeriesWarning`, `timeSeriesComment`
+- **Exports:** `CLOUDS`, `SECRET_VARIABLES`, `INFISICAL_PROVIDER`, `infisical`, `dbPasswords`, `hasEndpoint`, `releaseEnv`, `queueVariables`, `COMMON_VARIABLES`, `INGRESS_VARIABLE`, `cloudName`, `appEnv`, `header`, `timeSeriesUnsupported`, `timeSeriesWarning`, `timeSeriesComment`
 
 ## generators/release/terraform/tf_gcp.ts
 
 - **Exports:** `tf_gcp`
+
+## generators/release/terraform/tf_gcp_queue.ts
+
+- **Exports:** `gcpQueues`, `serviceAccountName`
+
+## generators/release/terraform/tf_queues.ts
+
+- **Exports:** `releaseQueues`, `functionWorkers`, `queueOfWorker`
 
 ## generators/secure_gen/gen_vault_controllers.ts
 
@@ -1434,6 +1451,12 @@ dep or route.
 - **Exports:** `inject_worker_to_queue`
 - **Edits:** `config/config.exs`
 - **Elixir modules:** `MyApp.EmailWorker`
+
+## injectors/add_worker/inject_process_on.ts
+
+- **Exports:** `inject_process_on`, `withProcessOn`, `PROCESS_ON_VALUES`
+- **Edits:** `config`
+- **Config:** `:imm_queue`
 
 ## injectors/gen_channel/inject_channel_to_socket.ts
 

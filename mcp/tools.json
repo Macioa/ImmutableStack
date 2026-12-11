@@ -151,7 +151,13 @@
         "properties": {
           "cwd": { "type": "string" },
           "worker_name": { "type": "string" },
-          "queue": { "type": "string" }
+          "queue": { "type": "string" },
+          "process_on": {
+            "type": "string",
+            "enum": ["lambda", "cloud_run"],
+            "description": "Run the queue's workers off the server in env: writes config :imm_queue, process_on: in config/<env>.exs"
+          },
+          "env": { "type": "string", "description": "The env file process_on goes in, e.g. prod" }
         },
         "required": ["cwd", "worker_name"]
       }

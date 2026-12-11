@@ -23,6 +23,10 @@ type Release = { env: string; components: Component[] };
 const releaseName = ({ env, components }: Release) =>
   `${env}__${components.map(({ name }) => name).join("-")}`;
 const releaseDir = (appData: AppData, { env }: Release) => join(appData.BuildDir, env);
+// prod__web-auth-auth_db__gcp: a release's Terraform folder names its cloud, so clouds never share state
+const terraformName = (release: Release, cloud: string) => `${releaseName(release)}__${cloud}`;
+const terraformDir = (appData: AppData, release: Release, cloud: string) =>
+  join(releaseDir(appData, release), terraformName(release, cloud));
 
 // The project's own copy when there is one, so changes made to it are released
 const readOr = (file: string, fallback: () => string) =>
@@ -72,5 +76,5 @@ const gen_release_dockerfile = (appData: AppData, release: Release) =>
     "gen_release_dockerfile",
   );
 
-export { gen_release_dockerfile, releaseName, releaseDir };
+export { gen_release_dockerfile, releaseName, releaseDir, terraformName, terraformDir };
 export type { Release };
