@@ -13,9 +13,9 @@ import path from "path";
 import { inject_file, Injection, InjectType as T } from "../index";
 import { AppData } from "../../readers/get_app_data";
 import { toUpperCamel } from "../../utils/string";
+import { CHILDREN_LIST_START as CHILDREN_START } from "@/injectors/shared/app_children";
 
 const DNS_CLUSTER_CHILD = /\{DNSCluster,[^\n]*\n/;
-const CHILDREN_START = /children = \[\s*\n/;
 
 const dnsClusterChild = (app: string) =>
   `      {DNSCluster, query: Application.get_env(:${app}, :dns_cluster_query) || :ignore},\n`;

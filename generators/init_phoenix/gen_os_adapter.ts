@@ -104,8 +104,7 @@ defmodule ${AppNameCamel}.OSAdapter do
     end
   end
 
-  @doc "This project's Vite PIDs not in known_pids; always [] on Windows."
-  @doc "Orphan Vite pids not in known_pids; Windows has none, since its slower process query can see the Vite that just started."
+  @doc "This project\'s Vite PIDs not in known_pids; always [] on Windows, since its slower process query can see the Vite that just started."
   def orphan_pids(known_pids) do
     case family() do
       :win32 -> []
@@ -134,7 +133,6 @@ defmodule ${AppNameCamel}.OSAdapter do
     end
   end
 
-  @doc "Stops this project's Vite processes."
   @doc "Stops only this project's Vite processes."
   def stop_vite do
     case family() do
@@ -152,8 +150,7 @@ defmodule ${AppNameCamel}.OSAdapter do
     |> Enum.join("\\n")
   end
 
-  @doc "Starts an OS watcher that stops Vite once the BEAM process exits, even after CTRL+C."
-  @doc "Watches the BEAM from outside the VM, so cleanup still happens after CTRL+C."
+  @doc "Starts an OS watcher outside the VM that stops Vite once the BEAM process exits, even after CTRL+C."
   def watch_beam(beam_pid) do
     case family() do
       :win32 -> watch_beam_windows(beam_pid)

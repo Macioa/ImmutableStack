@@ -68,9 +68,9 @@ const inject_db_to_umbrella_mix = ({ UmbrellaDir, OtpApp }: DbAppData) =>
  * database its tests use, named with -r (only a database's own app lists its repo in ecto_repos, so
  * umbrella ecto tasks run each repo once), then runs every test, :db ones included
  */
-const TEST_ALIAS = `"test.db": ["ecto.create --quiet", "ecto.migrate --quiet", "test --include db"]`;
+const TEST_ALIAS = `"test.db": [fn _ -> System.put_env("IMM_TEST_DB", "true") end, "ecto.create --quiet", "ecto.migrate --quiet", "test --include db"]`;
 const withTestAlias = (content: string) =>
-  /"test\.db": \["ecto\.create/.test(content)
+  /"test\.db": \[/.test(content)
     ? content
     : content.replace(/(\n(\s*)setup: \["deps\.get"[^\]]*\])/, `$1,\n$2${TEST_ALIAS}`);
 const withTestRepo = (Repo: string) => (content: string) =>
@@ -156,6 +156,9 @@ ${repoConfigKey(dbData)}
   ${authRepoTuning}${connection(name)}
   pool: Ecto.Adapters.SQL.Sandbox,
   pool_size: System.schedulers_online() * 2
+
+# mix test needs no database; mix test.db starts the repo (IMM_TEST_DB=true)
+config :${dbData.OtpApp}, start_repo: false
 `;
 };
 

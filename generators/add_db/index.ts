@@ -51,7 +51,12 @@ const add_db_mix_exs = ({ DbDir, OtpApp, OtpAppCamel, Database, Main, PrivDir }:
       setup: ["deps.get", "ecto.setup"],
       "ecto.setup": ["ecto.create", "ecto.migrate", "run #{__DIR__}/${PrivDir}/seeds.exs"],
       "ecto.reset": ["ecto.drop", "ecto.setup"],
-      "test.db": ["ecto.create --quiet", "ecto.migrate --quiet", "test --include db"]
+      "test.db": [
+        fn _ -> System.put_env("IMM_TEST_DB", "true") end,
+        "ecto.create --quiet",
+        "ecto.migrate --quiet",
+        "test --include db"
+      ]
     ]
   end
 end
@@ -72,12 +77,22 @@ const add_db_application = ({ DbDir, OtpApp, OtpAppCamel, Repo }: DbAppData) => 
 
   The supervisor starts the repo. Apps that use this database depend on this app, so it starts
   first, and a release holds it only when one of its components does.
+
+  In test the repo starts only for database tests: config sets start_repo: false, and the
+  mix test.db alias sets IMM_TEST_DB=true, so plain mix test never connects to a database.
   """
   use Application
 
   @impl true
   def start(_type, _args),
-    do: Supervisor.start_link([${Repo}], strategy: :one_for_one, name: ${OtpAppCamel}.Supervisor)
+    do: Supervisor.start_link(repos(), strategy: :one_for_one, name: ${OtpAppCamel}.Supervisor)
+
+  defp repos do
+    start_repo? =
+      Application.get_env(:${OtpApp}, :start_repo, true) or System.get_env("IMM_TEST_DB") == "true"
+
+    if start_repo?, do: [${Repo}], else: []
+  end
 end
 `;
   return generateFileOnce(
