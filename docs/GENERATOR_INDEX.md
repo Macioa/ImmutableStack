@@ -176,10 +176,6 @@ dep or route.
 
 - **Exports:** `release`, `PLATFORMS`
 
-## composite/repair/command.ts
-
-- **Exports:** `run_repair`
-
 ## composite/secure_gen/command.ts
 
 - **Exports:** `run_secure_gen`

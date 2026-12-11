@@ -11,7 +11,7 @@
 import { join } from "@/utils/path";
 import { generateFile } from "@/generators/gen_react";
 import { GenTypes, ImmutableGenerator } from "@/commands/immutable_gen";
-import { mark } from "../../repair";
+import { mark } from "@/utils/mark";
 
 const gen_entity_api_response = async (generator: ImmutableGenerator, _typeDict: GenTypes) => {
   const { name, AppData } = generator,

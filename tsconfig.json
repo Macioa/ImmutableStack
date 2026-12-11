@@ -45,7 +45,6 @@
       "@/injectors/*": ["./injectors/*"],
       "@/readers/*": ["./readers/*"],
       "@/utils/*": ["./utils/*"],
-      "@/repair/*": ["./repair/*"],
       "@/runners/*": ["./runners/*"],
       "@/assets/*": ["./assets/*"],
       "@/prompts/*": ["./prompts/*"]

@@ -15,7 +15,7 @@ import {
   ImmutableController,
   ImmutableGenerator,
 } from "@/commands/immutable_gen";
-import { CommentType, mark } from "@/repair";
+import { CommentType, mark } from "@/utils/mark";
 import { log } from "@/utils/logger";
 import { StringOnlyMap } from "@/utils/map";
 import { routes as create_routes } from "./create_route";

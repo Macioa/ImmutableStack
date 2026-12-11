@@ -9,7 +9,7 @@
  * ```
  */
 import { StringOnlyMap } from "@/utils/map";
-import { CommentType, mark } from "@/repair";
+import { CommentType, mark } from "@/utils/mark";
 import { log } from "@/utils/logger";
 
 interface ImmAPI {

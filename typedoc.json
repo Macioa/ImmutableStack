@@ -10,7 +10,6 @@
     "injectors",
     "prompts",
     "readers",
-    "repair",
     "runners",
     "utils"
   ],

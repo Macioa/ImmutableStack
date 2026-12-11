@@ -9,7 +9,7 @@
  * ```
  */
 import { generateFile } from "..";
-import { mark, CommentType } from "../../repair";
+import { mark, CommentType } from "@/utils/mark";
 import { ApiAppData } from "./add_api_endpoint";
 import { api_paths } from "./api_paths";
 

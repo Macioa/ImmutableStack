@@ -10,7 +10,7 @@
  */
 import { join } from "../../utils/path";
 import { AppData } from "../../readers/get_app_data";
-import { CommentType, mark } from "../../repair";
+import { CommentType, mark } from "@/utils/mark";
 import { generateFile } from "../index";
 
 /**

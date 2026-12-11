@@ -11,7 +11,7 @@
 import { join } from "@/utils/path";
 import { ImmutableGenerator, GenTypes } from "@/commands/immutable_gen";
 import { generateFile } from "@/generators/index";
-import { CommentType, mark } from "@/repair";
+import { CommentType, mark } from "@/utils/mark";
 
 const gen_json_handler = async (generator: ImmutableGenerator, typeDict: GenTypes) => {
   const { target, generate, name, AppData } = generator,

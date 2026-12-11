@@ -10,7 +10,7 @@
  */
 import path from "path";
 import { inject_file, Injection, InjectType } from "..";
-import { CommentType, mark } from "../../repair";
+import { CommentType, mark } from "@/utils/mark";
 import { AppData } from "../../readers/get_app_data";
 import { web_dir } from "../shared/app_dirs";
 

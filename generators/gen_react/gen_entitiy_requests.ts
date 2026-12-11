@@ -12,7 +12,7 @@ import { join } from "@/utils/path";
 import { ImmutableGenerator, GenTypes } from "@/commands/immutable_gen";
 import { generateFile } from "@/generators/gen_react";
 import { StringOnlyMap } from "@/utils/map";
-import { CommentType, mark } from "@/repair/index";
+import { CommentType, mark } from "@/utils/mark";
 
 const gen_entity_requests = async (generator: ImmutableGenerator, _typeDict: GenTypes) => {
   const { name, generate, AppData } = generator,

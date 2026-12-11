@@ -10,7 +10,7 @@
  */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
-import { mark, CommentType } from "../../repair";
+import { mark, CommentType } from "@/utils/mark";
 import { ApiAppData } from "../add_api";
 
 const add_auth_router = async ({

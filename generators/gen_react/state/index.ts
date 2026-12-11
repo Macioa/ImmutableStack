@@ -10,7 +10,7 @@
  */
 import { join } from "@/utils/path";
 import { GenTypes, ImmutableGenerator } from "@/commands/immutable_gen";
-import { mark } from "@/repair/index";
+import { mark } from "@/utils/mark";
 import { log } from "@/utils/logger";
 import { loremFunctions } from "@/utils/lorem";
 import { generateFile } from "@/generators/gen_react";

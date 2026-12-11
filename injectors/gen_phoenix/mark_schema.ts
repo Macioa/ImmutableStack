@@ -11,7 +11,7 @@
 import path from "path";
 import { inject_file, Injection, InjectType } from "..";
 import { ImmutableGenerator } from "@/commands/immutable_gen";
-import { CommentType, mark } from "../../repair";
+import { CommentType, mark } from "@/utils/mark";
 
 /** phx.gen.schema writes no @moduledoc: give the schema one with an ## Examples section */
 const schemaDoc = (str: string) =>
