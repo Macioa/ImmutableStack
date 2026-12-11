@@ -27,6 +27,8 @@ import { join } from "@/utils/path";
 import { append_once, inject_file, InjectType, Injection } from "@/injectors/index";
 import type { SecureGenerator } from "@/readers/secure_genfile";
 import { webLibDir, webModule } from "@/generators/secure_gen/gen_vault_controllers";
+import { with_child } from "@/injectors/shared/app_children";
+import { whole_file } from "@/injectors/shared/whole_file";
 
 const VAULT_DEV_ORIGIN = "http://localhost:4100";
 
@@ -111,18 +113,7 @@ const inject_routers = (generator: SecureGenerator) => {
 const inject_token_store = ({ AppData }: SecureGenerator) => {
   const { LibDir, AppNameSnake, AppNameCamel } = AppData,
     file = join(LibDir, "lib", AppNameSnake, "application.ex"),
-    child = `${AppNameCamel}.Vault.TokenStore.Keeper`,
-    children = /children = \[\n/,
-    injections: Injection[] = [
-      [
-        InjectType.REPLACE,
-        children,
-        (content: string) =>
-          content.includes(child)
-            ? content
-            : content.replace(children, (m) => `${m}      ${child},\n`),
-      ],
-    ];
+    injections: Injection[] = [whole_file(with_child(`${AppNameCamel}.Vault.TokenStore.Keeper`))];
   return inject_file({ file, injections }, "inject_vault_token_store");
 };
 

@@ -44,8 +44,10 @@ const AUTH_URL = withSlash(
   (import.meta as any).env["VITE_UI_AUTH_URL"] || "http://localhost:${ApiPort || 4001}",
 );
 
-// Auth requests go through the shared request core (tracked in requestsStore) and
-// keep the auth app's session cookie, so they always send credentials
+/**
+ * Auth requests go through the shared request core (tracked in requestsStore) and
+ * keep the auth app's session cookie, so they always send credentials
+ */
 const authAPI = <T = any,>(details: requestAPIinterface, dispatch?: Dispatch) =>
   Request.API<T>(
     {
@@ -150,13 +152,13 @@ const logoutUser = (dispatch: Dispatch) =>
 // ** IMMUTABLE User REQUEST_API d4e5f6g7-h8i9-0123-def0-123456789012 **
 type OAuthProvider = { name: string; label: string };
 
-// Only providers with configured keys come back, so an empty list hides OAuth entirely
+/** Only providers with configured keys come back, so an empty list hides OAuth entirely */
 const requestOAuthProviders = (): Promise<OAuthProvider[]> =>
   authAPI({ name: "fetchOAuthProviders", route: "api/oauth/providers" })
     .then(({ data }) => data || [])
     .catch(() => []);
 
-// With a link token from the account page the provider account is linked, not signed in to
+/** With a link token from the account page the provider account is linked, not signed in to */
 const initiateOAuth = (
   provider: string,
   redirectTo?: string,
@@ -261,7 +263,7 @@ export type { OAuthProvider };
   return generateFile({ dir, filename, content }, "add_auth_user_requests");
 };
 
-// refreshAccessToken: the cookie trade, the 409 retry, and a failed refresh keeping the token
+/** refreshAccessToken: the cookie trade, the 409 retry, and a failed refresh keeping the token */
 const add_auth_user_refresh_test = async ({ LibDir }: ApiAppData) => {
   const dir = join(LibDir || "", "lib/typescript/requests"),
     content = `import { refreshAccessToken, restoreSession, connectAuth } from "./User";
@@ -336,7 +338,10 @@ it("stays signed out with no cookies", async () => {
 });
 `;
 
-  return generateFile({ dir, filename: "User.refresh.test.ts", content }, "add_auth_user_refresh_test");
+  return generateFile(
+    { dir, filename: "User.refresh.test.ts", content },
+    "add_auth_user_refresh_test",
+  );
 };
 
 const add_auth_user_response = async ({ LibDir }: ApiAppData) => {

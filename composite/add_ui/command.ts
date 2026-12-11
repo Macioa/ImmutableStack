@@ -10,16 +10,17 @@
  * ```
  */
 import { exit_if_name_in_use } from "@/utils/name_in_use";
+import { pnpm_install } from "@/runners/install";
 import { inject_component_to_config } from "@/injectors/release";
 import { sync_docker } from "@/composite/init_docker";
 import { write_assets } from "@/assets";
 import { gen_gitignore_react } from "@/generators/init_configs/gen_gitignore_react";
+import { toUiName } from "@/composite/add_ui/ui_name";
 import { build_tool_agnostic_init_tasks_for_add_ui } from "@/composite/add_ui/build_tool_agnostic_init_tasks_for_add_ui";
 import { init_react_app_for_add_ui } from "@/composite/add_ui/init_react_app_for_add_ui";
 import { add_auth_to_ui, has_auth_ui } from "@/injectors/add_auth";
 import { getAppData } from "@/readers/get_app_data";
 import { join } from "@/utils/path";
-import { execute as exec } from "@/runners";
 import { log } from "@/utils/logger";
 import { run_command, start_quick_mode } from "@/utils/quick";
 import { timed } from "@/utils/profile";
@@ -27,16 +28,7 @@ import { uses_dep_cache } from "@/utils/dep_cache";
 
 type UiAppData = NonNullable<Awaited<ReturnType<typeof getAppData>>>;
 
-// Every UI's name ends in _ui: add_ui admin creates <app>_admin_ui (component admin_ui)
-const toUiName = (arg: string) => {
-  const cleanName = arg
-    .toLowerCase()
-    .replace(/[\s-]/g, "_")
-    .replace(/[^a-z0-9_]/g, "");
-  return cleanName.endsWith("_ui") ? cleanName : `${cleanName}_ui`;
-};
-
-// The umbrella project's AppData, or add_ui's mix.exs error and exit when run outside one
+/** The umbrella project's AppData, or add_ui's mix.exs error and exit when run outside one */
 const requireUiProject = async (): Promise<UiAppData> => {
   const AppData = await getAppData();
 
@@ -56,15 +48,7 @@ const installUiDeps = (UmbrellaDir: string) => {
     { level: 2, color: "BLUE" },
     `\n\n Installing React dependencies from centralized apps/package.json...\n\n`,
   );
-  return timed("pnpm install", () =>
-    exec(
-      {
-        command: `pnpm install`,
-        dir: `${UmbrellaDir}/apps`,
-      },
-      "add_ui",
-    ),
-  );
+  return timed("pnpm install", () => pnpm_install(`${UmbrellaDir}/apps`, "add_ui"));
 };
 
 const buildUi = async (AppData: UiAppData, uiName: string, { cached }: { cached: boolean }) => {
@@ -90,7 +74,7 @@ const buildUi = async (AppData: UiAppData, uiName: string, { cached }: { cached:
     );
 };
 
-// Adds UI <app>_<uiName> to the umbrella and logs what was added
+/** Adds UI <app>_<uiName> to the umbrella and logs what was added */
 const run_add_ui = async (AppData: UiAppData, uiName: string, { quick }: { quick: boolean }) => {
   const { AppNameSnake } = AppData,
     _inUse = exit_if_name_in_use([join(AppData.AppDir, `${AppNameSnake}_${uiName}`)], {

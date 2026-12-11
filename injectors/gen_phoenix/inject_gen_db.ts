@@ -12,17 +12,16 @@
  * ```
  */
 import path from "path";
-import { existsSync } from "fs";
-import { inject_file, Injection, InjectType } from "../index";
+import { edit_once_if_exists } from "../shared/whole_file";
 import { ImmutableGenerator } from "@/commands/immutable_gen";
 
-// Applies edit to file unless marker is already there
-const once = (file: string, marker: string, edit: (content: string) => string) => {
-  const injections: Injection[] = [
-    [InjectType.REPLACE, /[\s\S]*/, (content: string) => (content.includes(marker) ? content : edit(content))],
-  ];
-  return existsSync(file) ? inject_file({ file, injections }, "inject_gen_db") : [];
-};
+/** Applies edit to file unless marker is already there */
+const once = (file: string, marker: string, edit: (content: string) => string) =>
+  edit_once_if_exists(file, marker, edit, "inject_gen_db");
+
+/** The generated context paginates through the repo, as the main Repo does */
+const withRepoPagination = (content: string) =>
+  content.replace(/\nend\s*$/, "\n\n  use Scrivener\nend\n");
 
 const inject_gen_db = async ({ AppData, target }: ImmutableGenerator) => {
   const { Db } = target,
@@ -47,9 +46,10 @@ const inject_gen_db = async ({ AppData, target }: ImmutableGenerator) => {
               `${indent}on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(${OtpApp}_pid) end)\n`,
           ),
         ),
-        // The generated context paginates through the repo, as the main Repo does
-        once(path.join(Db.DbDir, "lib", AppNameSnake, Db.RepoFile), "use Scrivener", (content) =>
-          content.replace(/\nend\s*$/, "\n\n  use Scrivener\nend\n"),
+        once(
+          path.join(Db.DbDir, "lib", AppNameSnake, Db.RepoFile),
+          "use Scrivener",
+          withRepoPagination,
         ),
         once(path.join(LibDir, "test/test_helper.exs"), `mode(${Repo},`, (content) =>
           content.replace(mainMode, `$1$2$1Ecto.Adapters.SQL.Sandbox.mode(${Repo}, :manual)\n`),

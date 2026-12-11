@@ -43,7 +43,7 @@ const loremConvert = (data: { [key: string]: keyof typeof funDict }) => {
 
 type DictKey = keyof typeof dict;
 
-// A list type (number[]) gets a list of its inner sample; an unknown type gets a sentence
+/** A list type (number[]) gets a list of its inner sample; an unknown type gets a sentence */
 const loremFunctions = (type: string): string =>
   type.endsWith("[]")
     ? `[${loremFunctions(type.slice(0, -2))}]`

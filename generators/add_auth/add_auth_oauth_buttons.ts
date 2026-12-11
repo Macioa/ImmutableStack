@@ -13,14 +13,14 @@ import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 import { OAUTH_PROVIDERS, OAuthProvider } from "./oauth_providers";
 
-// TS object literal of each provider's privacy notes, keyed by provider name
+/** TS object literal of each provider's privacy notes, keyed by provider name */
 const privacyEntry = ({ key, privacy }: OAuthProvider) => `  ${key}: ${JSON.stringify(privacy)},`;
 
 const privacyMap = () => `const PROVIDER_PRIVACY: Record<string, ProviderPrivacy> = {
 ${OAUTH_PROVIDERS.map(privacyEntry).join("\n")}
 };`;
 
-// One button per provider the server reports as configured; icons are the only per-provider UI code
+/** One button per provider the server reports as configured; icons are the only per-provider UI code */
 const add_auth_oauth_buttons = async ({ LibDir }: ApiAppData) => {
   const dir = join(LibDir || "", "lib/typescript/components/auth"),
     filename = "OAuthButtons.tsx",
@@ -59,7 +59,7 @@ interface ProviderPrivacy {
   concerns: string[];
 }
 
-// Generated from the provider list in ImmutableStack (generators/add_auth/oauth_providers.ts)
+/** Generated from the provider list in ImmutableStack (generators/add_auth/oauth_providers.ts) */
 ${privacyMap()}
 
 const RATINGS: Record<PrivacyRating, { label: string; icon: React.ReactNode }> = {
@@ -68,7 +68,7 @@ const RATINGS: Record<PrivacyRating, { label: string; icon: React.ReactNode }> =
   bad: { label: "Privacy risk", icon: <CloseCircleFilled /> },
 };
 
-// Touch screens have no hover: the first tap shows the notes, the second continues
+/** Touch screens have no hover: the first tap shows the notes, the second continues */
 const hasHover = () =>
   typeof window !== "undefined" && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 
@@ -126,7 +126,7 @@ const MicrosoftIcon = () => (
   </svg>
 );
 
-// Icons are the only per-provider UI code; unknown providers still get a plain button
+/** Icons are the only per-provider UI code; unknown providers still get a plain button */
 const PROVIDER_ICONS: Record<string, React.ReactNode> = {
   google: <GoogleIcon />,
   microsoft: <MicrosoftIcon />,
@@ -139,17 +139,17 @@ const PROVIDER_ICONS: Record<string, React.ReactNode> = {
 
 export interface OAuthButtonsProps {
   onSelect: (provider: string) => void;
-  // Registering and linking accounts show each provider's privacy notes; sign in skips them
+  /** Registering and linking accounts show each provider's privacy notes; sign in skips them */
   showPrivacy?: boolean;
 }
 
-// Renders one button per provider whose keys are configured on the server, and nothing when none are
+/** Renders one button per provider whose keys are configured on the server, and nothing when none are */
 export const OAuthButtons: React.FC<OAuthButtonsProps> = ({ onSelect, showPrivacy = false }) => {
   const [providers, setProviders] = useState<OAuthProvider[]>([]),
     [touch] = useState(() => !hasHover()),
     [shown, setShown] = useState<string | null>(null),
     privacyFor = (name: string) => (showPrivacy ? PROVIDER_PRIVACY[name] : undefined),
-    // On touch screens the first tap only opens the notes
+    /** On touch screens the first tap only opens the notes */
     select = (name: string) =>
       touch && privacyFor(name) && shown !== name ? setShown(name) : onSelect(name),
     touchProps = (name: string) =>
@@ -211,7 +211,7 @@ export const OAuthButtons: React.FC<OAuthButtonsProps> = ({ onSelect, showPrivac
   ]);
 };
 
-// Popover styles use the UI's --imm-* tokens when present, with matching fallbacks
+/** Popover styles use the UI's --imm-* tokens when present, with matching fallbacks */
 const PRIVACY_CSS = `/* Provider privacy notes */
 .oauth-privacy-popover {
   --oauth-privacy-good: var(--imm-success, #3ef0a0);

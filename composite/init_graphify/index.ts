@@ -17,7 +17,7 @@ import { getSetting } from "../../utils/settings";
 
 const GRAPHIFY_PACKAGE = "graphifyy";
 
-// Soft: each step may fail without stopping init
+/** Soft: each step may fail without stopping init */
 const soft = (command: string) => ignoreErrors(command);
 
 const installGraphifyCommand = () =>
@@ -25,10 +25,10 @@ const installGraphifyCommand = () =>
     `command -v graphify >/dev/null 2>&1 || uv tool install ${GRAPHIFY_PACKAGE} || pipx install ${GRAPHIFY_PACKAGE} || pip install --user ${GRAPHIFY_PACKAGE}`,
   );
 
-// AgentSync agent ids whose graphify installer has another name
+/** AgentSync agent ids whose graphify installer has another name */
 const GRAPHIFY_PLATFORMS: Record<string, string> = { copilot: "vscode" };
 
-// graphify writes its rules and hooks for each agent; the rules go through AgentSync's links into .agents/AGENTS.md
+/** graphify writes its rules and hooks for each agent; the rules go through AgentSync's links into .agents/AGENTS.md */
 const graphifyInstall = (agent: string) =>
   soft(
     `command -v graphify >/dev/null 2>&1 && graphify ${GRAPHIFY_PLATFORMS[agent] || agent} install`,
@@ -40,7 +40,7 @@ const graphifyCommands = (agents: string[]) => [
   soft(`command -v graphify >/dev/null 2>&1 && graphify update .`),
 ];
 
-// Detached so init finishes while the index builds
+/** Detached so init finishes while the index builds */
 const runInBackground = async (dir: string, commands: string[]) => {
   const shell = resolveShell(await getSetting("shell"));
   spawn(commands.join(" ; "), {

@@ -8,17 +8,17 @@
  * add_api_mix_exs(apiAppData);
  * ```
  */
-import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "./add_api_endpoint";
+import { api_paths } from "./api_paths";
 import { dbNames } from "@/utils/db_names";
 
 const add_api_mix_exs = async (apiAppData: ApiAppData) => {
   const { AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel } = apiAppData,
     { Repo: mainDbRepoForTestAliasSinceOnlyDbAppListsIt } = dbNames(apiAppData, AppNameSnake),
     filename = "mix.exs",
-    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
-    dir = join(AppDir || "", `${apiAppName}`),
+    { apiAppName, appDir } = api_paths({ AppDir, AppNameSnake, ApiNameSnake }),
+    dir = appDir,
     content = `defmodule ${ApiNameCamel}.MixProject do
   use Mix.Project
 
@@ -68,7 +68,7 @@ const add_api_mix_exs = async (apiAppData: ApiAppData) => {
   defp aliases do
     [
       setup: ["deps.get"],
-      "test.db": ["ecto.create --quiet -r ${mainDbRepoForTestAliasSinceOnlyDbAppListsIt}", "ecto.migrate --quiet -r ${mainDbRepoForTestAliasSinceOnlyDbAppListsIt}", "test --include db"]
+      "test.db": [fn _ -> System.put_env("IMM_TEST_DB", "true") end, "ecto.create --quiet -r ${mainDbRepoForTestAliasSinceOnlyDbAppListsIt}", "ecto.migrate --quiet -r ${mainDbRepoForTestAliasSinceOnlyDbAppListsIt}", "test --include db"]
     ]
   end
 end`;

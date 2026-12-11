@@ -34,7 +34,7 @@ import { Evolution } from "./evolution/Evolution";
 import "@components/styles.css";
 import "./App.css";
 
-// Feature panels go in <main>: <section className="panel"> with an <h2 className="panel-title">
+/** Feature panels go in <main>: <section className="panel"> with an <h2 className="panel-title"> */
 function App() {
   return (
     <>

@@ -19,13 +19,25 @@ import type { AppData } from "@/readers/get_app_data";
 type GenTargetOptions = { api?: string; db?: string; ui?: string[] | string; ui_path?: string };
 
 type GenTarget = {
-  Api: string; // web, or an add_api name
-  WebDir: string; // apps/my_app_web or apps/my_app_billing
-  WebLib: string; // my_app_web or my_app_billing: the folder under lib/
-  WebModule: string; // MyAppWeb or BillingWeb
+  /** web, or an add_api name
+   */
+  Api: string;
+  /** apps/my_app_web or apps/my_app_billing
+   */
+  WebDir: string;
+  /** my_app_web or my_app_billing: the folder under lib/
+   */
+  WebLib: string;
+  /** MyAppWeb or BillingWeb
+   */
+  WebModule: string;
   Db: DbNames;
-  MigrationDir: string; // the db's migrations folder: apps/<db>/priv/<repo>/migrations
-  StoreDirs: string[]; // the UI and mobile app dirs whose store gets the reducer
+  /** the db's migrations folder: apps/<db>/priv/<repo>/migrations
+   */
+  MigrationDir: string;
+  /** the UI and mobile app dirs whose store gets the reducer
+   */
+  StoreDirs: string[];
 };
 
 const camel = (snake: string) => snake.replace(/(^|_)([a-z0-9])/g, (_, __, c) => c.toUpperCase());
@@ -34,7 +46,7 @@ const missing = (kind: string, name: string, dir: string) => {
   throw new Error(`genfile ${kind}: "${name}" not found (${dir}). Add it first or fix the name.`);
 };
 
-// "web" is the main web app (MyAppWeb); any other name is an add_api app (<Name>Web)
+/** "web" is the main web app (MyAppWeb); any other name is an add_api app (<Name>Web) */
 const apiTarget = ({ AppDir, AppNameSnake, AppNameCamel }: AppData, api: string) => {
   const WebLib = `${AppNameSnake}_${api}`,
     WebDir = join(AppDir, WebLib);
@@ -47,7 +59,7 @@ const apiTarget = ({ AppDir, AppNameSnake, AppNameCamel }: AppData, api: string)
   };
 };
 
-// The main database keeps the existing flag; an add_db database names its repo and migrations
+/** The main database keeps the existing flag; an add_db database names its repo and migrations */
 const dbTarget = (appData: AppData, db: string) => {
   const Db = dbNames(appData, db),
     _exists = !Db.Main && !existsSync(Db.DbDir) && missing("db", db, Db.DbDir);
@@ -57,7 +69,7 @@ const dbTarget = (appData: AppData, db: string) => {
   };
 };
 
-// A UI by its add_ui / add_mobile name (admin), its folder name (my_app_admin_ui) or a legacy ui_path
+/** A UI by its add_ui / add_mobile name (admin), its folder name (my_app_admin_ui) or a legacy ui_path */
 const uiDir = ({ AppNameSnake, UiDirs, MobileDirs }: AppData, name: string) => {
   const all = [...UiDirs, ...MobileDirs],
     candidates = [

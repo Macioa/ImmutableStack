@@ -55,7 +55,7 @@ import {
 import { authTheme } from "./auth/AuthModal";
 import "./styles.css";
 
-// Gradient person glyph; the signed-in glow comes from .user-menu-avatar.signed-in
+/** Gradient person glyph; the signed-in glow comes from .user-menu-avatar.signed-in */
 const NeonUserIcon: React.FC = () => (
   <svg
     width="24"
@@ -100,7 +100,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
     [loginModalVisible, setLoginModalVisible] = useState(false),
     [registerModalVisible, setRegisterModalVisible] = useState(false),
     [accountModalVisible, setAccountModalVisible] = useState(false),
-    // A reset link from the password email carries ?reset=<token>.
+    /** A reset link from the password email carries ?reset=<token>. */
     [resetToken, setResetToken] = useState<string | null>(() =>
       new URLSearchParams(window.location.search).get("reset"),
     ),
@@ -108,7 +108,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
       setResetToken(null);
       window.history.replaceState({}, document.title, window.location.pathname);
     },
-    // A new OAuth account picks its email before it is created (see OAuthSignupModal).
+    /** A new OAuth account picks its email before it is created (see OAuthSignupModal). */
     [oauthSignup, setOAuthSignup] = useState<OAuthSignup | null>(null),
     isSignedIn = !!userdata,
     processOAuthSuccess = useCallback(
@@ -187,8 +187,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
     return () => window.removeEventListener("message", onMessage);
   }, []);
 
-  // A confirmation link from the welcome email carries ?confirm=<token>.
-  useEffect(() => {
+  useEffect(function confirmAccountFromWelcomeEmailLink() {
     const token = new URLSearchParams(window.location.search).get("confirm");
     if (!token) return;
     window.history.replaceState({}, document.title, window.location.pathname);
@@ -197,8 +196,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
       .catch(() => message.error("That confirmation link is invalid or has expired"));
   }, []);
 
-  // An invitation link opens registration straight away.
-  useEffect(() => {
+  useEffect(function openRegistrationFromInvitationLink() {
     if (new URLSearchParams(window.location.search).has("invite")) setRegisterModalVisible(true);
   }, []);
 
@@ -296,8 +294,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
     };
   }, [processOAuthSuccess]);
 
-  // The OAuth popup stores its result; another window's write fires "storage" here
-  useEffect(() => {
+  useEffect(function receiveOAuthResultStoredByPopup() {
     if (userdata) return;
     const onStorage = (event: StorageEvent) => {
       if (event.key !== "oauth_success" || !event.newValue) return;
@@ -443,7 +440,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
       setPending(challenge);
       setView("two-factor");
     },
-    // Accounts that require two factors answer with a challenge instead of a token.
+    /** Accounts that require two factors answer with a challenge instead of a token. */
     handleEmailLogin = (values: { email: string; password: string }) => {
       setLoading(true);
       passwordSignIn(values, dispatch)
@@ -529,8 +526,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
       }
     };
 
-  // Track userdata when modal opens to detect new logins; every opening starts at sign in.
-  useEffect(() => {
+  useEffect(function rememberUserOnOpenAndResetToSignInOnClose() {
     if (visible) {
       setUserdataWhenModalOpened(userdata);
     } else {
@@ -541,8 +537,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
     }
   }, [visible, userdata]);
 
-  // Close modal when user is signed in (after OAuth completion)
-  useEffect(() => {
+  useEffect(function closeWhenNewUserSignsIn() {
     if (!visible || !userdata) return;
 
     const currentUserId = userdata.id,
@@ -602,7 +597,7 @@ export interface RegisterModalProps {
   onCancel: () => void;
 }
 
-// Field errors go on the form; anything else becomes one message
+/** Field errors go on the form; anything else becomes one message */
 const fieldsOf = (errors: Record<string, string | string[]>) =>
   Object.keys(errors).map((field) => ({
     name: field,
@@ -645,13 +640,13 @@ export const RegisterModal: React.FC<RegisterModalProps> = ({
   const dispatch = useDispatch<Dispatch>(),
     [form] = Form.useForm(),
     [loading, setLoading] = useState(false),
-    // require_2fa: the new account's email is verified before it is signed in
+    /** require_2fa: the new account's email is verified before it is signed in */
     [pending, setPending] = useState<TwoFactorChallenge | null>(null),
     userdata = useSelector(selectUserdata),
-    // Passkey sign-up needs only the email field, no password.
+    /** Passkey sign-up needs only the email field, no password. */
     passkeySignup = (email: string) =>
       registerPasskey(email, dispatch, new URLSearchParams(window.location.search).get("invite")),
-    // The first account on a fresh instance needs the operator's setup code.
+    /** The first account on a fresh instance needs the operator's setup code. */
     withSetupCode = (email: string) => (error: Error) => {
       const code =
         error.message === "setup_authorization_required" && window.prompt("Operator setup code");
@@ -697,8 +692,7 @@ export const RegisterModal: React.FC<RegisterModalProps> = ({
     handleOAuthLogin = (provider: string) =>
       initiateOAuth(provider, window.location.origin + window.location.pathname);
 
-  // Close once a user is signed in, e.g. after OAuth completes in the popup
-  useEffect(() => {
+  useEffect(function closeOnceSignedIn() {
     if (visible && userdata?.id) onCancel();
   }, [visible, userdata?.id, onCancel]);
 

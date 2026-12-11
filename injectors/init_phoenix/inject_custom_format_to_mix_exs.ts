@@ -23,7 +23,7 @@ const LINT_AND_DOCS_DEPS = [
   `{:ex_doc, "~> 0.40", only: :dev, runtime: false}`,
 ];
 
-// Into an empty or filled deps list
+/** Into an empty or filled deps list */
 const withDeps = (content: string) =>
   content.includes("{:ex_doc,")
     ? content

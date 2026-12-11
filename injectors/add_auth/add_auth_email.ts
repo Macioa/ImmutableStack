@@ -45,7 +45,8 @@ const add_auth_mailer = (apiAppData: ApiAppData) =>
     "add_auth_email",
   );
 
-// A provider key wins in every env but test; without one dev and docker use Mailpit, prod only logs
+/** A provider key wins in every env but test; without one dev and docker use Mailpit, prod only logs
+ */
 const runtimeEmail = (app: string, camel: string) => `
 ${RUNTIME_MARKER}: an API key switches the mailer to
 # that provider. Without one, dev and docker deliver to Mailpit (:mailpit_url),
@@ -97,7 +98,8 @@ const add_runtime_email = ({ UmbrellaDir, AppNameSnake, AppNameCamel }: ApiAppDa
     "add_auth_email",
   );
 
-// Dev: the web endpoint installs and runs Mailpit (see lib/mix/processes/mailpit.ex)
+/** Dev: the web endpoint installs and runs Mailpit (see lib/mix/processes/mailpit.ex)
+ */
 const devEmail = ({ AppNameSnake, AppNameCamel }: ApiAppData) => `
 # Email: without an email key, mail goes to Mailpit at http://localhost:${MAILPIT_UI_PORT}.
 # The web endpoint downloads (once) and runs it in dev only.
@@ -107,7 +109,8 @@ config :${AppNameSnake}_web, ${AppNameCamel}Web.Endpoint,
   watchers: [mailpit: {${AppNameCamel}.Mailpit, :install_and_run, []}]
 `;
 
-// Docker: Mailpit is its own compose service (docker/mailpit.dockerfile)
+/** Docker: Mailpit is its own compose service (docker/mailpit.dockerfile)
+ */
 const dockerEmail = ({ AppNameSnake }: ApiAppData) => `
 # Email: without an email key, mail goes to the ${AppNameSnake}_mailpit compose service
 # (inbox at http://localhost:${MAILPIT_UI_PORT}).
@@ -129,11 +132,17 @@ const envBlocks: [ConfigEnv, (apiAppData: ApiAppData) => string][] = [
 const add_env_email = (apiAppData: ApiAppData) =>
   Promise.all(
     envBlocks.map(([env, block]) =>
-      append_once(envConfigFile(apiAppData.UmbrellaDir, env), "# Email:", block(apiAppData), "add_auth_email"),
+      append_once(
+        envConfigFile(apiAppData.UmbrellaDir, env),
+        "# Email:",
+        block(apiAppData),
+        "add_auth_email",
+      ),
     ),
   );
 
-// Sequential: several of these files are also edited by other add_auth injectors
+/** Sequential: several of these files are also edited by other add_auth injectors
+ */
 const add_auth_email = async (apiAppData: ApiAppData) => [
   await add_auth_mailer(apiAppData),
   await add_auth_mailpit(apiAppData),

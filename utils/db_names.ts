@@ -15,17 +15,37 @@ import type { AppData } from "@/readers/get_app_data";
 type DbAspect = "time_series" | "vector";
 
 type DbNames = {
-  Name: string; // auth, or the app name for the main database
+  /** auth, or the app name for the main database
+   */
+  Name: string;
   Main: boolean;
-  OtpApp: string; // my_app_auth_db
-  OtpAppCamel: string; // MyAppAuthDb
-  Component: string; // auth_db, as declared in config :imm_release_manager, components:
-  Repo: string; // MyApp.AuthRepo; MyApp.Repo for the main database
-  RepoFile: string; // auth_repo.ex
-  EnvPrefix: string; // AUTH: its settings are AUTH_DATABASE_<OPTION>, overriding the shared DATABASE_<OPTION>; MY_APP for the main database
-  UrlEnv: string; // AUTH_DATABASE_URL; MY_APP_DATABASE_URL for the main database
-  DbDir: string; // <umbrella>/apps/my_app_auth_db
-  PrivDir: string; // priv/auth_repo: Ecto's default for the repo, so it needs no priv: config
+  /** my_app_auth_db
+   */
+  OtpApp: string;
+  /** MyAppAuthDb
+   */
+  OtpAppCamel: string;
+  /** auth_db, as declared in config :imm_release_manager, components:
+   */
+  Component: string;
+  /** MyApp.AuthRepo; MyApp.Repo for the main database
+   */
+  Repo: string;
+  /** auth_repo.ex
+   */
+  RepoFile: string;
+  /** AUTH: its settings are AUTH_DATABASE_<OPTION>, overriding the shared DATABASE_<OPTION>; MY_APP for the main database
+   */
+  EnvPrefix: string;
+  /** AUTH_DATABASE_URL; MY_APP_DATABASE_URL for the main database
+   */
+  UrlEnv: string;
+  /** <umbrella>/apps/my_app_auth_db
+   */
+  DbDir: string;
+  /** priv/auth_repo: Ecto's default for the repo, so it needs no priv: config
+   */
+  PrivDir: string;
   Aspects: DbAspect[];
 };
 
@@ -35,7 +55,7 @@ const DB_ASPECTS: DbAspect[] = ["time_series", "vector"];
 
 const camel = (snake: string) => snake.replace(/(^|_)([a-z0-9])/g, (_, __, c) => c.toUpperCase());
 
-// add_db auth -> my_app_auth_db holding MyApp.AuthRepo; add_db my_app (or main) -> my_app_db holding MyApp.Repo
+/** add_db auth -> my_app_auth_db holding MyApp.AuthRepo; add_db my_app (or main) -> my_app_db holding MyApp.Repo */
 const dbNames = (
   { AppNameSnake, AppNameCamel, AppDir }: AppData,
   name: string,
@@ -66,7 +86,7 @@ const dbAppData = (appData: AppData, name: string, aspects: DbAspect[] = []): Db
   ...dbNames(appData, name, aspects),
 });
 
-// Entities go to the main database's migrations once it is its own app (add_db); older projects keep the core app's
+/** Entities go to the main database's migrations once it is its own app (add_db); older projects keep the core app's */
 const mainMigrationDirFlag = (appData: AppData) => {
   const { DbDir } = dbNames(appData, appData.AppNameSnake);
   return existsSync(DbDir)
@@ -74,7 +94,7 @@ const mainMigrationDirFlag = (appData: AppData) => {
     : "";
 };
 
-// The same folder as a path from the umbrella, for files written without phx generators
+/** The same folder as a path from the umbrella, for files written without phx generators */
 const mainMigrationDir = (appData: AppData) => {
   const { DbDir } = dbNames(appData, appData.AppNameSnake);
   return existsSync(DbDir)

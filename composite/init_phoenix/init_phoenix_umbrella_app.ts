@@ -34,7 +34,10 @@ import { inject_phoenix_deps } from "../../injectors/init_phoenix/inject_phoenix
 import { inject_socket_to_endpoint } from "../../injectors/init_phoenix/inject_socket_to_endpoint";
 import { inject_status_route } from "../../injectors/init_phoenix/inject_status_route";
 import { inject_swagger_route } from "../../injectors/init_phoenix/inject_swagger_route";
-import { inject_swagger_config, inject_swagger_alias } from "../../injectors/init_phoenix/inject_swagger_config";
+import {
+  inject_swagger_config,
+  inject_swagger_alias,
+} from "../../injectors/init_phoenix/inject_swagger_config";
 import { gen_swagger, gen_api_spec, webSwagger } from "../../generators/init_phoenix/gen_swagger";
 import { inject_test_helper_exclusions } from "../../injectors/init_phoenix/inject_test_helper_exclusions";
 import { inject_test_config } from "../../injectors/init_phoenix/inject_test_config";
@@ -48,7 +51,7 @@ import { join } from "../../utils/path";
 import { configure_phoenix_to_format_react } from "./configure_phoenix_to_format_react";
 import { configure_phoenix_to_serve_react } from "./configure_phoenix_to_serve_react";
 
-// No database here: init adds the main one with add_db, like any other database
+/** No database here: init adds the main one with add_db, like any other database */
 const scaffold_phoenix_umbrella = async ({ AppNameSnake, UmbrellaDir }: AppData) => {
   log({ level: 2, color: "BLUE" }, "\nGenerating Phoenix project...");
   return exec(
@@ -62,7 +65,7 @@ const scaffold_phoenix_umbrella = async ({ AppNameSnake, UmbrellaDir }: AppData)
   );
 };
 
-// scaffold: false when phx.new already ran, e.g. in parallel with the UI scaffold
+/** scaffold: false when phx.new already ran, e.g. in parallel with the UI scaffold */
 const init_phoenix_umbrella_app = async (
   appdata: AppData,
   uiName: string = "ui",

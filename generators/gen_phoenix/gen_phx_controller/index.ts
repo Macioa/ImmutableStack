@@ -27,11 +27,11 @@ import { routes as show_routes } from "./show_route";
 import { routes as update_routes } from "./update_route";
 import { AUTH_API } from "@/generators/add_payments/payments_app_data";
 
-// Atoms by convention, quoted when the name is not a plain identifier (e.g. :"billing:read")
+/** Atoms by convention, quoted when the name is not a plain identifier (e.g. :"billing:read") */
 const access_atom = (tag: string) =>
   /^[a-z_][a-zA-Z0-9_]*$/.test(tag) ? `:${tag}` : `:${JSON.stringify(tag)}`;
 
-// RequireAccess for the genfile's auth_tags; __auth_tags__/0 lets mix swagger.update document them.
+/** RequireAccess for the genfile's auth_tags; __auth_tags__/0 lets mix swagger.update document them. */
 const auth_plug = (tags: string[] = []) =>
   tags.length
     ? `plug ${AUTH_API.ApiNameCamel}.Plugs.RequireAccess, [${tags.map(access_atom).join(", ")}]

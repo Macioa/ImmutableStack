@@ -14,8 +14,10 @@ import { join } from "@/utils/path";
 import { inject_once, InjectType } from "..";
 import { generateFile } from "@/generators/index";
 
-// antd's UserMenu is web only: a mobile app signs in through this React Native panel,
-// on the same shared User slice and requests as the UIs
+/**
+ * antd's UserMenu is web only: a mobile app signs in through this React Native panel,
+ * on the same shared User slice and requests as the UIs
+ */
 const signInTsx = () => `/**
  * Mobile sign-in panel: signs in, registers and signs out through the shared auth requests.
  *
@@ -39,7 +41,7 @@ const Button = ({ label, onPress }: { label: string; onPress: () => void }) => (
   </Pressable>
 );
 
-// Sign in, register and sign out against the auth app (EXPO_PUBLIC_AUTH_URL)
+/** Signs in, registers and signs out against the auth app (EXPO_PUBLIC_AUTH_URL) */
 const SignIn = () => {
   const dispatch = useDispatch(),
     user = useSelector((state: GenericAppState) => selectUserdata(state)),
@@ -86,7 +88,7 @@ const add_auth_mobile_sign_in = (dir: string) =>
     "add_auth_mobile_sign_in",
   );
 
-// The Account panel under Status on the app's main screen
+/** The Account panel under Status on the app's main screen */
 const add_auth_mobile_app = (dir: string) =>
   inject_once(
     join(dir, "src/App.tsx"),
@@ -106,7 +108,7 @@ const add_auth_mobile_app = (dir: string) =>
     "add_auth_mobile_app",
   );
 
-// The shared requests read VITE_UI_AUTH_URL; Metro inlines it from EXPO_PUBLIC_AUTH_URL
+/** The shared requests read VITE_UI_AUTH_URL; Metro inlines it from EXPO_PUBLIC_AUTH_URL */
 const add_auth_mobile_env = (dir: string, { ApiPort = 4001 }: { ApiPort?: number }) =>
   Promise.all([
     inject_once(

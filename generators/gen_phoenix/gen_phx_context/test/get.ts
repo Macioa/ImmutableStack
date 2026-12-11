@@ -1,3 +1,13 @@
+/**
+ * Writes the ExUnit tests for a context's get APIs (single, by id and many).
+ *
+ * @module generators/gen_phoenix/gen_phx_context/test/get
+ * @example
+ * ```ts
+ * import { gen_get_api_tests } from "@/generators/gen_phoenix/gen_phx_context/test/get";
+ * const tests = gen_get_api_tests(["get"], genRefData);
+ * ```
+ */
 import { StringOnlyMap, validate } from "@/utils/map";
 
 import { ImmAPI, ApiIdMap, ApiGenFunction } from ".";

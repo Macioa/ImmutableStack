@@ -33,14 +33,13 @@ const swaggerRoutes = ({ AppNameCamel, AppNameSnake }: AppData, { app, spec }: S
 
 `;
 
+/** The dev routes, with the comment phx.new puts above them in the web app */
+const DEV_ROUTES_WITH_PHX_NEW_COMMENT =
+  /(  # Enable LiveDashboard in development\n)?  if Application\.compile_env\(:\w+, :dev_routes\) do/;
+
 const inject_swagger_route = async (appData: AppData, swaggerApp: SwaggerApp) => {
   const injections: Injection[] = [
-    [
-      T.BEFORE,
-      // The dev routes, with the comment phx.new puts above them in the web app
-      /(  # Enable LiveDashboard in development\n)?  if Application\.compile_env\(:\w+, :dev_routes\) do/,
-      swaggerRoutes(appData, swaggerApp),
-    ],
+    [T.BEFORE, DEV_ROUTES_WITH_PHX_NEW_COMMENT, swaggerRoutes(appData, swaggerApp)],
   ];
 
   return inject_file({ file: swaggerApp.router, injections }, "inject_swagger_route");

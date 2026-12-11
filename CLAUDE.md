@@ -21,6 +21,7 @@
 This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
 
 Rules:
+
 - When graphify-out/graph.json exists, run `graphify query "<question>"` before your first grep, search or source-file read for a codebase question, and put this rule in every subagent prompt that explores code. Read raw files only for lines the graph or an earlier read already located. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. When the answer is under a Markdown heading, `graphify section "<heading>"` prints that section's text, so the .md need not be opened. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
 - Query with names, not loose keywords: `graphify explain "<function or file>"` and `graphify path "<A>" "<B>"` on exact node names return the right subgraph; broad keyword queries ("os detection") return unrelated nodes. Start with a query only to find those names, then switch to explain/path.
 - A PreToolUse hook (.claude/hooks/graph_first.js) blocks grep until one of those graphify commands has run since the last user message. It is a floor, not the goal: after it unlocks, grep only for exact text in files the graph or the generator index named.

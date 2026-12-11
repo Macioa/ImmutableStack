@@ -25,16 +25,18 @@ const env = {
   PATH: `${miseBin}:${miseShims}:${process.env.PATH}`,
 };
 
-// Homebrew (macOS only)
-// if (!isWindows) {
-//   try {
-//     await exec({command: "brew --version", dir: home}, "start_script");
-//     log({level: 5, color: "YELLOW"}, "Homebrew is installed.")
-//   } catch {
-//     log({level: 3, color: "GREEN"}, "Installing Homebrew...")
-//     await exec({command: '/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"', dir: home}, "start_script");
-//   }
-// }
+/**
+ * Homebrew (macOS only)
+ * if (!isWindows) {
+ *   try {
+ *     await exec({command: "brew --version", dir: home}, "start_script");
+ *     log({level: 5, color: "YELLOW"}, "Homebrew is installed.")
+ *   } catch {
+ *     log({level: 3, color: "GREEN"}, "Installing Homebrew...")
+ *     await exec({command: '/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"', dir: home}, "start_script");
+ *   }
+ * }
+ */
 const run = (command: string, runEnv: NodeJS.ProcessEnv = env) =>
   exec({ command, dir: home, env: runEnv }, "start_script");
 
@@ -63,14 +65,14 @@ const ensureInstalled = async ({ check, install, found, installing, installed }:
   }
 };
 
-// Reading settings resyncs a missing OS or shell
+/** Reading settings resyncs a missing OS or shell */
 const storeEnvironment = async () => {
   const { os: detected, shell } = await readSettings();
   log({ level: 3, color: "GREEN" }, `Detected OS: ${detected}`);
   if (isWindows) log({ level: 3, color: "GREEN" }, `Detected Git Bash: ${resolveShell(shell)}`);
 };
 
-// The pinned mise goes in ~/.local/bin, ahead of any other mise on PATH
+/** The pinned mise goes in ~/.local/bin, ahead of any other mise on PATH */
 const miseIs = (version: string) => `mise --version | grep -qF "${version}"`;
 
 const ensureMise = ({ MISE_VERSION }: Versions) =>
@@ -84,7 +86,7 @@ const ensureMise = ({ MISE_VERSION }: Versions) =>
     installing: `Installing mise ${MISE_VERSION}...`,
   });
 
-// mise uses precompiled Erlang and Elixir where available
+/** mise uses precompiled Erlang and Elixir where available */
 const ensureMiseTool = ([tool, version]: [string, string]) =>
   ensureInstalled({
     check: `mise where ${tool}@${version}`,
@@ -131,7 +133,7 @@ const ensurePnpm = () =>
     installing: "Installing pnpm...",
   });
 
-// Windows installs mise through winget in PowerShell
+/** Windows installs mise through winget in PowerShell */
 const setupWindows = (scriptDir: string) =>
   run(runPowerShellFile(path.join(scriptDir, "start_windows.ps1")), process.env);
 
@@ -146,7 +148,7 @@ const setupUnix = async (scriptDir: string) => {
   log({ level: 1, color: "GREEN" }, "Setup complete.");
 };
 
-// Stores the OS and shell, then sets up Windows or Unix; scriptDir holds versions and start_windows.ps1
+/** Stores the OS and shell, then sets up Windows or Unix; scriptDir holds versions and start_windows.ps1 */
 const run_start = async (scriptDir: string) => {
   await storeEnvironment();
   return isWindows ? setupWindows(scriptDir) : setupUnix(scriptDir);

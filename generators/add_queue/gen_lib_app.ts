@@ -14,10 +14,10 @@ import { toUpperCamel } from "@/utils/string";
 import { generateFile } from "..";
 import { AppData } from "@/readers/get_app_data";
 
-// A plain umbrella app (no Application, no endpoint): a queue or a worker component
+/** A plain umbrella app (no Application, no endpoint): a queue or a worker component */
 type LibApp = { app: string; deps: string[]; caller: string };
 
-// Every umbrella app depends on imm_dep_manager: a release of the app gets its packages through it
+/** Every umbrella app depends on imm_dep_manager: a release of the app gets its packages through it */
 const DEP_MANAGER = immLibDep("imm_dep_manager");
 
 const mixExs = ({ app, deps }: LibApp) => `defmodule ${toUpperCamel(app)}.MixProject do

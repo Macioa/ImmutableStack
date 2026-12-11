@@ -13,9 +13,9 @@ import path from "path";
 import { inject_file, Injection, InjectType as T } from "../index";
 import { AppData } from "../../readers/get_app_data";
 import { toUpperCamel } from "../../utils/string";
+import { CHILDREN_LIST_START as CHILDREN_START } from "@/injectors/shared/app_children";
 
 const DNS_CLUSTER_CHILD = /\{DNSCluster,[^\n]*\n/;
-const CHILDREN_START = /children = \[\s*\n/;
 
 const dnsClusterChild = (app: string) =>
   `      {DNSCluster, query: Application.get_env(:${app}, :dns_cluster_query) || :ignore},\n`;
@@ -25,8 +25,10 @@ const clusterChildren = (camel: string) =>
       ${camel}.ClusterMonitor,
 `;
 
-// CLUSTER_HOSTS: compiled into <App>.Secrets (env var, connections/cluster.exs or Infisical at
-// build) first, then the env var at start, then the two local nodes
+/**
+ * CLUSTER_HOSTS: compiled into <App>.Secrets (env var, connections/cluster.exs or Infisical at
+ * build) first, then the env var at start, then the two local nodes
+ */
 const topologies = (app: string) => `    cluster_hosts =
       [
         ${toUpperCamel(app)}.Secrets.connection(:cluster, :cluster, :hosts),
@@ -45,7 +47,7 @@ const topologies = (app: string) => `    cluster_hosts =
 
 `;
 
-// Phoenix generates DNSCluster by default, so only Cluster.Supervisor marks an existing setup
+/** Phoenix generates DNSCluster by default, so only Cluster.Supervisor marks an existing setup */
 const childInjection = (content: string, app: string, camel: string): Injection =>
   DNS_CLUSTER_CHILD.test(content)
     ? [T.AFTER, DNS_CLUSTER_CHILD, clusterChildren(camel)]

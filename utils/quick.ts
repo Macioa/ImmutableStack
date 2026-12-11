@@ -38,7 +38,7 @@ const flush_deferred_format = () =>
     return flushFormat();
   });
 
-// Call start_quick_mode first, so logs before the command body skip the delay too
+/** Call start_quick_mode first, so logs before the command body skip the delay too */
 const run_command = async <T>(main: () => Promise<T>) => {
   const start = Date.now(),
     _deferred = setDeferredFormat(true),

@@ -12,8 +12,10 @@ import path from "path";
 import fs from "fs";
 import { AppData } from "../../readers/get_app_data";
 
-// create-vite's demo files the Immutable page does not use (its favicon is the Vite logo), and its
-// per-app ESLint config: apps/.oxlintrc.json lints every app
+/**
+ * create-vite's demo files the Immutable page does not use (its favicon is the Vite logo), and its
+ * per-app ESLint config: apps/.oxlintrc.json lints every app
+ */
 const TEMPLATE_ASSETS = [
   "public/favicon.svg",
   "public/icons.svg",

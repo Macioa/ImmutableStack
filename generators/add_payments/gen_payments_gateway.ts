@@ -12,8 +12,10 @@ import { join } from "@/utils/path";
 import { generateFile } from "..";
 import type { PaymentsAppData } from "./payments_app_data";
 
-// The app talks to one Gateway behaviour; Mishka Pay (Stripe, PayPal) is the default adapter.
-// Another processor is a module with these callbacks, set with config :<billing_app>, :payments_gateway
+/**
+ * The app talks to one Gateway behaviour; Mishka Pay (Stripe, PayPal) is the default adapter.
+ * Another processor is a module with these callbacks, set with config :<billing_app>, :payments_gateway
+ */
 const gateway = ({ Web, BillingApp }: PaymentsAppData) => `defmodule ${Web}.Payments.Gateway do
   @moduledoc """
   The payment processor billing calls. The default adapter is \`${Web}.Payments.Gateway.MishkaPay\`
@@ -96,6 +98,8 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
 
       ${Web}.Payments.Gateway.MishkaPay.providers()
       ${Web}.Payments.Gateway.MishkaPay.fetch_checkout("stripe", checkout_id, tenant)
+
+  A completed checkout has been paid; whether the money settled is the payment's own status.
   """
   @behaviour ${Web}.Payments.Gateway
 
@@ -151,7 +155,6 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
     end
   end
 
-  # A completed checkout has been paid; whether the money settled is the payment's own status
   defp checkout_status(:complete), do: "paid"
   defp checkout_status(:expired), do: "canceled"
   defp checkout_status(_open), do: "pending"
@@ -187,7 +190,7 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
 end
 `;
 
-// Tests and dev without keys: answers every call locally
+/** Tests and dev without keys: answers every call locally */
 const fake_gateway = ({
   Web,
   BillingApp,
@@ -302,8 +305,10 @@ const fake_gateway = ({
 end
 `;
 
-// mishka_pay reads keys from a plugin per provider and tenant. Every tenant shares the project's keys
-// (config/<env>/external_service_keys/payments.exs, Infisical, or STRIPE_SECRET_KEY style env vars)
+/**
+ * mishka_pay reads keys from a plugin per provider and tenant. Every tenant shares the project's keys
+ * (config/<env>/external_service_keys/payments.exs, Infisical, or STRIPE_SECRET_KEY style env vars)
+ */
 const keys = ({ Web, BillingApp }: PaymentsAppData) => `defmodule ${Web}.Payments.Keys do
   @moduledoc """
   Payment keys per provider and tenant (a master account id). Every tenant shares the project's
@@ -359,7 +364,7 @@ const keys = ({ Web, BillingApp }: PaymentsAppData) => `defmodule ${Web}.Payment
 end
 `;
 
-// Webhooks only say something changed; the listener reads the object again from the provider (mishka's rule)
+/** Webhooks only say something changed; the listener reads the object again from the provider (mishka's rule) */
 const listener = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.WebhookListener do
   @moduledoc """
   Syncs the payments and subscriptions a provider's webhook says changed.

@@ -12,13 +12,15 @@ import { join } from "@/utils/path";
 import { generateFile } from "@/generators/index";
 import { ApiAppData } from "@/generators/add_api";
 
-// Pinned Mailpit release: assets are mailpit-<windows|darwin|linux>-<amd64|arm64>.<zip|tar.gz>
+/** Pinned Mailpit release: assets are mailpit-<windows|darwin|linux>-<amd64|arm64>.<zip|tar.gz> */
 const MAILPIT_VERSION = "1.34.0";
 const MAILPIT_UI_PORT = 8025;
 const MAILPIT_SMTP_PORT = 1025;
 
-// Dev only: the web endpoint's watcher downloads Mailpit for this OS once, then runs it.
-// MIX_ENV=prod, docker and test never compile this module.
+/**
+ * Dev only: the web endpoint's watcher downloads Mailpit for this OS once, then runs it.
+ * MIX_ENV=prod, docker and test never compile this module.
+ */
 const mailpitModule = ({ AppNameCamel }: ApiAppData) => `if Mix.env() == :dev do
   defmodule ${AppNameCamel}.Mailpit do
     @moduledoc """
@@ -32,6 +34,12 @@ const mailpitModule = ({ AppNameCamel }: ApiAppData) => `if Mix.env() == :dev do
 
         # config/dev.exs, under the web endpoint
         watchers: [mailpit: {${AppNameCamel}.Mailpit, :install_and_run, []}]
+
+    @root is the umbrella root, found like OSAdapter finds it.
+
+    Mailpit stops with the server: OSAdapter kills it once this VM exits. A Mailpit left over
+    from an earlier run (or started by hand) is reused, and a binary an archive keeps in a
+    subfolder is moved to the root.
     """
     require Logger
 
@@ -40,7 +48,6 @@ const mailpitModule = ({ AppNameCamel }: ApiAppData) => `if Mix.env() == :dev do
     @version "${MAILPIT_VERSION}"
     @ui_port ${MAILPIT_UI_PORT}
     @smtp_port ${MAILPIT_SMTP_PORT}
-    # Umbrella root, like OSAdapter
     @root Path.expand("../../../../..", __DIR__)
 
     @doc "Starts Mailpit for local email, downloading it first if needed; does nothing when it already runs."
@@ -56,7 +63,6 @@ const mailpitModule = ({ AppNameCamel }: ApiAppData) => `if Mix.env() == :dev do
       bin_path()
     end
 
-    # Mailpit stops with the server: OSAdapter kills it once this VM exits
     defp run(bin) do
       Logger.info("[Mailpit] inbox at http://localhost:#{@ui_port}")
       args = ["--listen", "127.0.0.1:#{@ui_port}", "--smtp", "127.0.0.1:#{@smtp_port}"]
@@ -77,7 +83,6 @@ const mailpitModule = ({ AppNameCamel }: ApiAppData) => `if Mix.env() == :dev do
       end
     end
 
-    # A Mailpit left over from an earlier run (or started by hand) is reused
     defp running? do
       case :gen_tcp.connect(~c"127.0.0.1", @ui_port, [], 500) do
         {:ok, socket} -> :gen_tcp.close(socket)
@@ -104,7 +109,6 @@ const mailpitModule = ({ AppNameCamel }: ApiAppData) => `if Mix.env() == :dev do
     defp extract("zip", body, cwd), do: {:ok, _files} = :zip.extract(body, cwd: cwd)
     defp extract(_tar_gz, body, cwd), do: :ok = :erl_tar.extract({:binary, body}, [:compressed, cwd: cwd])
 
-    # In case an archive keeps the binary in a subfolder
     defp move_binary_to_root do
       name = Path.basename(bin_path())
 

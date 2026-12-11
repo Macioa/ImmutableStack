@@ -58,9 +58,12 @@ const add_auth_user_confirmation_controller = async ({ AuthLibDir, ApiNameCamel 
     render(conn, :edit, token: token)
   end
 
-  # Do not log in the user after confirmation to avoid a
-  # leaked token giving the user access to the account.
-  @doc "POST /users/confirm/:token: confirms the account, or redirects with an error when the link is invalid or expired."
+  @doc """
+  POST /users/confirm/:token: confirms the account, or redirects with an error when the link is invalid or expired.
+
+  It never logs the user in, so a leaked token cannot give access to the account. An
+  already-confirmed signed-in user is redirected without a warning: the link was likely visited already.
+  """
   def update(conn, %{"token" => token}) do
     case Accounts.confirm_user(token) do
       {:ok, _} ->
@@ -69,10 +72,6 @@ const add_auth_user_confirmation_controller = async ({ AuthLibDir, ApiNameCamel 
         |> redirect(to: ~p"/")
 
       :error ->
-        # If there is a current user and the account was already confirmed,
-        # then odds are that the confirmation link was already visited, either
-        # by some automation or by the user themselves, so we redirect without
-        # a warning message.
         case conn.assigns do
           %{current_user: %{confirmed_at: confirmed_at}} when not is_nil(confirmed_at) ->
             redirect(conn, to: ~p"/")
@@ -184,9 +183,11 @@ const add_auth_user_reset_password_controller = async ({
     render(conn, :edit, changeset: Accounts.change_user_password(conn.assigns.user))
   end
 
-  # Do not log in the user after reset password to avoid a
-  # leaked token giving the user access to the account.
-  @doc "PUT /users/reset_password/:token: sets the new password, or re-renders the form with errors."
+  @doc """
+  PUT /users/reset_password/:token: sets the new password, or re-renders the form with errors.
+
+  It never logs the user in, so a leaked token cannot give access to the account.
+  """
   def update(conn, %{"user" => user_params}) do
     case Accounts.reset_user_password(conn.assigns.user, user_params) do
       {:ok, _} ->
@@ -238,7 +239,11 @@ const add_auth_user_session_controller = async ({ AuthLibDir, ApiNameCamel }: Ap
     render(conn, :new, error_message: nil)
   end
 
-  @doc "POST /users/log_in: logs the user in with email and password, or re-renders the form with an error."
+  @doc """
+  POST /users/log_in: logs the user in with email and password, or re-renders the form with an error.
+
+  The error never discloses whether the email is registered, to prevent user enumeration.
+  """
   def create(conn, %{"user" => user_params}) do
     %{"email" => email, "password" => password} = user_params
 
@@ -247,7 +252,6 @@ const add_auth_user_session_controller = async ({ AuthLibDir, ApiNameCamel }: Ap
       |> put_flash(:info, "Welcome back!")
       |> UserAuth.log_in_user(user, user_params)
     else
-      # In order to prevent user enumeration attacks, don't disclose whether the email is registered.
       render(conn, :new, error_message: "Invalid email or password")
     end
   end
@@ -355,7 +359,7 @@ end`;
   return generateFile({ dir, filename, content }, "add_auth_user_settings_controller");
 };
 
-// The OpenAPI schemas the JSON controllers declare in __openapi__/0
+/** The OpenAPI schemas the JSON controllers declare in __openapi__/0 */
 const api_schemas = (ApiNameCamel: string) => `defmodule ${ApiNameCamel}.ApiSchemas do
   @moduledoc """
   OpenAPI schemas shared by the JSON controllers' \`__openapi__/0\` declarations: the user that
@@ -566,11 +570,14 @@ end`;
 
   return Promise.all([
     generateFile({ dir, filename, content }, "add_auth_user_json"),
-    generateFile({ dir, filename: "api_schemas.ex", content: api_schemas(ApiNameCamel) }, "add_auth_user_json"),
+    generateFile(
+      { dir, filename: "api_schemas.ex", content: api_schemas(ApiNameCamel) },
+      "add_auth_user_json",
+    ),
   ]).then((files) => files.flat());
 };
 
-// Email links open the UI (?reset=, ?confirm=, ?invite=) on an origin CORS allows
+/** Email links open the UI (?reset=, ?confirm=, ?invite=) on an origin CORS allows */
 const add_auth_ui_url = async ({ AuthLibDir, AppNameSnake, ApiNameCamel }: ApiAppData) =>
   generateFile(
     {
@@ -604,7 +611,7 @@ end
     "add_auth_ui_url",
   );
 
-// Confirms an account from the ?confirm=<token> link
+/** Confirms an account from the ?confirm=<token> link */
 const add_auth_user_confirmation_json_controller = async ({
   AuthLibDir,
   ApiNameCamel,
@@ -615,7 +622,8 @@ const add_auth_user_confirmation_json_controller = async ({
       filename: "user_confirmation_json_controller.ex",
       content: `defmodule ${ApiNameCamel}.UserConfirmationJSONController do
   @moduledoc """
-  Confirms an account from the ?confirm=<token> link in the confirmation email.
+  Confirms an account from the ?confirm=<token> link in the confirmation email. The token
+  is in the path and the body is empty.
 
   ## Examples
 
@@ -623,7 +631,6 @@ const add_auth_user_confirmation_json_controller = async ({
   """
   use ${ApiNameCamel}, :controller
 
-  # The token is in the path; the body is empty
   @doc false
   def __openapi__,
     do: %{
@@ -653,7 +660,7 @@ end
     "add_auth_user_confirmation_json_controller",
   );
 
-// Changes the signed-in user's email
+/** Changes the signed-in user's email */
 const add_auth_account_email_json_controller = async ({
   AuthLibDir,
   AppNameCamel: _AppNameCamel,
@@ -667,6 +674,9 @@ const add_auth_account_email_json_controller = async ({
   @moduledoc """
   Changes the signed-in user's email, verifying it first while require_2fa is on.
 
+  Both actions answer @email_status: the status and the email, with status "verify" when a
+  code was sent and "changed" once saved.
+
   ## Examples
 
       post("/users/email", AccountEmailJSONController, :create)
@@ -674,7 +684,6 @@ const add_auth_account_email_json_controller = async ({
   """
   use ${ApiNameCamel}, :controller
 
-  # Both answer the status and the email: "verify" when a code was sent, "changed" once saved
   @email_status %{
     type: "object",
     required: ["status", "email"],
@@ -700,7 +709,6 @@ const add_auth_account_email_json_controller = async ({
 
   alias ${ApiNameCamel}.Accounts.EmailChange
 
-  # POST: saves the email, or answers "verify" after emailing a code to it
   @doc "POST /api/users/email: saves the new email, or emails a verification code to it first."
   def create(conn, %{"email" => email}) do
     case EmailChange.request(conn.assigns.current_user, email) do
@@ -710,7 +718,6 @@ const add_auth_account_email_json_controller = async ({
     end
   end
 
-  # PUT: finishes a verified change with the emailed code
   @doc "PUT /api/users/email: saves the new email once the code sent to it is entered."
   def update(conn, %{"email" => email, "code" => code}) do
     case EmailChange.confirm(conn.assigns.current_user, email, code) do
@@ -731,7 +738,7 @@ end
     "add_auth_account_email_json_controller",
   );
 
-// Lists, links and removes OAuth accounts; finishes OAuth sign-up
+/** Lists, links and removes OAuth accounts; finishes OAuth sign-up */
 const add_auth_oauth_account_json_controller = async ({
   AuthLibDir,
   AppNameCamel: _AppNameCamel,
@@ -746,6 +753,9 @@ const add_auth_oauth_account_json_controller = async ({
   OAuth accounts: listing, linking and removing them on the account page, and finishing
   an OAuth sign-up once the person has chosen the account's email.
 
+  Rows are plain maps (show/1), so @field_types can only say each is a map of strings. The
+  bodies are built inline and declared in __openapi__/0 for mix swagger.update.
+
   ## Examples
 
       get("/users/oauth", OAuthAccountJSONController, :index)
@@ -757,11 +767,9 @@ const add_auth_oauth_account_json_controller = async ({
   alias ${ApiNameCamel}.Accounts.Recovery
   alias ${ApiNameCamel}.ApiSchemas
 
-  # Rows are plain maps (show/1): the view schema can only say each is a map of strings
   Module.register_attribute(__MODULE__, :field_types, persist: true)
   @field_types data: {:array, {:map, :string}}
 
-  # Bodies built inline here, declared for mix swagger.update
   @doc false
   def __openapi__,
     do: %{
@@ -824,8 +832,7 @@ const add_auth_oauth_account_json_controller = async ({
     end
   end
 
-  # The popup carries this token so the provider account links to the signed-in user
-  @doc "POST /api/users/oauth/link: answers a short-lived token the OAuth popup uses to link instead of sign in."
+  @doc "POST /api/users/oauth/link: answers a short-lived token the OAuth popup carries so the provider account links to the signed-in user instead of signing in."
   def link(conn, _params),
     do: json(conn, %{token: OAuthAccounts.link_token(conn.assigns.current_user)})
 
@@ -891,7 +898,11 @@ const add_auth_user_registration_json_controller = async ({
 
   action_fallback(${ApiNameCamel}.FallbackController)
 
-  @doc "POST /api/users/register: registers the user and answers them signed in, or with the changeset errors."
+  @doc """
+  POST /api/users/register: registers the user and answers them signed in, or with the changeset errors.
+
+  Every new account gets recovery codes, shown once in the registration response.
+  """
   def create(conn, params) do
     user_params = params["user"] || params
 
@@ -917,7 +928,6 @@ const add_auth_user_registration_json_controller = async ({
           &${ApiNameCamel}.UIUrl.link(conn, "confirm", &1)
         )
 
-        # Every new account gets recovery codes, shown once in the registration response.
         conn
         |> put_status(:created)
         |> ${ApiNameCamel}.UserSessionJSONController.signed_in(user, %{}, %{
@@ -942,6 +952,9 @@ const add_auth_user_session_json_controller = async ({ AuthLibDir, ApiNameCamel 
       post("/users/log_in", UserSessionJSONController, :create)
       delete("/users/log_out", UserSessionJSONController, :delete)
       delete("/users/sessions", UserSessionJSONController, :delete_all)
+
+  Log in takes email and password, at the top level or under "user"; a 200 is the signed-in
+  user, or the second-factor challenge when 2FA is on.
   """
   use ${ApiNameCamel}, :controller
 
@@ -951,8 +964,6 @@ const add_auth_user_session_json_controller = async ({ AuthLibDir, ApiNameCamel 
 
   action_fallback(${ApiNameCamel}.FallbackController)
 
-  # Email and password, at the top level or under "user"; a 200 is the signed-in user, or the
-  # second-factor challenge when 2FA is on
   @doc false
   def __openapi__,
     do: %{
@@ -994,6 +1005,11 @@ const add_auth_user_session_json_controller = async ({ AuthLibDir, ApiNameCamel 
       delete_all: %{responses: %{200 => ${ApiNameCamel}.ApiSchemas.status("revoked")}}
     }
 
+  defp two_factor_challenge(conn, user) do
+    if TwoFactor.email_unverified?(user), do: TwoFactor.deliver_email_code(user)
+    json(conn, %{two_factor: TwoFactor.challenge_payload(user)})
+  end
+
   @doc "POST /api/users/log_in: checks email and password and answers the signed-in user, or a second-factor challenge when one is required."
   def create(conn, params) do
     user_params = params["user"] || params
@@ -1003,10 +1019,7 @@ const add_auth_user_session_json_controller = async ({ AuthLibDir, ApiNameCamel 
     if email && password do
       if user = Accounts.get_user_by_email_and_password(email, password) do
         if TwoFactor.required?(user),
-          do:
-            json(conn, %{
-              two_factor: TwoFactor.challenge_payload(user)
-            }),
+          do: two_factor_challenge(conn, user),
           else: signed_in(conn, user, user_params)
       else
         conn
@@ -1056,12 +1069,14 @@ const add_auth_user_settings_json_controller = async ({ AuthLibDir, ApiNameCamel
 
       get("/users/settings", UserSettingsJSONController, :show)
       put("/users/settings", UserSettingsJSONController, :update)
+
+  The bodies are built inline and declared in __openapi__/0 for mix swagger.update; the
+  token fields come with a session.
   """
   use ${ApiNameCamel}, :controller
 
   action_fallback ${ApiNameCamel}.FallbackController
 
-  # Bodies built inline here, declared for mix swagger.update; the token fields come with a session
   @doc false
   def __openapi__,
     do: %{

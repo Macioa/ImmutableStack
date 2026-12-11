@@ -27,10 +27,11 @@ const gen_status_controller = async (
 
       get("/nodes", ${AppNameCamel}Web.StatusController, :index)
       # GET /nodes => {"current_node": "a@localhost", "connected_nodes": [], ...}
+
+  @field_types says node names are strings: they are atoms, sent as strings, and PhoenixSpec cannot infer computed fields.
   """
   use ${AppNameCamel}Web, :controller
 
-  # Node names are atoms, sent as strings: PhoenixSpec cannot infer computed fields
   Module.register_attribute(__MODULE__, :field_types, persist: true)
   @field_types current_node: :string, connected_nodes: {:array, :string}, total_nodes: :integer
 

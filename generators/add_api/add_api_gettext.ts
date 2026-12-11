@@ -8,9 +8,9 @@
  * add_api_gettext(apiAppData);
  * ```
  */
-import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "./add_api_endpoint";
+import { api_paths } from "./api_paths";
 
 const add_api_gettext = async ({
   AppDir,
@@ -19,8 +19,8 @@ const add_api_gettext = async ({
   ApiNameCamel,
 }: ApiAppData) => {
   const filename = "gettext.ex",
-    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
-    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`),
+    { apiAppName, libDir } = api_paths({ AppDir, AppNameSnake, ApiNameSnake }),
+    dir = libDir,
     content = `defmodule ${ApiNameCamel}.Gettext do
   @moduledoc """
   A module providing Internationalization with a gettext-based API.

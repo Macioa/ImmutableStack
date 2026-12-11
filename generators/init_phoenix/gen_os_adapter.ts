@@ -25,9 +25,15 @@ defmodule ${AppNameCamel}.OSAdapter do
       ${AppNameCamel}.OSAdapter.os_name()
       # => :windows, :darwin or :linux
       ${AppNameCamel}.OSAdapter.vite_pids()
+
+  @root is the umbrella root, since the VM's working directory can change during compile.
+
+  @vite_script is Vite's entry script; matching it, not just "vite", skips vitest and projects
+  named like "invite". On Unix only lines whose command runs Vite from this project's apps count.
+  Only this project's Vite is killed. Neither grep matches itself: the first lacks the script name,
+  the second lacks the project path.
   """
 
-  # Umbrella root, since the VM's working directory can change during compile
   @root Path.expand("../../../../..", __DIR__)
 
   @doc "The OS family from :os.type/0: :win32 or :unix."
@@ -98,8 +104,7 @@ defmodule ${AppNameCamel}.OSAdapter do
     end
   end
 
-  @doc "This project's Vite PIDs not in known_pids; always [] on Windows."
-  # Windows has none: its slower process query can see the Vite that just started
+  @doc "This project\'s Vite PIDs not in known_pids; always [] on Windows, since its slower process query can see the Vite that just started."
   def orphan_pids(known_pids) do
     case family() do
       :win32 -> []
@@ -128,8 +133,7 @@ defmodule ${AppNameCamel}.OSAdapter do
     end
   end
 
-  @doc "Stops this project's Vite processes."
-  # Stops only this project's Vite processes
+  @doc "Stops only this project's Vite processes."
   def stop_vite do
     case family() do
       :win32 -> powershell(stop_vite_script())
@@ -137,10 +141,8 @@ defmodule ${AppNameCamel}.OSAdapter do
     end
   end
 
-  # Vite's entry script; matching it, not just "vite", skips vitest and projects named like "invite"
   @vite_script "vite/bin/vite.js"
 
-  # Unix: lines whose command runs Vite from this project's apps
   defp own_vite_lines(output) do
     output
     |> String.split("\\n")
@@ -148,8 +150,7 @@ defmodule ${AppNameCamel}.OSAdapter do
     |> Enum.join("\\n")
   end
 
-  @doc "Starts an OS watcher that stops Vite once the BEAM process exits, even after CTRL+C."
-  # Runs outside the VM so cleanup still happens after CTRL+C
+  @doc "Starts an OS watcher outside the VM that stops Vite once the BEAM process exits, even after CTRL+C."
   def watch_beam(beam_pid) do
     case family() do
       :win32 -> watch_beam_windows(beam_pid)
@@ -169,8 +170,6 @@ defmodule ${AppNameCamel}.OSAdapter do
     )
   end
 
-  # Only this project's Vite is killed. Neither grep matches itself: the first lacks the
-  # script name, the second lacks the project path.
   defp watch_beam_unix(beam_pid) do
     cmd = """
     while kill -0 #{beam_pid} 2>/dev/null; do

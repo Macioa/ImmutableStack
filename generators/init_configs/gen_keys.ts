@@ -14,7 +14,7 @@ import { AppData } from "@/readers/get_app_data";
 import { CONFIG_ENVS, ConfigEnv, envKeyFile, envKeysDir } from "@/utils/config_paths";
 import { toUpperCamel } from "@/utils/string";
 
-// A key group: env var fallback is <GROUP>_<KEY>, e.g. email.api_key -> EMAIL_API_KEY
+/** A key group: env var fallback is <GROUP>_<KEY>, e.g. email.api_key -> EMAIL_API_KEY */
 type KeyGroup = { group: string; comment: string[]; keys: [string, string][] };
 type KeyCategory = {
   category: string;
@@ -54,7 +54,7 @@ ${groups.map(groupBlock).join(",\n\n")}
   ]
 `;
 
-// Never overwrite a keys file: it may already hold pasted secrets
+/** Never overwrite a keys file: it may already hold pasted secrets */
 const gen_key_file = (appData: AppData, env: ConfigEnv, { category, title, groups }: KeyCategory) =>
   existsSync(envKeyFile(appData.UmbrellaDir, env, category))
     ? [envKeyFile(appData.UmbrellaDir, env, category)]
@@ -67,7 +67,7 @@ const gen_key_file = (appData: AppData, env: ConfigEnv, { category, title, group
         "gen_keys",
       );
 
-// Init only creates each env's empty folder; features like add_auth add their key files
+/** Init only creates each env's empty folder; features like add_auth add their key files */
 const gen_env_keys_dir = ({ UmbrellaDir }: AppData, env: ConfigEnv) =>
   generateFile(
     { dir: envKeysDir(UmbrellaDir, env), filename: ".gitkeep", content: "" },
@@ -77,7 +77,7 @@ const gen_env_keys_dir = ({ UmbrellaDir }: AppData, env: ConfigEnv) =>
 const gen_all_env_keys = (appData: AppData) =>
   Promise.all(CONFIG_ENVS.map((env) => gen_env_keys_dir(appData, env)));
 
-// Writes one category's key file in every env
+/** Writes one category's key file in every env */
 const gen_category_keys = (appData: AppData, category: KeyCategory) =>
   Promise.all(CONFIG_ENVS.map((env) => gen_key_file(appData, env, category)));
 

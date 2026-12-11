@@ -147,7 +147,7 @@ import { add_db } from "../add_db";
 import { add_auth_swagger } from "../../generators/add_auth/add_auth_swagger";
 import { inject_swagger_auth, swagger_update } from "../../injectors/add_auth/inject_swagger_auth";
 
-// The auth API app, its database and the backend and frontend auth modules
+/** The auth API app, its database and the backend and frontend auth modules */
 const add_auth_modules = async (apiAppData: ApiAppData) => {
   const { AppNameSnake, ApiNameSnake } = apiAppData,
     _start = log(
@@ -277,7 +277,7 @@ const add_auth_modules = async (apiAppData: ApiAppData) => {
   return [...base, ...authDb, ...authGenerators.flat()];
 };
 
-// Auth deps and config, email, the access plug, API tokens and packages
+/** Auth deps and config, email, the access plug, API tokens and packages */
 const add_auth_config = async (apiAppData: ApiAppData) => {
   const _start = log(
       { level: 2, color: "BLUE" },
@@ -329,7 +329,7 @@ const add_auth_config = async (apiAppData: ApiAppData) => {
   ];
 };
 
-// The shared auth system: auth API app, its database, backend modules and the shared TypeScript lib
+/** The shared auth system: auth API app, its database, backend modules and the shared TypeScript lib */
 const add_auth_system = async (apiAppData: ApiAppData) => {
   const modules = await add_auth_modules(apiAppData),
     config = await add_auth_config(apiAppData);
@@ -337,15 +337,15 @@ const add_auth_system = async (apiAppData: ApiAppData) => {
   return [...modules, ...config];
 };
 
-// The auth app exists once add_auth has ever run (works from plain AppData)
+/** The auth app exists once add_auth has ever run (works from plain AppData) */
 const has_auth_app = ({ AuthAppDir }: { AuthAppDir: string }) => existsSync(AuthAppDir);
 
-// The auth app and the shared UserMenu exist only once add_auth has run
+/** The auth app and the shared UserMenu exist only once add_auth has run */
 const has_auth_system = (apiAppData: ApiAppData) =>
   existsSync(join(apiAppData.AppDir, `${apiAppData.AppNameSnake}_${apiAppData.ApiNameSnake}`)) &&
   has_auth_ui(apiAppData);
 
-// UIs already signed in are left alone with a warning
+/** UIs already signed in are left alone with a warning */
 const uis_without_auth = (uiDirs: string[]) =>
   uiDirs.filter(
     (uiDir) =>
@@ -357,7 +357,7 @@ const uis_without_auth = (uiDirs: string[]) =>
       false),
   );
 
-// Idempotent: generates the auth system once, then wires sign in into the given UIs (default: every UI and mobile app) that lack it
+/** Idempotent: generates the auth system once, then wires sign in into the given UIs (default: every UI and mobile app) that lack it */
 const add_auth = async (
   apiAppData: ApiAppData,
   { uiDirs = [...apiAppData.UiDirs, ...apiAppData.MobileDirs] }: { uiDirs?: string[] } = {},

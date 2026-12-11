@@ -12,6 +12,7 @@ import { fallback_controller_content } from "../init_phoenix/gen_fallback_contro
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "./add_api_endpoint";
+import { api_paths } from "./api_paths";
 
 const add_api_error_json = async ({
   AppDir,
@@ -20,8 +21,8 @@ const add_api_error_json = async ({
   ApiNameCamel,
 }: ApiAppData) => {
   const filename = "error_json.ex",
-    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
-    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`),
+    { libDir } = api_paths({ AppDir, AppNameSnake, ApiNameSnake }),
+    dir = join(libDir, "controllers"),
     content = `defmodule ${ApiNameCamel}.ErrorJSON do
   @moduledoc """
   Renders the API app's JSON error bodies, invoked by its endpoint on errors.
@@ -47,8 +48,8 @@ const add_api_fallback_controller = async ({
   ApiNameCamel,
 }: ApiAppData) => {
   const filename = "fallback_controller.ex",
-    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
-    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`),
+    { libDir } = api_paths({ AppDir, AppNameSnake, ApiNameSnake }),
+    dir = join(libDir, "controllers"),
     content = fallback_controller_content(ApiNameCamel, { html: false });
 
   return generateFile({ filename, dir, content }, "add_api_fallback_controller");
@@ -61,8 +62,8 @@ const add_api_page_controller = async ({
   ApiNameCamel,
 }: ApiAppData) => {
   const filename = "page_controller.ex",
-    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
-    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`),
+    { apiAppName, libDir } = api_paths({ AppDir, AppNameSnake, ApiNameSnake }),
+    dir = join(libDir, "controllers"),
     content = `defmodule ${ApiNameCamel}.PageController do
   @moduledoc """
   Serves a UI's built index.html from priv/static, or redirects to the UI's own server when it
@@ -74,8 +75,7 @@ const add_api_page_controller = async ({
   """
   use ${ApiNameCamel}, :controller
   
-  # API apps have no UI, so the root reports the app and its status
-  @doc "Responds with this API app's name and an ok status."
+  @doc "Responds with this API app's name and an ok status: API apps have no UI, so the root reports the app and its status."
   def index(conn, _params) do
     json(conn, %{name: "${apiAppName}", status: "ok"})
   end
@@ -91,8 +91,8 @@ const add_api_status_controller = async ({
   ApiNameCamel,
 }: ApiAppData) => {
   const filename = "status_controller.ex",
-    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
-    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`),
+    { libDir } = api_paths({ AppDir, AppNameSnake, ApiNameSnake }),
+    dir = join(libDir, "controllers"),
     content = `defmodule ${ApiNameCamel}.StatusController do
   @moduledoc """
   Reports the cluster: this node, the connected nodes and their count, as JSON.
@@ -100,10 +100,11 @@ const add_api_status_controller = async ({
   ## Examples
 
       get("/nodes", ${ApiNameCamel}.StatusController, :index)
+
+  @field_types says node names are strings: they are atoms, sent as strings, and PhoenixSpec cannot infer computed fields.
   """
   use ${ApiNameCamel}, :controller
 
-  # Node names are atoms, sent as strings: PhoenixSpec cannot infer computed fields
   Module.register_attribute(__MODULE__, :field_types, persist: true)
   @field_types current_node: :string, connected_nodes: {:array, :string}, total_nodes: :integer
 

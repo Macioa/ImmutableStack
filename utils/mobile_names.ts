@@ -18,7 +18,7 @@ type MobileNames = {
   appId: string; // Android package and iOS bundle id: com.my_app.driver_mobile
 };
 
-// Every mobile app's name ends in mobile: add_mobile driver creates <app>_driver_mobile (component driver_mobile)
+/** Every mobile app's name ends in mobile: add_mobile driver creates <app>_driver_mobile (component driver_mobile) */
 const mobileName = (raw: string = "mobile") => {
   const clean = toCleanSnake(raw) || "mobile";
   return clean === "mobile" || clean.endsWith("_mobile") ? clean : `${clean}_mobile`;

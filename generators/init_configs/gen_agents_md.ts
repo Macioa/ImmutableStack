@@ -12,7 +12,7 @@ import { AppData } from "../../readers/get_app_data";
 import { join } from "../../utils/path";
 import { generateFile } from "../index";
 
-// Single source of agent rules. AgentSync links it to CLAUDE.md, AGENTS.md and each agent's file.
+/** Single source of agent rules. AgentSync links it to CLAUDE.md, AGENTS.md and each agent's file. */
 const gen_agents_md = async ({ UmbrellaDir }: AppData) => {
   const dir = join(UmbrellaDir || "", ".agents"),
     filename = "AGENTS.md",

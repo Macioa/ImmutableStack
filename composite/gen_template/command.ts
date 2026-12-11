@@ -14,14 +14,14 @@ import { AppData, AppNames, getAppData } from "@/readers/get_app_data";
 import { log } from "@/utils/logger";
 import { getNamesFromSingularSnakeCase as getNames, Names } from "@/utils/string";
 
-// The entity's names, without singleChar
+/** The entity's names, without singleChar */
 const loadNames = (entityName: string) => {
   const names = getNames(entityName) as Names;
   delete names?.singleChar;
   return names;
 };
 
-// Logs the file's code as a string literal template, entity and app names replaced
+/** Logs the file's code as a string literal template, entity and app names replaced */
 const run_gen_template = async ([entityName, fileArg]: string[]) => {
   const filePath = path.resolve(fileArg),
     appData = (await getAppData()) as AppData,
@@ -39,7 +39,7 @@ const run_gen_template = async ([entityName, fileArg]: string[]) => {
 type NameKey = keyof Names;
 type AppKey = keyof AppNames;
 
-// The file with entity and app names replaced by template placeholders
+/** The file with entity and app names replaced by template placeholders */
 const createTemplate = (
   entityNames: Names,
   { AppNameCamel, AppNameSnake, AppNameCaps }: AppData,

@@ -22,7 +22,7 @@ const LIB_PATHS = `  defp elixirc_paths(:test), do: lib_paths() ++ ["test/suppor
   defp lib_paths, do: "lib/*" |> Path.wildcard() |> Enum.reject(&(&1 == "lib/typescript"))
 `;
 
-// Scanning the linked node_modules made every dev reload take about a minute on Windows bind mounts
+/** Scanning the linked node_modules made every dev reload take about a minute on Windows bind mounts */
 const inject_lib_source_paths = async ({ LibDir }: AppData) => {
   const file = path.join(LibDir, "mix.exs"),
     injections: Injection[] = [[T.REPLACE, DEFAULT_PATHS, LIB_PATHS]];

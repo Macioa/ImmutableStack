@@ -23,8 +23,9 @@ const gen_config_export = async ({ AppNameCamel, AppNameSnake, LibDir }: AppData
 
       ${AppNameCamel}.Tasks.ExportConfig.generate_env_file("apps/${AppNameSnake}_ui")
       # writes apps/${AppNameSnake}_ui/.env with lines like VITE_UI_API_URL=...
+
+  Values in the @configs groups are passed to React as environment variables.
   """
-  # Values in these config groups will be passed to React as environment variables
   @configs [:ui]
 
 

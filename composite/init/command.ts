@@ -46,7 +46,7 @@ type RunInitOptions = {
 
 const deferFormatToOnePassAtEndInjectorsUseFormatFirst = () => setDeferredFormat(true);
 
-// Sets the project's AppData, log file and deferred format, then asks for the git domain
+/** Sets the project's AppData, log file and deferred format, then asks for the git domain */
 const startInit = async (AppData: AppDataType, { cache, quick }: RunInitOptions) => {
   const { AppNameSnake } = AppData,
     _set = setAppData(AppData),
@@ -62,7 +62,7 @@ const startInit = async (AppData: AppDataType, { cache, quick }: RunInitOptions)
   return promptGitDomain();
 };
 
-// Scaffolds Phoenix and React, writes configs and the main database, then formats in one pass
+/** Scaffolds Phoenix and React, writes configs and the main database, then formats in one pass */
 const generateProject = async (AppData: AppDataType, { cache }: RunInitOptions) => {
   const { AppNameSnake, UmbrellaDir } = AppData,
     _start = log(
@@ -104,7 +104,7 @@ const generateProject = async (AppData: AppDataType, { cache }: RunInitOptions) 
   });
 };
 
-// Links the dep cache, installs deps, cleans up and sets up agents and graphify
+/** Links the dep cache, installs deps, cleans up and sets up agents and graphify */
 const installProject = async (
   AppData: AppDataType,
   { projectName, version, cache, agents }: RunInitOptions,
@@ -129,7 +129,7 @@ const installProject = async (
   return timed("graphify (background)", () => init_graphify(AppData, { background: true, agents }));
 };
 
-// Reports the total time, then initializes git only if a git domain is provided
+/** Reports the total time, then initializes git only if a git domain is provided */
 const finishInit = async (
   { UmbrellaDir }: AppDataType,
   {
@@ -156,7 +156,7 @@ const finishInit = async (
   }
 };
 
-// Generates and installs project <projectName>_umbrella, then initializes git when asked
+/** Generates and installs project <projectName>_umbrella, then initializes git when asked */
 const run_init = async (AppData: AppDataType, options: RunInitOptions) => {
   const { projectName } = options,
     initStart = Date.now(),

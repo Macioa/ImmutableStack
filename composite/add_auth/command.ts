@@ -16,38 +16,34 @@ import { AppData } from "@/readers/get_app_data";
 import { setUmbrellaDirCache, writeLog } from "@/utils/history_cache";
 import { log } from "@/utils/logger";
 import { run_command, start_quick_mode } from "@/utils/quick";
-import { exitWithUsage } from "@/utils/command";
+import { exitWithUsage, requirePortInRange } from "@/utils/command";
 import { toCleanSnake } from "@/utils/string";
+import { toUiName } from "@/composite/add_ui/ui_name";
 import { resolve_api_port } from "@/injectors/add_api/inject_api_to_dev_config";
 
 type AuthOptions = { port?: number; quick?: boolean };
 
-// Same naming as add_ui: admin -> admin_ui; mobile apps keep their name: mobile, driver_mobile
-const toUiName = (arg: string) => {
+/** add_ui's UI naming (admin -> admin_ui), except mobile apps keep their name: mobile, driver_mobile */
+const toAuthTargetName = (arg: string) => {
   const clean = toCleanSnake(arg);
-  return clean.endsWith("_ui") || clean === "mobile" || clean.endsWith("_mobile")
-    ? clean
-    : `${clean}_ui`;
+  return clean === "mobile" || clean.endsWith("_mobile") ? clean : toUiName(clean);
 };
 
-// A number is the auth API port; every other argument names a UI (admin or admin_ui).
-// Exits on more than one port or a port outside 1024-65535
+/**
+ * A number is the auth API port; every other argument names a UI (admin or admin_ui).
+ * Exits on more than one port or a port outside 1024-65535
+ */
 const parse_auth_args = (args: string[], usage: string[]) => {
   const portArg = args.find((arg) => /^\d+$/.test(arg)),
-    uiNames = args.filter((arg) => arg !== portArg).map(toUiName),
-    port = portArg ? parseInt(portArg, 10) : undefined;
+    uiNames = args.filter((arg) => arg !== portArg).map(toAuthTargetName),
+    port = requirePortInRange(portArg);
 
   if (args.filter((arg) => /^\d+$/.test(arg)).length > 1) exitWithUsage(usage);
-
-  if (port && (port < 1024 || port > 65535)) {
-    console.error(`Invalid port: ${portArg}. Port must be between 1024 and 65535.`);
-    process.exit(1);
-  }
 
   return { uiNames, port };
 };
 
-// Resolves the named UIs to their dirs, exiting on an unknown one
+/** Resolves the named UIs to their dirs, exiting on an unknown one */
 const resolve_ui_dirs = (appData: AppData, uiNames: string[]) => {
   const { AppNameSnake, AppDir } = appData,
     webAndMobileUiDirsTakingSignIn = [...appData.UiDirs, ...appData.MobileDirs],
@@ -64,7 +60,7 @@ const resolve_ui_dirs = (appData: AppData, uiNames: string[]) => {
   return uiDirs;
 };
 
-// Generates the auth API and wires sign in into the chosen UIs
+/** Generates the auth API and wires sign in into the chosen UIs */
 const generate_auth = async (
   appData: AppData,
   { uiDirs, port, quick }: AuthOptions & { uiDirs: string[] },
@@ -101,7 +97,7 @@ const generate_auth = async (
   );
 };
 
-// Adds the auth API to the umbrella and sign in to the named UIs (every UI when none are named)
+/** Adds the auth API to the umbrella and sign in to the named UIs (every UI when none are named) */
 const run_add_auth = (appData: AppData, uiNames: string[], options: AuthOptions) => {
   const uiDirs = resolve_ui_dirs(appData, uiNames);
   return generate_auth(appData, { uiDirs, ...options });

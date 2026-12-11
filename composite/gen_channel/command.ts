@@ -24,7 +24,7 @@ import { run_command, start_quick_mode } from "@/utils/quick";
 import { timed } from "@/utils/profile";
 import { Names } from "@/utils/string";
 
-// Runs every channel generator and injector together
+/** Runs every channel generator and injector together */
 const generate_channel = (name: Names, appdata: AppData) =>
   run_command(() =>
     timed("channel generators", () =>
@@ -40,7 +40,7 @@ const generate_channel = (name: Names, appdata: AppData) =>
     ),
   );
 
-// Generates channel <name> and logs it
+/** Generates channel <name> and logs it */
 const run_gen_channel = async (
   name: Names,
   appdata: AppData,

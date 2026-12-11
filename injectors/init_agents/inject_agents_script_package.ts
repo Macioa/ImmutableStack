@@ -12,7 +12,7 @@ import { join } from "../../utils/path";
 import { inject_file, Injection, InjectType } from "../../injectors/index";
 import { AppData } from "../../readers/get_app_data";
 
-// `pnpm run agents` relinks .agents/AGENTS.md after a clone, since the links are gitignored
+/** `pnpm run agents` relinks .agents/AGENTS.md after a clone, since the links are gitignored */
 const agentsyncCommand = (version: string) => `npx -y @dallay/agentsync@${version} apply`;
 
 const inject_agents_script_package = (

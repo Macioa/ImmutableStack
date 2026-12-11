@@ -13,7 +13,7 @@ import { join } from "@/utils/path";
 import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 
-// Drives the Rive file: autoplay, stepping, scrubbing and cursor reactions
+/** Drives the Rive file: autoplay, stepping, scrubbing and cursor reactions */
 const gen_evolution_player = async ({ AppNameSnake, AppDir }: AppData, uiName: string = "ui") => {
   const filename = "player.ts",
     dir = join(path.join(AppDir, `${AppNameSnake}_${uiName}`), "src/evolution"),
@@ -55,7 +55,7 @@ const ease = (from: number, to: number, k: number) =>
   from + (to - from) * Math.min(1, k);
 const holdOf = (i: number) => (stages[i].depart - stages[i].arrive) / fps;
 
-// Timeline seconds for a morph position. Holds are baked in, so a parked stage loops inside its hold.
+/** Timeline seconds for a morph position. Holds are baked in, so a parked stage loops inside its hold. */
 const timeAt = (pos: number, parked: number, still: boolean) => {
   const i = Math.round(pos),
     k = Math.floor(pos),
@@ -114,7 +114,7 @@ export const startEvolution = (host: HTMLElement | null) => {
       if (from >= LAST && dir > 0) return void restart();
       s.target = clamp(from + dir, 0, LAST);
     },
-    // Pointer movement anywhere on the page: position sets the lean, distance adds energy
+    /** Pointer movement anywhere on the page: position sets the lean, distance adds energy */
     feel = (e: PointerEvent) => {
       if (motion.matches) return;
       const { width, height, left, top } = host.getBoundingClientRect(),
@@ -140,7 +140,7 @@ export const startEvolution = (host: HTMLElement | null) => {
       if (s.target == null && s.pos >= LAST) return void restart();
       step(e.clientX >= left + width / 2 ? 1 : -1);
     },
-    // A sideways drag scrubs the timeline
+    /** A sideways drag scrubs the timeline */
     scrub = (drag: Drag, e: PointerEvent) => {
       const dx = e.clientX - drag.x,
         sideways = Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(e.clientY - drag.y);

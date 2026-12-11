@@ -1,18 +1,26 @@
+/**
+ * Builds the generated context test's module attributes (valid, update and invalid attrs) and field assertions from the entity's own fields, matching the schema phx.gen.json writes.
+ *
+ * @module generators/gen_phoenix/gen_phx_context/test/attrs
+ * @example
+ * ```ts
+ * import { module_attrs } from "@/generators/gen_phoenix/gen_phx_context/test/attrs";
+ * const attrs = module_attrs({ name: "string", age: "integer" });
+ * ```
+ */
 import { arrayInner } from "@/readers/genfile/typedict";
-
-// Test attrs built from the entity's own fields, matching the schema phx.gen.json writes
 
 type FieldMap = { [field: string]: string };
 
 const UUIDS = [`"6f1d1b8e-2c1a-4b6e-9a3f-1d2c3b4a5e01"`, `"6f1d1b8e-2c1a-4b6e-9a3f-1d2c3b4a5e02"`];
 
-// A list of the inner type's literals: array<integer> -> [1], [2]
+/** A list of the inner type's literals: array<integer> -> [1], [2] */
 const listLiterals = (inner: string): [string, string] => {
   const [valid, update] = literals(inner);
   return [`[${valid}]`, `[${update}]`];
 };
 
-// Elixir literals for a field type: [valid, update]
+/** Elixir literals for a field type: [valid, update] */
 const literals = (type: string): [string, string] => {
   const inner = arrayInner(type);
   if (inner) return listLiterals(inner);
@@ -45,7 +53,7 @@ const literals = (type: string): [string, string] => {
   }
 };
 
-// Types the dynamic query can filter on from a string param
+/** Types the dynamic query can filter on from a string param */
 const FILTERABLE: { [type: string]: (literal: string) => string } = {
   integer: (l) => l,
   string: (l) => l.replace(/"/g, ""),
@@ -56,7 +64,7 @@ const attrs_map = (fields: FieldMap, index: 0 | 1) =>
     .map(([k, t]) => `${k}: ${literals(t)[index]}`)
     .join(", ")}}`;
 
-// Dropping one required field makes the changeset invalid
+/** Dropping one required field makes the changeset invalid */
 const invalid_attrs = (fields: FieldMap) =>
   attrs_map(Object.fromEntries(Object.entries(fields).slice(0, -1)), 0);
 
@@ -65,7 +73,7 @@ const filter_field = (fields: FieldMap) => {
   return field && type ? { field, value: FILTERABLE[type](literals(type)[0]) } : null;
 };
 
-// One assertion per field; decimals compare by value, not representation
+/** One assertion per field; decimals compare by value, not representation */
 const update_assertions = (fields: FieldMap, entity: string) =>
   Object.entries(fields)
     .map(([k, t]) =>

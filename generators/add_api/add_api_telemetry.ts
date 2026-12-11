@@ -8,9 +8,9 @@
  * add_api_telemetry(apiAppData);
  * ```
  */
-import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "./add_api_endpoint";
+import { api_paths } from "./api_paths";
 
 const add_api_telemetry = async ({
   AppDir,
@@ -19,8 +19,8 @@ const add_api_telemetry = async ({
   ApiNameCamel,
 }: ApiAppData) => {
   const filename = "telemetry.ex",
-    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
-    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`),
+    { libDir } = api_paths({ AppDir, AppNameSnake, ApiNameSnake }),
+    dir = libDir,
     content = `defmodule ${ApiNameCamel}.Telemetry do
   @moduledoc """
   Supervises the telemetry poller and lists the Phoenix and VM metrics for the API app.

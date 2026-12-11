@@ -36,7 +36,7 @@ const toolchainKey = () => {
   }
 };
 
-// Phoenix dependency folders and their cache subfolders, one set per database
+/** Phoenix dependency folders and their cache subfolders, one set per database */
 const mixLinks = ({ UmbrellaDir, Database }: AppData) => [
   { link: join(UmbrellaDir, "deps"), target: join("mix_deps", Database) },
   { link: join(UmbrellaDir, "_build"), target: join("mix_build", toolchainKey(), Database) },
@@ -44,7 +44,7 @@ const mixLinks = ({ UmbrellaDir, Database }: AppData) => [
 
 const isLinked = (path: string) => existsSync(path) && lstatSync(path).isSymbolicLink();
 
-// Junctions need no admin rights on Windows and act as plain dir symlinks elsewhere
+/** Junctions need no admin rights on Windows and act as plain dir symlinks elsewhere */
 const linkDir = (target: string, link: string) => {
   mkdirSync(target, { recursive: true });
   if (isLinked(link)) return;
@@ -64,7 +64,7 @@ const link_dep_cache = (
   appendFileSync(join(appData.AppDir, "pnpm-workspace.yaml"), pnpmSettings(cacheDir));
 };
 
-// Projects initialized with -cache have deps linked into the cache
+/** Projects initialized with -cache have deps linked into the cache */
 const uses_dep_cache = ({ UmbrellaDir }: AppData) => isLinked(join(UmbrellaDir, "deps"));
 
 export { link_dep_cache, uses_dep_cache, DEFAULT_CACHE_DIR };

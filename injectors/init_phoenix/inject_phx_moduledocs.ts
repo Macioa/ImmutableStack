@@ -15,11 +15,11 @@ import { AppData } from "../../readers/get_app_data";
 import { inject_file, InjectType } from "../index";
 import { ModuleDoc, withModuledoc } from "../../utils/moduledoc";
 
-// [function name, one-line @doc] for public functions phx.new leaves undocumented
+/** [function name, one-line @doc] for public functions phx.new leaves undocumented */
 type FnDoc = [fn: string, doc: string];
 type PhxModule = [file: string, module: string, doc: ModuleDoc, fnDocs?: FnDoc[]];
 
-// Puts each @doc above the function's first clause, once
+/** Puts each @doc above the function's first clause, once */
 const withFunctionDocs = (content: string, fnDocs: FnDoc[] = []) =>
   fnDocs.reduce(
     (acc, [fn, doc]) =>

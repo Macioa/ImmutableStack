@@ -10,7 +10,7 @@
  */
 import { AppData } from "@/readers/get_app_data";
 
-// Prints the back and front end folders and files under the umbrella dir
+/** Prints the back and front end folders and files under the umbrella dir */
 const run_links = async ({ AppNameCamel, UmbrellaDir }: Partial<AppData>) => {
   const appname = AppNameCamel,
     prefix = `${UmbrellaDir}/`,

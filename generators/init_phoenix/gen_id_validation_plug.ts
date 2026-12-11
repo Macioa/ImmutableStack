@@ -26,6 +26,8 @@ defmodule ${AppNameCamel}.Plugs.ValidateBinaryId do
   ## Examples
 
       plug(${AppNameCamel}.Plugs.ValidateBinaryId, fallback: ${AppNameCamel}Web.FallbackController)
+
+  A batch body (a JSON list) carries no id.
   """
   import Plug.Conn
   alias Ecto.UUID
@@ -62,7 +64,6 @@ defmodule ${AppNameCamel}.Plugs.ValidateBinaryId do
     end
   end
 
-  # A batch body (a JSON list) carries no id
   defp id_param(%{"id" => id}), do: id
   defp id_param(_params), do: nil
 end

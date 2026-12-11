@@ -10,6 +10,7 @@
  */
 import path from "path";
 import { inject_file, Injection, InjectType } from "../index";
+import { ui_dir } from "../shared/app_dirs";
 import { AppData } from "../../readers/get_app_data";
 
 const vite: Injection[] = [
@@ -29,7 +30,7 @@ const tsconfigNode: Injection[] = [
   ],
 ];
 
-// Rive's package.json names a typings file it does not ship
+/** Rive's package.json names a typings file it does not ship */
 const tsconfigApp: Injection[] = [
   [
     InjectType.AFTER,
@@ -38,9 +39,9 @@ const tsconfigApp: Injection[] = [
   ],
 ];
 
-// Runs after inject_build_aliases, which adds the paths and matches the plain plugins list
+/** Runs after inject_build_aliases, which adds the paths and matches the plain plugins list */
 const inject_evolution_vite = async ({ AppNameSnake, AppDir }: AppData, uiName: string = "ui") => {
-  const UiDir = path.join(AppDir, `${AppNameSnake}_${uiName}`),
+  const UiDir = ui_dir({ AppNameSnake, AppDir }, uiName),
     inject = (file: string, injections: Injection[]) =>
       inject_file({ file: path.join(UiDir, file), injections }, "inject_evolution_vite");
   return Promise.all([

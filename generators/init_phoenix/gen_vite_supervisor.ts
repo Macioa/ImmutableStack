@@ -12,7 +12,10 @@ import { join } from "../../utils/path";
 import { generateFile } from "../index";
 import { AppData } from "../../readers/get_app_data";
 
-const gen_vite_supervisor = async ({ AppNameCamel, AppNameSnake, LibDir }: AppData, uiName: string = "ui") => {
+const gen_vite_supervisor = async (
+  { AppNameCamel, AppNameSnake, LibDir }: AppData,
+  uiName: string = "ui",
+) => {
   const supervisorPath = join(LibDir, `/lib/mix/processes/`),
     content = `
 if Mix.env() == :dev do
@@ -27,6 +30,11 @@ defmodule ${AppNameCamel}.ViteDevSupervisor do
 
       # Started by the web app's application in dev
       children = [{${AppNameCamel}.ViteDevSupervisor, []}]
+
+  On start it kills existing Vite servers for every UI, then checks their health every
+  @timeout_sec, restarting them only when none is alive. Vite output is forwarded to the console
+  and each UI opens at the URL Vite reports. An orphan monitor runs as an external OS process,
+  since CTRL+C kills the whole VM, so the servers are cleaned up even then.
   """
   use GenServer
 
@@ -55,7 +63,6 @@ defmodule ${AppNameCamel}.ViteDevSupervisor do
     Process.flag(:trap_exit, true)
     Process.link(self())
 
-    # Kill existing vite servers for all UIs
     Enum.each(@ui_names, fn ui_name ->
       Process.whereis(String.to_atom("vite_server_#{ui_name}")) |> kill
     end)
@@ -66,11 +73,9 @@ defmodule ${AppNameCamel}.ViteDevSupervisor do
       |> start_all_dev_servers()
       |> start_timeout()
 
-    # Start periodic health checks
     Process.send_after(self(), :restart, @timeout_sec * 1000)
     if open_browser?(), do: Process.send_after(self(), :open_server, 2000)
 
-    # Start orphan monitor to ensure cleanup even if CTRL+C doesn't reach us
     start_orphan_monitor()
 
     {:ok, state}
@@ -89,7 +94,6 @@ defmodule ${AppNameCamel}.ViteDevSupervisor do
 
   @impl true
   def handle_info(:restart, state) do
-    # Check if servers are still alive and only restart if needed
     alive_servers = filter_alive_servers(state.vite_servers)
     dead_count = map_size(state.vite_servers) - map_size(alive_servers)
 
@@ -98,14 +102,12 @@ defmodule ${AppNameCamel}.ViteDevSupervisor do
       Process.send_after(self(), :restart, @timeout_sec * 1000)
       {:noreply, restart_timeout(%{state | vite_servers: alive_servers})}
     else
-      # All servers healthy, just reschedule check
       Process.send_after(self(), :restart, @timeout_sec * 1000)
       {:noreply, state}
     end
   end
 
   def handle_info({_port, {:data, data}}, state) do
-    # Forward stdout/stderr to console, and open each UI at the URL Vite reports
     IO.write(data)
     {:noreply, data |> vite_url() |> open_once(state)}
   end
@@ -116,7 +118,6 @@ defmodule ${AppNameCamel}.ViteDevSupervisor do
   end
 
   def handle_info({:EXIT, port, _reason}, %{vite_servers: servers} = state) when is_port(port) do
-    # Server died, trigger immediate restart check
     Process.send_after(self(), :restart, 0)
     new_servers = servers |> Enum.reject(fn {_, p} -> p == port end) |> Enum.into(%{})
     {:noreply, %{state | vite_servers: new_servers}}
@@ -168,15 +169,12 @@ defmodule ${AppNameCamel}.ViteDevSupervisor do
   end
 
   defp restart_timeout(state = %{timeout: timeout}) do
-    # Only start servers if we don't have any alive ones
     alive_servers = filter_alive_servers(state.vite_servers)
     has_live_servers = map_size(alive_servers) > 0
 
     if has_live_servers do
-      # Just update the state with alive servers, no restart needed
       %{state | vite_servers: alive_servers}
     else
-      # No live servers, restart them and setup timeout
       next_state = if timeout, do: cancel_timeout(state), else: state
       restarted_state = next_state |> start_all_dev_servers()
       IO.puts("[ViteDevSupervisor] Restarted all vite servers")
@@ -265,13 +263,10 @@ defmodule ${AppNameCamel}.ViteDevSupervisor do
 
   defp cleanup_all_vite_processes, do: ${AppNameCamel}.OSAdapter.stop_vite()
 
-  # Start an external monitoring process using an inline script
-  # This MUST be external to survive CTRL+C which kills the entire VM
   defp start_orphan_monitor do
     beam_pid = :os.getpid() |> List.to_string()
     os_type = :os.type()
 
-    # Launch external monitor process
     spawn(fn ->
       ${AppNameCamel}.OSAdapter.watch_beam(beam_pid)
     end)

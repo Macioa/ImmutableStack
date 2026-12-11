@@ -16,7 +16,7 @@ import { oauthDir } from "./add_auth_oauth_providers";
 const providerList = () =>
   OAUTH_PROVIDERS.map(({ module }) => `    Providers.${module}`).join(",\n");
 
-// Runs the OAuth flow for every provider; providers themselves are data-only modules
+/** Runs the OAuth flow for every provider; providers themselves are data-only modules */
 const add_auth_oauth_adapter = async (apiAppData: ApiAppData) => {
   const { AppNameSnake, ApiNameSnake, ApiNameCamel } = apiAppData,
     apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
@@ -32,6 +32,12 @@ const add_auth_oauth_adapter = async (apiAppData: ApiAppData) => {
 
       {:ok, spec} = ${ApiNameCamel}.OAuth.Adapter.fetch_provider("github")
       ${ApiNameCamel}.OAuth.Adapter.authorization_url(spec, redirect_uri)
+
+  The PKCE verifier is derived from the single-use state, so nothing extra is stored.
+
+  Providers that never share an email still get a unique, undeliverable address.
+
+  Req decodes JSON bodies; token endpoints that still answer form-encoded are decoded too.
   """
 
   alias ${ApiNameCamel}.Accounts
@@ -126,7 +132,6 @@ ${providerList()}
   defp basic_auth(%{token_auth: :basic, client_id: id, client_secret: secret}), do: [auth: {:basic, "#{id}:#{secret}"}]
   defp basic_auth(_spec), do: []
 
-  # The verifier is derived from the single-use state, so nothing extra is stored
   defp pkce_challenge(%{pkce: true} = spec, state),
     do: %{code_challenge: spec |> verifier(state) |> sha256(), code_challenge_method: "S256"}
 
@@ -167,7 +172,6 @@ ${providerList()}
     end
   end
 
-  # Providers that never share an email still need a unique, undeliverable address
   defp placeholder_email(_spec, nil), do: nil
   defp placeholder_email(spec, id), do: "#{id}@#{spec.name}.oauth.invalid"
 
@@ -184,7 +188,6 @@ ${providerList()}
   defp response({:ok, %Req.Response{status: status, body: body}}), do: {:error, {:http_error, status, body}}
   defp response({:error, reason}), do: {:error, reason}
 
-  # Req decodes JSON bodies; some token endpoints still answer form-encoded
   defp decode(body) when is_binary(body) do
     case Jason.decode(body) do
       {:ok, decoded} -> decoded
@@ -209,7 +212,7 @@ end
   );
 };
 
-// Behaviour each provider module implements through `use ...OAuth.Provider`
+/** Behaviour each provider module implements through `use ...OAuth.Provider` */
 const add_auth_oauth_provider_behaviour = async (apiAppData: ApiAppData) => {
   const { ApiNameCamel } = apiAppData,
     content = `defmodule ${ApiNameCamel}.OAuth.Provider do

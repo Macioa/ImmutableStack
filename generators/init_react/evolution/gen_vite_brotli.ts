@@ -13,7 +13,7 @@ import { join } from "@/utils/path";
 import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 
-// Vite plugin that serves stored .br assets compressed, in dev and in builds
+/** Vite plugin that serves stored .br assets compressed, in dev and in builds */
 const gen_vite_brotli = async ({ AppNameSnake, AppDir }: AppData, uiName: string = "ui") => {
   const filename = "vite_brotli.ts",
     dir = join(path.join(AppDir, `${AppNameSnake}_${uiName}`), ""),
@@ -32,9 +32,11 @@ import { readFileSync } from "node:fs";
 import { brotliDecompressSync } from "node:zlib";
 import type { Plugin } from "vite";
 
-// \`import url from "./file.ext.br?brotli"\` gives the URL of file.ext, sent brotli-compressed.
-// Dev serves the stored bytes with Content-Encoding. A build writes file.ext with .br beside
-// it, which Plug.Static picks by Accept-Encoding.
+/**
+ * \`import url from "./file.ext.br?brotli"\` gives the URL of file.ext, sent brotli-compressed.
+ * Dev serves the stored bytes with Content-Encoding. A build writes file.ext with .br beside
+ * it, which Plug.Static picks by Accept-Encoding.
+ */
 const QUERY = ".br?brotli";
 const DEV_PREFIX = "@brotli/";
 const filePath = (id: string) => id.slice(0, -"?brotli".length);

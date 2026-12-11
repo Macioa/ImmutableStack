@@ -14,7 +14,7 @@ import { ApiAppData } from "@/generators/add_api";
 
 import crypto from "crypto";
 
-// Opt-in servers and Playwright for the passkey browser tests, plus the auth endpoint's secret
+/** Opt-in servers and Playwright for the passkey browser tests, plus the auth endpoint's secret */
 const browserTestConfig = ({
   AppNameSnake,
   AppNameCamel,

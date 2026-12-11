@@ -24,9 +24,13 @@ type Notify = (notification: { method: "notifications/progress"; params: object 
 const { tools: TOOLS } = TOOL_LIST as { tools: ToolDef[] };
 
 // template is for people, not part of the MCP tool shape
-const listed = () => TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema }));
+const listed = () =>
+  TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema }));
 
-const textResult = (text: string, isError = false) => ({ content: [{ type: "text", text }], isError });
+const textResult = (text: string, isError = false) => ({
+  content: [{ type: "text", text }],
+  isError,
+});
 
 // One progress notification per output line, when the client sent a progress token
 const progressSender = (token: string | number | undefined, notify: Notify) => {
@@ -54,7 +58,10 @@ const callTool = async (name: string, input: Input, onLine: (line: string) => vo
 };
 
 const main = async () => {
-  const server = new Server({ name: "immutable", version: "0.1.0" }, { capabilities: { tools: {} } });
+  const server = new Server(
+    { name: "immutable", version: "0.1.0" },
+    { capabilities: { tools: {} } },
+  );
   server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: listed() }));
   server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     const { params } = request,

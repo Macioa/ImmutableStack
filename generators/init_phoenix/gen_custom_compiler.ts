@@ -32,6 +32,12 @@ defmodule Mix.Tasks.Compile.CustomCompiler do
 
       # umbrella mix.exs
       compilers: Mix.compilers() ++ [:custom_compiler]
+
+  Where Mix copies priv into _build instead of linking it (Windows), it never removes files
+  deleted from the source, so a deleted migration or an old UI bundle would linger: they are pruned.
+  It generates env files for all UI projects, links their node_modules into lib/typescript when the
+  paths exist, and builds them, retrying on dependency errors. A failed build is reported but does
+  not fail the compile: generators compile before a new UI dependency is installed.
   """
   use Mix.Task.Compiler
 
@@ -41,8 +47,6 @@ defmodule Mix.Tasks.Compile.CustomCompiler do
     build_uis(args)
   end
 
-  # Where Mix copies priv into _build instead of linking it (Windows), it never removes files
-  # deleted from the source, so a deleted migration or an old UI bundle would linger there.
   defp prune_build_priv do
     %{${AppNameSnake}: app_path} = Mix.Project.deps_paths()
     apps_dir = Path.expand(Path.join(app_path, ".."))
@@ -87,12 +91,10 @@ defmodule Mix.Tasks.Compile.CustomCompiler do
       Path.join([app_path, "lib", "typescript"])
       |> Path.expand()
 
-    # Generate env files for all UI projects
     Enum.each(project_uis, fn {_build_cmd, ui_path} ->
       ${AppNameCamel}.Tasks.ExportConfig.generate_env_file(ui_path)
     end)
 
-    # Create symlink if paths exist
     typescript_node_modules = Path.join(typescript_path, "node_modules")
     apps_dir = Path.expand(Path.join(app_path, ".."))
     apps_node_modules = Path.join(apps_dir, "node_modules")
@@ -104,8 +106,6 @@ defmodule Mix.Tasks.Compile.CustomCompiler do
       IO.puts("Warning: TypeScript directory or apps node_modules not found, skipping symlink creation")
     end
 
-    # Build all UI projects with retry on dependency errors. A failed build is reported but does
-    # not fail the compile: generators compile before a new UI dependency is installed.
     Enum.each(project_uis, fn {build_cmd, _ui_path} ->
       build_with_retry(apps_dir, build_cmd)
     end)

@@ -18,14 +18,14 @@ const MAIN_TSX_DISPLAY_FONT_FALLBACK_AND_RIVE_HERO_DEPS = {
   "@rive-app/canvas-advanced-lite": "2.26.4",
 };
 
-// pnpm dev:<ui>, build:<ui> and test:<ui>: the scripts a UI adds to apps/package.json
+/** pnpm dev:<ui>, build:<ui> and test:<ui>: the scripts a UI adds to apps/package.json */
 const uiScripts = (AppNameSnake: string, uiName: string): Record<string, string> => ({
   [`dev:${uiName}`]: `cd ${AppNameSnake}_${uiName} && vite`,
   [`build:${uiName}`]: `cd ${AppNameSnake}_${uiName} && tsc -b && vite build`,
   [`test:${uiName}`]: `cd ${AppNameSnake}_${uiName} && vitest run`,
 });
 
-// An app's scripts merged into apps/package.json's: existing keys keep their place
+/** An app's scripts merged into apps/package.json's: existing keys keep their place */
 const withScripts = (existing: Record<string, string> = {}, scripts: Record<string, string>) => ({
   ...existing,
   ...scripts,

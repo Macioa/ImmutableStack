@@ -37,9 +37,9 @@ import { sync_docker } from "@/composite/init_docker";
 
 type AddDbOptions = {
   aspects?: DbAspect[];
-  // Umbrella app dirs that use the database: they depend on it and start it. The main database always serves the core app.
+  /** Umbrella app dirs that use the database: they depend on it and start it. The main database always serves the core app. */
   usedBy?: string[];
-  // false when the caller moves packages to config :imm_dep_manager itself, at its end (add_auth)
+  /** false when the caller moves packages to config :imm_dep_manager itself, at its end (add_auth) */
   movePackages?: boolean;
 };
 
@@ -58,8 +58,10 @@ const checkAspects = ({ Database }: AppData, aspects: DbAspect[]) => {
     );
 };
 
-// immutable -add_db <name> [-time_series] [-vector]: a database as its own umbrella app and component,
-// <app>_<name>_db holding <App>.<Name>Repo. Running it again over the same project adds only what is missing.
+/**
+ * immutable -add_db <name> [-time_series] [-vector]: a database as its own umbrella app and component,
+ * <app>_<name>_db holding <App>.<Name>Repo. Running it again over the same project adds only what is missing.
+ */
 const add_db = async (
   appData: AppData,
   name: string,

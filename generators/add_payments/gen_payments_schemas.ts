@@ -11,7 +11,7 @@
 import { generateFile } from "..";
 import type { PaymentsAppData } from "./payments_app_data";
 
-// Statuses follow mishka_pay's MishkaPay.Subscription and MishkaPay.Payment
+/** Statuses follow mishka_pay's MishkaPay.Subscription and MishkaPay.Payment */
 const SUBSCRIPTION_STATUSES =
   "~w(incomplete incomplete_expired trialing active past_due unpaid paused canceled)";
 const PURCHASE_STATUSES = "~w(pending paid refunded canceled)";
@@ -25,6 +25,8 @@ const header = (Web: string, name: string, doc: string) => `defmodule ${Web}.Pay
   ## Examples
 
       ${Web}.Payments.${name}.changeset(%${Web}.Payments.${name}{}, attrs)
+
+  A payment pays for exactly one subscription or one purchase.
   """
   use Ecto.Schema
   import Ecto.Changeset
@@ -65,7 +67,7 @@ const billing_account = ({ Web }: PaymentsAppData) => `${header(
 end
 `;
 
-// Plans: billing_account_id nil is offered to every account. coverage "subtree" reaches subaccounts
+/** Plans: billing_account_id nil is offered to every account. coverage "subtree" reaches subaccounts */
 const plan = (
   Web: string,
   name: string,
@@ -130,7 +132,7 @@ const purchase_plan = ({ Web }: PaymentsAppData) =>
     },
   );
 
-// What an account subscribes to; its fields follow MishkaPay.Subscription
+/** What an account subscribes to; its fields follow MishkaPay.Subscription */
 const subscription = ({ Web }: PaymentsAppData) => `${header(
   Web,
   "Subscription",
@@ -203,7 +205,7 @@ const purchase = ({
 end
 `;
 
-// Money in or out, for a subscription or a purchase; its fields follow MishkaPay.Payment
+/** Money in or out, for a subscription or a purchase; its fields follow MishkaPay.Payment */
 const payment = ({ Web }: PaymentsAppData) => `${header(
   Web,
   "Payment",
@@ -243,7 +245,6 @@ const payment = ({ Web }: PaymentsAppData) => `${header(
     |> assoc_constraint(:purchase)
   end
 
-  # A payment pays for exactly one subscription or one purchase
   defp validate_one_owner(changeset) do
     case {get_field(changeset, :subscription_id), get_field(changeset, :purchase_id)} do
       {nil, nil} -> add_error(changeset, :subscription_id, "or purchase_id is required")

@@ -22,7 +22,7 @@ interface ARGS {
   [key: string]: any;
 }
 
-// Repairs the targets in the file with AI, then shows the diff and how to revert it
+/** Repairs the targets in the file with AI, then shows the diff and how to revert it */
 const run_repair = async (argv: ARGS) => {
   //@ts-ignore
   const { file, entity: _entity, prompt, targets, context, contexttargets, options } = argv,
@@ -56,7 +56,7 @@ const run_repair = async (argv: ARGS) => {
   log({ level: 4, color: "BLUE" }, `           git checkout -- ${file}`);
 };
 
-// The contexts for one entity: one per context target, or its whole state when none are given
+/** The contexts for one entity: one per context target, or its whole state when none are given */
 const entityContexts = async (entity: string, contexttargets: string[]): Promise<any[]> => {
   const dirs = await TARGET_ROUTES(entity);
   if (!contexttargets.length)
@@ -78,14 +78,14 @@ const entityContexts = async (entity: string, contexttargets: string[]): Promise
   }));
 };
 
-// The contexts of every context entity
+/** The contexts of every context entity */
 const contextsFromArgs = async (args: ARGS) => {
   const { context = [], contexttargets = [] } = args,
     contexts = await Promise.all(context.map((entity) => entityContexts(entity, contexttargets)));
   return contexts.flat();
 };
 
-// The marked targets, or the whole file when none are given
+/** The marked targets, or the whole file when none are given */
 const targetsFromArgs = async (args: ARGS) => {
   const { targets = [] } = args;
   return targets?.filter((t) => !!t).map((t: string) => marked({ type: t })) || [/.*/gms];

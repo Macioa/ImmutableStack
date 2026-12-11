@@ -31,14 +31,24 @@ const setMany = ({
         }`,
 });
 
-const mountMany = ({ pluralUpperCamel, singleUpperCamel, pluralLowerCamel, appstate }: StringOnlyMap) => ({
+const mountMany = ({
+  pluralUpperCamel,
+  singleUpperCamel,
+  pluralLowerCamel,
+  appstate,
+}: StringOnlyMap) => ({
   header: `mount${pluralUpperCamel}(state: ${appstate}, action: PayloadAction<${singleUpperCamel}[]>`,
   definition: `mount${pluralUpperCamel}(state: ${appstate}, action: PayloadAction<${singleUpperCamel}[]>) {
           state.${pluralLowerCamel} = reconcile(state.${pluralLowerCamel}, action.payload);
         }`,
 });
 
-const insertMany = ({ pluralUpperCamel, singleUpperCamel, pluralLowerCamel, appstate }: StringOnlyMap) => ({
+const insertMany = ({
+  pluralUpperCamel,
+  singleUpperCamel,
+  pluralLowerCamel,
+  appstate,
+}: StringOnlyMap) => ({
   header: `insert${pluralUpperCamel}(state: ${appstate}, action: PayloadAction<{ ${pluralLowerCamel}: ${singleUpperCamel}[]; at?: number }>`,
   definition: `insert${pluralUpperCamel}(state: ${appstate}, action: PayloadAction<{ ${pluralLowerCamel}: ${singleUpperCamel}[]; at?: number }>) {
           const { ${pluralLowerCamel}, at } = action.payload;
@@ -100,7 +110,8 @@ const setManyTest = (names: StringOnlyMap) => {
 };
 
 const mountManyTest = (names: StringOnlyMap) => {
-  const { singleUpperCamel, singleLowerCamel, pluralLowerCamel, pluralUpperCamel, appstate } = names,
+  const { singleUpperCamel, singleLowerCamel, pluralLowerCamel, pluralUpperCamel, appstate } =
+      names,
     { header } = mountMany(names);
   return {
     header,
@@ -116,7 +127,8 @@ const mountManyTest = (names: StringOnlyMap) => {
 };
 
 const insertManyTest = (names: StringOnlyMap) => {
-  const { singleUpperCamel, singleLowerCamel, pluralLowerCamel, pluralUpperCamel, appstate } = names,
+  const { singleUpperCamel, singleLowerCamel, pluralLowerCamel, pluralUpperCamel, appstate } =
+      names,
     { header } = insertMany(names);
   return {
     header,
@@ -132,7 +144,8 @@ const insertManyTest = (names: StringOnlyMap) => {
 };
 
 const removeManyTest = (names: StringOnlyMap) => {
-  const { singleUpperCamel, singleLowerCamel, pluralLowerCamel, pluralUpperCamel, appstate } = names,
+  const { singleUpperCamel, singleLowerCamel, pluralLowerCamel, pluralUpperCamel, appstate } =
+      names,
     { header } = removeMany(names);
   return {
     header,
@@ -177,9 +190,13 @@ const get_reducer_tests = (generator: ImmutableGenerator) => {
   const { name, generate } = generator,
     reducers = with_unlisted_live_reducers(generator),
     appstate = generate?.appstate || "",
-    generatedReducerTests = [setOneTest, setManyTest, mountManyTest, insertManyTest, removeManyTest].map((reducer) =>
-      reducer({ ...name, appstate }),
-    ),
+    generatedReducerTests = [
+      setOneTest,
+      setManyTest,
+      mountManyTest,
+      insertManyTest,
+      removeManyTest,
+    ].map((reducer) => reducer({ ...name, appstate })),
     processedReducerTests = reducers?.map(
       (reducer) =>
         generatedReducerTests.find(({ header }) => reducer === header)?.definition ||

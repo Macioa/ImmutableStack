@@ -13,7 +13,7 @@ import { join } from "@/utils/path";
 import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 
-// Types for ?brotli imports
+/** Types for ?brotli imports */
 const gen_evolution_brotli_types = async (
   { AppNameSnake, AppDir }: AppData,
   uiName: string = "ui",

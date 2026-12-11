@@ -24,7 +24,7 @@ import { CONFIG_ENVS, ConfigEnv, envKeyFile, envKeysDir } from "@/utils/config_p
 
 const RUNTIME_MARKER = "# OAuth sign in (external_service_keys/oauth.exs)";
 
-// Docker's auth endpoint always listens on 4001 (add_auth_docker_config); dev uses the resolved ApiPort
+/** Docker's auth endpoint always listens on 4001 (add_auth_docker_config); dev uses the resolved ApiPort */
 const DOCKER_AUTH_PORT = 4001;
 
 const redirectBase = (env: ConfigEnv, port: number) => {
@@ -40,7 +40,7 @@ const redirectBase = (env: ConfigEnv, port: number) => {
 
 const redirectUri = (base: string, key: string) => `${base}/oauth/${key}/callback`;
 
-// Comment lines for one step: numbered first line, continuation lines, link, then the redirect URI if needed
+/** Comment lines for one step: numbered first line, continuation lines, link, then the redirect URI if needed */
 const stepLines =
   (base: string, key: string) =>
   ({ text, url, redirect }: OAuthStep, i: number) => {
@@ -76,7 +76,7 @@ const privacyRow = ({ label, privacy }: OAuthProvider) => {
 const padRow = (widths: number[]) => (cells: string[]) =>
   `# | ${cells.map((cell, i) => cell.padEnd(widths[i])).join(" | ")} |`;
 
-// Aligned comment table of what each provider shares and its main privacy concern
+/** Aligned comment table of what each provider shares and its main privacy concern */
 const privacyTable = (providers: OAuthProvider[]) => {
   const rows = [TABLE_HEADER, ...providers.map(privacyRow)],
     widths = TABLE_HEADER.map((_, i) => Math.max(...rows.map((row) => row[i].length))),
@@ -104,7 +104,7 @@ const oauthContent = (AppNameSnake: string, env: ConfigEnv, base: string) =>
     OAUTH_PROVIDERS.map(providerGroup(base)),
   ).replace(/\nconfig :/, `${oauthIntro(base)}\nconfig :`);
 
-// Never overwrite a keys file: it may already hold pasted secrets
+/** Never overwrite a keys file: it may already hold pasted secrets */
 const add_auth_oauth_keys = ({ UmbrellaDir, AppNameSnake, ApiPort }: ApiAppData, env: ConfigEnv) =>
   existsSync(envKeyFile(UmbrellaDir, env, "oauth"))
     ? [envKeyFile(UmbrellaDir, env, "oauth")]
@@ -117,7 +117,7 @@ const add_auth_oauth_keys = ({ UmbrellaDir, AppNameSnake, ApiPort }: ApiAppData,
         "add_auth_keys",
       );
 
-// runtime.exs: hand the resolved provider keys to the auth app
+/** runtime.exs: hand the resolved provider keys to the auth app */
 const runtimeKeys = (apiAppName: string) => `
 ${RUNTIME_MARKER}: a provider shows once its client ID and secret resolve
 config :${apiAppName}, oauth: keys.(:oauth)
@@ -157,7 +157,7 @@ const apiTokenGroup = (env: ConfigEnv): KeyGroup => ({
   keys: [["signing_seed", ""]],
 });
 
-// Never overwrite a keys file: it may already hold pasted secrets
+/** Never overwrite a keys file: it may already hold pasted secrets */
 const add_auth_api_token_keys = ({ UmbrellaDir, AppNameSnake }: ApiAppData, env: ConfigEnv) =>
   existsSync(envKeyFile(UmbrellaDir, env, "api_token"))
     ? [envKeyFile(UmbrellaDir, env, "api_token")]
@@ -172,7 +172,7 @@ const add_auth_api_token_keys = ({ UmbrellaDir, AppNameSnake }: ApiAppData, env:
         "add_auth_keys",
       );
 
-// runtime.exs: the signing seed for ApiToken; outside prod a blank seed falls back to a fixed one
+/** runtime.exs: the signing seed for ApiToken; outside prod a blank seed falls back to a fixed one */
 const runtimeApiToken = ({ AppNameSnake, AuthAppAtom, ApiNameCamel }: ApiAppData) => `
 ${API_TOKEN_MARKER}: prod needs its own signing seed
 api_token_seed =
@@ -202,7 +202,7 @@ const add_auth_runtime_api_token = (apiAppData: ApiAppData) =>
     "add_auth_keys",
   );
 
-// Sequential: both runtime.exs injections rewrite the whole file
+/** Sequential: both runtime.exs injections rewrite the whole file */
 const add_auth_keys = async (apiAppData: ApiAppData) => [
   ...(await Promise.all(
     CONFIG_ENVS.flatMap((env) => [

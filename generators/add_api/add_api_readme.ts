@@ -8,14 +8,14 @@
  * add_api_readme(apiAppData);
  * ```
  */
-import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "./add_api_endpoint";
+import { api_paths } from "./api_paths";
 
 const add_api_readme = async ({ AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) => {
   const filename = "README.md",
-    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
-    dir = join(AppDir || "", `${apiAppName}`),
+    { appDir } = api_paths({ AppDir, AppNameSnake, ApiNameSnake }),
+    dir = appDir,
     content = `# ${ApiNameCamel}
 
 API Web Application.

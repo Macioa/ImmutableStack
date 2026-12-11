@@ -30,7 +30,14 @@ const schema = (generator: SecureGenerator) => {
       (f) => `    field :${f}, ${generator.AppData.AppNameCamel}.Vault.Encrypted, redact: true`,
     );
   return `defmodule ${schemaModule(generator)} do
-  @moduledoc "Secret ${generate.databaseTable}: every field is encrypted at rest and redacted from inspect."
+  @moduledoc """
+  Secret ${generate.databaseTable}: every field is encrypted at rest and redacted from inspect.
+
+  ## Examples
+
+      # Written and read by the kind's vault context; never through a form
+      %${schemaModule(generator)}{user_id: user_id} |> Repo.insert()
+  """
   use Ecto.Schema
 
   @primary_key {:id, :binary_id, autogenerate: true}
@@ -95,6 +102,15 @@ const context = (generator: SecureGenerator) => {
   The ${name.pluralSnake} vault: every record belongs to one user and every field is secret.
   Lists say only which fields are set; a value is read or written one field at a time, by the
   vault iframe, with a single-use vault token (${generator.AppData.AppNameCamel}.Vault.Tokens).
+
+  ## Examples
+
+      alias ${contextModule(generator)}, as: Vault
+
+      {:ok, record} = Vault.create_for_user(user_id)
+      Vault.list_for_user(user_id)
+      Vault.put_field(user_id, record.id, field, value)
+      Vault.get_field(user_id, record.id, field)
   """
   import Ecto.Query
   import Ecto.Changeset

@@ -13,7 +13,9 @@ import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 
-const swagger_oauth_controller = ({ ApiNameCamel }: ApiAppData) => `defmodule ${ApiNameCamel}.SwaggerOAuthController do
+const swagger_oauth_controller = ({
+  ApiNameCamel,
+}: ApiAppData) => `defmodule ${ApiNameCamel}.SwaggerOAuthController do
   @moduledoc """
   OAuth2 endpoints for Swagger UI's Authorize button, so it can call the API apps with an access
   token. The password grant signs in with email and password. The authorization code grant (with
@@ -25,6 +27,10 @@ const swagger_oauth_controller = ({ ApiNameCamel }: ApiAppData) => `defmodule ${
       post("/oauth/token", SwaggerOAuthController, :token)
       # POST /api/oauth/token grant_type=password&username=a@b.c&password=...
       # => {"access_token": "...", "token_type": "Bearer", "expires_in": 900}
+
+  The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
+
+  Without PKCE there is nothing to check; with it, the verifier must hash to the challenge.
   """
   use ${ApiNameCamel}, :controller
 
@@ -34,7 +40,6 @@ const swagger_oauth_controller = ({ ApiNameCamel }: ApiAppData) => `defmodule ${
   @code_salt "swagger oauth code"
   @code_max_age 60
 
-  # Bodies built inline here, declared for mix swagger.update
   @doc false
   def __openapi__,
     do: %{
@@ -129,7 +134,6 @@ const swagger_oauth_controller = ({ ApiNameCamel }: ApiAppData) => `defmodule ${
     redirect_uri <> if(String.contains?(redirect_uri, "?"), do: "&", else: "?") <> query
   end
 
-  # Without PKCE there is nothing to check; with it, the verifier must hash to the challenge
   defp pkce_ok?(nil, _verifier), do: true
   defp pkce_ok?(_challenge, nil), do: false
 
@@ -167,7 +171,10 @@ const swagger_oauth_controller = ({ ApiNameCamel }: ApiAppData) => `defmodule ${
 end
 `;
 
-const swagger_oauth_controller_test = ({ ApiNameCamel, AppNameCamel }: ApiAppData) => `defmodule ${ApiNameCamel}.SwaggerOAuthControllerTest do
+const swagger_oauth_controller_test = ({
+  ApiNameCamel,
+  AppNameCamel,
+}: ApiAppData) => `defmodule ${ApiNameCamel}.SwaggerOAuthControllerTest do
   use ${ApiNameCamel}.ConnCase, async: false
 
   alias ${ApiNameCamel}.Accounts

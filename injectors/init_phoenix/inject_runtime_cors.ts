@@ -9,24 +9,22 @@
  * ```
  */
 import { join } from "@/utils/path";
-import { inject_file, Injection, InjectType } from "..";
 import { AppData } from "@/readers/get_app_data";
 import { prodCorsConfig } from "@/utils/cors";
+import { rewrite_file } from "../shared/whole_file";
 
 const PROD = "if config_env() == :prod do\n";
 
-// Placed before phx.new's prod block, which the release injectors rewrite
+/** Placed before phx.new's prod block, which the release injectors rewrite */
 const corsBeforeProd = (app: string) => (content: string) =>
   content.includes(`config :${app}, CORSPlug`) || !content.includes(PROD)
     ? content
     : content.replace(PROD, `${prodCorsConfig(app)}\n${PROD}`);
 
 const inject_runtime_cors = ({ UmbrellaDir, AppNameSnake }: AppData) => {
-  const injections: Injection[] = [
-    [InjectType.REPLACE, /[\s\S]*/, (content: string) => corsBeforeProd(AppNameSnake)(content)],
-  ];
-  return inject_file(
-    { file: join(UmbrellaDir, "config", "runtime.exs"), injections },
+  return rewrite_file(
+    join(UmbrellaDir, "config", "runtime.exs"),
+    corsBeforeProd(AppNameSnake),
     "inject_runtime_cors",
   );
 };

@@ -24,16 +24,16 @@ const SUFFIXES: Record<QueueType, string> = {
   logstream: "logstream",
 };
 
-// "emails_queue" and "emails" both name the emails queue: the suffix is added, never doubled
+/** "emails_queue" and "emails" both name the emails queue: the suffix is added, never doubled */
 const baseName = (name: string) => name.replace(/_(queue|pubsub|logstream|worker)$/, "");
 
-// emails (queue) -> qwork_emails_queue, component emails_queue; user_created (pub_sub) -> ..._user_created_pubsub
+/** emails (queue) -> qwork_emails_queue, component emails_queue; user_created (pub_sub) -> ..._user_created_pubsub */
 const queueComponent = ({ name, type }: QueueOpts) => `${baseName(name)}_${SUFFIXES[type]}`;
 const queueApp = (appData: AppData, opts: QueueOpts) =>
   `${appData.AppNameSnake}_${queueComponent(opts)}`;
 const queueModule = (appData: AppData, opts: QueueOpts) => toUpperCamel(queueApp(appData, opts));
 
-// The type of an existing queue, from its app's folder
+/** The type of an existing queue, from its app's folder */
 const findQueueType = (appData: AppData, name: string) =>
   (Object.keys(SUFFIXES) as QueueType[]).find((type) =>
     existsSync(join(appData.AppDir || "", queueApp(appData, { name, type }))),
@@ -55,8 +55,7 @@ const queueEx = (module: string, { name, type }: QueueOpts) => `defmodule ${modu
   @doc "The queue's id."
   def id, do: @id
 
-  # message: %{headers: ..., partition_key: ..., delay_until: ...}
-  @doc "Sends payload on this queue, with any extra message fields."
+  @doc "Sends payload on this queue, with any extra message fields: %{headers: ..., partition_key: ..., delay_until: ...}."
   def send(payload, message \\\\ %{}), do: ImmQueue.send(@id, Map.put(message, :payload, payload))
 end
 `;

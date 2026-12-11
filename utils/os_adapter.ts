@@ -27,7 +27,6 @@ const WINGET_IDS: Record<string, string> = {
   docker: "Docker.DockerDesktop",
 };
 
-// OS and shell detection
 const detectOS = (): DetectedOS => {
   switch (process.platform) {
     case "win32":
@@ -44,7 +43,7 @@ const detectOS = (): DetectedOS => {
 const ancestorDirs = (dir: string): string[] =>
   dir === parse(dir).root ? [] : [dir, ...ancestorDirs(dirname(dir))];
 
-// Git can be in Git\cmd, Git\bin, or Git\mingw64\bin
+/** Git can be in Git\cmd, Git\bin, or Git\mingw64\bin */
 const bashPathsFromGit = (gitPath: string) =>
   ancestorDirs(dirname(gitPath)).map((dir) => join(dir, "bin", "bash.exe"));
 
@@ -75,7 +74,7 @@ const installedBashPaths = () => {
 
 const firstExisting = (paths: string[]) => paths.find((path) => existsSync(path));
 
-// Never searches PATH for bash: System32\bash.exe is the WSL launcher
+/** Never searches PATH for bash: System32\bash.exe is the WSL launcher */
 const detectGitBash = (): string | null =>
   firstExisting(installedBashPaths()) ??
   firstExisting(gitPaths().flatMap(bashPathsFromGit)) ??
@@ -86,7 +85,7 @@ const detectEnvironment = (): Record<string, string> => {
   return { os: detectOS(), ...(shell ? { shell } : {}) };
 };
 
-// Windows needs a valid Git Bash; elsewhere any saved shell must still exist
+/** Windows needs a valid Git Bash; elsewhere any saved shell must still exist */
 const environmentIsStale = ({ os, shell }: Environment) =>
   !os || (isWindows ? !(shell && existsSync(shell)) : !!shell && !existsSync(shell));
 
@@ -96,7 +95,6 @@ const resolveShell = (shell?: string): string | true => {
   process.exit(1);
 };
 
-// Files and folders
 const makeDir = (...dirs: string[]) => dirs.forEach((dir) => mkdirSync(dir, { recursive: true }));
 
 const removePath = (...paths: string[]) =>
@@ -106,7 +104,6 @@ const tempDir = () => tmpdir();
 
 const username = () => userInfo().username;
 
-// Shell fragments. Windows runs these in the Git Bash stored in settings.
 const autoYes = (command: string) => `yes | ${command}`;
 
 const ignoreErrors = (command: string) => `${command} 2>/dev/null || true`;
@@ -116,7 +113,6 @@ const stopPhoenixServers = () =>
     ? `echo "Skipping server cleanup on Windows"`
     : ignoreErrors(`pkill -f "mix phx.server"`);
 
-// Installers
 const installCommand = (name: string, { cask = false } = {}) =>
   isWindows
     ? `winget install --id ${WINGET_IDS[name] || name} -e`
@@ -136,7 +132,7 @@ const installPrefix = (): Promise<string> =>
         exec("brew --prefix immutable", (_err, stdout) => resolve((stdout || "").trim())),
       );
 
-// package.json scripts run in sh on Unix and cmd on Windows, so they use node
+/** package.json scripts run in sh on Unix and cmd on Windows, so they use node */
 const logScript = (message: string) => `node -e \\"console.log('${message}')\\"`;
 
 const linkNodeModulesScript = (typescriptDir: string, target: string) => {

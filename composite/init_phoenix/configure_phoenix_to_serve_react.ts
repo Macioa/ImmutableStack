@@ -34,7 +34,17 @@ const configure_phoenix_to_serve_react = async (
     export_config = await gen_config_export(appdata),
     mix = await inject_custom_compile_to_mix_exs(appdata, webName);
 
-  return [page_controller, endpoint, router, live_view, live_layout, live_sse, custom_compile, export_config, mix].flat();
+  return [
+    page_controller,
+    endpoint,
+    router,
+    live_view,
+    live_layout,
+    live_sse,
+    custom_compile,
+    export_config,
+    mix,
+  ].flat();
 };
 
 export { configure_phoenix_to_serve_react };

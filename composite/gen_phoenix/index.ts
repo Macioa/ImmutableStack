@@ -20,6 +20,18 @@ import { gen_phx_live } from "@/generators/gen_phoenix/gen_phx_live";
 import { gen_phx_live_access_tests } from "@/generators/gen_phoenix/gen_phx_live/access_tests";
 import { inject_live_router } from "@/injectors/gen_phoenix/inject_live_router";
 
+/**
+ * The LiveView stream, run after inject_router since both edit the router.
+ * The stream sends the API's JSON, so it writes the JSON handler when no controller did.
+ */
+const gen_live_after_router = (generator: ImmutableGenerator, genTypes: GenTypes) =>
+  Promise.all([
+    gen_phx_live(generator),
+    gen_phx_live_access_tests(generator),
+    generator.generate.http_controller ? null : gen_json_handler(generator, genTypes),
+    inject_live_router(generator),
+  ]);
+
 const gen_phx = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
   const gen = generator.generate;
   let res: any = [await inject_gen_db(generator)];
@@ -43,16 +55,7 @@ const gen_phx = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
         inject_router(generator),
       ]),
     );
-  // After inject_router: both edit the router. The stream sends the API's JSON, so live writes it too.
-  if (gen.live)
-    res.push(
-      await Promise.all([
-        gen_phx_live(generator),
-        gen_phx_live_access_tests(generator),
-        gen.http_controller ? null : gen_json_handler(generator, genTypes),
-        inject_live_router(generator),
-      ]),
-    );
+  if (gen.live) res.push(await gen_live_after_router(generator, genTypes));
 
   return res;
 };

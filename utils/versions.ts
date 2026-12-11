@@ -42,7 +42,7 @@ const miseShims = ({ LOCALAPPDATA, HOME, USERPROFILE }: NodeJS.ProcessEnv) =>
     ? LOCALAPPDATA && join(LOCALAPPDATA, "mise", "shims")
     : join(HOME || USERPROFILE || "", ".local", "share", "mise", "shims");
 
-// Run commands through the mise shims so pinned versions apply
+/** Run commands through the mise shims so pinned versions apply */
 const miseShimEnv = (env: NodeJS.ProcessEnv) => {
   const shims = miseShims(env);
   return shims ? { PATH: `${shims}${delimiter}${env.PATH}` } : {};

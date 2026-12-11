@@ -16,7 +16,7 @@ const BASE_NAME = "create_billing_tables.exs";
 
 const version = () => new Date().toISOString().replace(/\D/g, "").slice(0, 14);
 
-// A rerun keeps the migration's first version, so Ecto never sees it twice
+/** A rerun keeps the migration's first version, so Ecto never sees it twice */
 const migrationFilename = (dir: string) =>
   (existsSync(dir) && readdirSync(dir).find((name) => name.endsWith(BASE_NAME))) ||
   `${version()}_${BASE_NAME}`;
@@ -31,8 +31,10 @@ const PLAN_COLUMNS = `      add :name, :string, null: false
       add :metadata, :map, null: false, default: %{}
       add :billing_account_id, references(:billing_accounts, type: :uuid, on_delete: :delete_all)`;
 
-// Plans go with their billing account; subscriptions, purchases and payments are billing records
-// and block deleting it
+/**
+ * Plans go with their billing account; subscriptions, purchases and payments are billing records
+ * and block deleting it
+ */
 const migration = ({
   AppNameCamel,
 }: PaymentsAppData) => `defmodule ${AppNameCamel}.BillingRepo.Migrations.CreateBillingTables do
@@ -149,8 +151,10 @@ const gen_payments_migration = async (data: PaymentsAppData) =>
     "gen_payments_migration",
   );
 
-// Every scenario at $0.01: plans for each coverage, a demo tree (Acme > East, West), an individual
-// and an account subscription, an individual and an account purchase, each with its payments
+/**
+ * Every scenario at $0.01: plans for each coverage, a demo tree (Acme > East, West), an individual
+ * and an account subscription, an individual and an account purchase, each with its payments
+ */
 const seeds = ({
   Web,
   Repo,

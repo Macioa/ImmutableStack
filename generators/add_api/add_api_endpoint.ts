@@ -8,12 +8,12 @@
  * add_api_endpoint(apiAppData);
  * ```
  */
-import { join } from "../../utils/path";
-import { generateFile } from "..";
+import { generateFile } from "@/generators/index";
+import { api_paths } from "./api_paths";
 import { AppData } from "../../readers/get_app_data";
 import crypto from "crypto";
 
-// ApiPortEnv: the env var that overrides ApiPort in dev, set with ApiPort by resolve_api_port
+/** ApiPortEnv: the env var that overrides ApiPort in dev, set with ApiPort by resolve_api_port */
 type ApiAppData = AppData & {
   ApiNameSnake: string;
   ApiNameCamel: string;
@@ -28,8 +28,8 @@ const add_api_endpoint = async ({
   ApiNameCamel,
 }: ApiAppData) => {
   const filename = "endpoint.ex",
-    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
-    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`),
+    { apiAppName, libDir } = api_paths({ AppDir, AppNameSnake, ApiNameSnake }),
+    dir = libDir,
     signingKey = crypto.randomBytes(8).toString("hex"),
     encryptionKey = crypto.randomBytes(8).toString("hex"),
     content = `defmodule ${ApiNameCamel}.Endpoint do
@@ -95,8 +95,7 @@ const add_api_endpoint = async ({
   plug(Plug.Session, @session_options)
   plug(${ApiNameCamel}.Router)
 
-  # Read at runtime: the origins follow PORT, which can differ from when this was compiled
-  @doc "The CORS origins allowed by this endpoint, from the CORSPlug config."
+  @doc "The CORS origins allowed by this endpoint, read at runtime from the CORSPlug config so they follow PORT."
   def cors_origins, do: Application.get_env(:${AppNameSnake}, CORSPlug)[:origin]
 end`;
 

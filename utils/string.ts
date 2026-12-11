@@ -58,10 +58,10 @@ const toUpperCamel = (snakeStr: string): string =>
 const toLowerCamel = (upperCamel: string): string =>
   upperCamel.replace(upperCamel[0], upperCamel[0].toLowerCase());
 
-// A snake name in capitals as typed, not singularized: auth_db -> AUTH_DB, orders -> ORDERS
+/** A snake name in capitals as typed, not singularized: auth_db -> AUTH_DB, orders -> ORDERS */
 const toCAPS = (snakeStr: string): string => snakeStr.toUpperCase();
 
-// A user-typed name as snake case: lower case, spaces and dashes to _, anything else dropped
+/** A user-typed name as snake case: lower case, spaces and dashes to _, anything else dropped */
 const toCleanSnake = (raw: string): string =>
   raw
     .toLowerCase()

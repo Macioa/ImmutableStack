@@ -14,7 +14,9 @@ import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 
-const api_auth = ({ ApiNameCamel }: Pick<ApiAppData, "ApiNameCamel">) => `defmodule ${ApiNameCamel}.Plugs.ApiAuth do
+const api_auth = ({
+  ApiNameCamel,
+}: Pick<ApiAppData, "ApiNameCamel">) => `defmodule ${ApiNameCamel}.Plugs.ApiAuth do
   @moduledoc """
   Requires a token issued by the auth app: the HttpOnly access cookie browsers and the mobile
   app send, or a bearer header for API clients. A PASETO access token is checked by its
@@ -78,7 +80,13 @@ const api_auth = ({ ApiNameCamel }: Pick<ApiAppData, "ApiNameCamel">) => `defmod
 end
 `;
 
-const access_cookie_store = ({ AppNameSnake, ApiNameCamel }: Pick<ApiAppData, "AppNameSnake" | "ApiNameCamel">) => `defmodule ${ApiNameCamel}.Plugs.AccessCookieStore do
+const access_cookie_store = ({
+  AppNameSnake,
+  ApiNameCamel,
+}: Pick<
+  ApiAppData,
+  "AppNameSnake" | "ApiNameCamel"
+>) => `defmodule ${ApiNameCamel}.Plugs.AccessCookieStore do
   @moduledoc """
   A read-only Plug.Session store that hands the socket the HttpOnly access cookie, so
   /socket authenticates from the cookie with no token in JavaScript. Phoenix reads a socket's
@@ -109,7 +117,10 @@ const access_cookie_store = ({ AppNameSnake, ApiNameCamel }: Pick<ApiAppData, "A
 end
 `;
 
-const socket_auth = ({ AppNameSnake, ApiNameCamel }: Pick<ApiAppData, "AppNameSnake" | "ApiNameCamel">) => `defmodule ${ApiNameCamel}.SocketAuth do
+const socket_auth = ({
+  AppNameSnake,
+  ApiNameCamel,
+}: Pick<ApiAppData, "AppNameSnake" | "ApiNameCamel">) => `defmodule ${ApiNameCamel}.SocketAuth do
   @moduledoc """
   Cookie sign-in for every app's /socket: the endpoint options read the HttpOnly access cookie
   through a read-only session store and only allow CORS origins (the cookie carries no CSRF

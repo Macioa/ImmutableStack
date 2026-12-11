@@ -34,7 +34,7 @@ const MIGRATION_ORDER = [
   "add_admin_access_tag.exs",
 ];
 
-// Ecto requires unique versions, and users must migrate before tables that reference it
+/** Ecto requires unique versions, and users must migrate before tables that reference it */
 const migrationVersion = (baseName: string) => {
   const now = new Date(),
     pad = (value: number) => value.toString().padStart(2, "0");
@@ -54,6 +54,10 @@ const add_auth_migration = async ({ AppDir, AppNameSnake, AppNameCamel, Database
     legacyDir = join(AppDir || "", `${AppNameSnake}/priv/repo/migrations`),
     baseName = "create_users_auth_tables.exs",
     content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.CreateUsersAuthTables do
+  @moduledoc """
+  Creates the users and tokens tables. Passkey-only accounts have no password, so
+  hashed_password is nullable.
+  """
   use Ecto.Migration
 
   def change do
@@ -62,7 +66,6 @@ const add_auth_migration = async ({ AppDir, AppNameSnake, AppNameCamel, Database
     create table(:users, primary_key: false) do
       add :id, :uuid, primary_key: true, null: false, default: fragment("${uuid}")
       add :email, :citext, null: false
-      # Passkey-only accounts have no password
       add :hashed_password, :string
       add :confirmed_at, :utc_datetime
 
@@ -114,6 +117,10 @@ const add_auth_oauth_tokens_migration = async ({
     dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`),
     baseName = "create_oauth_tokens.exs",
     content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.CreateOAuthTokens do
+  @moduledoc """
+  Creates oauth_tokens. A user may link many OAuth accounts, several from one provider
+  too; each provider account belongs to one user.
+  """
   use Ecto.Migration
 
   def change do
@@ -131,8 +138,6 @@ const add_auth_oauth_tokens_migration = async ({
     end
 
     create index(:oauth_tokens, [:user_id])
-    # A user may link many OAuth accounts, several from one provider too; each provider
-    # account belongs to one user.
     create unique_index(:oauth_tokens, [:provider, :provider_user_id])
     create index(:oauth_tokens, [:provider_user_id])
   end
@@ -231,6 +236,10 @@ const add_auth_access_control_migration = async ({
   const dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`),
     baseName = "create_access_control_tables.exs",
     content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.CreateAccessControlTables do
+  @moduledoc """
+  Creates the access control tables. A tag and a group may not share a name (tag admin
+  and group admin is rejected).
+  """
   use Ecto.Migration
 
   def change do
@@ -288,7 +297,6 @@ const add_auth_access_control_migration = async ({
         do: execute(up, down)
   end
 
-  # A tag and a group may not share a name (tag admin and group admin is rejected)
   defp disjoint_name_sql(table, other) do
     message = "#{table}.name is already taken in #{other}"
 
@@ -323,12 +331,12 @@ end`;
   return generateFile({ dir, filename, content }, "add_auth_access_control_migration");
 };
 
-// Reuses an existing migration's version so regenerating does not add a duplicate
+/** Reuses an existing migration's version so regenerating does not add a duplicate */
 const migrationFilename = (dir: string, baseName: string) =>
   (existsSync(dir) && readdirSync(dir).find((name) => name.endsWith(baseName))) ||
   `${migrationVersion(baseName)}_${baseName}`;
 
-// Ithibati's passkey, recovery-code, session, bootstrap, challenge and setup-code tables
+/** Ithibati's passkey, recovery-code, session, bootstrap, challenge and setup-code tables */
 const add_auth_ithibati_migration = async ({ AppDir, AppNameSnake, AppNameCamel }: ApiAppData) => {
   const dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`),
     content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.AddIthibati do
@@ -345,7 +353,7 @@ end
   );
 };
 
-// Invitations plus the access tag that lets a user issue them
+/** Invitations plus the access tag that lets a user issue them */
 const add_auth_invitations_migration = async ({
   AppDir,
   AppNameSnake,
@@ -353,6 +361,9 @@ const add_auth_invitations_migration = async ({
 }: ApiAppData) => {
   const dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`),
     content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.CreateInvitations do
+  @moduledoc """
+  Creates invitations and the access tag whose holders may invite others.
+  """
   use Ecto.Migration
 
   def change do
@@ -364,7 +375,6 @@ const add_auth_invitations_migration = async ({
 
     Ithibati.Migration.invitation_index(version: 5)
 
-    # Holders of this access tag may invite others.
     ${accessTagExecute("invitations", "Invite new users")}
   end
 end
@@ -376,7 +386,7 @@ end
   );
 };
 
-// Two-factor columns: the requirement switch, the authenticator secret and when each method was enabled
+/** Two-factor columns: the requirement switch, the authenticator secret and when each method was enabled */
 const add_auth_two_factor_migration = async ({
   AppDir,
   AppNameSnake,
@@ -404,7 +414,7 @@ end
   );
 };
 
-// One row per refresh (session) token digest, grouped by sign-in family (SessionRotation)
+/** One row per refresh (session) token digest, grouped by sign-in family (SessionRotation) */
 const add_auth_session_rotations_migration = async ({
   AppDir,
   AppNameSnake,
@@ -412,10 +422,12 @@ const add_auth_session_rotations_migration = async ({
 }: ApiAppData) => {
   const dir = join(AppDir || "", `${AppNameSnake}_auth_db/priv/auth_repo/migrations`),
     content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.CreateSessionRotations do
+  @moduledoc """
+  Creates session_rotations: one row per refresh (session) token digest. Tokens from one
+  sign-in share a family_id; a consumed token that comes back revokes the whole family.
+  """
   use Ecto.Migration
 
-  # One row per refresh (session) token digest. Tokens from one sign-in share a family_id;
-  # a consumed token that comes back revokes the whole family.
   def change do
     create table(:session_rotations, primary_key: false) do
       add(:id, :binary_id, primary_key: true)

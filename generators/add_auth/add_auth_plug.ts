@@ -44,6 +44,8 @@ const add_auth_require_access_plug = async ({
   ## Examples
 
       plug(${ApiNameCamel}.Plugs.RequireAccess, tags: ["billing"], groups: ["admins"])
+
+  Tag and group names never collide (db triggers), so a plain name matches either.
   """
   @behaviour Plug
 
@@ -74,7 +76,6 @@ const add_auth_require_access_plug = async ({
 
   defp normalize({type, name}) when type in [:tag, :group], do: [{type, name_string(name)}]
 
-  # Tag and group names never collide (db triggers), so a plain name matches either
   defp normalize(name), do: [{:tag, name_string(name)}, {:group, name_string(name)}]
 
   defp name_string(name) when is_binary(name) and byte_size(name) > 0, do: name

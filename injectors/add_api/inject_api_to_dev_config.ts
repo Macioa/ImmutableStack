@@ -40,8 +40,10 @@ const get_dev_port = (
     : { port: nextDevPort(content), portEnv: namedEnv };
 };
 
-// Picks the dev port once, before generation, so the endpoint config, UI requests and
-// OAuth redirect comments all use the same port
+/**
+ * Picks the dev port once, before generation, so the endpoint config, UI requests and
+ * OAuth redirect comments all use the same port
+ */
 const resolve_api_port = (apiAppData: ApiAppData): ApiAppData => {
   const { UmbrellaDir, ApiNameSnake, ApiPort } = apiAppData,
     file = envConfigFile(UmbrellaDir, "dev"),

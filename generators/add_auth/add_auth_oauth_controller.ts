@@ -31,6 +31,12 @@ const add_auth_oauth_controller = async ({
       get("/oauth/providers", OAuthController, :providers)
       get("/oauth/:provider", OAuthController, :initiate)
       get("/oauth/:provider/callback", OAuthController, :callback)
+
+  The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
+
+  A callback either links from the account page, signs in to a linked account, or starts a
+  new sign-up that still needs the person to choose the account's email. The result is
+  handed to the window that opened the popup, which then closes.
   """
   use ${ApiNameCamel}, :controller
 
@@ -40,7 +46,6 @@ const add_auth_oauth_controller = async ({
 
   require Logger
 
-  # Bodies built inline here, declared for mix swagger.update
   @doc false
   def __openapi__,
     do: %{
@@ -564,8 +569,6 @@ const add_auth_oauth_controller = async ({
       else: :ok
   end
 
-  # Linking from the account page, signing in to a linked account, or a new sign-up that
-  # still needs the person to choose the account's email.
   defp resolve(conn, spec, user_info, token_data) do
     provider_user_id = OAuthAccounts.provider_user_id(user_info)
 
@@ -585,7 +588,6 @@ const add_auth_oauth_controller = async ({
     end
   end
 
-  # Hands a result to the window that opened the popup, then closes it
   defp popup_message(conn, payload) do
     origin = ui_origin(get_session(conn, :oauth_redirect_to), conn)
 

@@ -124,7 +124,7 @@ test("recover account signs in with a recovery code", async () => {
   renderWithStore(<LoginModal visible onCancel={onCancel} />);
 
   await userEvent.click(screen.getByText("Recover account"));
-  // A pasted code is cleaned up: case, dashes, and anything after the first code
+  /** A pasted code is cleaned up: case, dashes, and anything after the first code */
   await userEvent.type(
     screen.getByPlaceholderText(/e\\.g\\./),
     "AAAA-BBBB cccc-dddd",
@@ -194,7 +194,7 @@ export interface ResetPasswordModalProps {
   onCancel: () => void;
 }
 
-// Opened by the ?reset=<token> link in the reset email.
+/** Opened by the ?reset=<token> link in the reset email. */
 export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({ token, onDone, onCancel }) => {
   const save = ({ password, password_confirmation }: { password: string; password_confirmation: string }) =>
     token &&
@@ -546,7 +546,7 @@ type Section =
   | "sessions"
   | "invitations";
 
-// Groups expand in the left navigation; each leaf key opens one panel.
+/** Groups expand in the left navigation; each leaf key opens one panel. */
 const navigation: MenuProps["items"] = [
   { key: "overview", icon: <UserOutlined />, label: "Overview" },
   { key: "email", icon: <MailOutlined />, label: "Email" },
@@ -789,7 +789,7 @@ export const EmailCodesPanel: React.FC<PanelProps> = ({
         message.success("Email codes turned on");
       });
 
-  // require_2fa on the server or an account: email codes are on and cannot be turned off
+  /** require_2fa on the server or an account: email codes are on and cannot be turned off */
   if (security?.required_by_server || security?.required_by_account)
     return (
       <PanelHeader title="Email codes">
@@ -882,13 +882,13 @@ import {
 } from "../../../requests/Passkeys";
 import { PanelHeader, attempt, type PanelProps } from "./panel";
 
-// Requires the "invitations" access tag; the server answers 403 otherwise.
+/** Requires the "invitations" access tag; the server answers 403 otherwise. */
 export const InvitationsPanel: React.FC<PanelProps> = () => {
   const [form] = Form.useForm(),
     [pending, setPending] = useState<Invitation[]>([]),
     [link, setLink] = useState<string>(""),
     refresh = () => attempt(listInvitations()).then(setPending),
-    // Leave email empty for an open invitation: the invitee picks their own.
+    /** Leave email empty for an open invitation: the invitee picks their own. */
     invite = ({ email, note }: { email?: string; note?: string }) =>
       attempt(createInvitation({ ...(email ? { email } : {}), ...(note ? { note } : {}) })).then(
         (invitation) => {
@@ -1026,7 +1026,7 @@ import { Button, List, Typography } from "antd";
 import { addPasskey, deletePasskey, listPasskeys, renamePasskey, type Passkey } from "../../../requests/Passkeys";
 import { PanelHeader, attempt, type PanelProps } from "./panel";
 
-// Lists the signed-in user's passkeys; add, rename and revoke them.
+/** Lists the signed-in user's passkeys; add, rename and revoke them. */
 export const PasskeysPanel: React.FC<PanelProps> = () => {
   const [keys, setKeys] = useState<Passkey[]>([]),
     refresh = () => attempt(listPasskeys()).then(setKeys),
@@ -1089,7 +1089,7 @@ import { PanelHeader, attempt, type PanelProps } from "./panel";
 
 type PasswordForm = { current_password?: string; password: string; password_confirmation: string };
 
-// Passkey-only accounts have no password yet, so they set one without the current password.
+/** Passkey-only accounts have no password yet, so they set one without the current password. */
 export const PasswordPanel: React.FC<PanelProps> = ({ email, security, refresh }) => {
   const [form] = Form.useForm<PasswordForm>(),
     hasPassword = !!security?.has_password,
@@ -1170,7 +1170,7 @@ import { regenerateRecoveryCodes } from "../../../requests/Passkeys";
 import { RecoveryCodeList } from "../RecoveryCodes";
 import { PanelHeader, attempt, type PanelProps } from "./panel";
 
-// Codes are only ever shown once, so a fresh batch is the only way to see codes again.
+/** Codes are only ever shown once, so a fresh batch is the only way to see codes again. */
 export const RecoveryCodesPanel: React.FC<PanelProps> = ({
   security,
   refresh,
@@ -1471,7 +1471,7 @@ import React from "react";
 import { Typography, message } from "antd";
 import type { Security } from "../../../requests/Account";
 
-// Every account panel shares the security status loaded by the modal.
+/** Every account panel shares the security status loaded by the modal. */
 export type PanelProps = {
   email: string;
   security: Security | null;
@@ -1487,7 +1487,7 @@ export const PanelHeader: React.FC<{ title: string; children?: React.ReactNode }
   </header>
 );
 
-// Runs a request, reports failures, and passes the result through.
+/** Runs a request, reports failures, and passes the result through. */
 export const attempt = <T,>(request: Promise<T>) =>
   request.catch((e: Error) => {
     message.error(e.message);
@@ -1518,7 +1518,7 @@ import { Alert, Button, Form, Input } from "antd";
 import { MailOutlined } from "@ant-design/icons";
 import { requestPasswordReset } from "../../../requests/Account";
 
-// The server answers the same for unknown emails, so the UI always confirms.
+/** The server answers the same for unknown emails, so the UI always confirms. */
 export const ForgotPasswordForm: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const [sentTo, setSentTo] = useState(""),
     send = ({ email }: { email: string }) =>
@@ -1590,14 +1590,14 @@ export interface RecoverAccountFormProps {
   onBack: () => void;
 }
 
-// Lost every passkey and password: a recovery code signs in once, then set things up again in Account.
+/** Lost every passkey and password: a recovery code signs in once, then set things up again in Account. */
 export const RecoverAccountForm: React.FC<RecoverAccountFormProps> = ({
   onSignedIn,
   onForgotPassword,
   onBack,
 }) => {
   const dispatch = useDispatch<Dispatch>(),
-    // Codes are lower case letters and digits; take the first if a whole list was pasted
+    /** Codes are lower case letters and digits; take the first if a whole list was pasted */
     normalize = (text: string) =>
       (text.trim().split(/\\s+/)[0] || "").replace(/-/g, "").toLowerCase(),
     recover = ({ code }: { code: string }) =>
@@ -1690,7 +1690,7 @@ export interface TwoFactorFormProps {
   onBack: () => void;
 }
 
-// Second step of a password sign-in for accounts that require two factors.
+/** Second step of a password sign-in for accounts that require two factors. */
 export const TwoFactorForm: React.FC<TwoFactorFormProps> = ({
   pending,
   onSignedIn,
@@ -1804,16 +1804,15 @@ type Security = {
   totp_enabled: boolean;
   email_otp_enabled: boolean;
   email_available: boolean;
-  // The server's require_2fa: email codes count as on and the requirement is locked
+  /** The server's require_2fa: email codes count as on and the requirement is locked */
   required_by_server: boolean;
-  // An account the user owns, or one above it, requires two-factor (only while the server does not)
+  /** An account the user owns, or one above it, requires two-factor (only while the server does not) */
   required_by_account: boolean;
   has_password: boolean;
   recovery_codes_remaining: number;
 };
 
-// A password sign-in that still needs a second factor answers with a challenge instead of a token.
-// verify_email: under require_2fa a new or unverified email is confirmed with an emailed code first.
+/** A password sign-in that still needs a second factor answers with a challenge instead of a token. verify_email: under require_2fa a new or unverified email is confirmed with an emailed code first. */
 type TwoFactorChallenge = {
   challenge: string;
   methods: TwoFactorMethod[];
@@ -1822,7 +1821,7 @@ type TwoFactorChallenge = {
 
 const security = (res: { data: Security }) => res.data;
 
-// ** Account security (signed in) **
+/** Account security (signed in) */
 const getSecurity = (): Promise<Security> =>
   api("users/security").then(security);
 const setTwoFactorRequired = (enabled: boolean): Promise<Security> =>
@@ -1849,7 +1848,7 @@ const changePassword = (attrs: {
 
 const signOutEverywhere = () => api("users/sessions", "DELETE");
 
-// ** Signed out **
+/** Signed out */
 const passwordSignIn = (
   credentials: { email: string; password: string },
   dispatch: Dispatch,
@@ -1881,8 +1880,7 @@ const resetPassword = (
     password,
     password_confirmation,
   });
-// ** Email (signed in) **
-// "verify" means a code went to the new email (require_2fa); "changed" means it is saved.
+/** Email (signed in): "verify" means a code went to the new email (require_2fa); "changed" means it is saved. */
 type EmailChange = { status: "changed" | "verify"; email: string };
 const requestEmailChange = (email: string): Promise<EmailChange> =>
   api("users/email", "POST", { email });
@@ -1891,7 +1889,7 @@ const confirmEmailChange = (
   code: string,
 ): Promise<EmailChange> => api("users/email", "PUT", { email, code });
 
-// ** OAuth accounts (signed in) **
+/** OAuth accounts (signed in) */
 type OAuthAccount = {
   id: string;
   provider: string;
@@ -1901,11 +1899,11 @@ type OAuthAccount = {
 const listOAuthAccounts = (): Promise<OAuthAccount[]> =>
   api("users/oauth").then((res) => res.data);
 const unlinkOAuthAccount = (id: string) => api(\`users/oauth/\${id}\`, "DELETE");
-// Passed to the OAuth popup so the provider account links to this user
+/** Passed to the OAuth popup so the provider account links to this user */
 const oauthLinkToken = (): Promise<string> =>
   api("users/oauth/link", "POST").then((res) => res.token);
 
-// ** OAuth sign-up: choose the account's email before it is created **
+/** OAuth sign-up: choose the account's email before it is created */
 const sendOAuthSignupCode = (pending: string, email: string) =>
   api("oauth/signup/code", "POST", { pending, email });
 const completeOAuthSignup =
@@ -1914,7 +1912,7 @@ const completeOAuthSignup =
       signedIn(dispatch),
     );
 
-// From the ?confirm=<token> link in the confirmation email
+/** From the ?confirm=<token> link in the confirmation email */
 const confirmAccount = (token: string) => api(\`users/confirm/\${token}\`, "POST");
 
 export {
@@ -1979,6 +1977,12 @@ const add_auth_two_factor = async ({
 
       ${ApiNameCamel}.Accounts.TwoFactor.methods(user)
       ${ApiNameCamel}.Accounts.TwoFactor.challenge_payload(user)
+
+  Requirements are read from the given accounts and every account above them, walking parent_account_id.
+
+  A TOTP code is rejected if it falls in a period that already signed in, so it cannot be replayed.
+
+  Dropping the last two-factor method also drops the requirement, so nobody is locked out.
   """
   import Ecto.Query, warn: false
 
@@ -2047,7 +2051,6 @@ const add_auth_two_factor = async ({
       else: {:error, :forbidden}
   end
 
-  # The given accounts and every account above them, walking parent_account_id.
   defp account_chain(base) do
     chain =
       base
@@ -2157,7 +2160,6 @@ const add_auth_two_factor = async ({
   def disable_totp(%User{} = user),
     do: user |> update_and_relax(totp_secret: nil, totp_enabled_at: nil, totp_last_used_at: nil)
 
-  # A code is rejected if it falls in a period that already signed in, so it cannot be replayed.
   defp verify_totp(%User{totp_secret: secret} = user, code) when is_binary(secret) do
     if NimbleTOTP.valid?(secret, to_string(code), since: user.totp_last_used_at),
       do: save(user, totp_last_used_at: now()),
@@ -2240,7 +2242,6 @@ const add_auth_two_factor = async ({
 
   ## Helpers
 
-  # Dropping the last method also drops the requirement, so nobody is locked out.
   defp update_and_relax(user, changes) do
     with {:ok, user} <- save(user, changes) do
       if methods(user) == [], do: save(user, two_factor_enabled: false), else: {:ok, user}
@@ -2301,13 +2302,14 @@ const add_auth_password_json_controller = async ({
 
       post("/users/reset_password", PasswordJSONController, :request_reset)
       put("/users/password", PasswordJSONController, :update)
+
+  The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
   """
   use ${ApiNameCamel}, :controller
 
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.ApiSchemas
 
-  # Bodies built inline here, declared for mix swagger.update
   @doc false
   def __openapi__,
     do: %{
@@ -2328,8 +2330,7 @@ const add_auth_password_json_controller = async ({
       }
     }
 
-  # Always answers the same way so the endpoint does not reveal which emails have accounts.
-  @doc "POST /api/users/reset_password: emails reset instructions when the email has an account; always answers ok."
+  @doc "POST /api/users/reset_password: emails reset instructions when the email has an account; always answers ok. Always answers the same way so the endpoint does not reveal which emails have accounts."
   def request_reset(conn, %{"email" => email}) when is_binary(email) do
     if user = Accounts.get_user_by_email(email),
       do: Accounts.deliver_user_reset_password_instructions(user, &${ApiNameCamel}.UIUrl.link(conn, "reset", &1))
@@ -2348,8 +2349,7 @@ const add_auth_password_json_controller = async ({
     end
   end
 
-  # Passkey-only accounts have no password yet, so they set one without the current password.
-  @doc "PUT /api/users/password: changes the current user password after checking the current one."
+  @doc "PUT /api/users/password: changes the current user password after checking the current one. Passkey-only accounts have no password yet, so they set one without the current password."
   def update(conn, params) do
     case Accounts.set_user_password(conn.assigns.current_user, params["current_password"], params) do
       {:ok, _user} -> json(conn, %{status: "updated"})
@@ -2390,6 +2390,8 @@ const add_auth_security_json_controller = async ({
 
       get("/users/security", SecurityJSONController, :show)
       post("/users/security/totp", SecurityJSONController, :new_totp)
+
+  The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
   """
   use ${ApiNameCamel}, :controller
 
@@ -2398,7 +2400,6 @@ const add_auth_security_json_controller = async ({
   alias ${ApiNameCamel}.ApiSchemas
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
-  # Bodies built inline here, declared for mix swagger.update
   @doc false
   def __openapi__,
     do: %{
@@ -2456,8 +2457,7 @@ const add_auth_security_json_controller = async ({
   def update(conn, %{"two_factor_enabled" => enabled}),
     do: conn |> respond(TwoFactor.set_required(conn.assigns.current_user, enabled == true))
 
-  # A new secret is only stored once a code from it verifies, see enable_totp.
-  @doc "POST /api/users/security/totp: answers a fresh authenticator secret and its otpauth URI."
+  @doc "POST /api/users/security/totp: answers a fresh authenticator secret and its otpauth URI. A new secret is only stored once a code from it verifies, see enable_totp."
   def new_totp(conn, _params) do
     %{secret: secret} = TwoFactor.new_totp()
     json(conn, %{secret: secret, uri: TwoFactor.totp_uri(conn.assigns.current_user, secret)})
@@ -2535,6 +2535,8 @@ const add_auth_two_factor_json_controller = async ({
 
       post("/users/log_in/two_factor", TwoFactorJSONController, :create)
       post("/users/log_in/two_factor/email", TwoFactorJSONController, :send_code)
+
+  The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
   """
   use ${ApiNameCamel}, :controller
 
@@ -2542,7 +2544,6 @@ const add_auth_two_factor_json_controller = async ({
   alias ${ApiNameCamel}.UserSessionJSONController
   alias ${ApiNameCamel}.ApiSchemas
 
-  # Bodies built inline here, declared for mix swagger.update
   @doc false
   def __openapi__,
     do: %{
@@ -2566,8 +2567,7 @@ const add_auth_two_factor_json_controller = async ({
       }
     }
 
-  # Sends an email code for the pending sign-in.
-  @doc "POST /api/users/log_in/two_factor/email: emails a sign-in code for the challenge."
+  @doc "POST /api/users/log_in/two_factor/email: emails a sign-in code for the pending sign-in challenge."
   def send_code(conn, %{"challenge" => challenge}) do
     with {:ok, user} <- TwoFactor.challenged_user(challenge),
          true <- "email" in TwoFactor.methods(user) || {:error, :method_not_enabled} do
@@ -2578,13 +2578,16 @@ const add_auth_two_factor_json_controller = async ({
     end
   end
 
-  @doc "POST /api/users/log_in/two_factor: checks the second-factor code for the challenge and answers the signed-in user."
+  @doc """
+  POST /api/users/log_in/two_factor: checks the second-factor code for the challenge and answers the signed-in user.
+
+  A sign-up that had to verify its email gets its recovery codes in this response, once.
+  """
   def create(conn, %{"challenge" => challenge, "method" => method, "code" => code}) do
     with {:ok, user} <- TwoFactor.challenged_user(challenge),
          verifying_email = TwoFactor.email_unverified?(user),
          {:ok, user} <- TwoFactor.verify(user, method, code),
          {:ok, user} <- if(method == "email", do: TwoFactor.confirm_email(user), else: {:ok, user}) do
-      # A sign-up that had to verify its email sees its recovery codes now, once
       extra = if verifying_email, do: %{recovery_codes: Recovery.issue(user)}, else: %{}
       UserSessionJSONController.signed_in(conn, user, %{}, extra)
     else
@@ -2641,8 +2644,7 @@ const add_auth_account_security_test = async ({
   defp log_in(user, password \\\\ @password),
     do: build_conn() |> post("/api/users/log_in", %{email: user.email, password: password})
 
-  # Emails are faked by the Swoosh test adapter; the code is read from the delivered body.
-  defp emailed_code do
+  defp code_from_swoosh_test_email do
     assert_received {:email, %{subject: "Your sign-in code", text_body: body}}
     [code] = Regex.run(~r/\\b\\d{6}\\b/, body)
     code
@@ -2691,7 +2693,7 @@ const add_auth_account_security_test = async ({
       user |> api() |> post("/api/users/security/email") |> json_response(200)
 
       assert %{"data" => %{"email_otp_enabled" => true}} =
-               user |> api() |> put("/api/users/security/email", %{code: emailed_code()}) |> json_response(200)
+               user |> api() |> put("/api/users/security/email", %{code: code_from_swoosh_test_email()}) |> json_response(200)
     end
 
     test "removing the last method turns the requirement off", %{user: user} do
@@ -2726,7 +2728,7 @@ const add_auth_account_security_test = async ({
 
     test "an emailed code completes the sign-in", %{user: user} do
       user |> api() |> post("/api/users/security/email")
-      user |> api() |> put("/api/users/security/email", %{code: emailed_code()})
+      user |> api() |> put("/api/users/security/email", %{code: code_from_swoosh_test_email()})
       require_two_factor(user)
 
       %{"two_factor" => %{"challenge" => challenge}} = user |> log_in() |> json_response(200)
@@ -2734,7 +2736,7 @@ const add_auth_account_security_test = async ({
 
       assert %{} =
                build_conn()
-               |> post("/api/users/log_in/two_factor", %{challenge: challenge, method: "email", code: emailed_code()})
+               |> post("/api/users/log_in/two_factor", %{challenge: challenge, method: "email", code: code_from_swoosh_test_email()})
                |> signed_in_response(200)
     end
 
@@ -2797,8 +2799,7 @@ import { ${AppNameCamel}Store } from "../store";
 type Handler = (body: any) => [number, object] | object;
 type Routes = Record<string, Handler>;
 
-// Fakes the auth app: routes are "METHOD /path" (/api is dropped, /auth kept), answering JSON. Email is never sent;
-// tests assert on the requests the UI made instead.
+/** Fakes the auth app: routes are "METHOD /path" (/api is dropped, /auth kept), answering JSON. Email is never sent; tests assert on the requests the UI made instead. */
 export const fakeAuthServer = (routes: Routes) => {
   const calls: { route: string; body: any }[] = [],
     fetchMock = vi.fn(async (url: string | URL, init: RequestInit = {}) => {
@@ -2816,7 +2817,7 @@ export const fakeAuthServer = (routes: Routes) => {
   return { calls, called: (route: string) => calls.filter((call) => call.route === route) };
 };
 
-// antd reads these browser APIs that jsdom lacks.
+/** antd reads these browser APIs that jsdom lacks. */
 export const stubBrowser = () => {
   vi.stubGlobal(
     "matchMedia",
@@ -2858,7 +2859,7 @@ export const security = (overrides = {}) => ({
 });
 `;
 
-// One UI's fake auth app for its vitest run; add_auth_to_ui calls this for every UI, including ones added later.
+/** One UI's fake auth app for its vitest run; add_auth_to_ui calls this for every UI, including ones added later. */
 const add_auth_fake_auth_server = async (
   uiDir: string,
   { AppNameCamel }: Pick<ApiAppData, "AppNameCamel">,
@@ -2872,7 +2873,7 @@ const add_auth_fake_auth_server = async (
     "add_auth_fake_auth_server",
   );
 
-// Account page: change email, verified first while require_2fa is on
+/** Account page: change email, verified first while require_2fa is on */
 const add_auth_email_panel = async ({
   LibDir,
   AppNameCamel: _AppNameCamel,
@@ -2905,7 +2906,7 @@ import {
 } from "../../../requests/Account";
 import { PanelHeader, attempt, type PanelProps } from "./panel";
 
-// Every account has an email. With require_2fa on the server, a new one is verified first.
+/** Every account has an email. With require_2fa on the server, a new one is verified first. */
 export const EmailPanel: React.FC<PanelProps> = ({ email, security }) => {
   const dispatch = useDispatch<Dispatch>(),
     [form] = Form.useForm(),
@@ -2985,7 +2986,7 @@ export const EmailPanel: React.FC<PanelProps> = ({ email, security }) => {
     "add_auth_email_panel",
   );
 
-// Account page: linked OAuth accounts, several per provider
+/** Account page: linked OAuth accounts, several per provider */
 const add_auth_connected_accounts_panel = async ({
   LibDir,
   AppNameCamel: _AppNameCamel,
@@ -3024,7 +3025,7 @@ import { PanelHeader, attempt, type PanelProps } from "./panel";
 
 const AUTH_ORIGIN = new URL(AUTH_URL).origin;
 
-// OAuth accounts linked to this user: several are allowed, even from one provider.
+/** OAuth accounts linked to this user: several are allowed, even from one provider. */
 export const ConnectedAccountsPanel: React.FC<PanelProps> = () => {
   const [accounts, setAccounts] = useState<OAuthAccount[]>([]),
     [providers, setProviders] = useState<OAuthProvider[]>([]),
@@ -3043,7 +3044,7 @@ export const ConnectedAccountsPanel: React.FC<PanelProps> = () => {
     requestOAuthProviders().then(setProviders);
   }, [load]);
 
-  // The OAuth popup reports back once the provider account is linked
+  /** The OAuth popup reports back once the provider account is linked */
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== AUTH_ORIGIN) return;
@@ -3113,7 +3114,7 @@ export const ConnectedAccountsPanel: React.FC<PanelProps> = () => {
     "add_auth_connected_accounts_panel",
   );
 
-// OAuth sign-up chooses the account email before it is created
+/** OAuth sign-up chooses the account email before it is created */
 const add_auth_oauth_signup_modal = async ({
   LibDir,
   AppNameCamel: _AppNameCamel,
@@ -3146,7 +3147,7 @@ import {
 import { AuthModal } from "./AuthModal";
 import { showRecoveryCodes } from "./RecoveryCodes";
 
-// What the OAuth popup hands over when the provider account is new
+/** What the OAuth popup hands over when the provider account is new */
 export type OAuthSignup = {
   pending: string;
   email: string | null;
@@ -3159,8 +3160,7 @@ export interface OAuthSignupModalProps {
   onCancel: () => void;
 }
 
-// A new OAuth sign-up chooses the account's email before the account is created. It can
-// differ from the provider's. With require_2fa on the server, it is verified with a code.
+/** A new OAuth sign-up chooses the account's email before the account is created. It can differ from the provider's. With require_2fa on the server, it is verified with a code. */
 export const OAuthSignupModal: React.FC<OAuthSignupModalProps> = ({
   signup,
   onCancel,
@@ -3246,7 +3246,7 @@ export const OAuthSignupModal: React.FC<OAuthSignupModalProps> = ({
     "add_auth_oauth_signup_modal",
   );
 
-// Tests for require_2fa, email change and OAuth accounts
+/** Tests for require_2fa, email change and OAuth accounts */
 const add_auth_account_identity_test = async ({
   AppDir,
   AppNameCamel,
@@ -3296,12 +3296,19 @@ const add_auth_account_identity_test = async ({
 
   defp emailed_code(subject) do
     assert_received {:email, %{subject: ^subject, text_body: body}}
-    [code] = Regex.run(~r/\\b\\d{6}\\b/, body)
+    [code] = Regex.run(~r/\\b\\d{6}\\b/, latest_email_body(subject, body))
     code
   end
 
-  # What a provider's callback hands over: profile and token response
-  defp provider_account(id, email \\\\ nil),
+  defp latest_email_body(subject, body) do
+    receive do
+      {:email, %{subject: ^subject, text_body: newer}} -> latest_email_body(subject, newer)
+    after
+      0 -> body
+    end
+  end
+
+  defp provider_callback_profile_and_tokens(id, email \\\\ nil),
     do:
       {%{"id" => id, "email" => email}, %{"access_token" => "token-#{id}", "expires_in" => 3600}}
 
@@ -3544,7 +3551,7 @@ const add_auth_account_identity_test = async ({
 
   describe "OAuth sign-up" do
     test "the account uses the email the person chose, not the provider's" do
-      {profile, tokens} = provider_account("gh-1", "someone@provider.example")
+      {profile, tokens} = provider_callback_profile_and_tokens("gh-1", "someone@provider.example")
       pending = OAuthAccounts.pending(:github, profile, tokens)
       email = unique_email()
 
@@ -3557,7 +3564,7 @@ const add_auth_account_identity_test = async ({
     end
 
     test "an email is required" do
-      {profile, tokens} = provider_account("gh-2")
+      {profile, tokens} = provider_callback_profile_and_tokens("gh-2")
       pending = OAuthAccounts.pending(:github, profile, tokens)
 
       assert %{"errors" => %{"email" => _}} =
@@ -3568,7 +3575,7 @@ const add_auth_account_identity_test = async ({
 
     test "with require_2fa the email is verified before the account exists" do
       require_2fa(true)
-      {profile, tokens} = provider_account("gh-3")
+      {profile, tokens} = provider_callback_profile_and_tokens("gh-3")
       pending = OAuthAccounts.pending(:github, profile, tokens)
       email = unique_email()
 
@@ -3604,11 +3611,11 @@ const add_auth_account_identity_test = async ({
       user: user
     } do
       for id <- ["gh-a", "gh-b"] do
-        {profile, tokens} = provider_account(id, "#{id}@provider.example")
+        {profile, tokens} = provider_callback_profile_and_tokens(id, "#{id}@provider.example")
         assert {:ok, _} = OAuthAccounts.link(user, :github, profile, tokens)
       end
 
-      {profile, tokens} = provider_account("g-1")
+      {profile, tokens} = provider_callback_profile_and_tokens("g-1")
       assert {:ok, _} = OAuthAccounts.link(user, :google, profile, tokens)
 
       assert %{"data" => accounts} =
@@ -3627,7 +3634,7 @@ const add_auth_account_identity_test = async ({
 
     test "a provider account linked to one user cannot be linked to another", %{user: user} do
       {:ok, other} = Accounts.register_user(%{email: unique_email(), password: @password})
-      {profile, tokens} = provider_account("gh-shared")
+      {profile, tokens} = provider_callback_profile_and_tokens("gh-shared")
 
       assert {:ok, _} = OAuthAccounts.link(user, :github, profile, tokens)
 
@@ -3637,7 +3644,7 @@ const add_auth_account_identity_test = async ({
 
     test "a user cannot remove someone else's linked account", %{user: user} do
       {:ok, other} = Accounts.register_user(%{email: unique_email(), password: @password})
-      {profile, tokens} = provider_account("gh-theirs")
+      {profile, tokens} = provider_callback_profile_and_tokens("gh-theirs")
       {:ok, token} = OAuthAccounts.link(other, :github, profile, tokens)
 
       assert user |> api() |> delete("/api/users/oauth/#{token.id}") |> json_response(404)
@@ -3677,6 +3684,7 @@ const add_auth_account_identity_test = async ({
     test "an unverified account cannot use its authenticator app until the email is verified", %{user: user} do
       require_2fa(true)
       assert %{"two_factor" => %{"methods" => ["email"], "verify_email" => true}} = user |> log_in() |> json_response(200)
+      assert emailed_code("Your sign-in code")
     end
 
     test "off: sign-up signs in straight away" do

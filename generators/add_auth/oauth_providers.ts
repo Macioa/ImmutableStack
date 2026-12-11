@@ -8,10 +8,10 @@
  * OAUTH_PROVIDERS.map(({ key, label }) => `${key}: ${label}`);
  * ```
  */
-// text may span lines; redirect adds the provider's redirect URI after the link
+/** text may span lines; redirect adds the provider's redirect URI after the link */
 type OAuthStep = { text: string; url: string; redirect?: boolean };
 
-// good: shares only sign-in basics; warn: notable tracking or extra data; bad: ad tracking or wider access than sign-in needs
+/** good: shares only sign-in basics; warn: notable tracking or extra data; bad: ad tracking or wider access than sign-in needs */
 type PrivacyRating = "good" | "warn" | "bad";
 
 type OAuthPrivacy = { rating: PrivacyRating; shares: string; concerns: string[] };

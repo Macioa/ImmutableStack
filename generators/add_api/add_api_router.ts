@@ -8,15 +8,15 @@
  * add_api_router(apiAppData);
  * ```
  */
-import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { mark, CommentType } from "../../repair";
 import { ApiAppData } from "./add_api_endpoint";
+import { api_paths } from "./api_paths";
 
 const add_api_router = async ({ AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel }: ApiAppData) => {
   const filename = "router.ex",
-    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
-    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`),
+    { apiAppName, libDir } = api_paths({ AppDir, AppNameSnake, ApiNameSnake }),
+    dir = libDir,
     routerContent = `defmodule ${ApiNameCamel}.Router do
   @moduledoc """
   Routes the API app's requests: cluster status at /nodes, the UI at / and JSON under /api.

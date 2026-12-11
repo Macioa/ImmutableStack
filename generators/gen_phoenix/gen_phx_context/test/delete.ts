@@ -1,3 +1,13 @@
+/**
+ * Writes the ExUnit tests for a context's delete APIs (single, by id and many).
+ *
+ * @module generators/gen_phoenix/gen_phx_context/test/delete
+ * @example
+ * ```ts
+ * import { gen_delete_api_tests } from "@/generators/gen_phoenix/gen_phx_context/test/delete";
+ * const tests = gen_delete_api_tests(["delete"], genRefData);
+ * ```
+ */
 import { StringOnlyMap, validate } from "@/utils/map";
 import { compute_header } from "@/utils/gen_header";
 import { ImmAPI, ApiIdMap, ApiGenFunction } from ".";

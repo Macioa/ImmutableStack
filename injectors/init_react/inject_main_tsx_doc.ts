@@ -9,10 +9,12 @@
  * ```
  */
 import path from "path";
-import { inject_file, InjectType } from "../index";
+import { ui_dir } from "../shared/app_dirs";
 import { AppData } from "../../readers/get_app_data";
+import { rewrite_file } from "../shared/whole_file";
 
-// The UI app (my_app_ui) names the module: every UI has a main.tsx
+/** The UI app (my_app_ui) names the module: every UI has a main.tsx
+ */
 const mainTsxDoc = (app: string) => `/**
  * The UI's entry point: mounts App into the #root element of index.html.
  *
@@ -29,11 +31,9 @@ const withDoc = (app: string) => (content: string) =>
   content.trimStart().startsWith("/**") ? content : `${mainTsxDoc(app)}${content}`;
 
 const inject_main_tsx_doc = async ({ AppNameSnake, AppDir }: AppData, uiName: string = "ui") =>
-  inject_file(
-    {
-      file: path.join(AppDir, `${AppNameSnake}_${uiName}`, "src/main.tsx"),
-      injections: [[InjectType.REPLACE, /[\s\S]*/, withDoc(`${AppNameSnake}_${uiName}`)]],
-    },
+  rewrite_file(
+    path.join(ui_dir({ AppNameSnake, AppDir }, uiName), "src/main.tsx"),
+    withDoc(`${AppNameSnake}_${uiName}`),
     "inject_main_tsx_doc",
   );
 

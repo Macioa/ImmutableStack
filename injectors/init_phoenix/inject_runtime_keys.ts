@@ -14,7 +14,7 @@ import { AppData } from "@/readers/get_app_data";
 
 const MARKER = "# Secrets (external service keys";
 
-// No secret is read at start: runtime.exs only hands the compiled values to each feature
+/** No secret is read at start: runtime.exs only hands the compiled values to each feature */
 const resolver = (_app: string, camel: string) => `
 ${MARKER}, connection settings, SECRET_KEY_BASE) are compiled into
 # ${camel}.Secrets at build time: none is read from this file, env vars or config at start.

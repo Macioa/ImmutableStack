@@ -11,12 +11,13 @@
 import path from "path";
 import { writeFile } from "fs/promises";
 import { AppData } from "../../readers/get_app_data";
+import { ui_dir } from "../shared/app_dirs";
 import { log } from "../../utils/logger";
 import { linkNodeModulesScript } from "../../utils/os_adapter";
 
 const inject_ui_package_minimal = async (appdata: AppData, uiName: string = "ui") => {
   const { AppNameSnake, AppDir } = appdata,
-    UiDir = path.join(AppDir, `${AppNameSnake}_${uiName}`),
+    UiDir = ui_dir({ AppNameSnake, AppDir }, uiName),
     file = path.join(UiDir, "package.json"),
     appsNodeModulesPath = path.join(AppDir, "node_modules"),
     packageJson = {

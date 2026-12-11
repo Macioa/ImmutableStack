@@ -13,7 +13,7 @@ import { inject_file, Injection, InjectType } from "../index";
 import { AppData } from "../../readers/get_app_data";
 import { log } from "../../utils/logger";
 
-// Appends uiName to the @ui_names array, unless it is already there
+/** Appends uiName to the @ui_names array, unless it is already there */
 const appendToUiNames = (content: string, uiName: string) => {
   const match = content.match(/\@ui_names \[([^\]]*)\]/),
     existingUIs = match?.[1] || "",

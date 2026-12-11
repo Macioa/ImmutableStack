@@ -66,6 +66,10 @@ dep or route.
 
 - **Exports:** `init_react_app_for_add_ui`
 
+## composite/add_ui/ui_name.ts
+
+- **Exports:** `toUiName`
+
 ## composite/add_worker/command.ts
 
 - **Exports:** `run_add_worker`
@@ -259,6 +263,10 @@ dep or route.
 - **Exports:** `add_api_web_module`
 - **Writes:** `${apiAppName}.ex`
 - **Elixir modules:** `Phoenix.Channel`, `Phoenix.Controller`, `Phoenix.Router`, `Phoenix.VerifiedRoutes`, `Plug.Conn`
+
+## generators/add_api/api_paths.ts
+
+- **Exports:** `api_paths`
 
 ## generators/add_api/index.ts
 
@@ -542,6 +550,10 @@ dep or route.
 ## generators/gen_phoenix/gen_migration.ts
 
 - **Exports:** `createMigration`
+
+## generators/gen_phoenix/gen_phx_context/compose_apis.ts
+
+- **Exports:** `compose_apis`
 
 ## generators/gen_phoenix/gen_phx_context/create.ts
 
@@ -1213,7 +1225,7 @@ dep or route.
 
 - **Exports:** `gen_vault_core`, `vaultDir`, `vaultTestDir`, `kindsDir`, `contextModule`
 - **Writes:** `cipher.ex`, `cipher_test.exs`, `encrypted.ex`, `guard.ex`, `guard_test.exs`, `registry.ex`, `token_store.ex`, `tokens.ex`, `tokens_test.exs`
-- **Elixir modules:** `AppData.AppNameCamel`, `Ecto.Type`, `Ecto.UUID`, `ExUnit.Case`, `Vault.Cipher`, `Vault.CipherTest`, `Vault.Encrypted`, `Vault.Guard`, `Vault.GuardTest`, `Vault.Registry`, `Vault.TokenStore`, `Vault.Tokens`, `Vault.TokensTest`
+- **Elixir modules:** `AppData.AppNameCamel`, `Ecto.Type`, `Ecto.UUID`, `ExUnit.Case`, `Vault.Cipher`, `Vault.CipherTest`, `Vault.Encrypted`, `Vault.Guard`, `Vault.GuardTest`, `Vault.Registry`, `Vault.TokenStore`, `Vault.TokenStore.Keeper`, `Vault.Tokens`, `Vault.TokensTest`
 - **Config:** `:${AppNameSnake}`
 - **Deps:** `ok`
 
@@ -1346,7 +1358,7 @@ dep or route.
 - **Exports:** `inject_db_to_umbrella_mix`, `inject_db_dep`, `inject_db_config_root`, `inject_db_component`, `inject_db_env_configs`, `inject_db_connections`, `inject_db_runtime_config`, `inject_main_db_extras`
 - **Edits:** `.agents/AGENTS.md`, `AGENTS.md`, `mix.exs`
 - **Elixir modules:** `Ecto.Adapters.SQL.Sandbox`, `ImmReleaseManager.Db`, `Phoenix.Ecto.CheckRepoStatus`
-- **Config:** `:${AppNameSnake}`, `:${OtpApp}`
+- **Config:** `:${AppNameSnake}`, `:${OtpApp}`, `:${dbData`
 - **Deps:** `phoenix_ecto`
 
 ## injectors/add_db/phx_ecto_extras.ts
@@ -1363,8 +1375,8 @@ dep or route.
 
 - **Exports:** `add_payments_mix_dependency`, `add_payments_application`, `add_payments_endpoint`, `add_payments_router`, `add_payments_config`, `add_payments_test_config`, `add_payments_keys`, `add_payments_seeds`, `add_payments_gitignore`
 - **Writes:** `payments.exs`
-- **Edits:** `.gitignore`, `config`
-- **Elixir modules:** `MishkaInstaller.Event.Event`, `MishkaInstaller.Installer.Installer`, `MishkaInstaller.MnesiaRepo`, `MishkaPay.Client`, `MishkaPay.Providers.PayPal`, `MishkaPay.Providers.Stripe`, `MishkaPay.Registry`, `MishkaPay.Webhook`, `Payments.Gateway.Fake`, `Payments.Keys`, `Payments.Seeds`, `Payments.WebhookListener`, `Plugs.ApiAuth`, `Req.Test`
+- **Edits:** `.gitignore`, `config`, `mix.exs`
+- **Elixir modules:** `Ash.Domain.Info`, `MishkaInstaller.Event.Event`, `MishkaInstaller.Installer.Installer`, `MishkaInstaller.MnesiaRepo`, `MishkaPay.Ash`, `MishkaPay.Ash.Resource.Info`, `MishkaPay.Client`, `MishkaPay.Providers.PayPal`, `MishkaPay.Providers.Stripe`, `MishkaPay.Registry`, `MishkaPay.Webhook`, `Payments.Gateway.Fake`, `Payments.Keys`, `Payments.Seeds`, `Payments.WebhookListener`, `Plugs.ApiAuth`, `Req.Test`
 - **Config:** `:${BillingApp}`, `:${BillingApp}, :payments_gateway`, `:ex_money`, `:mishka_installer, MishkaInstaller.MnesiaRepo`, `:mishka_pay`
 - **Deps:** `mishka_pay`
 - **Routes:** `/`, `/:id`, `/checkout`, `/entitlements`, `/plans`, `/providers`
@@ -1499,6 +1511,7 @@ dep or route.
 
 - **Exports:** `inject_deps_get_aliases_to_mix_exs`
 - **Edits:** `mix.exs`
+- **Elixir modules:** `Mix.Project`, `Mix.Tasks.Deps.Compile`, `Mix.Tasks.Deps.Update`
 
 ## injectors/init_phoenix/inject_dev_config.ts
 
@@ -1688,3 +1701,20 @@ dep or route.
 - **Elixir modules:** `Vault.TokenStore.Keeper`
 - **Config:** `:${AppNameSnake}`, `:${AppNameSnake}, CORSPlug`
 - **Routes:** `/reveal`, `/write`
+
+## injectors/shared/app_children.ts
+
+- **Exports:** `with_child`, `CHILDREN_LIST_START`
+- **Elixir modules:** `MyApp.Vault.TokenStore.Keeper`
+
+## injectors/shared/app_dirs.ts
+
+- **Exports:** `child_app_dir`, `ui_dir`, `web_dir`
+
+## injectors/shared/mix_deps.ts
+
+- **Exports:** `with_mix_dep`
+
+## injectors/shared/whole_file.ts
+
+- **Exports:** `whole_file`, `rewrite_file`, `rewrite_if_exists`, `edit_once_if_exists`

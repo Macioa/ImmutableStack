@@ -44,9 +44,11 @@ const inject_swagger_config = ({ UmbrellaDir, AppNameSnake }: AppData) =>
     ),
   );
 
-// mix release (imm.release) compiles with IMM_RELEASE_COMPONENTS set to the apps it holds (all of
-// them when none is named). A compiler runs once for the whole umbrella, before some apps compile,
-// so the specs are written by an alias, after the compile.
+/**
+ * mix release (imm.release) compiles with IMM_RELEASE_COMPONENTS set to the apps it holds (all of
+ * them when none is named). A compiler runs once for the whole umbrella, before some apps compile,
+ * so the specs are written by an alias, after the compile.
+ */
 const releaseSwagger = `  # mix release (imm.release) compiles with IMM_RELEASE_COMPONENTS: every app it holds, or all of
   # them when no component is named. Each one with a router gets its spec, when auto_swagger is on.
   defp release_swagger(_args) do
@@ -56,6 +58,9 @@ const releaseSwagger = `  # mix release (imm.release) compiles with IMM_RELEASE_
 
 `;
 
+/** Earlier injectors leave `defp aliases do` unindented until the format pass */
+const ALIASES_FN_ANY_INDENT = /(\n[ \t]*defp aliases do)/;
+
 const withSwaggerAlias = (content: string) =>
   content.includes("release_swagger")
     ? content
@@ -64,8 +69,7 @@ const withSwaggerAlias = (content: string) =>
           /(\n(\s*)setup: \[[^\]]*\],\n)/,
           `$1$2# A release writes the Swagger spec of each app it holds, after they all compile\n$2compile: ["compile", &release_swagger/1],\n`,
         )
-        // Earlier injectors leave `defp aliases do` unindented until the format pass
-        .replace(/(\n[ \t]*defp aliases do)/, `\n${releaseSwagger.trimEnd()}\n$1`);
+        .replace(ALIASES_FN_ANY_INDENT, `\n${releaseSwagger.trimEnd()}\n$1`);
 
 const inject_swagger_alias = ({ UmbrellaDir }: AppData) =>
   inject_once(

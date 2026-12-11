@@ -47,32 +47,42 @@ import { timed } from "@/utils/profile";
 const apiData = (appData: AppData, api: typeof AUTH_API): ApiAppData =>
   resolve_api_port({ ...(appData as ApiAppData), ...api });
 
-// Payments need accounts and signed-in users: run add_auth first when the project has none
+/** Payments need accounts and signed-in users: run add_auth first when the project has none
+ */
 const ensure_auth = async (appData: AppData) => {
   if (has_auth_app(appData)) return [];
   log({ level: 1, color: "YELLOW" }, "\nNo auth app yet: running add_auth first...\n");
   return timed("add_auth", () => add_auth(apiData(appData, AUTH_API)));
 };
 
-const add_billing = async (appData: AppData, billing: ApiAppData, BillingDir: string) => {
-  const _logged = log({ level: 2, color: "BLUE" }, "\nAdding the billing API and database..."),
-    api = await timed("billing api (add_api)", () => add_api(billing, { movePackages: false })),
-    db = await timed("billing database (add_db)", () =>
-      add_db(appData, "billing", { usedBy: [BillingDir], movePackages: false }),
-    );
+const add_billing_api = (billing: ApiAppData) => {
+  const _logged = log({ level: 2, color: "BLUE" }, "\nAdding the billing API...");
+  return timed("billing api (add_api)", () => add_api(billing, { movePackages: false }));
+};
+
+const add_billing_db = (appData: AppData, BillingDir: string) => {
+  const _logged = log({ level: 2, color: "BLUE" }, "\nAdding the billing database...");
+  return timed("billing database (add_db)", () =>
+    add_db(appData, "billing", { usedBy: [BillingDir], movePackages: false }),
+  );
+};
+
+/**
+ * The billing API (<app>_billing) and its database (<app>_billing_db, BillingRepo), each added
+ * only when missing, so a billing API made earlier by -add_api still gets its database
+ */
+const ensure_billing = async (appData: AppData) => {
+  const billing = apiData(appData, BILLING_API),
+    { BillingDir, DbDir } = paymentsAppData(billing),
+    api = existsSync(BillingDir) ? [] : await add_billing_api(billing),
+    db = existsSync(DbDir) ? [] : await add_billing_db(appData, BillingDir);
   return [...api, ...db];
 };
 
-// The billing API (<app>_billing) and its database (<app>_billing_db, BillingRepo), once
-const ensure_billing = async (appData: AppData) => {
-  const billing = apiData(appData, BILLING_API),
-    { BillingDir } = paymentsAppData(billing);
-  if (existsSync(BillingDir)) return [];
-  return add_billing(appData, billing, BillingDir);
-};
-
-// immutable -add_payments: a billing API and database with plans, subscriptions, purchases and payments
-// per auth account, taken through mishka_pay (Stripe, PayPal). Running it again adds only what is missing.
+/**
+ * immutable -add_payments: a billing API and database with plans, subscriptions, purchases and payments
+ * per auth account, taken through mishka_pay (Stripe, PayPal). Running it again adds only what is missing.
+ */
 const add_payments = async (appData: AppData) => {
   const auth = await ensure_auth(appData),
     billing = await ensure_billing(appData),

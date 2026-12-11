@@ -1,3 +1,13 @@
+/**
+ * Writes the ExUnit tests for a context's update APIs (single and many).
+ *
+ * @module generators/gen_phoenix/gen_phx_context/test/update
+ * @example
+ * ```ts
+ * import { gen_update_api_tests } from "@/generators/gen_phoenix/gen_phx_context/test/update";
+ * const tests = gen_update_api_tests(["update"], genRefData);
+ * ```
+ */
 import { StringOnlyMap, validate } from "@/utils/map";
 
 import { ImmAPI, ApiIdMap, ApiGenFunction } from ".";

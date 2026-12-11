@@ -27,15 +27,15 @@ const postgres = {
     `username: "postgres",\n  password: "postgres",\n  hostname: ${hostname},\n  database: "${name}",`,
   localize: (content: string) => content,
   adaptRepo: (content: string) => content,
-  // Repo options ithibati needs beyond the connection (none for Postgres)
+  /** Repo options ithibati needs beyond the connection (none for Postgres) */
   authRepoTuning: "",
 };
 
-// Docker and prod compile with Postgres; dev and test run on SQLite
+/** Docker and prod compile with Postgres; dev and test run on SQLite */
 const sqlite = {
   adapter:
     "if(Mix.env() in [:dev, :test], do: Ecto.Adapters.SQLite3, else: Ecto.Adapters.Postgres)",
-  // 0.27 is the first ecto_sqlite3 that builds ecto 3.15 joins (BooleanExpr on:)
+  /** 0.27 is the first ecto_sqlite3 that builds ecto 3.15 joins (BooleanExpr on:) */
   deps: `\n      {:ecto_sqlite3, "~> 0.27"},`,
   ectoSql: "~> 3.15",
   citext: "",

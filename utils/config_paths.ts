@@ -10,9 +10,11 @@
  */
 import { join } from "@/utils/path";
 
-// Each Mix env keeps its settings in config/<env>/config.exs, external service keys in
-// config/<env>/external_service_keys/<category>.exs and connections (Infisical, databases, cluster)
-// in config/<env>/connections/<type>.exs
+/**
+ * Each Mix env keeps its settings in config/<env>/config.exs, external service keys in
+ * config/<env>/external_service_keys/<category>.exs and connections (Infisical, databases, cluster)
+ * in config/<env>/connections/<type>.exs
+ */
 const CONFIG_ENVS = ["dev", "test", "prod", "docker"] as const;
 type ConfigEnv = (typeof CONFIG_ENVS)[number];
 

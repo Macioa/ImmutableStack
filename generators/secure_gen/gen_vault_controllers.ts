@@ -44,6 +44,13 @@ const kind_controller = (generator: SecureGenerator) => {
   @moduledoc """
   The signed-in user's ${name.pluralSnake}: list, create and delete records, and mint the single-use
   vault tokens the vault iframe spends to reveal or write one field. Never sends a secret value.
+
+  ## Examples
+
+      GET    /api/${name.singleSnake}_vault                  # the user's records, which fields are set
+      POST   /api/${name.singleSnake}_vault                  # a new empty record
+      DELETE /api/${name.singleSnake}_vault/:id
+      POST   /api/${name.singleSnake}_vault/:id/vault_token  # %{"action" => "reveal", "field" => field}
   """
   use ${target.WebModule}, :controller
 
@@ -122,6 +129,11 @@ const io_controller = (generator: SecureGenerator) => {
   Guard.check logs a rate-limited user itself; other refusals are logged without a user, since
   there is no trusted user to name. A validation error answers only the first message, built from
   the genfile's rules, never from the value.
+
+  ## Examples
+
+      POST /vault_api/reveal   # Authorization: Bearer <reveal token>  => %{"secret" => value}
+      POST /vault_api/write    # Authorization: Bearer <write token>, %{"value" => value}  => %{"status" => "saved"}
   """
   use ${webModule(generator)}, :controller
 
@@ -270,6 +282,13 @@ const step_up_controller = (generator: SecureGenerator) => {
   cannot reveal a secret. Refusals answer 403, not 401, so the UI does not sign the user out.
 
   Passkeys are bound to the auth app's host; its handler adds the trusted UI origins.
+
+  ## Examples
+
+      GET  /api/vault/step_up             # whether this session has stepped up
+      POST /api/vault/step_up/password    # %{"password" => password}
+      POST /api/vault/step_up/challenge   # a passkey challenge
+      POST /api/vault/step_up/passkey     # %{"credential" => assertion}
   """
   use ${webModule(generator)}, :controller
 

@@ -12,8 +12,10 @@ import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { AppData } from "../../readers/get_app_data";
 
-// Native Infisical pull (no CLI), run when <App>.Secrets compiles: secrets are baked into that
-// module, so a release starts without secret env vars or config files
+/**
+ * Native Infisical pull (no CLI), run when <App>.Secrets compiles: secrets are baked into that
+ * module, so a release starts without secret env vars or config files
+ */
 type Names = Pick<AppData, "AppNameCamel" | "AppNameSnake">;
 
 const pull = ({ AppNameCamel, AppNameSnake }: Names) => `defmodule ${AppNameCamel}.Infisical.Pull do
@@ -35,9 +37,13 @@ const pull = ({ AppNameCamel, AppNameSnake }: Names) => `defmodule ${AppNameCame
   ## Examples
 
       ${AppNameCamel}.Infisical.Pull.resolve(:${AppNameSnake}, :prod, ${AppNameCamel}.Infisical.Pull.files("config", :prod))
+
+  @roots are the app config roots resolved, each shaped <type>: [<group>: [<key>: value]].
+  A key pull never stops the build. In dev it uses the saved session, with the project found or
+  created on first run. lookup.(name) fills blanks; with override, a found value also replaces the
+  file's value.
   """
 
-  # The app config roots resolved, each shaped <type>: [<group>: [<key>: value]]
   @roots [:keys, :connections]
 
   alias ${AppNameCamel}.Infisical.{Api, BrowserLogin, Project}
@@ -125,11 +131,9 @@ const pull = ({ AppNameCamel, AppNameSnake }: Names) => `defmodule ${AppNameCame
       {:error, reason} -> skip(reason)
     end
   rescue
-    # Never let a key pull stop the build
     error -> skip(Exception.message(error))
   end
 
-  # Dev: the saved session, project found or created on first run
   defp fetch_secrets(settings, :dev) do
     with {:ok, token} <- BrowserLogin.token(settings), do: dev_secrets(settings, token)
   end
@@ -146,7 +150,6 @@ const pull = ({ AppNameCamel, AppNameSnake }: Names) => `defmodule ${AppNameCame
          do: Api.secrets(%{settings | project_id: project_id}, token)
   end
 
-  # lookup.(name) fills blanks; with override, a found value also replaces the file's value
   defp merge(tree, lookup, override) do
     for {category, groups} <- tree do
       {category,
@@ -204,15 +207,16 @@ const secrets = ({ AppNameCamel, AppNameSnake }: Names) => `defmodule ${AppNameC
 
       ${AppNameCamel}.Secrets.key(:email, :email, :api_key)
       ${AppNameCamel}.Secrets.env("SECRET_KEY_BASE")
+
+  @env_names are plain env var secrets, read at compile time. The stamp starts old until the
+  first mix infisical.pull, so it never forces a rebuild by itself.
   """
   alias ${AppNameCamel}.Infisical.Pull
 
-  # Plain env var secrets, read at compile time
   @env_names ~w(SECRET_KEY_BASE)
 
   @files Pull.files(Path.expand("../../../../config", __DIR__), Mix.env())
   @stamp Pull.stamp(Mix.Project.build_path())
-  # An old stamp until the first \`mix infisical.pull\`, so it never forces a rebuild by itself
   unless File.exists?(@stamp), do: File.touch!(@stamp, 0)
   for file <- [@stamp | @files], do: @external_resource(file)
 
@@ -268,6 +272,8 @@ const api = ({
   ## Examples
 
       {:ok, token} = ${AppNameCamel}.Infisical.Api.universal_auth(%{base_url: url, client_id: id, client_secret: secret})
+
+  Errors never echo the request: the body holds the secret value.
   """
 
   @doc "Machine identity login. Returns {:ok, access_token}."
@@ -355,7 +361,6 @@ const api = ({
     |> case do
       {:ok, %{status: 200}} -> :ok
       {:ok, %{status: status}} when status in [401, 403] -> {:error, :unauthorized}
-      # Never echo the request: the body holds the secret value
       {:ok, %{status: status}} -> {:error, "#{name}: HTTP #{status}"}
       {:error, error} -> {:error, "#{name}: #{Exception.message(error)}"}
     end
@@ -380,6 +385,9 @@ const browserLogin = ({
   ## Examples
 
       token = ${AppNameCamel}.Infisical.BrowserLogin.token(settings)
+
+  The login listener takes one request per connection, answering CORS preflights until the POST
+  with the session arrives; speculative browser connections that close without a request are skipped.
   """
   @timeout :timer.minutes(5)
 
@@ -425,7 +433,6 @@ const browserLogin = ({
   defp time_left(:infinity), do: :infinity
   defp time_left(deadline), do: deadline - System.monotonic_time(:millisecond)
 
-  # One request per connection: answer CORS preflights until the POST with the session arrives
   defp accept(socket, base, deadline) do
     with left when left == :infinity or left > 0 <- time_left(deadline),
          {:ok, conn} <- :gen_tcp.accept(socket, left) do
@@ -441,7 +448,6 @@ const browserLogin = ({
   defp next({:ok, _token} = done, _socket, _base, _deadline), do: done
   defp next(:continue, socket, base, deadline), do: accept(socket, base, deadline)
 
-  # Browsers also open speculative connections that close without a request: skip those
   defp handle(conn, base) do
     case read_request(conn) do
       {:POST, headers} ->
@@ -545,6 +551,8 @@ const project = ({
   ## Examples
 
       {:ok, project_id} = ${AppNameCamel}.Infisical.Project.ensure(settings, token)
+
+  Saving runs under mix from the umbrella root.
   """
   alias ${AppNameCamel}.Infisical.Api
 
@@ -569,7 +577,6 @@ const project = ({
     end
   end
 
-  # Runs under mix from the umbrella root
   defp save(id) do
     "config/*/connections/infisical.exs"
     |> Path.wildcard()
@@ -610,6 +617,11 @@ const addLocalKeysTask = ({
   ## Examples
 
       mix infisical.add_local_keys
+
+  The files are read, not imported into config: the Secrets module compiles them in. Local keys
+  are the non-blank values from the keys and connections files, as [{"GROUP_KEY", value}]. It uses a
+  saved login, or the browser login (waiting until it arrives); a stale login logs in again. Only
+  y/yes replaces a value: Enter keeps Infisical's, since replacing is the destructive answer.
   """
   use Mix.Task
 
@@ -622,7 +634,6 @@ const addLocalKeysTask = ({
     Mix.Task.run("compile")
     {:ok, _} = Application.ensure_all_started(:req)
 
-    # The files are read, not imported into config: ${AppNameCamel}.Secrets compiles them in
     app_config = Pull.read(@app, Mix.env(), Pull.files("config", Mix.env()))
     settings = app_config |> Keyword.get(:infisical, []) |> Pull.settings(@app, Mix.env())
 
@@ -634,7 +645,6 @@ const addLocalKeysTask = ({
     end
   end
 
-  # Non-blank values from the keys and connections files, as [{"GROUP_KEY", value}]
   defp local_keys(trees) do
     for tree <- trees,
         {_category, groups} <- tree,
@@ -644,7 +654,6 @@ const addLocalKeysTask = ({
         do: {String.upcase("#{group}_#{name}"), value}
   end
 
-  # A saved login, or the browser login (waiting until it arrives); a stale login logs in again
   defp session(settings) do
     {:ok, token} = BrowserLogin.token(settings)
 
@@ -690,7 +699,6 @@ const addLocalKeysTask = ({
     end
   end
 
-  # Only y/yes replaces: Enter keeps Infisical's value, since replacing is the destructive answer
   defp replace?(name) do
     "[infisical] #{name} differs in Infisical. Replace it with the local value? [y/N] "
     |> Mix.shell().prompt()
@@ -758,7 +766,7 @@ const pullTask = ({ AppNameCamel, AppNameSnake }: Names) => `defmodule Mix.Tasks
 end
 `;
 
-// [filename, dir under lib/, content]
+/** [filename, dir under lib/, content] */
 const FILES = ({ AppNameSnake }: Names): [string, string[], (names: Names) => string][] => [
   ["pull.ex", [AppNameSnake, "infisical"], pull],
   ["secrets.ex", [AppNameSnake], secrets],

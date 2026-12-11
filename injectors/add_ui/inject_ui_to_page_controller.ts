@@ -15,8 +15,10 @@ import { AppData } from "../../readers/get_app_data";
 import { log } from "../../utils/logger";
 import { uiAction, serveUi, SERVE_UI_MARKER } from "../../generators/init_phoenix/gen_page_handler";
 
-// Next to index when the controller has serve_ui; a controller generated before serve_ui
-// gets the action and serve_ui before its last end
+/**
+ * Next to index when the controller has serve_ui; a controller generated before serve_ui
+ * gets the action and serve_ui before its last end
+ */
 const pageControllerInjection = (
   file: string,
   { AppNameSnake }: AppData,

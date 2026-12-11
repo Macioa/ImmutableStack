@@ -69,6 +69,9 @@ const db_test = (generator: ImmutableGenerator, all: string[], tag: string) => {
   @moduledoc """
   The live stream and the API apply the same \`${tag}\` grant through
   \`${Auth}.Plugs.RequireAccess\`: 403 without it, through to the handler with it.
+
+  The SSE stream never ends, so its test runs it in a task: through the access check, it
+  waits in LiveSSE.loop for changes; refused, the task finishes with the response.
   """
   use ${WebModule}.ConnCase, async: false
 
@@ -107,8 +110,6 @@ const db_test = (generator: ImmutableGenerator, all: string[], tag: string) => {
     end
   end
 ${apiTest}
-  # The stream never ends, so it runs in a task: through the access check, it waits in
-  # LiveSSE.loop for changes; refused, the task finishes with the response
   test "${sse} opens the stream with the grant", %{conn: conn, user: user} do
     grant(user)
     conn = signed_in(conn, user)
