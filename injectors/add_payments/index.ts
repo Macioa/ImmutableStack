@@ -14,6 +14,8 @@ import { join } from "@/utils/path";
 import { execute } from "@/runners";
 import { format } from "@/utils/format";
 import { generateFile } from "@/generators/index";
+import { inject_file } from "@/injectors/index";
+import { whole_file } from "@/injectors/shared/whole_file";
 import { keysFile, KeyGroup } from "@/generators/init_configs/gen_keys";
 import {
   CONFIG_ENVS,
@@ -29,6 +31,37 @@ import { AUTH_API } from "@/generators/add_payments/payments_app_data";
 const MISHKA_PAY = `{:mishka_pay, "~> 0.0.4"}`;
 const DEPS_START = /(defp deps do\s*\[\s*\n)/;
 
+/**
+ * mishka_pay calls Ash and Oban, which it lists as optional and the project does not install. The
+ * umbrella's deps.compile alias marks those modules as known-missing, so compiling mishka_pay prints
+ * no undefined-module warnings. An alias is needed because Mix resets compiler options while it loads
+ * mix.exs, so a setting at the top of the file would not reach the dependency's compile
+ */
+const OPTIONAL_DEPS_NOT_INSTALLED = `
+  @optional_deps_not_installed [
+    Ash.Domain.Info,
+    MishkaPay.Ash,
+    MishkaPay.Ash.Resource.Info,
+    Oban
+  ]
+
+  defp no_warn_optional_deps(_args),
+    do: Code.put_compiler_option(:no_warn_undefined, @optional_deps_not_installed)
+`;
+const ALIASES_START = /(\n  defp aliases do\s*\n\s*\[\s*\n)/;
+const DEPS_COMPILE_ALIAS = `      "deps.compile": [&no_warn_optional_deps/1, "deps.compile"],\n`;
+
+const with_quiet_optional_deps = (content: string) =>
+  content.includes("no_warn_optional_deps")
+    ? content
+    : content.replace(ALIASES_START, `${OPTIONAL_DEPS_NOT_INSTALLED}$1${DEPS_COMPILE_ALIAS}`);
+
+const add_payments_quiet_optional_deps = ({ UmbrellaDir }: PaymentsAppData) =>
+  inject_file(
+    { file: join(UmbrellaDir, "mix.exs"), injections: [whole_file(with_quiet_optional_deps)] },
+    "add_payments_quiet_optional_deps",
+  );
+
 const formatted = async (files: string[]) => {
   await Promise.all(files.map((file) => format(file)));
   return files;
@@ -38,12 +71,9 @@ const formatted = async (files: string[]) => {
  * The billing app reads auth's accounts and users, and takes payments with mishka_pay. After a first
  * run imm_dep_manager holds mishka_pay in config.exs, so it is added once
  */
-const add_payments_mix_dependency = async ({
-  BillingDir,
-  UmbrellaDir,
-  AuthAppAtom,
-}: PaymentsAppData) => {
-  const file = join(BillingDir, "mix.exs"),
+const add_payments_mix_dependency = async (data: PaymentsAppData) => {
+  const { BillingDir, UmbrellaDir, AuthAppAtom } = data,
+    file = join(BillingDir, "mix.exs"),
     authDep = `{${AuthAppAtom}, in_umbrella: true}`,
     auth = edit_once(
       file,
@@ -64,6 +94,7 @@ const add_payments_mix_dependency = async ({
           (m) => `${m}      ${MISHKA_PAY},\n`,
           "add_payments_mix_dependency",
         );
+  await add_payments_quiet_optional_deps(data);
   if (mishka.length)
     await execute({ command: "mix deps.get", dir: UmbrellaDir }, "add_payments_mix_dependency");
   return formatted([...new Set([...auth, ...mishka])]);
