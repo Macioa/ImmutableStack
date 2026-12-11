@@ -1511,7 +1511,7 @@ dep or route.
 
 - **Exports:** `inject_deps_get_aliases_to_mix_exs`
 - **Edits:** `mix.exs`
-- **Elixir modules:** `Mix.Tasks.Deps.Update`
+- **Elixir modules:** `Mix.Project`, `Mix.Tasks.Deps.Compile`, `Mix.Tasks.Deps.Update`
 
 ## injectors/init_phoenix/inject_dev_config.ts
 
