@@ -11,18 +11,15 @@
  * ```
  */
 import { AppData } from "../../readers/get_app_data";
-import { execute } from "../../runners/index";
+import { mix_deps_get, pnpm_install } from "@/runners/install";
 import { log } from "../../utils/logger";
 
 /** The deps.get alias also installs UI deps, which run separately here */
-const mixEnv = (offline: boolean) => ({
-  ...process.env,
-  SKIP_UI_INSTALL: "1",
-  ...(offline ? { HEX_OFFLINE: "1" } : {}),
-});
-
 const mixDepsGet = ({ UmbrellaDir }: AppData, offline: boolean) =>
-  execute({ command: "mix deps.get", dir: UmbrellaDir, env: mixEnv(offline) }, "init_deps");
+  mix_deps_get(UmbrellaDir, "init_deps", {
+    skipUi: true,
+    env: offline ? { ...process.env, HEX_OFFLINE: "1" } : process.env,
+  });
 
 const install_mix_deps = async (
   appData: AppData,
@@ -32,8 +29,7 @@ const install_mix_deps = async (
     ? mixDepsGet(appData, true).catch(() => mixDepsGet(appData, false))
     : mixDepsGet(appData, false);
 
-const install_ui_deps = async ({ AppDir }: AppData) =>
-  execute({ command: "pnpm install", dir: AppDir }, "init_deps");
+const install_ui_deps = async ({ AppDir }: AppData) => pnpm_install(AppDir, "init_deps");
 
 const install_all_deps = async (
   appData: AppData,

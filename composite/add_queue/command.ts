@@ -9,6 +9,7 @@
  * ```
  */
 import { exit_if_name_in_use } from "@/utils/name_in_use";
+import { mix_deps_get } from "@/runners/install";
 import { join } from "@/utils/path";
 import { findQueueType, baseName, queueApp, QueueType } from "@/generators/add_queue";
 import { add_queue } from "@/composite/add_queue";
@@ -16,7 +17,6 @@ import { AppData } from "@/readers/get_app_data";
 import { setUmbrellaDirCache, writeLog } from "@/utils/history_cache";
 import { log } from "@/utils/logger";
 import { run_command, start_quick_mode } from "@/utils/quick";
-import { execute as exec } from "@/runners";
 
 type RunAddQueueArgs = { name: string; type: QueueType; quick?: boolean };
 
@@ -34,10 +34,7 @@ const generate_queue = (appData: AppData, name: string, type: QueueType) => {
   const { UmbrellaDir } = appData;
   return run_command(async () => {
     await add_queue(appData, { name, type });
-    await exec(
-      { command: "mix deps.get", dir: UmbrellaDir, env: { ...process.env, SKIP_UI_INSTALL: "1" } },
-      "add_queue",
-    );
+    await mix_deps_get(UmbrellaDir, "add_queue", { skipUi: true });
     writeLog(UmbrellaDir, `add_queue_${name}`);
   });
 };

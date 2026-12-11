@@ -10,6 +10,7 @@
  * ```
  */
 import { exit_if_name_in_use } from "@/utils/name_in_use";
+import { pnpm_install } from "@/runners/install";
 import { inject_component_to_config } from "@/injectors/release";
 import { sync_docker } from "@/composite/init_docker";
 import { write_assets } from "@/assets";
@@ -20,7 +21,6 @@ import { init_react_app_for_add_ui } from "@/composite/add_ui/init_react_app_for
 import { add_auth_to_ui, has_auth_ui } from "@/injectors/add_auth";
 import { getAppData } from "@/readers/get_app_data";
 import { join } from "@/utils/path";
-import { execute as exec } from "@/runners";
 import { log } from "@/utils/logger";
 import { run_command, start_quick_mode } from "@/utils/quick";
 import { timed } from "@/utils/profile";
@@ -48,15 +48,7 @@ const installUiDeps = (UmbrellaDir: string) => {
     { level: 2, color: "BLUE" },
     `\n\n Installing React dependencies from centralized apps/package.json...\n\n`,
   );
-  return timed("pnpm install", () =>
-    exec(
-      {
-        command: `pnpm install`,
-        dir: `${UmbrellaDir}/apps`,
-      },
-      "add_ui",
-    ),
-  );
+  return timed("pnpm install", () => pnpm_install(`${UmbrellaDir}/apps`, "add_ui"));
 };
 
 const buildUi = async (AppData: UiAppData, uiName: string, { cached }: { cached: boolean }) => {

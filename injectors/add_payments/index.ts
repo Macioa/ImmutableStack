@@ -10,8 +10,8 @@
  * ```
  */
 import { existsSync, readFileSync } from "fs";
+import { mix_deps_get } from "@/runners/install";
 import { join } from "@/utils/path";
-import { execute } from "@/runners";
 import { format } from "@/utils/format";
 import { generateFile } from "@/generators/index";
 import { inject_file } from "@/injectors/index";
@@ -95,8 +95,7 @@ const add_payments_mix_dependency = async (data: PaymentsAppData) => {
           "add_payments_mix_dependency",
         );
   await add_payments_quiet_optional_deps(data);
-  if (mishka.length)
-    await execute({ command: "mix deps.get", dir: UmbrellaDir }, "add_payments_mix_dependency");
+  if (mishka.length) await mix_deps_get(UmbrellaDir, "add_payments_mix_dependency");
   return formatted([...new Set([...auth, ...mishka])]);
 };
 

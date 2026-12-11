@@ -9,9 +9,9 @@
  * ```
  */
 import { join } from "@/utils/path";
+import { mix_deps_get } from "@/runners/install";
 import { ApiAppData } from "@/generators/add_api";
 import { readFileSync, writeFileSync } from "fs";
-import { execute } from "@/runners";
 import { format } from "@/utils/format";
 
 /**
@@ -65,7 +65,7 @@ const write_auth_deps = async (
   const _written = writeFileSync(file, content, "utf8"),
     webFiles = add_web_test_deps(join(WebDir || "", "mix.exs")),
     coreFiles = add_core_email_deps(join(LibDir, "mix.exs")),
-    _deps = await execute({ command: "mix deps.get", dir: UmbrellaDir }, "add_auth_mix_dependency"),
+    _deps = await mix_deps_get(UmbrellaDir, "add_auth_mix_dependency"),
     _formatted = await format(file);
 
   return [file, ...webFiles, ...coreFiles];
