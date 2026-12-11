@@ -260,6 +260,10 @@ dep or route.
 - **Writes:** `${apiAppName}.ex`
 - **Elixir modules:** `Phoenix.Channel`, `Phoenix.Controller`, `Phoenix.Router`, `Phoenix.VerifiedRoutes`, `Plug.Conn`
 
+## generators/add_api/api_paths.ts
+
+- **Exports:** `api_paths`
+
 ## generators/add_api/index.ts
 
 - **Exports:** `add_api_conn_case`, `add_api_test_helper`, `add_api_error_json_test`, `add_api_error_json`, `add_api_fallback_controller`, `add_api_page_controller`, `add_api_status_controller`, `add_api_application`, `add_api_endpoint`, `add_api_gettext`, `add_api_mix_exs`, `add_api_readme`, `add_api_router`, `add_api_telemetry`, `add_api_user_socket`, `add_api_web_module`
@@ -542,6 +546,10 @@ dep or route.
 ## generators/gen_phoenix/gen_migration.ts
 
 - **Exports:** `createMigration`
+
+## generators/gen_phoenix/gen_phx_context/compose_apis.ts
+
+- **Exports:** `compose_apis`
 
 ## generators/gen_phoenix/gen_phx_context/create.ts
 
@@ -1688,3 +1696,15 @@ dep or route.
 - **Elixir modules:** `Vault.TokenStore.Keeper`
 - **Config:** `:${AppNameSnake}`, `:${AppNameSnake}, CORSPlug`
 - **Routes:** `/reveal`, `/write`
+
+## injectors/shared/app_dirs.ts
+
+- **Exports:** `child_app_dir`, `ui_dir`, `web_dir`
+
+## injectors/shared/mix_deps.ts
+
+- **Exports:** `with_mix_dep`
+
+## injectors/shared/whole_file.ts
+
+- **Exports:** `whole_file`, `rewrite_file`, `rewrite_if_exists`, `edit_once_if_exists`

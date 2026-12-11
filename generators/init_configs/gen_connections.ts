@@ -15,8 +15,10 @@ import { groupBlock, KeyGroup } from "@/generators/init_configs/gen_keys";
 import { toUpperCamel } from "@/utils/string";
 import { CONFIG_ENVS, ConfigEnv, envConnectionFile, envConnectionsDir } from "@/utils/config_paths";
 
-// A connection type: config/<env>/connections/<type>.exs holds config :app, :connections, <type>: [...]
-// Its groups name the same env vars as before, <GROUP>_<KEY>, e.g. cluster.hosts -> CLUSTER_HOSTS
+/**
+ * A connection type: config/<env>/connections/<type>.exs holds config :app, :connections, <type>: [...]
+ * Its groups name the same env vars as before, <GROUP>_<KEY>, e.g. cluster.hosts -> CLUSTER_HOSTS
+ */
 type ConnectionType = {
   type: string;
   title: string;
@@ -47,7 +49,7 @@ ${groups.map(groupBlock).join(",\n\n")}
   ]
 `;
 
-// Never overwrite a connections file: it may already hold pasted settings
+/** Never overwrite a connections file: it may already hold pasted settings */
 const gen_connection_file = (
   appData: AppData,
   env: ConfigEnv,
@@ -64,13 +66,13 @@ const gen_connection_file = (
         "gen_connections",
       );
 
-// Adds a group before the type's closing bracket, unless the file already has it
+/** Adds a group before the type's closing bracket, unless the file already has it */
 const withConnectionGroup = (group: KeyGroup) => (content: string) =>
   new RegExp(`\\n\\s*${group.group}: \\[`).test(content)
     ? content
     : `${content.trimEnd().replace(/\n\s*\]$/, "")},\n\n${groupBlock(group)}\n  ]\n`;
 
-// Infisical slug per env: only prod reads the prod environment
+/** Infisical slug per env: only prod reads the prod environment */
 const infisicalSlug = (env: ConfigEnv) => (env === "prod" ? "prod" : "dev");
 
 const infisicalAuth = (camel: string, env: ConfigEnv) =>
@@ -96,7 +98,7 @@ config :${AppNameSnake}, :infisical,
   environment: "${infisicalSlug(env)}"
 `;
 
-// Never overwrite: the project id may already be pasted in
+/** Never overwrite: the project id may already be pasted in */
 const gen_infisical_connection = ({ UmbrellaDir, AppNameSnake }: AppData, env: ConfigEnv) =>
   existsSync(envConnectionFile(UmbrellaDir, env, "infisical"))
     ? [envConnectionFile(UmbrellaDir, env, "infisical")]
@@ -109,7 +111,7 @@ const gen_infisical_connection = ({ UmbrellaDir, AppNameSnake }: AppData, env: C
         "gen_connections",
       );
 
-// libcluster's node list, read in the core app's application.ex
+/** libcluster's node list, read in the core app's application.ex */
 const CLUSTER: ConnectionType = {
   type: "cluster",
   title: "Cluster",
@@ -124,7 +126,7 @@ const CLUSTER: ConnectionType = {
   ],
 };
 
-// The options ImmReleaseManager.Db reads, as DATABASE_<OPTION> or <NAME>_DATABASE_<OPTION>
+/** The options ImmReleaseManager.Db reads, as DATABASE_<OPTION> or <NAME>_DATABASE_<OPTION> */
 const DATABASE_OPTIONS = [
   "host",
   "port",
@@ -147,7 +149,7 @@ const SHARED_DATABASE_GROUP: KeyGroup = {
   keys: DATABASE_OPTIONS.filter((option) => option !== "name").map((option) => [option, ""]),
 };
 
-// AUTH -> auth_database: [host: ""] -> AUTH_DATABASE_HOST
+/** AUTH -> auth_database: [host: ""] -> AUTH_DATABASE_HOST */
 const databaseGroup = (EnvPrefix: string): KeyGroup => ({
   group: `${EnvPrefix.toLowerCase()}_database`,
   comment: [

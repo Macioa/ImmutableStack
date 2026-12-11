@@ -10,8 +10,10 @@
  */
 import { existsSync, readFileSync, writeFileSync } from "fs";
 
-// Edits a file once: skipped when the marker is there already. Throws when the anchor is missing,
-// so a project that moved its code is reported instead of silently left unchanged
+/**
+ * Edits a file once: skipped when the marker is there already. Throws when the anchor is missing,
+ * so a project that moved its code is reported instead of silently left unchanged
+ */
 const edit_once = (
   file: string,
   marker: string,

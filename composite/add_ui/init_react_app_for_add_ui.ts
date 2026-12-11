@@ -22,7 +22,7 @@ import { init_evolution } from "../init_react/init_evolution";
 import { scaffold_react_app_with_vite } from "../init_react/init_react_app_with_vite";
 import { log } from "../../utils/logger";
 
-// offline: create-vite from the local npx cache, for projects using the dep cache
+/** offline: create-vite from the local npx cache, for projects using the dep cache */
 const init_react_app_for_add_ui = async (
   appdata: AppData,
   uiName: string = "ui",

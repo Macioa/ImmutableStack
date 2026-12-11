@@ -11,6 +11,8 @@
  */
 import { exit_if_name_in_use } from "@/utils/name_in_use";
 import { join } from "@/utils/path";
+import { toUpperCamel } from "@/utils/string";
+import { requirePortInRange, toSnakeName } from "@/utils/command";
 import { add_api } from "@/composite/add_api";
 import { AppData } from "@/readers/get_app_data";
 import { setUmbrellaDirCache, writeLog } from "@/utils/history_cache";
@@ -20,20 +22,14 @@ import { resolve_api_port } from "@/injectors/add_api/inject_api_to_dev_config";
 
 type RunAddApiOptions = { port?: number; quick?: boolean };
 
-// The API name and port from the args, exiting on a port outside 1024-65535
+/** The API name and port from the args, exiting on a port outside 1024-65535 */
 const parse_api_args = (nameArg: string, portArg?: string) => {
-  const apiName = nameArg.toLowerCase().replace(/[^a-z0-9_]/g, ""),
-    port = portArg ? parseInt(portArg) : undefined;
-
-  if (port && (isNaN(port) || port < 1024 || port > 65535)) {
-    console.error(`Invalid port: ${portArg}. Port must be between 1024 and 65535.`);
-    process.exit(1);
-  }
-
+  const apiName = toSnakeName(nameArg),
+    port = requirePortInRange(portArg);
   return { apiName, port };
 };
 
-// Writes the API app <app>_<apiName> and logs what was generated
+/** Writes the API app <app>_<apiName> and logs what was generated */
 const run_add_api = async (
   appData: AppData,
   apiName: string,
@@ -50,9 +46,7 @@ const run_add_api = async (
       { level: 1, color: "GREEN" },
       `\n\n Generating Web API: ${apiAppName}${port ? ` on port ${port}` : ""}\n\n`,
     ),
-    apiNameCamel = apiName
-      .replace(/_([a-z])/g, (g) => g[1].toUpperCase())
-      .replace(/^./, (g) => g.toUpperCase()),
+    apiNameCamel = toUpperCamel(apiName),
     apiAppData = resolve_api_port({
       ...appData,
       ApiNameSnake: apiName,

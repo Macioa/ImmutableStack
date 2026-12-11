@@ -11,12 +11,13 @@
 import { join } from "../../utils/path";
 import { Injection, InjectType, inject_file } from "..";
 import { AppData } from "../../readers/get_app_data";
+import { web_dir } from "../shared/app_dirs";
 
 const inject_socket_to_endpoint = async (
   { AppDir, AppNameCamel, AppNameSnake }: AppData,
   webName: string = "web",
 ) => {
-  const WebDir = join(AppDir, `${AppNameSnake}_${webName}`),
+  const WebDir = web_dir({ AppNameSnake, AppDir }, webName),
     file = join(WebDir || "", `lib/${AppNameSnake}_web/endpoint.ex`),
     injections: Injection[] = [
       [

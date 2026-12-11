@@ -12,9 +12,11 @@ import { join } from "../../utils/path";
 import { generateFile } from "../index";
 import { AppData } from "../../readers/get_app_data";
 
-// Request.API is the one path for UI requests: the requests store tracks each
-// call, it resolves the full typed response body, and failures reject with the server error.
-// The in-memory token and the 401 refresh-and-retry, with fetch stubbed
+/**
+ * Request.API is the one path for UI requests: the requests store tracks each
+ * call, it resolves the full typed response body, and failures reject with the server error.
+ * The in-memory token and the 401 refresh-and-retry, with fetch stubbed
+ */
 const requestLibTest = `import { Request, registerRefresh } from "./index";
 
 const json = (status: number, body: object) =>
@@ -100,7 +102,7 @@ import type { PayloadAction } from "@reduxjs/toolkit";
 
 const env = (import.meta as any).env || {};
 
-// Base URLs end in "/" so relative routes resolve under them
+/** Base URLs end in "/" so relative routes resolve under them */
 const withSlash = (url: string) => url.replace(/\\/?$/, "/");
 const API_URL = withSlash(
   env["VITE_UI_API_URL"] || "http://localhost:4000/api/",
@@ -157,9 +159,9 @@ type requestAPIinterface = {
   route: string;
   options?: RequestInit;
   callback?: Function;
-  // Defaults to the app API; another app's requests pass its URL
+  /** Defaults to the app API; another app's requests pass its URL */
   baseUrl?: string;
-  // Skips the refresh-and-retry on a 401 (the refresh request itself sets this)
+  /** Skips the refresh-and-retry on a 401 (the refresh request itself sets this) */
   skipRefresh?: boolean;
 };
 
@@ -181,7 +183,7 @@ const defaultOptions: RequestInit = {
   },
 };
 
-// A shallow merge: only headers nest, and a deep merge would copy every request body
+/** A shallow merge: only headers nest, and a deep merge would copy every request body */
 const requestOptions = (options: RequestInit = {}): RequestInit => ({
   ...defaultOptions,
   ...options,
@@ -191,7 +193,7 @@ const requestOptions = (options: RequestInit = {}): RequestInit => ({
   },
 });
 
-// Validation errors arrive as { field: [messages] }; show the first as "field message"
+/** Validation errors arrive as { field: [messages] }; show the first as "field message" */
 const fieldError = (errors?: Record<string, string[]>) =>
   errors &&
   Object.entries(errors)
@@ -240,8 +242,10 @@ const detailsWithoutBody = ({ name, route, baseUrl, options }: requestAPIinterfa
   options: { method: options?.method ?? "GET" },
 });
 
-// Every request runs through here so the requests store can track it.
-// Resolves the full response body, which the generated *Response types describe.
+/**
+ * Every request runs through here so the requests store can track it.
+ * Resolves the full response body, which the generated *Response types describe.
+ */
 const API = <T = any,>(details: requestAPIinterface, dispatch?: Dispatch) => {
   const { name, callback } = details,
     request: Promise<T> = retryOnceAfterAccessRefresh(details)

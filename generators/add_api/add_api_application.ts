@@ -8,9 +8,9 @@
  * add_api_application(apiAppData);
  * ```
  */
-import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "./add_api_endpoint";
+import { api_paths } from "./api_paths";
 
 const add_api_application = async ({
   AppDir,
@@ -19,8 +19,8 @@ const add_api_application = async ({
   ApiNameCamel,
 }: ApiAppData) => {
   const filename = "application.ex",
-    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
-    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`),
+    { libDir } = api_paths({ AppDir, AppNameSnake, ApiNameSnake }),
+    dir = libDir,
     content = `defmodule ${ApiNameCamel}.Application do
   @moduledoc """
   Starts the API app: its telemetry and endpoint.

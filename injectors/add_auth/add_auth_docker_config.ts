@@ -13,7 +13,7 @@ import crypto from "crypto";
 import { inject_file, Injection, InjectType } from "..";
 import { ApiAppData } from "@/generators/add_api";
 
-// The auth endpoint in the docker env; its database config comes from add_db auth
+/** The auth endpoint in the docker env; its database config comes from add_db auth */
 const add_auth_docker_config = async ({ UmbrellaDir, AppNameSnake, ApiNameCamel }: ApiAppData) => {
   const file = envConfigFile(UmbrellaDir, "docker"),
     key = `config :${AppNameSnake}_auth, ${ApiNameCamel}.Endpoint,`,

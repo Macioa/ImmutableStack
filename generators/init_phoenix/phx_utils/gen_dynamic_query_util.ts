@@ -25,6 +25,9 @@ defmodule ${AppNameCamel}.Utils.DynamicQuery do
 
       query = ${AppNameCamel}.Utils.DynamicQuery.by_schema(%{"title" => "hello"}, Post)
       Repo.all(query)
+
+  Each param's type is checked against the schema's field types, and its value parsed to the
+  expected type, before its where clause is built.
   """
 
   @doc """
@@ -92,7 +95,6 @@ defmodule ${AppNameCamel}.Utils.DynamicQuery do
     where(query, ^dynamic_clause)
   end
 
-  # Check type of each param and build where clauses
   defp parse_param(key, value, field_types) do
     reg =
       ~r/(?<key>[_a-zA-z0-9]+)(?<operator>[ =<>])(?<value>.*)/
@@ -107,7 +109,6 @@ defmodule ${AppNameCamel}.Utils.DynamicQuery do
     end
   end
 
-  # Validate type based on the schema's field types
   defp validate_param_type(key, operator, value, field_types) do
     expected_type = Enum.find_value(field_types, fn {name, type} -> Atom.to_string(name) == key && type end)
 
@@ -118,7 +119,6 @@ defmodule ${AppNameCamel}.Utils.DynamicQuery do
     end
   end
 
-  # Parse the value based on expected type
   defp parse_value(value, :integer) do
     case Integer.parse(value) do
       {v, ""} -> v

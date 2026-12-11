@@ -16,8 +16,6 @@ interface StringOnlyMap {
 interface RestructuredMap {
   [key: string]: string | null | undefined;
 }
-// const { var1, var2 } = MyMap: StringOnlyMap;
-// validate({var1, var2}, myFunc);
 const validate = (map: RestructuredMap, caller: string | null = null): boolean => {
   Object.keys(map).forEach((key) => {
     const value = map[key];

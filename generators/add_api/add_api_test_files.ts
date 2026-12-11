@@ -11,6 +11,7 @@
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "./add_api_endpoint";
+import { api_paths } from "./api_paths";
 
 const add_api_conn_case = async ({
   AppDir,
@@ -19,8 +20,8 @@ const add_api_conn_case = async ({
   ApiNameCamel,
 }: ApiAppData) => {
   const filename = "conn_case.ex",
-    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
-    dir = join(AppDir || "", `${apiAppName}/test/support`),
+    { testDir } = api_paths({ AppDir, AppNameSnake, ApiNameSnake }),
+    dir = join(testDir, "support"),
     content = `defmodule ${ApiNameCamel}.ConnCase do
   use ExUnit.CaseTemplate
 
@@ -48,8 +49,8 @@ end`;
 
 const add_api_test_helper = async ({ AppDir, AppNameSnake, ApiNameSnake }: ApiAppData) => {
   const filename = "test_helper.exs",
-    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
-    dir = join(AppDir || "", `${apiAppName}/test`),
+    { testDir } = api_paths({ AppDir, AppNameSnake, ApiNameSnake }),
+    dir = testDir,
     content = `ExUnit.start(exclude: [:db])`;
 
   return generateFile({ filename, dir, content }, "add_api_test_helper");
@@ -62,8 +63,8 @@ const add_api_error_json_test = async ({
   ApiNameCamel,
 }: ApiAppData) => {
   const filename = "error_json_test.exs",
-    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
-    dir = join(AppDir || "", `${apiAppName}/test/${AppNameSnake}_${ApiNameSnake}/controllers`),
+    { testDir } = api_paths({ AppDir, AppNameSnake, ApiNameSnake }),
+    dir = join(testDir, `${AppNameSnake}_${ApiNameSnake}`, "controllers"),
     content = `defmodule ${ApiNameCamel}.ErrorJSONTest do
   use ${ApiNameCamel}.ConnCase, async: true, db: false
 

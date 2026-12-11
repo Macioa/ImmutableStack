@@ -20,7 +20,7 @@ import { execute as exec } from "@/runners";
 
 type RunAddQueueArgs = { name: string; type: QueueType; quick?: boolean };
 
-// Exits when a queue with this name already exists
+/** Exits when a queue with this name already exists */
 const exit_if_queue_taken = (appData: AppData, name: string) => {
   const taken = findQueueType(appData, baseName(name));
   return exit_if_name_in_use(
@@ -29,7 +29,7 @@ const exit_if_queue_taken = (appData: AppData, name: string) => {
   );
 };
 
-// Generates the queue, fetches deps and logs it
+/** Generates the queue, fetches deps and logs it */
 const generate_queue = (appData: AppData, name: string, type: QueueType) => {
   const { UmbrellaDir } = appData;
   return run_command(async () => {
@@ -42,7 +42,7 @@ const generate_queue = (appData: AppData, name: string, type: QueueType) => {
   });
 };
 
-// Adds queue <name> of the given type to the umbrella
+/** Adds queue <name> of the given type to the umbrella */
 const run_add_queue = async (appData: AppData, { name, type, quick }: RunAddQueueArgs) => {
   const _inUse = exit_if_queue_taken(appData, name),
     { AppNameSnake, UmbrellaDir } = appData,

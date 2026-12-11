@@ -10,19 +10,21 @@
  */
 import { join } from "@/utils/path";
 import { immLibDep } from "@/utils/imm_libs";
-import { inject_file, Injection, InjectType as T } from "..";
 import { AppData } from "@/readers/get_app_data";
+import { rewrite_file } from "../shared/whole_file";
 
 const DEP = immLibDep("imm_queue");
 
-// imm_queue joins the core app's packages in config :imm_dep_manager, where init moved them
+/** imm_queue joins the core app's packages in config :imm_dep_manager, where init moved them */
 const withPackage = (app: string) => (content: string) =>
   content.includes(":imm_queue,")
     ? content
     : content.replace(new RegExp(`(\\n(\\s*)${app}: \\[\\n)`), `$1$2  ${DEP},\n`);
 
-// ImmQueue starts after the repo; ImmQueue.children/1 keeps only what a queue runner needs.
-// Once the repo is its own app (add_db) it starts before the core app, so ImmQueue goes first.
+/**
+ * ImmQueue starts after the repo; ImmQueue.children/1 keeps only what a queue runner needs.
+ * Once the repo is its own app (add_db) it starts before the core app, so ImmQueue goes first.
+ */
 const REPO_CHILD = /(\n(\s*)\w+(\.\w+)*\.Repo,\n)/;
 
 const withQueueChild = (content: string) =>
@@ -42,18 +44,14 @@ const withChildren = (content: string) =>
 
 const inject_queue_to_core = ({ LibDir, UmbrellaDir, AppNameSnake }: AppData) =>
   Promise.all([
-    inject_file(
-      {
-        file: join(UmbrellaDir || "", "config/config.exs"),
-        injections: [[T.REPLACE, /[\s\S]*/, withPackage(AppNameSnake)]] as Injection[],
-      },
+    rewrite_file(
+      join(UmbrellaDir || "", "config/config.exs"),
+      withPackage(AppNameSnake),
       "inject_queue_package",
     ),
-    inject_file(
-      {
-        file: join(LibDir || "", `lib/${AppNameSnake}/application.ex`),
-        injections: [[T.REPLACE, /[\s\S]*/, withChildren]] as Injection[],
-      },
+    rewrite_file(
+      join(LibDir || "", `lib/${AppNameSnake}/application.ex`),
+      withChildren,
       "inject_queue_to_application",
     ),
   ]);

@@ -20,8 +20,10 @@ import { sync_docker } from "@/composite/init_docker";
 import { AppData } from "@/readers/get_app_data";
 import { log } from "@/utils/logger";
 
-// A queue, pub-sub or logstream (imm_queue) as its own component: on the server by default,
-// or released alone or with its workers (imm_release_manager)
+/**
+ * A queue, pub-sub or logstream (imm_queue) as its own component: on the server by default,
+ * or released alone or with its workers (imm_release_manager)
+ */
 const add_queue = async (appData: AppData, { name: given, type }: QueueOpts) => {
   const opts = { name: baseName(given), type },
     app = queueApp(appData, opts),

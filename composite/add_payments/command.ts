@@ -14,7 +14,7 @@ import { setUmbrellaDirCache, writeLog } from "@/utils/history_cache";
 import { log } from "@/utils/logger";
 import { run_command, start_quick_mode } from "@/utils/quick";
 
-// Adds plans and checkout (mishka_pay) on the auth app's accounts; runs add_auth first if needed
+/** Adds plans and checkout (mishka_pay) on the auth app's accounts; runs add_auth first if needed */
 const run_add_payments = async (appData: AppData, { quick }: { quick?: boolean } = {}) => {
   const { AppNameSnake, UmbrellaDir } = appData,
     _quick = start_quick_mode(AppNameSnake, "add_payments", { quick }),

@@ -34,7 +34,7 @@ type AppDirs = {
   ComponentsDir: string;
   BuildDir: string;
 };
-// The auth API app (<app>_auth, AuthWeb): its folder, lib and test dirs, its OTP app atom and its repo (<App>.AuthRepo)
+/** The auth API app (<app>_auth, AuthWeb): its folder, lib and test dirs, its OTP app atom and its repo (<App>.AuthRepo) */
 type AppAuth = {
   AuthApp: string;
   AuthAppAtom: string;
@@ -73,7 +73,7 @@ const webApiEntry = async (dirPath: string) => {
   return birthtimeEntry(dirPath);
 };
 
-// A UI is a Vite project; read from disk, since UIs are added after AppData is built (init, add_ui)
+/** A UI is a Vite project; read from disk, since UIs are added after AppData is built (init, add_ui) */
 const isViteProject = (dir: string) => existsSync(path.join(dir, "vite.config.ts"));
 
 async function findViteProjects(appsDir: string): Promise<string[]> {
@@ -94,7 +94,7 @@ async function findViteProjects(appsDir: string): Promise<string[]> {
   return sortByBirthtime(results);
 }
 
-// A mobile (Expo) app sits beside the UIs in apps/: a folder whose app.json holds an expo config
+/** A mobile (Expo) app sits beside the UIs in apps/: a folder whose app.json holds an expo config */
 const mobileEntry = async (dirPath: string) => {
   const appJson = path.join(dirPath, "app.json");
   if (!existsSync(appJson)) return null;
@@ -179,7 +179,7 @@ const getDirs = async (
   };
 };
 
-// A UI's or a mobile app's folder in apps/: my_app_ui, my_app_driver_mobile
+/** A UI's or a mobile app's folder in apps/: my_app_ui, my_app_driver_mobile */
 const appFolder = (
   { AppNameSnake, AppDir }: Pick<AppData, "AppNameSnake" | "AppDir">,
   name: string,

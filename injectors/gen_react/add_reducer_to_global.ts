@@ -13,7 +13,7 @@ import { existsSync } from "fs";
 import { inject_file, Injection, InjectType } from "../index";
 import { ImmutableGenerator } from "@/commands/immutable_gen";
 
-// One UI or mobile app's store; apps without one are skipped
+/** One UI or mobile app's store; apps without one are skipped */
 const addReducerToStore = async (generator: ImmutableGenerator, uiDir: string) => {
   const { name, generate } = generator,
     { singleUpperCamel } = name,
@@ -41,7 +41,7 @@ const addReducerToStore = async (generator: ImmutableGenerator, uiDir: string) =
   return existsSync(file) ? inject_file({ file, injections }, "addReducerToGlobal") : [];
 };
 
-// The genfile's ui (default: every UI and mobile app)
+/** The genfile's ui (default: every UI and mobile app) */
 const addReducerToGlobal = async (generator: ImmutableGenerator) =>
   Promise.all(generator.target.StoreDirs.map((uiDir) => addReducerToStore(generator, uiDir)));
 

@@ -48,7 +48,7 @@ import { join } from "../../utils/path";
 import { configure_phoenix_to_format_react } from "./configure_phoenix_to_format_react";
 import { configure_phoenix_to_serve_react } from "./configure_phoenix_to_serve_react";
 
-// No database here: init adds the main one with add_db, like any other database
+/** No database here: init adds the main one with add_db, like any other database */
 const scaffold_phoenix_umbrella = async ({ AppNameSnake, UmbrellaDir }: AppData) => {
   log({ level: 2, color: "BLUE" }, "\nGenerating Phoenix project...");
   return exec(
@@ -62,7 +62,7 @@ const scaffold_phoenix_umbrella = async ({ AppNameSnake, UmbrellaDir }: AppData)
   );
 };
 
-// scaffold: false when phx.new already ran, e.g. in parallel with the UI scaffold
+/** scaffold: false when phx.new already ran, e.g. in parallel with the UI scaffold */
 const init_phoenix_umbrella_app = async (
   appdata: AppData,
   uiName: string = "ui",

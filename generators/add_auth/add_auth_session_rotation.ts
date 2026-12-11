@@ -34,6 +34,8 @@ const add_auth_session_rotation = async ({
       token = ${ApiNameCamel}.Accounts.SessionRotation.start(user)
       {:ok, new_token, ^user} = ${ApiNameCamel}.Accounts.SessionRotation.rotate(token)
       {:error, :reused} = ${ApiNameCamel}.Accounts.SessionRotation.rotate(token)
+
+  A session from before rotation existed has no row: it starts a family when first traded.
   """
   use Ecto.Schema
 
@@ -85,7 +87,6 @@ const add_auth_session_rotation = async ({
 
   defp find(hash), do: Repo.one(from(r in __MODULE__, where: r.token_hash == ^hash))
 
-  # A session from before rotation existed has no row: it starts a family when first traded.
   defp trade(nil, token), do: token |> Sessions.get_user_by_session_token() |> adopt(token)
   defp trade(%__MODULE__{consumed_at: nil} = row, token), do: token |> Sessions.get_user_by_session_token() |> swap(row, token)
   defp trade(%__MODULE__{} = row, _token), do: if(within_grace?(row), do: {:error, :rotated}, else: reused(row))

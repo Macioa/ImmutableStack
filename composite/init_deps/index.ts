@@ -14,7 +14,7 @@ import { AppData } from "../../readers/get_app_data";
 import { execute } from "../../runners/index";
 import { log } from "../../utils/logger";
 
-// The deps.get alias also installs UI deps, which run separately here
+/** The deps.get alias also installs UI deps, which run separately here */
 const mixEnv = (offline: boolean) => ({
   ...process.env,
   SKIP_UI_INSTALL: "1",

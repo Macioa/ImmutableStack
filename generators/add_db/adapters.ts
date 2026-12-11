@@ -12,8 +12,10 @@ import { join } from "@/utils/path";
 import { generateFileOnce } from "@/generators";
 import { DbAppData } from "@/utils/db_names";
 
-// Adapters live in the core app, once per project: every database with the aspect shares them.
-// The repo comes from the call (repo: MyApp.EventsRepo) or config :my_app, MyApp.TimeSeries, repo:
+/**
+ * Adapters live in the core app, once per project: every database with the aspect shares them.
+ * The repo comes from the call (repo: MyApp.EventsRepo) or config :my_app, MyApp.TimeSeries, repo:
+ */
 
 const IDENT = `  # Table names go into the SQL, so only plain identifiers
   def ident!(table) do

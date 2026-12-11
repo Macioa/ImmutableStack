@@ -21,7 +21,7 @@ import { join } from "../../utils/path";
 const START = "<!-- immutable:apps -->";
 const END = "<!-- /immutable:apps -->";
 
-// What an app is, from its component kind and the suffix of its name
+/** What an app is, from its component kind and the suffix of its name */
 const describe = ({ kind, name }: Component) => {
   switch (kind) {
     case "db":
@@ -36,11 +36,13 @@ const describe = ({ kind, name }: Component) => {
   return name === "auth" ? "Auth API (accounts, sessions, OAuth)" : "Phoenix API";
 };
 
-// The repository of an app: the lib is <app>_lib, every other app is named after its folder (utils/git)
+/** The repository of an app: the lib is <app>_lib, every other app is named after its folder (utils/git) */
 const repoName = (app: string, { AppNameSnake }: AppData) => (app === AppNameSnake ? `${AppNameSnake}_lib` : app);
 
-// gitDom is "github.com/my_org" or a full URL; unset (settings may hold "false"), an app has no
-// repository link
+/**
+ * gitDom is "github.com/my_org" or a full URL; unset (settings may hold "false"), an app has no
+ * repository link
+ */
 const repoUrl = (gitDom: unknown, repo: string) =>
   typeof gitDom === "string" && /^(https?:\/\/)?[\w-]+(\.[\w-]+)+\//.test(gitDom)
     ? `${/^https?:\/\//.test(gitDom) ? "" : "https://"}${gitDom.replace(/\/$/, "")}/${repo}`
@@ -118,7 +120,7 @@ docker-compose up
   return generateFile({ filename, dir, content }, "gen_readme");
 };
 
-// Rewrites the Structure and Repositories block for the apps the project has now
+/** Rewrites the Structure and Repositories block for the apps the project has now */
 const sync_readme = async (appData: AppData) => {
   const file = join(appData.UmbrellaDir || "", "README.md"),
     readme = existsSync(file) ? readFileSync(file, "utf8") : "",

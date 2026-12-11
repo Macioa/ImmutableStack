@@ -12,11 +12,11 @@ import { join } from "@/utils/path";
 import { inject_file, Injection, InjectType as T } from "..";
 import { AppData } from "@/readers/get_app_data";
 
-// The commented entry add_queue left (a queue waits for its first worker) goes live
+/** The commented entry add_queue left (a queue waits for its first worker) goes live */
 const uncomment = (queue: string) => (content: string) =>
   content.replace(new RegExp(`# (\\[id: "${queue}",[^\\n]*?\\]),? # needs a worker[^\\n]*`), "$1,");
 
-// `workers: [A]` in the queue's entry becomes `workers: [A, B]`
+/** `workers: [A]` in the queue's entry becomes `workers: [A, B]` */
 const withWorker = (queue: string, module: string) => (content: string) =>
   content.replace(
     new RegExp(`(\\[id:\\s*"${queue}",[^\\[]*?workers:\\s*\\[)([^\\]]*)\\]`),

@@ -19,6 +19,12 @@ const controller = ({ Web }: PaymentsAppData) => `defmodule ${Web}.PaymentsJSONC
 
       GET /api/payments/plans?account_id=...
       POST /api/payments/checkout
+
+  Listings take the billing account they are for as ?account_id= (@account_param). Checkout
+  returns to the UI that asked, when it is one CORS allows. Plan metadata (@json_object) is
+  free-form JSON the plan's owner chose.
+
+  The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
   """
   use ${Web}, :controller
 
@@ -31,12 +37,10 @@ const controller = ({ Web }: PaymentsAppData) => `defmodule ${Web}.PaymentsJSONC
   @subscription_fields ~w(id status current_period_start current_period_end cancel_at_period_end trial_end billing_account_id user_id inserted_at)a
   @purchase_fields ~w(id status billing_account_id user_id inserted_at)a
 
-  # The billing account a listing is for, sent as ?account_id=
   @account_param [
     %{name: "account_id", in: "query", required: true, schema: %{type: "string", format: "uuid"}}
   ]
 
-  # Bodies built inline here, declared for mix swagger.update
   @doc false
   def __openapi__,
     do: %{
@@ -184,7 +188,6 @@ const controller = ({ Web }: PaymentsAppData) => `defmodule ${Web}.PaymentsJSONC
     end
   end
 
-  # The UI that asked, when it is one CORS allows; checkout returns there
   defp origin(conn) do
     origin = conn |> get_req_header("origin") |> List.first()
     if origin, do: origin, else: ${Web}.Endpoint.url()
@@ -204,7 +207,7 @@ const controller = ({ Web }: PaymentsAppData) => `defmodule ${Web}.PaymentsJSONC
 end
 `;
 
-// The OpenAPI schemas PaymentsJSONController declares in __openapi__/0
+/** The OpenAPI schemas PaymentsJSONController declares in __openapi__/0 */
 const api_schemas = ({ Web }: PaymentsAppData) => `defmodule ${Web}.ApiSchemas do
   @moduledoc """
   OpenAPI schemas for PaymentsJSONController's \`__openapi__/0\`: plans, payments, subscriptions and
@@ -220,7 +223,6 @@ const api_schemas = ({ Web }: PaymentsAppData) => `defmodule ${Web}.ApiSchemas d
   @timestamp %{type: "string", format: "date-time"}
   @nullable_timestamp %{type: ["string", "null"], format: "date-time"}
   @money %{type: "string", format: "decimal"}
-  # metadata is free-form JSON the plan's owner chose
   @json_object %{
     type: "object",
     additionalProperties: %{type: ["string", "number", "boolean", "object", "array", "null"]}

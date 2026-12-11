@@ -22,13 +22,13 @@ ${MARKER},
   ${LIST}]
 `;
 
-// After the components list (imm_release_manager), so queues sit with the other components
+/** After the components list (imm_release_manager), so queues sit with the other components */
 const withBlock = (content: string) =>
   content.includes(MARKER)
     ? content
     : content.replace(/(config :imm_release_manager,\s*components:\s*\[[^\]]*\]\n)/, `$1${BLOCK}`);
 
-// A queue or logstream without a worker stops startup, so it waits commented until add_worker
+/** A queue or logstream without a worker stops startup, so it waits commented until add_worker */
 const entryLine = ({ name, type }: QueueOpts) =>
   type === "pub_sub"
     ? `[id: "${name}", type: :pub_sub, workers: []],`

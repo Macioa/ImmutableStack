@@ -13,8 +13,10 @@ import { writeFile } from "fs/promises";
 import { AppData } from "../../readers/get_app_data";
 import { log } from "../../utils/logger";
 
-// pnpm reads settings from pnpm-workspace.yaml. A flat node_modules like npm lets
-// the UI and the lib/typescript symlink resolve transitive deps.
+/**
+ * pnpm reads settings from pnpm-workspace.yaml. A flat node_modules like npm lets
+ * the UI and the lib/typescript symlink resolve transitive deps.
+ */
 const WORKSPACE = `shamefullyHoist: true\n`;
 
 const gen_apps_pnpm_workspace = async ({ AppDir }: AppData) => {

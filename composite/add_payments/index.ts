@@ -47,7 +47,7 @@ import { timed } from "@/utils/profile";
 const apiData = (appData: AppData, api: typeof AUTH_API): ApiAppData =>
   resolve_api_port({ ...(appData as ApiAppData), ...api });
 
-// Payments need accounts and signed-in users: run add_auth first when the project has none
+/** Payments need accounts and signed-in users: run add_auth first when the project has none */
 const ensure_auth = async (appData: AppData) => {
   if (has_auth_app(appData)) return [];
   log({ level: 1, color: "YELLOW" }, "\nNo auth app yet: running add_auth first...\n");
@@ -63,7 +63,7 @@ const add_billing = async (appData: AppData, billing: ApiAppData, BillingDir: st
   return [...api, ...db];
 };
 
-// The billing API (<app>_billing) and its database (<app>_billing_db, BillingRepo), once
+/** The billing API (<app>_billing) and its database (<app>_billing_db, BillingRepo), once */
 const ensure_billing = async (appData: AppData) => {
   const billing = apiData(appData, BILLING_API),
     { BillingDir } = paymentsAppData(billing);
@@ -71,8 +71,10 @@ const ensure_billing = async (appData: AppData) => {
   return add_billing(appData, billing, BillingDir);
 };
 
-// immutable -add_payments: a billing API and database with plans, subscriptions, purchases and payments
-// per auth account, taken through mishka_pay (Stripe, PayPal). Running it again adds only what is missing.
+/**
+ * immutable -add_payments: a billing API and database with plans, subscriptions, purchases and payments
+ * per auth account, taken through mishka_pay (Stripe, PayPal). Running it again adds only what is missing.
+ */
 const add_payments = async (appData: AppData) => {
   const auth = await ensure_auth(appData),
     billing = await ensure_billing(appData),

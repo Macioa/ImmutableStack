@@ -33,6 +33,10 @@ defmodule ${ApiNameCamel}.Router do
 
       post("/users/log_in", UserSessionJSONController, :create)
       get("/oauth/:provider", OAuthController, :initiate)
+
+  Passkey sign-up and sign-in keep their challenge in the session cookie between the two requests.
+
+  The token route authenticates itself with the refresh cookie, so it works after a reload with no access token.
   """
   use ${ApiNameCamel}, :router
 
@@ -56,7 +60,6 @@ defmodule ${ApiNameCamel}.Router do
 
   import Ithibati.Web.Router
 
-  # Passkey sign-up and sign-in keep their challenge in the session cookie between the two requests.
   pipeline :webauthn_ceremony do
     plug(:accepts, ["json"])
     plug(:fetch_session)
@@ -98,7 +101,6 @@ defmodule ${ApiNameCamel}.Router do
     get("/oauth/providers", OAuthController, :providers)
     post("/oauth/token", SwaggerOAuthController, :token)
     delete("/users/log_out", UserSessionJSONController, :delete)
-    # Authenticates itself with the refresh cookie, so it works after a reload with no access token
     post("/users/token", ApiTokenJSONController, :create)
   end
 

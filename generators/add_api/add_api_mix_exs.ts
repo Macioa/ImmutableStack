@@ -8,17 +8,17 @@
  * add_api_mix_exs(apiAppData);
  * ```
  */
-import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "./add_api_endpoint";
+import { api_paths } from "./api_paths";
 import { dbNames } from "@/utils/db_names";
 
 const add_api_mix_exs = async (apiAppData: ApiAppData) => {
   const { AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel } = apiAppData,
     { Repo: mainDbRepoForTestAliasSinceOnlyDbAppListsIt } = dbNames(apiAppData, AppNameSnake),
     filename = "mix.exs",
-    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
-    dir = join(AppDir || "", `${apiAppName}`),
+    { apiAppName, appDir } = api_paths({ AppDir, AppNameSnake, ApiNameSnake }),
+    dir = appDir,
     content = `defmodule ${ApiNameCamel}.MixProject do
   use Mix.Project
 

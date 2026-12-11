@@ -13,7 +13,7 @@ import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { AppData } from "../../readers/get_app_data";
 
-// Page base for a UI. The shared --imm-* tokens live in components/styles.css.
+/** Page base for a UI. The shared --imm-* tokens live in components/styles.css. */
 const gen_index_css = async ({ AppNameSnake, AppDir }: AppData, uiName: string = "ui") => {
   const UiDir = path.join(AppDir, `${AppNameSnake}_${uiName}`),
     filename = "index.css",

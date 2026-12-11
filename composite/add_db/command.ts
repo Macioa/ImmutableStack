@@ -18,7 +18,7 @@ import { dbNames, DbAspect } from "@/utils/db_names";
 
 type RunAddDbOptions = { quick: boolean; aspects: DbAspect[] };
 
-// Exits when the database's app dir is taken, then starts quick mode and the umbrella cache
+/** Exits when the database's app dir is taken, then starts quick mode and the umbrella cache */
 const prepare_add_db = (appData: AppData, name: string, { quick, aspects }: RunAddDbOptions) => {
   const { AppNameSnake, UmbrellaDir } = appData,
     names = dbNames(appData, name, aspects),
@@ -29,7 +29,7 @@ const prepare_add_db = (appData: AppData, name: string, { quick, aspects }: RunA
   return names;
 };
 
-// Adds database <app>_<name>_db to the umbrella and logs what was added
+/** Adds database <app>_<name>_db to the umbrella and logs what was added */
 const run_add_db = async (appData: AppData, name: string, options: RunAddDbOptions) => {
   const { UmbrellaDir } = appData,
     { aspects } = options,

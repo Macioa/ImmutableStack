@@ -20,12 +20,12 @@ const SYMLINK_GUIDE = "https://dallay.github.io/agentsync/guides/windows-symlink
 const agentsync = (version: string, command: string) =>
   `npx -y @dallay/agentsync@${version} ${command}`;
 
-// root links .agents/AGENTS.md back to AGENTS.md for tools that read it from the repo root
+/** root links .agents/AGENTS.md back to AGENTS.md for tools that read it from the repo root */
 const syncedAgents = (agents: string[]) => [...new Set(["root", ...agents])];
 
 const isRegularFile = (file: string) => existsSync(file) && !lstatSync(file).isSymbolicLink();
 
-// Phoenix's AGENTS.md joins the generated rules, so .agents/AGENTS.md is the single source
+/** Phoenix's AGENTS.md joins the generated rules, so .agents/AGENTS.md is the single source */
 const mergeRootAgentsMd = (dir: string) => {
   const root = join(dir, "AGENTS.md");
   if (!isRegularFile(root)) return;

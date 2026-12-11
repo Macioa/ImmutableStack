@@ -18,7 +18,7 @@ import { AppData } from "@/readers/get_app_data";
 import { log } from "@/utils/logger";
 import { add_queue } from "../add_queue";
 
-// Without -queue the worker gets a queue of its own, named after it
+/** Without -queue the worker gets a queue of its own, named after it */
 const ensureQueue = async (appData: AppData, { name, queue }: { name: string; queue?: string }) => {
   if (!queue)
     return { queue: baseName(name), created: await add_queue(appData, { name, type: "queue" }) };

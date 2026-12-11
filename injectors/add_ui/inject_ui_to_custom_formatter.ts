@@ -14,7 +14,10 @@ import { inject_file, Injection, InjectType } from "../index";
 import { AppData } from "@/readers/get_app_data";
 import { log } from "@/utils/logger";
 
-// Add the UI to the app pattern of a matched regex, unless it is already there
+/** Projects made before mix format moved into mix.exs list their UIs here; newer ones find them on disk */
+const lists_uis_in_custom_formatter = (file: string) => existsSync(file);
+
+/** Add the UI to the app pattern of a matched regex, unless it is already there */
 const addUiToPattern = (content: string, match: RegExpMatchArray, uiName: string) => {
   const [fullMatch, _appName, existingPattern] = match,
     newPattern = `(${existingPattern}|${uiName})`;
@@ -23,7 +26,7 @@ const addUiToPattern = (content: string, match: RegExpMatchArray, uiName: string
   return content.replace(fullMatch, fullMatch.replace(existingPattern, newPattern));
 };
 
-// Add the UI to a matched format_dirs array, unless it is already there
+/** Add the UI to a matched format_dirs array, unless it is already there */
 const addUiToFormatDirs = (
   content: string,
   match: RegExpMatchArray,
@@ -75,8 +78,7 @@ const inject_ui_to_custom_formatter = async (appdata: AppData, uiName: string) =
     ],
     injections = [addToSplitWithContains, addToAppPattern, addToFormatDirs];
 
-  // Projects made before mix format moved into mix.exs list their UIs here; newer ones find them on disk
-  if (!existsSync(file)) return [];
+  if (!lists_uis_in_custom_formatter(file)) return [];
   return inject_file({ file, injections }, "inject_ui_to_custom_formatter");
 };
 

@@ -37,7 +37,7 @@ const setLogLevel = (level: number) => {
   return log_level;
 };
 
-// Streams logs to a file instead of the terminal, without the reading delay
+/** Streams logs to a file instead of the terminal, without the reading delay */
 const setLogFile = (file: string | null) => {
   if (file) mkdirSync(dirname(file), { recursive: true });
   log_file = file;
@@ -67,7 +67,7 @@ const log = async ({ level, color }: LogOptions, ...args: any[]) => {
 
 const sleep = (s: number) => new Promise((resolve) => setTimeout(resolve, s * 1000));
 
-// A reading pause, skipped when logs stream to a file
+/** A reading pause, skipped when logs stream to a file */
 const pause = (s: number) => (log_file ? Promise.resolve() : sleep(s));
 
 export { setLogLevel, setLogFile, log, sleep, pause, log_level };

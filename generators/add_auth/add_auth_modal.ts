@@ -14,7 +14,7 @@ import { ApiAppData } from "../add_api";
 
 const authDir = (LibDir?: string) => join(LibDir || "", "lib/typescript/components/auth");
 
-// Dark neon shell shared by the sign in and register panels
+/** Dark neon shell shared by the sign in and register panels */
 const add_auth_modal = async ({ LibDir }: ApiAppData) => {
   const content = `/**
  * The themed modal every auth view opens in, and the antd theme it uses.
@@ -30,7 +30,7 @@ import React from "react";
 import { ConfigProvider, Modal, theme } from "antd";
 import "./auth.css";
 
-// Dark neon theme matching the user avatar: navy surfaces, cyan primary
+/** Dark neon theme matching the user avatar: navy surfaces, cyan primary */
 export const authTheme = {
   algorithm: theme.darkAlgorithm,
   token: {
@@ -44,7 +44,7 @@ export const authTheme = {
   },
 };
 
-// Static message / notification toasts render outside any ConfigProvider; theme them too
+/** Static message / notification toasts render outside any ConfigProvider; theme them too */
 ConfigProvider.config({
   holderRender: (children) => (
     <ConfigProvider theme={authTheme}>{children}</ConfigProvider>
@@ -58,7 +58,7 @@ export interface AuthModalProps {
   children: React.ReactNode;
 }
 
-// Shared shell for the sign in and register panels
+/** Shared shell for the sign in and register panels */
 export const AuthModal: React.FC<AuthModalProps> = ({
   title,
   visible,
@@ -87,7 +87,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   );
 };
 
-// Styles for the auth panels, OAuth buttons and account menu
+/** Styles for the auth panels, OAuth buttons and account menu */
 const add_auth_styles = async ({ LibDir }: ApiAppData) => {
   const content = `/* Modal and menu share the navy surface with the brand gradient border */
 .auth-modal .ant-modal-content,

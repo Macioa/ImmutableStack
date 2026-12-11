@@ -13,8 +13,10 @@ import { AppData } from "../../readers/get_app_data";
 import { CommentType, mark } from "../../repair";
 import { generateFile } from "../index";
 
-// A web app's FallbackController: the main web app (MyAppWeb, with ErrorHTML) or an add_api app (BillingWeb, JSON only).
-// Generated controllers and JSON views rely on its error_transform/1.
+/**
+ * A web app's FallbackController: the main web app (MyAppWeb, with ErrorHTML) or an add_api app (BillingWeb, JSON only).
+ * Generated controllers and JSON views rely on its error_transform/1.
+ */
 const fallback_controller_content = (WebModule: string, { html = true }: { html?: boolean } = {}) => {
   const views = html
     ? `html: ${WebModule}.ErrorHTML, json: ${WebModule}.ErrorJSON`
@@ -28,13 +30,15 @@ const fallback_controller_content = (WebModule: string, { html = true }: { html?
   ## Examples
 
       action_fallback(${WebModule}.FallbackController)
+
+  One clause handles changeset errors returned by Ecto's insert/update/delete; another shows how
+  to handle resources that cannot be found.
   """
   use ${WebModule}, :controller
 
   alias Ecto.Changeset
 
   @doc "Turns a controller's error result (changeset, not found, status atom or plug error) into a JSON error response."
-  # This clause handles errors returned by Ecto's insert/update/delete.
   def call(conn, {:error, %Ecto.Changeset{} = changeset}) do
     conn
     |> put_status(:unprocessable_entity)
@@ -47,7 +51,6 @@ const fallback_controller_content = (WebModule: string, { html = true }: { html?
     |> json(%{errors: error_transform(failed_changesets)})
   end
 
-  # This clause is an example of how to handle resources that cannot be found.
   def call(conn, {:error, :not_found}) do
     conn
     |> put_status(:not_found)

@@ -1,3 +1,13 @@
+/**
+ * Writes the ExUnit tests for a context's list APIs (standard and dynamic filters).
+ *
+ * @module generators/gen_phoenix/gen_phx_context/test/list
+ * @example
+ * ```ts
+ * import { gen_list_api_tests } from "@/generators/gen_phoenix/gen_phx_context/test/list";
+ * const tests = gen_list_api_tests(["list"], genRefData);
+ * ```
+ */
 import { StringOnlyMap, validate } from "@/utils/map";
 
 import { ImmAPI, ApiIdMap, ApiGenFunction } from ".";

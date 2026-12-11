@@ -15,8 +15,10 @@ import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { AppData } from "../../readers/get_app_data";
 
-// A Phoenix app that serves Swagger: its OTP app, the lib dir its ApiSpec goes in, its router
-// file and its ApiSpec module
+/**
+ * A Phoenix app that serves Swagger: its OTP app, the lib dir its ApiSpec goes in, its router
+ * file and its ApiSpec module
+ */
 type SwaggerApp = { app: string; libDir: string; router: string; spec: string };
 
 const webSwagger = ({ AppDir, AppNameSnake, AppNameCamel }: AppData, webName: string = "web"): SwaggerApp => {
@@ -130,6 +132,35 @@ const swaggerTask = ({ AppNameCamel, AppNameSnake }: AppData) => `defmodule Mix.
       mix swagger.update                  # every app with a router
       mix swagger.update ${AppNameSnake}_web        # only the named ones
       mix swagger.update --auto           # every app, when auto_swagger is on
+
+  --auto runs only when auto_swagger is on, as a build that serves every app (the server image).
+
+  @errors_schema is the body every error response sends (FallbackController, ErrorJSON): errors
+  maps a field or "detail" to a message or messages, error is one message; a 422 also echoes the
+  submitted fields.
+
+  PhoenixSpec types what JSON views and changeset casts show. The rest is declared here: every
+  4xx response is an Errors body, and a controller that builds bodies inline exports
+  __openapi__/0, %{action => %{request: schema, parameters: [parameter], responses: %{status => schema}}},
+  looked up by {OpenAPI path, verb}. Query parameters (PhoenixSpec lists path parameters only) are
+  added after the path ones. A declared success replaces every inferred one (PhoenixSpec guesses 201
+  for create, 204 for delete); a 4xx the controller did not declare sends the fallback's Errors body.
+
+
+
+
+
+
+
+
+
+  Swagger documents the JSON API, not the pages an app serves.
+
+  Controllers generated with auth_tags export __auth_tags__/0: their operations list the names
+  as OAuth2 scopes and say which access the route needs.
+
+  Each app's router is its own module that uses Phoenix.Router. From the umbrella root an app
+  is a dependency; while it compiles, it is the current project.
   """
   use Mix.Task
 
@@ -143,7 +174,6 @@ const swaggerTask = ({ AppNameCamel, AppNameSnake }: AppData) => `defmodule Mix.
         do: Map.keys(Mix.Project.apps_paths() || %{}),
         else: Enum.map(names, &String.to_atom/1)
 
-    # --auto: only when auto_swagger is on, as a build that serves every app (the server image)
     if opts[:auto] && !${AppNameCamel}.Swagger.enabled?(:auto_swagger),
       do: Mix.shell().info("Swagger: auto_swagger is off, no spec written"),
       else: Enum.each(apps, &report(&1, write(&1)))
@@ -183,8 +213,6 @@ const swaggerTask = ({ AppNameCamel, AppNameSnake }: AppData) => `defmodule Mix.
     {:ok, map_size(spec.paths)}
   end
 
-  # The body every error response sends (FallbackController, ErrorJSON): errors maps a field or
-  # "detail" to a message or messages, error is one message; a 422 also echoes the submitted fields
   @errors_schema %{
     type: "object",
     description: "An error: errors by field (or detail), or a single error",
@@ -199,9 +227,6 @@ const swaggerTask = ({ AppNameCamel, AppNameSnake }: AppData) => `defmodule Mix.
     }
   }
 
-  # PhoenixSpec types what JSON views and changeset casts show. The rest is declared here: every
-  # 4xx response is an Errors body, and a controller that builds bodies inline exports
-  # __openapi__/0, %{action => %{request: schema, parameters: [parameter], responses: %{status => schema}}}
   defp declare_types(spec, router) do
     declared = declarations(router)
 
@@ -219,7 +244,6 @@ const swaggerTask = ({ AppNameCamel, AppNameSnake }: AppData) => `defmodule Mix.
     end)
   end
 
-  # {OpenAPI path, verb} => the action's entry in its controller's __openapi__/0
   defp declarations(router) do
     for %{path: path, verb: verb, plug: plug, plug_opts: action} <- router.__routes__(),
         Code.ensure_loaded?(plug) and function_exported?(plug, :__openapi__, 0),
@@ -236,7 +260,6 @@ const swaggerTask = ({ AppNameCamel, AppNameSnake }: AppData) => `defmodule Mix.
     |> Map.update(:responses, %{}, &declare_responses(&1, declared[:responses] || %{}))
   end
 
-  # Query parameters (PhoenixSpec lists path parameters only), added after them
   defp declare_parameters(op, nil), do: op
   defp declare_parameters(op, params), do: Map.update(op, :parameters, params, &(&1 ++ params))
 
@@ -253,14 +276,12 @@ const swaggerTask = ({ AppNameCamel, AppNameSnake }: AppData) => `defmodule Mix.
     |> Map.new(fn {status, response} -> {status, error_body(status, response, Map.has_key?(declared, status))} end)
   end
 
-  # A declared success replaces every inferred one (PhoenixSpec guesses 201 for create, 204 for delete)
   defp without_inferred_success(responses, declared) do
     if Enum.any?(Map.keys(declared), &String.starts_with?(&1, "2")),
       do: Map.reject(responses, fn {status, _} -> String.starts_with?(status, "2") and not Map.has_key?(declared, status) end),
       else: responses
   end
 
-  # A 4xx the controller did not declare sends the fallback's Errors body
   defp error_body("4" <> _ = _status, response, false),
     do: Map.put(response, :content, json_body(%{"$ref": "#/components/schemas/Errors"}))
 
@@ -268,12 +289,9 @@ const swaggerTask = ({ AppNameCamel, AppNameSnake }: AppData) => `defmodule Mix.
 
   defp json_body(schema), do: %{"application/json" => %{schema: schema}}
 
-  # Swagger documents the JSON API, not the pages an app serves
   defp api_paths(paths),
     do: Map.filter(paths, fn {path, _ops} -> String.starts_with?(path, "/api") end)
 
-  # Controllers generated with auth_tags export __auth_tags__/0: their operations list the
-  # names as OAuth2 scopes and say which access the route needs
   defp with_auth_tags(paths, router) do
     tagged =
       for %{path: path, verb: verb, plug: plug} <- router.__routes__(),
@@ -296,7 +314,6 @@ const swaggerTask = ({ AppNameCamel, AppNameSnake }: AppData) => `defmodule Mix.
     |> Map.update(:description, access, &(&1 <> ". " <> access))
   end
 
-  # The app's own module that routes (use Phoenix.Router)
   defp router(app) do
     Application.load(app)
 
@@ -308,7 +325,6 @@ const swaggerTask = ({ AppNameCamel, AppNameSnake }: AppData) => `defmodule Mix.
 
   defp title(app), do: app |> Atom.to_string() |> Macro.camelize() |> Kernel.<>(" API")
 
-  # From the umbrella root an app is a dependency; while it compiles, it is the current project
   defp outputs(app) do
     file = ${AppNameCamel}.Swagger.spec_path()
     source = Path.join((Mix.Project.apps_paths() || %{})[app] || File.cwd!(), file)
@@ -338,14 +354,14 @@ const apiSpec = ({ AppNameCamel }: AppData, { spec }: SwaggerApp) => `defmodule 
 end
 `;
 
-// An app's ApiSpec, next to its router
+/** An app's ApiSpec, next to its router */
 const gen_api_spec = (appData: AppData, swaggerApp: SwaggerApp) =>
   generateFile(
     { dir: swaggerApp.libDir, filename: "api_spec.ex", content: apiSpec(appData, swaggerApp) },
     "gen_api_spec",
   );
 
-// The core app's shared pieces, used by every app that serves Swagger
+/** The core app's shared pieces, used by every app that serves Swagger */
 const gen_swagger = (appData: AppData) => {
   const { LibDir, AppNameSnake } = appData,
     lib = join(LibDir, "lib");

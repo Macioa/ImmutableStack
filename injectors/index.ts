@@ -21,16 +21,17 @@ enum InjectType {
   REPLACE = "REPLACE",
 }
 
-// formatFirst: format a file still queued by deferred formatting before matching,
-// for injections whose regex expects formatted code
 type FileInjection = {
   file: string;
   injections: Injection[];
+  /** Formats a file still queued by deferred formatting before matching, for injections whose regex expects formatted code */
   formatFirst?: boolean;
 };
 
-// Debug (FORMAT_PROBE=1): reports injections whose regex misses a still-unformatted file,
-// which need formatFirst, then formats the file so the run continues
+/**
+ * Debug (FORMAT_PROBE=1): reports injections whose regex misses a still-unformatted file,
+ * which need formatFirst, then formats the file so the run continues
+ */
 const probeFormatNeed = async (file: string, injections: Injection[], caller: string | null) => {
   if (!isPendingFormat(file)) return;
   const raw = fs.readFileSync(file, "utf8"),
@@ -111,7 +112,8 @@ const insert = (content: string, file: string, [type, regex, new_content]: Injec
   return content.slice(0, index) + new_content + content.slice(index);
 };
 
-// Applies the injections only once: a file that already holds the marker is left as it is
+/** Applies the injections only once: a file that already holds the marker is left as it is
+ */
 const inject_once = (file: string, marker: string, injections: Injection[], caller: string) =>
   fs.readFileSync(file, "utf8").includes(marker)
     ? Promise.resolve([file])

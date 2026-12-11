@@ -11,9 +11,11 @@
 import { generateFile } from "../index";
 import { AppData } from "../../readers/get_app_data";
 
-// phx.new's inputs glob lib/**, which walks lib/typescript/node_modules (a link to every package
-// in apps/node_modules): matching alone took ~45s, and it formatted Elixir shipped inside npm
-// packages. lib/typescript is TypeScript, formatted by oxfmt, so the lib app skips it.
+/**
+ * phx.new's inputs glob lib/**, which walks lib/typescript/node_modules (a link to every package
+ * in apps/node_modules): matching alone took ~45s, and it formatted Elixir shipped inside npm
+ * packages. lib/typescript is TypeScript, formatted by oxfmt, so the lib app skips it.
+ */
 const LIB_FORMATTER = `# lib/typescript is TypeScript (formatted by oxfmt) and links node_modules: never walk it
 # Read from __DIR__: mix format evaluates this file from the umbrella root
 lib = Path.join(__DIR__, "lib")

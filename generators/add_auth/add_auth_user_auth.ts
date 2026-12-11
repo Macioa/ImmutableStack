@@ -32,6 +32,21 @@ const add_auth_user_auth = async ({
       plug(:fetch_current_user)
       plug(:require_authenticated_user)
       ${ApiNameCamel}.UserAuth.log_in_user(conn, user, %{"remember_me" => "true"})
+
+  The remember me cookie (@max_age) is valid for 60 days. To change it, also change the
+  token expiry itself in UserToken.
+
+  The refresh (session) token travels only in the @refresh_cookie HttpOnly cookie, never in a
+  JSON body. Its path keeps it off every request but the /api/users routes that trade or revoke it.
+
+  Logging in and out renews the session ID and erases the whole session to avoid fixation
+  attacks. To keep session data across that, fetch it before renew_session/1 clears the
+  session and put it back right after, e.g. a :preferred_locale.
+
+  A malformed Authorization header is unauthenticated and never falls back to cookies. A
+  PASETO access token is verified by signature and expiry; a session token by its row.
+
+  Revoking a token deletes its session row and disconnects sockets opened with it.
   """
   use ${ApiNameCamel}, :verified_routes
 
@@ -40,9 +55,6 @@ const add_auth_user_auth = async ({
 
   alias ${ApiNameCamel}.Accounts
 
-  # Make the remember me cookie valid for 60 days.
-  # If you want bump or reduce this value, also change
-  # the token expiry itself in UserToken.
   @max_age 60 * 60 * 24 * 60
   @remember_me_cookie "_${apiAppName}_user_remember_me"
   @remember_me_options [
@@ -53,8 +65,6 @@ const add_auth_user_auth = async ({
     secure: Application.compile_env(:${apiAppName}, :secure_cookies, false)
   ]
 
-  # The refresh (session) token travels only in this HttpOnly cookie, never in a JSON body.
-  # Its path keeps it off every request but the /api/users routes that trade or revoke it.
   @refresh_cookie "_${apiAppName}_refresh"
   @refresh_cookie_defaults [http_only: true, secure: true, same_site: "Strict", path: "/api/users"]
 
@@ -142,21 +152,6 @@ const add_auth_user_auth = async ({
     conn
   end
 
-  # This function renews the session ID and erases the whole
-  # session to avoid fixation attacks. If there is any data
-  # in the session you may want to preserve after log in/log out,
-  # you must explicitly fetch the session data before clearing
-  # and then immediately set it after clearing, for example:
-  #
-  #     defp renew_session(conn) do
-  #       preferred_locale = get_session(conn, :preferred_locale)
-  #
-  #       conn
-  #       |> configure_session(renew: true)
-  #       |> clear_session()
-  #       |> put_session(:preferred_locale, preferred_locale)
-  #     end
-  #
   defp renew_session(conn) do
     delete_csrf_token()
 
@@ -211,8 +206,6 @@ const add_auth_user_auth = async ({
   defp access_or_session({:access, user}, conn) when not is_nil(user), do: {:access, user, conn}
   defp access_or_session(_expired, conn), do: ensure_session_token(conn)
 
-  # A malformed Authorization header is unauthenticated and never falls back to cookies.
-  # A PASETO access token is verified by signature and expiry; a session token by its row.
   defp bearer_token(conn) do
     with ["Bearer " <> encoded] <- get_req_header(conn, "authorization"),
          false <- ${ApiNameCamel}.Accounts.ApiToken.access_token?(encoded),
@@ -355,7 +348,6 @@ const add_auth_user_auth = async ({
     |> put_session(:live_socket_id, Ithibati.Web.Gate.live_socket_id(token))
   end
 
-  # Deletes the session row and disconnects sockets opened with this token.
   defp revoke_token(nil), do: :ok
 
   defp revoke_token(token) do

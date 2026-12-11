@@ -16,7 +16,7 @@ import { gen_all_env_keys } from "@/generators/init_configs/gen_keys";
 import { gen_all_env_connections } from "@/generators/init_configs/gen_connections";
 import { CONFIG_ENVS, ConfigEnv, envConfigDir, envConfigFile } from "@/utils/config_paths";
 
-// phx.new writes config/<env>.exs; move each to config/<env>/config.exs
+/** phx.new writes config/<env>.exs; move each to config/<env>/config.exs */
 const move_env_config = (UmbrellaDir: string, env: ConfigEnv) => {
   const legacy = join(UmbrellaDir, "config", `${env}.exs`);
   mkdirSync(envConfigDir(UmbrellaDir, env), { recursive: true });

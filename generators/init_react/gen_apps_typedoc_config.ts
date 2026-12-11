@@ -42,8 +42,10 @@ const TYPEDOC_CONFIG = {
   out: "../doc/typescript",
   skipErrorChecking: true,
   excludeExternals: true,
-  // Types a module uses but does not export (component props) get documented on its page, so they link
-  // ...and the local plugin badges those types "Not Exported", naming the module they are local to
+  /**
+   * Types a module uses but does not export (component props) get documented on its page, so they link
+   * ...and the local plugin badges those types "Not Exported", naming the module they are local to
+   */
   plugin: ["typedoc-plugin-missing-exports", `./${LOCAL_TYPES_PLUGIN_FILE}`],
   placeInternalsInOwningModule: true,
   validation: { notExported: false },
@@ -106,10 +108,10 @@ import { Comment, Converter, ReflectionKind } from "typedoc";
 
 const TAG = "@notExported";
 
-// ts.SymbolFlags.Alias: an export that re-exports another symbol
+/** ts.SymbolFlags.Alias: an export that re-exports another symbol */
 const ALIAS = 2097152;
 
-// Whether a module-level symbol is exported from the file that declares it, aliases resolved
+/** Whether a module-level symbol is exported from the file that declares it, aliases resolved */
 const isExported = (checker, symbol) => {
   const file = symbol?.declarations?.[0]?.getSourceFile(),
     exported = file?.symbol ? checker.getExportsOfModule(file.symbol) : [];
@@ -128,7 +130,7 @@ const markLocal = (child, moduleName) => {
   child.comment = comment;
 };
 
-// Runs as each declaration is converted, while the TypeScript checker is still available
+/** Runs as each declaration is converted, while the TypeScript checker is still available */
 const markIfLocal = (context, reflection) => {
   const { parent } = reflection,
     symbol = context.getSymbolFromReflection(reflection);

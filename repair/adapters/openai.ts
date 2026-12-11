@@ -8,7 +8,6 @@
  * const reply = await query(repairRequest);
  * ```
  */
-// import { OpenAI } from "openai";
 import { API_Fn, RepairRequest, RepairRequestReply } from "..";
 import { getSetting } from "@/utils/settings";
 import { log } from "@/utils/logger";
@@ -19,11 +18,6 @@ const url = "https://api.openai.com/v1/chat/completions";
 const defaults = {
   model: "gpt-3.5-turbo",
   temperature: 0.2,
-  //   max_tokens: 2000,
-  //   top_p: 1,
-  //   frequency_penalty: 0,
-  //   presence_penalty: 0,
-  //   stop: ["\n\n"],
 };
 
 type OpenAIRequest = { messages: Array<{ role: string; content: string; name: string }> };

@@ -25,6 +25,10 @@ const swagger_oauth_controller = ({ ApiNameCamel }: ApiAppData) => `defmodule ${
       post("/oauth/token", SwaggerOAuthController, :token)
       # POST /api/oauth/token grant_type=password&username=a@b.c&password=...
       # => {"access_token": "...", "token_type": "Bearer", "expires_in": 900}
+
+  The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
+
+  Without PKCE there is nothing to check; with it, the verifier must hash to the challenge.
   """
   use ${ApiNameCamel}, :controller
 
@@ -34,7 +38,6 @@ const swagger_oauth_controller = ({ ApiNameCamel }: ApiAppData) => `defmodule ${
   @code_salt "swagger oauth code"
   @code_max_age 60
 
-  # Bodies built inline here, declared for mix swagger.update
   @doc false
   def __openapi__,
     do: %{
@@ -129,7 +132,6 @@ const swagger_oauth_controller = ({ ApiNameCamel }: ApiAppData) => `defmodule ${
     redirect_uri <> if(String.contains?(redirect_uri, "?"), do: "&", else: "?") <> query
   end
 
-  # Without PKCE there is nothing to check; with it, the verifier must hash to the challenge
   defp pkce_ok?(nil, _verifier), do: true
   defp pkce_ok?(_challenge, nil), do: false
 

@@ -13,7 +13,7 @@ import { join } from "@/utils/path";
 import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 
-// Mixes the cursor reaction timelines
+/** Mixes the cursor reaction timelines */
 const gen_evolution_reactions = async (
   { AppNameSnake, AppDir }: AppData,
   uiName: string = "ui",
@@ -49,8 +49,10 @@ export const makeReactions = (rive: RiveCanvas, artboard: Artboard) =>
       ),
   );
 
-// apply(mix) lerps, so later reactions fade earlier ones. Solving the weights back to front
-// makes the result exactly base + sum(weight * offset).
+/**
+ * apply(mix) lerps, so later reactions fade earlier ones. Solving the weights back to front
+ * makes the result exactly base + sum(weight * offset).
+ */
 export const applyReactions = (
   reactions: LinearAnimationInstance[],
   time: number,

@@ -14,8 +14,10 @@ import { readFileSync, writeFileSync } from "fs";
 import { execute } from "@/runners";
 import { format } from "@/utils/format";
 
-// Browser tests drive passkeys through Chromium's virtual authenticator
-// ithibati too, without only: (imm_dep_manager declares it for every env): the passkey browser test imports Ithibati.Testing.Passkeys
+/**
+ * Browser tests drive passkeys through Chromium's virtual authenticator
+ * ithibati too, without only: (imm_dep_manager declares it for every env): the passkey browser test imports Ithibati.Testing.Passkeys
+ */
 const BROWSER_TEST_DEPS = `{:phoenix_test_playwright, "~> 0.19.0", only: :test, runtime: false},
       {:ithibati, "~> 0.11"},
       {:websockex, "~> 0.4", only: :test}`;
@@ -24,7 +26,7 @@ const DEPS_LIST_TOP_KEPT_AFTER_DEP_MANAGER_MOVES_PACKAGES = /(defp deps do\s*\n\
 
 const SETUP_WITH_ITHIBATI_INSTALL_STATE_AND_RULES_CHECK = `setup: ["deps.get"],\n      "ithibati.check": ["compile", "ithibati.doctor", "credo --checks Ithibati"],`;
 
-// Adds the web app's browser-test deps so the one deps.get below fetches them too
+/** Adds the web app's browser-test deps so the one deps.get below fetches them too */
 const add_web_test_deps = (webMix: string) => {
   const content = readFileSync(webMix, "utf8");
   if (content.includes(":phoenix_test_playwright")) return [];
@@ -39,7 +41,7 @@ const add_web_test_deps = (webMix: string) => {
   return [webMix];
 };
 
-// Email: Swoosh plus Req (its API client) on the core app, which owns the Mailer
+/** Email: Swoosh plus Req (its API client) on the core app, which owns the Mailer */
 const EMAIL_DEPS = `{:swoosh, "~> 1.30"},
       {:req, "~> 0.7"},`;
 
@@ -54,7 +56,7 @@ const add_core_email_deps = (coreMix: string) => {
   return [coreMix];
 };
 
-// Writes the api mix.exs, adds the web and core deps, then fetches and formats
+/** Writes the api mix.exs, adds the web and core deps, then fetches and formats */
 const write_auth_deps = async (
   file: string,
   content: string,

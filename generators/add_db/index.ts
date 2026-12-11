@@ -14,7 +14,7 @@ import { generateFileOnce } from "@/generators";
 import { db } from "@/utils/database";
 import { DbAppData, DbAspect } from "@/utils/db_names";
 
-// The database's own umbrella app: holds its repo, migrations and packages
+/** The database's own umbrella app: holds its repo, migrations and packages */
 const add_db_mix_exs = ({ DbDir, OtpApp, OtpAppCamel, Database, Main, PrivDir }: DbAppData) => {
   const { deps, ectoSql } = db(Database),
     scrivener = Main ? `\n      {:scrivener, "~> 2.7"},\n      {:scrivener_ecto, "~> 3.1"},` : "",
@@ -69,11 +69,12 @@ const add_db_application = ({ DbDir, OtpApp, OtpAppCamel, Repo }: DbAppData) => 
 
       # Started by OTP from the database app's mix.exs
       Supervisor.which_children(${OtpAppCamel}.Supervisor)
+
+  The supervisor starts the repo. Apps that use this database depend on this app, so it starts
+  first, and a release holds it only when one of its components does.
   """
   use Application
 
-  # Starts ${Repo}. Apps that use this database depend on :${OtpApp}, so it starts first,
-  # and a release holds it only when one of its components does.
   @impl true
   def start(_type, _args),
     do: Supervisor.start_link([${Repo}], strategy: :one_for_one, name: ${OtpAppCamel}.Supervisor)
@@ -157,7 +158,7 @@ const EXTENSIONS: Record<DbAspect, { extension: string; module: string; version:
   vector: { extension: "vector", module: "EnableVector", version: "20000101000002" },
 };
 
-// Writes the migration that enables the aspect's Postgres extension
+/** Writes the migration that enables the aspect's Postgres extension */
 const write_aspect_migration = ({ Repo, EnvPrefix }: DbAppData, aspect: DbAspect, dir: string) => {
   const { extension, module, version } = EXTENSIONS[aspect],
     raiseUnlessOptionalTimescaleFallsBackToDateBin =
@@ -191,7 +192,7 @@ end
   );
 };
 
-// The aspect's Postgres extension, first among the migrations; once per database
+/** The aspect's Postgres extension, first among the migrations; once per database */
 const add_db_aspect_migration = (dbData: DbAppData, aspect: DbAspect) => {
   const { DbDir, PrivDir } = dbData,
     dir = join(DbDir, PrivDir, "migrations"),
@@ -205,7 +206,7 @@ const add_db_aspect_migrations = (dbData: DbAppData) =>
     (files) => files.flat(),
   );
 
-// The main database's test case, where phx.new would have put it
+/** The main database's test case, where phx.new would have put it */
 const add_db_data_case = ({ LibDir, AppNameCamel, Repo }: DbAppData) => {
   const content = `defmodule ${AppNameCamel}.DataCase do
   @moduledoc """

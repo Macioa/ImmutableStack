@@ -16,14 +16,16 @@ import { gen_lib_app, baseName } from "../add_queue";
 
 type WorkerOpts = { name: string; queue: string };
 
-// send_email or send_email_worker -> qwork_send_email_worker, component send_email_worker
+/** send_email or send_email_worker -> qwork_send_email_worker, component send_email_worker */
 const workerComponent = (name: string) => `${baseName(name)}_worker`;
 const workerApp = ({ AppNameSnake }: AppData, name: string) =>
   `${AppNameSnake}_${workerComponent(name)}`;
 const workerModule = (appData: AppData, name: string) => toUpperCamel(workerApp(appData, name));
 
-// The worker names its queue by id, never the queue's app: released alone it holds ImmQueue and
-// the shared code it uses, none of the queue app's code
+/**
+ * The worker names its queue by id, never the queue's app: released alone it holds ImmQueue and
+ * the shared code it uses, none of the queue app's code
+ */
 const workerEx = (module: string, queue: string) => `defmodule ${module} do
   @moduledoc """
   Runs each message of the "${queue}" queue (config :imm_queue, config/config.exs).
@@ -38,8 +40,7 @@ const workerEx = (module: string, queue: string) => `defmodule ${module} do
 
   require Logger
 
-  # Its queue, by id: a release of this worker alone keeps ImmQueue
-  @doc "The queue this worker consumes: {ImmQueue, queue id}."
+  @doc "The queue this worker consumes: {ImmQueue, queue id}. By id, so a release of this worker alone keeps ImmQueue."
   def queue, do: {ImmQueue, "${queue}"}
 
   @impl true

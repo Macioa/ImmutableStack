@@ -52,13 +52,13 @@ const COMMENTS = /\/\/.*|\/\*[\s\S]*?\*\//g;
 const TRAILING_SEPARATORS = /[;,]\s*(?=$)/gm;
 const KEY_VALUE_LINE = /^\s*\"?(\w+)\"?\s*:\s*(.*?)\s*$/gm;
 
-// A genfile array's inner type: array<integer> -> integer, a bare array -> string; null for other types
+/** A genfile array's inner type: array<integer> -> integer, a bare array -> string; null for other types */
 const arrayInner = (type: string) => {
   const match = type.match(/^array(?:<\s*(\w+)\s*>)?$/);
   return match ? match[1] || "string" : null;
 };
 
-// The TypeScript type of a genfile type: array<integer> -> number[]
+/** The TypeScript type of a genfile type: array<integer> -> number[] */
 const tsType = (type: string, dict: Dict): string => {
   const inner = arrayInner(type);
   return inner ? `${tsType(inner, dict)}[]` : (dict[type] as string) || type;

@@ -11,6 +11,7 @@
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "./add_api_endpoint";
+import { api_paths } from "./api_paths";
 
 const add_api_user_socket = async ({
   AppDir,
@@ -19,8 +20,8 @@ const add_api_user_socket = async ({
   ApiNameCamel,
 }: ApiAppData) => {
   const filename = "user_socket.ex",
-    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
-    dir = join(AppDir || "", `${apiAppName}/lib/channels`),
+    { appDir } = api_paths({ AppDir, AppNameSnake, ApiNameSnake }),
+    dir = join(appDir, "lib", "channels"),
     content = `defmodule ${ApiNameCamel}.UserSocket do
   @moduledoc """
   The API app's Phoenix socket at /socket: accepts every connection; channels are added with

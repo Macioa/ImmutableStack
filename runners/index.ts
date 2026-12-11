@@ -80,7 +80,7 @@ enum Arrow {
 
 type SpawnOptions = { shell: ReturnType<typeof resolveShell>; env?: NodeJS.ProcessEnv };
 
-// Runs a prereq command and resolves with its exit code
+/** Runs a prereq command and resolves with its exit code */
 const spawnPrereq = (command: string, dir: string, { shell, env }: SpawnOptions) =>
   new Promise<number>((resolve, reject) => {
     const executedDir = pathResolve(dir),
@@ -99,7 +99,7 @@ const spawnPrereq = (command: string, dir: string, { shell, env }: SpawnOptions)
     });
   });
 
-// Runs one recover command; rejects on a non-zero exit code
+/** Runs one recover command; rejects on a non-zero exit code */
 const spawnRecover = (command: string, dir: string, { shell, env }: SpawnOptions) =>
   new Promise<void>((resolve, reject) => {
     const executedDir = pathResolve(dir),
@@ -121,7 +121,7 @@ const spawnRecover = (command: string, dir: string, { shell, env }: SpawnOptions
     });
   });
 
-// Runs the recover commands one after another
+/** Runs the recover commands one after another */
 const runRecover = (recover: string | string[], dir: string, spawnOptions: SpawnOptions) =>
   (Array.isArray(recover) ? recover : [recover]).reduce<Promise<void>>(
     async (previous, recoverCmd) => {
@@ -135,7 +135,7 @@ const runRecover = (recover: string | string[], dir: string, spawnOptions: Spawn
     Promise.resolve(),
   );
 
-// Runs the prereq; when it fails, runs its recover commands or throws
+/** Runs the prereq; when it fails, runs its recover commands or throws */
 const runPrereq = async (
   prereq: NonNullable<Execution["prereq"]>,
   dir: string,
@@ -150,7 +150,7 @@ const runPrereq = async (
   await runRecover(prereq.recover, prereqDir, spawnOptions);
 };
 
-// Logs the commands about to run and their directory
+/** Logs the commands about to run and their directory */
 const logExecuting = (commands: string[], dir: string) => {
   const commandList = commands.map((cmd) => `      ${cmd}`).join("\n");
   log({ level: 1, color: "PURPLE" }, `Executing:\n${commandList}`);

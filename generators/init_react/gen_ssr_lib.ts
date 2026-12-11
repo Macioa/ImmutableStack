@@ -12,8 +12,10 @@ import { join } from "../../utils/path";
 import { generateFile } from "../index";
 import { AppData } from "../../readers/get_app_data";
 
-// Shared SSR support for every Vite UI: `pnpm run build:ssr` in a UI folder builds it into
-// dist-ssr/ for a Node SSR server. The flat build Phoenix serves is unchanged.
+/**
+ * Shared SSR support for every Vite UI: `pnpm run build:ssr` in a UI folder builds it into
+ * dist-ssr/ for a Node SSR server. The flat build Phoenix serves is unchanged.
+ */
 const client_ts = `/**
  * react-dom/client for a UI's main.tsx: createRoot hydrates the server-rendered HTML when the
  * page holds it, and mounts fresh otherwise.
@@ -32,7 +34,7 @@ export * from "react-dom/client";
 
 type Root = ReturnType<typeof mountRoot>;
 
-// Hydrates on the first render(), then becomes the real root
+/** Hydrates on the first render(), then becomes the real root */
 const hydratingRoot = (
   container: Element,
   options?: Parameters<typeof mountRoot>[1],
@@ -45,8 +47,10 @@ const hydratingRoot = (
   return root as unknown as Root;
 };
 
-// Stands in for react-dom/client in a UI's main.tsx in SSR builds only (see vite.ts).
-// An empty root (the server's fallback page) mounts fresh.
+/**
+ * Stands in for react-dom/client in a UI's main.tsx in SSR builds only (see vite.ts).
+ * An empty root (the server's fallback page) mounts fresh.
+ */
 export const createRoot: typeof mountRoot = (container, options) =>
   container instanceof Element && container.hasChildNodes()
     ? hydratingRoot(container, options)
@@ -66,7 +70,7 @@ const render_tsx = `/**
 import { StrictMode, type ComponentType } from "react";
 import { renderToString } from "react-dom/server";
 
-// Mirrors a UI's main.tsx. Effects never run in renderToString, so module-level stores stay untouched.
+/** Mirrors a UI's main.tsx. Effects never run in renderToString, so module-level stores stay untouched. */
 export const render = (App: ComponentType): string =>
   renderToString(
     <StrictMode>
@@ -96,8 +100,10 @@ const posix = (file: string) => file.replace(/\\\\/g, "/");
 
 type SsrOptions = { uiRoot: string; outDir: string; ssr: boolean };
 
-// Builds a UI unchanged except: main.tsx hydrates, index.html gets an outlet,
-// and the server build renders the UI's App
+/**
+ * Builds a UI unchanged except: main.tsx hydrates, index.html gets an outlet,
+ * and the server build renders the UI's App
+ */
 const ssrPlugin = ({ uiRoot }: SsrOptions): Plugin => {
   const main = posix(path.join(uiRoot, "src/main.tsx"));
   return {
@@ -129,7 +135,7 @@ const ssrPlugin = ({ uiRoot }: SsrOptions): Plugin => {
   };
 };
 
-// A UI's vite config, retargeted to an SSR client or server build in outDir
+/** A UI's vite config, retargeted to an SSR client or server build in outDir */
 export const ssrConfig = (ui: UserConfig, options: SsrOptions): UserConfig =>
   mergeConfig(ui, {
     root: options.uiRoot,
@@ -144,7 +150,7 @@ export const ssrConfig = (ui: UserConfig, options: SsrOptions): UserConfig =>
         rolldownOptions: { input: { "entry-server": SERVER_ENTRY } },
       }),
     },
-    // One self-contained server bundle: CSS and asset imports from packages resolve at build time
+    /** One self-contained server bundle: CSS and asset imports from packages resolve at build time */
     ssr: { noExternal: true },
   });
 `;
@@ -164,14 +170,16 @@ import { writeFile } from "node:fs/promises";
 import { build, loadConfigFromFile, type UserConfig } from "vite";
 import { ssrConfig, SSR_OUTLET } from "./vite.ts";
 
-// Run from a UI folder: builds it for SSR into dist-ssr/ (the flat build is untouched).
-//   dist-ssr/client     hydrating assets + index.html with the outlet
-//   dist-ssr/server     entry-server.js exporting render()
-//   dist-ssr/ssr.json   what a server needs to serve it
+/**
+ * Run from a UI folder: builds it for SSR into dist-ssr/ (the flat build is untouched).
+ *   dist-ssr/client     hydrating assets + index.html with the outlet
+ *   dist-ssr/server     entry-server.js exporting render()
+ *   dist-ssr/ssr.json   what a server needs to serve it
+ */
 const uiRoot = process.cwd();
 const outDir = path.join(uiRoot, "dist-ssr");
 
-// Loaded fresh per build: UI plugins keep per-build state
+/** Loaded fresh per build: UI plugins keep per-build state */
 const uiConfig = async (): Promise<UserConfig> =>
   (await loadConfigFromFile(
     { command: "build", mode: "production" },

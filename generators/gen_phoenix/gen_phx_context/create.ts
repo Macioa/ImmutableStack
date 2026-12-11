@@ -50,10 +50,6 @@ const comment_single = ({ genName, genCamelName }: StringOnlyMap) => {
 `;
 };
 
-// const create_main = ({ genName }: StringOnlyMap) => {
-//   return `def create_${genName}(${genName}_params) when is_map(${genName}_params) do`;
-// };
-
 const create_many = (dict: StringOnlyMap) => {
   const { genName, pluralNameSnake, genCamelName } = dict;
   validate({ genName, pluralNameSnake, genCamelName }, "create_many");

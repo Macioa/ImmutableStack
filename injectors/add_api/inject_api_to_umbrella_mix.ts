@@ -12,7 +12,7 @@ import path from "path";
 import { inject_file, Injection, InjectType } from "../index";
 import { ApiAppData } from "../../generators/add_api";
 
-// The entries of a mix.exs list, with `entry` added at the end
+/** The entries of a mix.exs list, with `entry` added at the end */
 const listWith = (apps: string, entry: string) => [
   ...apps
     .split(",")

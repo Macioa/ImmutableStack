@@ -12,12 +12,14 @@ import path from "path";
 import { inject_file, Injection, InjectType } from "../index";
 import { ApiAppData } from "../../generators/add_api";
 
-// The web endpoint's server switch; each API's runtime config follows it
+/** The web endpoint's server switch; each API's runtime config follows it */
 const WEB_SERVER_SWITCH =
   /(\nif System\.get_env\("PHX_SERVER"\) do\n  config :\w+_web, \w+Web\.Endpoint, server: true\nend\n)/;
 
-// Outside the web endpoint's prod block, so a release of the API alone configures itself:
-// its port from the same env var and default as dev, served with PHX_SERVER, its own secret in prod
+/**
+ * Outside the web endpoint's prod block, so a release of the API alone configures itself:
+ * its port from the same env var and default as dev, served with PHX_SERVER, its own secret in prod
+ */
 const apiRuntimeConfig = ({
   AppNameSnake,
   AppNameCamel,

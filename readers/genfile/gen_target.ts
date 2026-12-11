@@ -34,7 +34,7 @@ const missing = (kind: string, name: string, dir: string) => {
   throw new Error(`genfile ${kind}: "${name}" not found (${dir}). Add it first or fix the name.`);
 };
 
-// "web" is the main web app (MyAppWeb); any other name is an add_api app (<Name>Web)
+/** "web" is the main web app (MyAppWeb); any other name is an add_api app (<Name>Web) */
 const apiTarget = ({ AppDir, AppNameSnake, AppNameCamel }: AppData, api: string) => {
   const WebLib = `${AppNameSnake}_${api}`,
     WebDir = join(AppDir, WebLib);
@@ -47,7 +47,7 @@ const apiTarget = ({ AppDir, AppNameSnake, AppNameCamel }: AppData, api: string)
   };
 };
 
-// The main database keeps the existing flag; an add_db database names its repo and migrations
+/** The main database keeps the existing flag; an add_db database names its repo and migrations */
 const dbTarget = (appData: AppData, db: string) => {
   const Db = dbNames(appData, db),
     _exists = !Db.Main && !existsSync(Db.DbDir) && missing("db", db, Db.DbDir);
@@ -57,7 +57,7 @@ const dbTarget = (appData: AppData, db: string) => {
   };
 };
 
-// A UI by its add_ui / add_mobile name (admin), its folder name (my_app_admin_ui) or a legacy ui_path
+/** A UI by its add_ui / add_mobile name (admin), its folder name (my_app_admin_ui) or a legacy ui_path */
 const uiDir = ({ AppNameSnake, UiDirs, MobileDirs }: AppData, name: string) => {
   const all = [...UiDirs, ...MobileDirs],
     candidates = [

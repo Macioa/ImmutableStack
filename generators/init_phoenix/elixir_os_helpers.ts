@@ -16,7 +16,7 @@ const elixirRunCmd = `  defp run_cmd(cmd, args, opts) do
     end
   end`;
 
-// Windows uses a junction, which needs no admin rights. rmdir removes only the link.
+/** Windows uses a junction, which needs no admin rights. rmdir removes only the link. */
 const elixirLinkDir = `  defp link_dir(target, link) do
     case :os.type() do
       {:win32, _} ->

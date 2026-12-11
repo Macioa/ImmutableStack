@@ -71,7 +71,6 @@ const gen_phx_channel_test = (
     end
 
     test "handles rate limiting for join attempts" do
-      # Simulate rapid join attempts
       socket = socket(${AppNameCamel}Web.UserSocket, "user_id", %{some: :assign})
       for _ <- 1..10 do
         assert {:error, _reason} = ${singleUpperCamel}Channel.join("${singleSnake}:rate_limited", %{}, socket)
@@ -92,8 +91,7 @@ const gen_phx_channel_test = (
   end
 
   describe "disconnection handling" do
-    test "handles network disconnection gracefully", %{socket: socket} do
-      # Simulate network disconnection; transport_pid is the test process in ChannelTest
+    test "handles network disconnection gracefully, with the test process as transport_pid", %{socket: socket} do
       Process.unlink(socket.channel_pid)
       ref = Process.monitor(socket.channel_pid)
       Process.exit(socket.channel_pid, :kill)
@@ -101,19 +99,16 @@ const gen_phx_channel_test = (
     end
 
     test "handles server-side disconnection", %{socket: socket} do
-      # Simulate server shutdown
       push(socket, "server_shutdown", %{})
       assert_push "phx_error", %{reason: "server_shutdown"}
     end
 
     test "handles client disconnection cleanup", %{socket: socket} do
-      # Test resource cleanup on disconnect
       push(socket, "disconnect", %{reason: "client_request"})
       assert_push "disconnect_ack", %{reason: "client_request"}
     end
 
     test "handles reconnection attempts", %{socket: socket} do
-      # Test reconnection after disconnection
       ref = push(socket, "reconnect", %{attempt: 1})
       assert_reply ref, :ok, %{status: "reconnected", attempt: 1}
     end
@@ -125,8 +120,7 @@ const gen_phx_channel_test = (
       assert_push "phx_error", %{reason: "invalid_message_format"}
     end
 
-    test "handles channel termination errors", %{socket: socket} do
-      # Test terminate/2 callback
+    test "handles channel termination errors in terminate/2", %{socket: socket} do
       push(socket, "terminate_channel", %{})
       assert_push "termination_error", %{reason: "cleanup_failed"}
     end

@@ -14,7 +14,7 @@ import { CONFIG_ENVS, envConfigFile } from "@/utils/config_paths";
 
 const MARKER = "require_2fa:";
 
-// Off by default in every env; see Accounts.TwoFactor.server_required?/0
+/** Off by default in every env; see Accounts.TwoFactor.server_required?/0 */
 const require2fa = (AppNameSnake: string) => `
 # Two-factor for every account: when true, email codes count as on for everyone
 # (they can also use an authenticator app), sign-in always asks for a second factor,

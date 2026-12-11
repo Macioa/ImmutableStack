@@ -26,7 +26,7 @@ import { log } from "../../utils/logger";
 
 const CREATE_VITE = "create-vite@9.3.4";
 
-// offline: use the pinned create-vite from the local npx cache when present
+/** offline: use the pinned create-vite from the local npx cache when present */
 const scaffold_react_app_with_vite = async (
   { AppNameSnake, AppDir }: AppData,
   uiName: string = "ui",
@@ -46,7 +46,7 @@ const scaffold_react_app_with_vite = async (
   );
 };
 
-// scaffold: false when create-vite already ran, e.g. in parallel with phx.new
+/** scaffold: false when create-vite already ran, e.g. in parallel with phx.new */
 const init_react_app_with_vite = async (
   appdata: AppData,
   uiName: string = "ui",

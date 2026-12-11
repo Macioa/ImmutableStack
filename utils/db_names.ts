@@ -35,7 +35,7 @@ const DB_ASPECTS: DbAspect[] = ["time_series", "vector"];
 
 const camel = (snake: string) => snake.replace(/(^|_)([a-z0-9])/g, (_, __, c) => c.toUpperCase());
 
-// add_db auth -> my_app_auth_db holding MyApp.AuthRepo; add_db my_app (or main) -> my_app_db holding MyApp.Repo
+/** add_db auth -> my_app_auth_db holding MyApp.AuthRepo; add_db my_app (or main) -> my_app_db holding MyApp.Repo */
 const dbNames = (
   { AppNameSnake, AppNameCamel, AppDir }: AppData,
   name: string,
@@ -66,7 +66,7 @@ const dbAppData = (appData: AppData, name: string, aspects: DbAspect[] = []): Db
   ...dbNames(appData, name, aspects),
 });
 
-// Entities go to the main database's migrations once it is its own app (add_db); older projects keep the core app's
+/** Entities go to the main database's migrations once it is its own app (add_db); older projects keep the core app's */
 const mainMigrationDirFlag = (appData: AppData) => {
   const { DbDir } = dbNames(appData, appData.AppNameSnake);
   return existsSync(DbDir)
@@ -74,7 +74,7 @@ const mainMigrationDirFlag = (appData: AppData) => {
     : "";
 };
 
-// The same folder as a path from the umbrella, for files written without phx generators
+/** The same folder as a path from the umbrella, for files written without phx generators */
 const mainMigrationDir = (appData: AppData) => {
   const { DbDir } = dbNames(appData, appData.AppNameSnake);
   return existsSync(DbDir)

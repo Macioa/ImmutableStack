@@ -146,7 +146,7 @@ const repair = async (params: RepairI, type = "FULL") => {
   if (type == "FULL") return fullFileRepair(await repairFn, params);
 };
 
-// Reads one context file and keeps the sections its targets match
+/** Reads one context file and keeps the sections its targets match */
 const contextSection = async (
   dir: string,
   { name, filename, targets, desc }: Omit<Repair["context"][number], "dir">,
@@ -224,6 +224,23 @@ const mark = (
   return ["", tag, str, tag, ""].join("\n");
 };
 
+/** A string or RegExp as regex source text; anything else as empty */
+const regexSource = (v: string | RegExp) => {
+  switch (typeof v) {
+    case "string":
+      return new RegExp(v).source;
+    case "object":
+      return v?.source || "";
+    default:
+      return "";
+  }
+};
+
+/** Turns capture groups into non-capturing ones, so the id stays group 3 */
+const uncaptureGroups = (v: string) => v.replace(/(\()(?!\?)/g, "(?:");
+
+const captureGroup = (v: string) => `(${v})`;
+
 const marked = (
   { entity, type, regX }: { [key: string]: RegExp | string },
   lang = CommentType.TS,
@@ -239,21 +256,9 @@ const marked = (
   };
   //@ts-ignore
   [e, t, r] = [e, t, r]
-    // convert type
-    .map((v) => {
-      switch (typeof v) {
-        case "string":
-          return new RegExp(v).source;
-        case "object":
-          return v?.source || "";
-        default:
-          return "";
-      }
-    })
-    // Nullify capture grouops (necessary for ID match)
-    .map((v) => v.replace(/(\()(?!\?)/g, "(?:"))
-    // Recapture
-    .map((v) => `(${v})`);
+    .map(regexSource)
+    .map(uncaptureGroups)
+    .map(captureGroup);
   const id = new RegExp("([a-z\\d\\-]{36})", "g").source,
     commentType = new RegExp(`[\\s\\${COMMENT_TYPES[lang]}]{3}`, "g").source,
     prefix = new RegExp(

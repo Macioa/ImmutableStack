@@ -11,8 +11,10 @@
 import { generateFile } from "..";
 import { AppData } from "../../readers/get_app_data";
 
-// Pins the toolchain the project was generated with (versions.sh, via applyPinnedVersions), so
-// mise and asdf use the same Erlang/Elixir/Node in every shell and the shared dep cache stays valid
+/**
+ * Pins the toolchain the project was generated with (versions.sh, via applyPinnedVersions), so
+ * mise and asdf use the same Erlang/Elixir/Node in every shell and the shared dep cache stays valid
+ */
 const toolVersions = ({
   MISE_ERLANG_VERSION,
   MISE_ELIXIR_VERSION,

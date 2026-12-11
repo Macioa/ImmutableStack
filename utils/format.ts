@@ -21,14 +21,14 @@ const FORMAT_IMAGE = "elixir:1.20-alpine";
 const FORMAT_SCRIPT = 'f = hd(System.argv()); File.write!(f, [Code.format_file!(f), "\\n"])';
 const OXFMT = "oxfmt@0.80.0";
 
-// Queued files while deferred, mirrors the in-memory history_cache log
+/** Queued files while deferred, mirrors the in-memory history_cache log */
 const pending = new Set<string>();
 var deferred = false;
 
 const isTypescript = (file: string) => file.endsWith(".tsx") || file.endsWith(".ts");
 const isElixir = (file: string) => file.endsWith(".ex") || file.endsWith(".exs");
 
-// Injectors expect formatted Elixir, so nomix formats each file without host Elixir
+/** Injectors expect formatted Elixir, so nomix formats each file without host Elixir */
 const formatElixirInDocker = (file: string) =>
   execFileSync(
     "docker",
@@ -53,7 +53,7 @@ const quote = (files: string[]) => files.map((f) => `"${f}"`).join(" ");
 
 const run = promisify(exec);
 
-// cmd.exe rejects command lines over 8191 characters, so long file lists run in batches
+/** cmd.exe rejects command lines over 8191 characters, so long file lists run in batches */
 const MAX_ARGS_LENGTH = 6000;
 
 const batchByLength = (files: string[]) =>
@@ -72,7 +72,7 @@ const runBatches = (command: string, files: string[], options: { cwd?: string } 
 const formatElixirFiles = async (files: string[], nomix: boolean) =>
   nomix ? files.forEach(formatElixirInDocker) : runBatches("mix format", files);
 
-// The project's own oxfmt, found by searching up from the file, skips npx resolution
+/** The project's own oxfmt, found by searching up from the file, skips npx resolution */
 const localOxfmt = (dir: string): string | null => {
   const bin = join(
       dir,
@@ -85,14 +85,14 @@ const localOxfmt = (dir: string): string | null => {
   return parent === dir ? null : localOxfmt(parent);
 };
 
-// oxfmt finds apps/.oxfmtrc.json by searching up from cwd
+/** oxfmt finds apps/.oxfmtrc.json by searching up from cwd */
 const formatTypescriptFiles = (files: string[]) => {
   const cwd = dirname(files[0]),
     bin = localOxfmt(cwd);
   return runBatches(bin ? `"${bin}"` : `npx --yes --prefer-offline ${OXFMT}`, files, { cwd });
 };
 
-// Missing deps during generation is fine, the file is formatted later
+/** Missing deps during generation is fine, the file is formatted later */
 const isMissingDependency = (error: unknown) =>
   error instanceof Error && error.message.includes("Unknown dependency");
 
@@ -101,7 +101,7 @@ const skipMissingDependency = (error: unknown) => {
   console.log(`Skipping format - dependencies not yet installed`);
 };
 
-// Elixir and TypeScript format in parallel
+/** Elixir and TypeScript format in parallel */
 const formatNow = async (files: string[]) => {
   const nomix = (await getSetting("nomix")) == "true",
     elixir = files.filter(isElixir),
@@ -114,7 +114,7 @@ const formatNow = async (files: string[]) => {
   return true;
 };
 
-// force: format now even when deferred, for injectors that need formatted input
+/** force: format now even when deferred, for injectors that need formatted input */
 const format = async (file: string, { force = false }: { force?: boolean } = {}) => {
   if (deferred && !force) return pending.add(file) && true;
   return formatNow([file]);

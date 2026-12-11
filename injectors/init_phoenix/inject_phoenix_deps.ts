@@ -11,10 +11,11 @@
 import path from "path";
 import { inject_file, Injection, InjectType as T } from "../index";
 import { AppData } from "../../readers/get_app_data";
+import { web_dir } from "../shared/app_dirs";
 import { db } from "../../utils/database";
 
 const inject_web_app_deps = async ({ AppDir, AppNameSnake }: AppData, webName: string = "web") => {
-  const WebDir = path.join(AppDir, `${AppNameSnake}_${webName}`),
+  const WebDir = web_dir({ AppNameSnake, AppDir }, webName),
     file = path.join(WebDir, "mix.exs"),
     injections: Injection[] = [
       [T.AFTER, /defp\sdeps\sdo\s*\n{0,5}\s*\[/, `\n      {:cors_plug, "~> 3.0"},\n      {:open_api_spex, "~> 3.22"},\n      {:phoenix_live_view, "1.2.15"},\n`],

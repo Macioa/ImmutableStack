@@ -19,25 +19,27 @@ import {
   add_auth_mobile_env,
 } from "./add_auth_mobile_wiring";
 
+/** antd 5 static Modal/message render nothing under React 19 without this patch */
+const ANTD_REACT_19_PATCH = { "@ant-design/v5-patch-for-react-19": "^1.0.3" };
+/** Browser half of passkeys, shipped inside the hex package */
+const PASSKEY_BROWSER_CLIENT = { ithibati: "file:../deps/ithibati" };
 const AUTH_UI_DEPENDENCIES = {
   antd: "^5.29.3",
   "@ant-design/icons": "^5.6.1",
-  // antd 5 static Modal/message render nothing under React 19 without it
-  "@ant-design/v5-patch-for-react-19": "^1.0.3",
-  // Browser half of passkeys, shipped inside the hex package
-  ithibati: "file:../deps/ithibati",
+  ...ANTD_REACT_19_PATCH,
+  ...PASSKEY_BROWSER_CLIENT,
 };
-// Browser tests drive passkeys through Chromium's virtual authenticator
+/** Browser tests drive passkeys through Chromium's virtual authenticator */
 const AUTH_UI_DEV_DEPENDENCIES = { playwright: "1.64.1" };
 
 const sorted = (deps: Record<string, string>) =>
   Object.fromEntries(Object.entries(deps).sort(([a], [b]) => a.localeCompare(b)));
 
-// add_auth generates the UserMenu into the shared TypeScript lib; its presence means auth exists
+/** add_auth generates the UserMenu into the shared TypeScript lib; its presence means auth exists */
 const has_auth_ui = ({ TypescriptDir }: AppData) =>
   existsSync(join(TypescriptDir, "components/UserMenu.tsx"));
 
-// The auth components use antd; add it before dependencies are installed for the apps workspace
+/** The auth components use antd; add it before dependencies are installed for the apps workspace */
 const add_auth_ui_dependencies = async ({ AppDir }: AppData) => {
   const file = join(AppDir, "package.json"),
     pkg = JSON.parse(readFileSync(file, "utf8")),
@@ -51,14 +53,14 @@ const add_auth_ui_dependencies = async ({ AppDir }: AppData) => {
   return [file];
 };
 
-// The access token lives in the store only; boot trades the refresh cookie for one
+/** The access token lives in the store only; boot trades the refresh cookie for one */
 const connectStoreAuth = (content: string) =>
   content.replace(
     /\nexport \{ (\w+Store) \};/,
     "\n// The access token lives in this store only; boot trades the refresh cookie for one\nconnectAuth($1);\n\nexport { $1 };",
   );
 
-// UserMenu reads the signed in user from the UserStore slice
+/** UserMenu reads the signed in user from the UserStore slice */
 const add_auth_ui_store = (uiDir: string) =>
   inject_once(
     join(uiDir, "src/store/index.tsx"),
@@ -76,8 +78,10 @@ const add_auth_ui_store = (uiDir: string) =>
     "add_auth_ui_store",
   );
 
-// Account icon with sign in / register in the top right of the UI's main page.
-// It brings antd and the auth dialogs, so it loads after first paint.
+/**
+ * Account icon with sign in / register in the top right of the UI's main page.
+ * It brings antd and the auth dialogs, so it loads after first paint.
+ */
 const add_auth_ui_app = (uiDir: string) =>
   inject_once(
     join(uiDir, "src/App.tsx"),
@@ -102,7 +106,7 @@ const add_auth_ui_app = (uiDir: string) =>
     "add_auth_ui_app",
   );
 
-// The recovery-code dialog and toasts are antd statics, which React 19 needs patched
+/** The recovery-code dialog and toasts are antd statics, which React 19 needs patched */
 const add_auth_ui_main = (uiDir: string) =>
   inject_once(
     join(uiDir, "src/main.tsx"),
@@ -117,14 +121,16 @@ const add_auth_ui_main = (uiDir: string) =>
     "add_auth_ui_main",
   );
 
-// A UI already wired for auth renders the UserMenu in its App
-// A mobile app signs in through its SignIn panel
+/**
+ * A UI already wired for auth renders the UserMenu in its App
+ * A mobile app signs in through its SignIn panel
+ */
 const ui_has_auth = (uiDir: string) => {
   const app = join(uiDir, "src/App.tsx");
   return existsSync(app) && /<UserMenu|<SignIn/.test(readFileSync(app, "utf8"));
 };
 
-// A mobile app shares the UIs' store setup, but signs in through a React Native panel
+/** A mobile app shares the UIs' store setup, but signs in through a React Native panel */
 const add_auth_to_mobile = async (dir: string, { ApiPort }: { ApiPort?: number }) =>
   [
     await add_auth_ui_store(dir),
@@ -133,7 +139,7 @@ const add_auth_to_mobile = async (dir: string, { ApiPort }: { ApiPort?: number }
     await add_auth_mobile_env(dir, { ApiPort }),
   ].flat(2);
 
-// Adds the auth component to one UI or mobile app, given its folder (apps/<app>_<ui>)
+/** Adds the auth component to one UI or mobile app, given its folder (apps/<app>_<ui>) */
 const add_auth_to_ui = async (
   uiDir: string,
   {
@@ -151,7 +157,7 @@ const add_auth_to_ui = async (
         await add_auth_fake_auth_server(uiDir, { AppNameCamel }),
       ].flat();
 
-// Adds the auth component to the given UIs (default: every UI and mobile app in the project)
+/** Adds the auth component to the given UIs (default: every UI and mobile app in the project) */
 const add_auth_to_all_uis = async (
   appData: AppData & { ApiPort?: number },
   { uiDirs = [...appData.UiDirs, ...appData.MobileDirs] }: { uiDirs?: string[] } = {},

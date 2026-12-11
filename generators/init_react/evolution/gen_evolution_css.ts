@@ -13,7 +13,7 @@ import { join } from "@/utils/path";
 import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 
-// Hero animation sizing
+/** Hero animation sizing */
 const gen_evolution_css = async ({ AppNameSnake, AppDir }: AppData, uiName: string = "ui") => {
   const filename = "evolution.css",
     dir = join(path.join(AppDir, `${AppNameSnake}_${uiName}`), "src/evolution"),

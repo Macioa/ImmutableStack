@@ -38,6 +38,8 @@ const api_token_module = ({
 
       %{"access_token" => token} = ${ApiNameCamel}.Accounts.ApiToken.grant(session_token)
       ${ApiNameCamel}.Accounts.ApiToken.user_from_token(token)
+
+  Signing uses the PASETO spec's pre-authentication encoding: a count, then each piece with its length.
   """
   alias ${ApiNameCamel}.Accounts
 
@@ -147,7 +149,6 @@ const api_token_module = ({
 
   defp split(raw), do: {binary_part(raw, 0, byte_size(raw) - 64), binary_part(raw, byte_size(raw), -64)}
 
-  # Pre-authentication encoding from the PASETO spec: a count, then each piece with its length.
   defp pae(pieces), do: Enum.reduce(pieces, le64(length(pieces)), &(&2 <> le64(byte_size(&1)) <> &1))
   defp le64(n), do: <<n::little-unsigned-64>>
 
@@ -178,13 +179,14 @@ const api_token_controller = ({
   ## Examples
 
       post("/users/token", ApiTokenJSONController, :create)
+
+  The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
   """
   use ${ApiNameCamel}, :controller
 
   alias ${ApiNameCamel}.Accounts.ApiToken
   alias ${ApiNameCamel}.UserAuth
 
-  # Bodies built inline here, declared for mix swagger.update
   @doc false
   def __openapi__,
     do: %{
@@ -240,6 +242,9 @@ const api_token_test = ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => `defmodule ${ApiNameCamel}.ApiTokenTest do
+  @moduledoc """
+  Signing is checked against the official test vector 4-S-1 (paseto-standard/test-vectors).
+  """
   use ${ApiNameCamel}.ConnCase, async: false
 
   alias Ithibati.Identity.Sessions
@@ -259,7 +264,6 @@ const api_token_test = ({
   defp bearer(token), do: put_req_header(build_conn(), "authorization", "Bearer " <> token)
 
   describe "PASETO v4.public" do
-    # Official test vector 4-S-1 (paseto-standard/test-vectors)
     @secret "b4cbfb43df4ce210727d953e4a713307fa19bb7d9f85041438d9e11b942a37741eb9dbbbbc047c03fd70604e0071f0987e16b28b757225c11f00415d0e20b1a2"
     @public "1eb9dbbbbc047c03fd70604e0071f0987e16b28b757225c11f00415d0e20b1a2"
     @message ~s({"data":"this is a signed message","exp":"2022-01-01T00:00:00+00:00"})

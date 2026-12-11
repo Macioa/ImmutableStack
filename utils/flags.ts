@@ -35,14 +35,14 @@ const FLAGS: Record<string, Partial<Flags>> = {
   "-quick": { quick: true },
 };
 
-// add_db aspects add up: -time_series -vector
+/** add_db aspects add up: -time_series -vector */
 const ASPECT_FLAGS: Record<string, DbAspect> = {
   "-time_series": "time_series",
   "-timeseries": "time_series",
   "-vector": "vector",
 };
 
-// Flags that take the next arg as their value
+/** Flags that take the next arg as their value */
 const VALUE_FLAGS: Record<string, (value: string) => Partial<Flags>> = {
   "-agents": (value) => ({
     agents: value
@@ -73,7 +73,7 @@ const parseFlag =
 
 const parseFlags = (args: string[]): Flags => args.reduce(parseFlag(args), DEFAULT_FLAGS);
 
-// Args without known flags or their values, so flags can go anywhere on the command line
+/** Args without known flags or their values, so flags can go anywhere on the command line */
 const positionalArgs = (args: string[]) =>
   args.filter((arg, index) => !isFlag(arg) && !isFlagValue(args, index));
 

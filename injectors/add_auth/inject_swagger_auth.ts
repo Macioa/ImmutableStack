@@ -12,8 +12,7 @@
  * await swagger_update(apiAppData);
  * ```
  */
-import { existsSync } from "fs";
-import { inject_file, Injection, InjectType as T } from "../index";
+import { rewrite_if_exists } from "../shared/whole_file";
 import { execute } from "@/runners";
 import { log } from "@/utils/logger";
 import { ApiAppData } from "@/generators/add_api";
@@ -24,7 +23,8 @@ const security = `,
       components: %{securitySchemes: %{"auth" => auth_scheme()}},
       security: [%{"auth" => []}]`;
 
-// base: an Elixir expression for where the browser reaches the auth app ("" on the auth app itself)
+/** base: an Elixir expression for where the browser reaches the auth app ("" on the auth app itself)
+ */
 const authScheme = (base: string, description: string) => `
   # Swagger UI's Authorize button: email and password, or a configured OAuth provider (PKCE)
   defp auth_scheme do
@@ -42,7 +42,8 @@ const authScheme = (base: string, description: string) => `
   end
 `;
 
-// The web app reaches auth on its own server
+/** The web app reaches auth on its own server
+ */
 const webAuthUrl = (AppNameSnake: string) => `
   # Where the browser reaches the auth app: AUTH_URL when it runs on its own (compose isolated),
   # the UI's AUTH_URL in development, else AUTH_PORT on this host (one server, or a cluster)
@@ -52,7 +53,8 @@ const webAuthUrl = (AppNameSnake: string) => `
   end
 `;
 
-// Only once: the scheme's name marks a spec that already has it
+/** Only once: the scheme's name marks a spec that already has it
+ */
 const with_auth = (functions: string) => (content: string) =>
   content.includes("auth_scheme()")
     ? content
@@ -60,11 +62,12 @@ const with_auth = (functions: string) => (content: string) =>
         .replace(/servers: \[%\{url: "\/"\}\]/, (match) => match + security)
         .replace(/\n  end\nend\s*$/, `\n  end\n${functions}end\n`);
 
-const inject_auth_scheme = ({ libDir }: SwaggerApp, functions: string) => {
-  const file = `${libDir}/api_spec.ex`,
-    injections: Injection[] = [[T.REPLACE, /[\s\S]*/, with_auth(functions)]];
-  return existsSync(file) ? inject_file({ file, injections }, "inject_swagger_auth") : [];
-};
+const inject_auth_scheme = ({ libDir }: SwaggerApp, functions: string) =>
+  rewrite_if_exists(`${libDir}/api_spec.ex`, with_auth(functions), "inject_swagger_auth");
+
+/** add_auth wrote the auth app's router over the one add_api gave Swagger's routes to */
+const restore_swagger_routes_on_auth_router = (apiAppData: ApiAppData, auth: SwaggerApp) =>
+  inject_swagger_route(apiAppData, auth);
 
 const inject_swagger_auth = async (apiAppData: ApiAppData) => {
   const { AppNameSnake } = apiAppData,
@@ -78,12 +81,12 @@ const inject_swagger_auth = async (apiAppData: ApiAppData) => {
       auth,
       authScheme(`""`, "Signs in on this app and sends its access token as a Bearer header."),
     ),
-    // add_auth wrote the auth app's router over the one add_api gave Swagger's routes to
-    routes = await inject_swagger_route(apiAppData, auth);
+    routes = await restore_swagger_routes_on_auth_router(apiAppData, auth);
   return [web, own, routes].flat();
 };
 
-// Writes every app's spec; a failure only warns, since a release or a later run writes them
+/** Writes every app's spec; a failure only warns, since a release or a later run writes them
+ */
 const swagger_update = async ({ UmbrellaDir }: ApiAppData) =>
   execute({ command: "mix swagger.update", dir: UmbrellaDir }, "swagger_update").catch(
     (error: unknown) => (

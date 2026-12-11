@@ -12,8 +12,10 @@ import { join } from "@/utils/path";
 import { ImmutableGenerator, GenTypes } from "@/commands/immutable_gen";
 import { generateFile } from "@/generators/gen_react";
 
-// With liveRequests: the list comes from the live stream (mount, then every push), like a LiveView.
-// Changes still go through REST when the genfile has requests; without them the demo only reads.
+/**
+ * With liveRequests: the list comes from the live stream (mount, then every push), like a LiveView.
+ * Changes still go through REST when the genfile has requests; without them the demo only reads.
+ */
 const live_content = (generator: ImmutableGenerator) => {
   const { name, generate } = generator,
     { singleUpperCamel, singleLowerCamel, pluralLowerCamel, pluralUpperCamel } = name,

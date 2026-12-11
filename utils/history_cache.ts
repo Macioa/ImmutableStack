@@ -16,7 +16,6 @@ import {
   StringOnlyMap,
   validate,
   get_in,
-  // immutable_set_in as set_in,
   referenced_set_in as set_in,
 } from "./map";
 

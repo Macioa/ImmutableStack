@@ -11,12 +11,13 @@
 import path from "path";
 import { inject_file, Injection, InjectType } from "../index";
 import { AppData } from "@/readers/get_app_data";
+import { web_dir } from "../shared/app_dirs";
 
 const inject_custom_compile_to_web_mix_exs = async (
   { AppDir, AppNameSnake }: AppData,
   webName: string = "web",
 ) => {
-  const WebDir = path.join(AppDir, `${AppNameSnake}_${webName}`),
+  const WebDir = web_dir({ AppNameSnake, AppDir }, webName),
     file = path.join(WebDir, `mix.exs`),
     injections: Injection[] = [
       [

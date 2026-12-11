@@ -40,14 +40,14 @@ defmodule ${AppNameCamel}.Utils.Chunk do
   {:status, succeeded_list, failed_list} or
   {:status, success_count, fail_count} format,
   reduce the result lists, counts, and status to summarize the entire operation.
+  Each reducer clause matches a chunk and the accumulator, {status, created, invalid} or
+  {status, succeeded, failed}, and returns the accumulated result.
   """
   def flat_reduce(chunked_tuples) do
     case List.first(chunked_tuples) do
       {status, s, f} when is_atom(status) and is_list(s) and is_list(f) ->
         chunked_tuples
         |> Enum.reduce({:ok, [], []}, fn
-          # {:status, created [], invalid []}
-          # destructured chunk, destructured accumulator -> accumulated result
           {:ok, c, []}, {:ok, csum, []} -> {:ok, csum ++ c, []}
           {:ok, c, []}, {_, csum, isum} -> {:partial_success, csum ++ c, isum}
           {:partial_success, c, i}, {_, csum, isum} -> {:partial_success, csum ++ c, isum ++ i}
@@ -58,8 +58,6 @@ defmodule ${AppNameCamel}.Utils.Chunk do
       {status, s, f} when is_atom(status) and is_integer(s) and is_integer(f) ->
         chunked_tuples
         |> Enum.reduce({:ok, 0, 0}, fn
-          # {:status, succeeded 0, failed 0}
-          # destructured chunk, destructured accumulator -> accumulated result
           {:ok, s, 0}, {:ok, ssum, 0} -> {:ok, ssum + s, 0}
           {:ok, s, 0}, {_, ssum, fsum} -> {:partial_success, ssum + s, fsum}
           {:partial_success, s, f}, {_, ssum, fsum} -> {:partial_success, ssum + s, fsum + f}

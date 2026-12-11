@@ -12,8 +12,10 @@ import { join } from "@/utils/path";
 import type { AppData } from "@/readers/get_app_data";
 import type { ApiAppData } from "@/generators/add_api";
 
-// Payments live in their own API app (<app>_billing, BillingWeb) and database (<app>_billing_db,
-// <App>.BillingRepo). Auth accounts are the tenants: billing reads them, never writes them
+/**
+ * Payments live in their own API app (<app>_billing, BillingWeb) and database (<app>_billing_db,
+ * <App>.BillingRepo). Auth accounts are the tenants: billing reads them, never writes them
+ */
 type PaymentsNames = {
   BillingApp: string; // my_app_billing
   Web: string; // BillingWeb

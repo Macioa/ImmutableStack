@@ -17,14 +17,14 @@ import { start_quick_mode } from "@/utils/quick";
 
 type RunGenfileOptions = { quick: boolean };
 
-// Creates .genfile_<name>.ts in the current dir, or updates it when it exists
+/** Creates .genfile_<name>.ts in the current dir, or updates it when it exists */
 const run_genfile = async (genName: string, { quick }: RunGenfileOptions) => {
   const file = join(process.cwd(), `.genfile_${genName}.ts`);
   start_quick_mode((await getAppData())?.AppNameSnake || "app", "genfile", { quick });
   return fs.existsSync(file) ? update_genfile(genName, file) : await new_genfile(genName, file);
 };
 
-// Writes a new genfile for the entity, with its types and generator to customize
+/** Writes a new genfile for the entity, with its types and generator to customize */
 const new_genfile = async (genName: string, file: string) => {
   const { singleUpperCamel, singleLowerCamel, pluralUpperCamel, pluralLowerCamel, pluralSnake } =
       getNames(genName) || {},
@@ -44,7 +44,7 @@ const new_genfile = async (genName: string, file: string) => {
 
 interface ImmutableGlobal
   extends GenType<{
-//    * ${singleUpperCamel} * 
+/**    * ${singleUpperCamel} *  */
     example1: integer;
     example2: string;
     example3: float;
@@ -178,15 +178,17 @@ const Immutable: ImmutableGenerator = {
 type integer = number & { __brand: "integer" };
 type float = number & { __brand: "float" };
 type decimal = number & { __brand: "decimal" };
-// type string = string & { __brand: 'string'  };
-// type boolean = boolean & { __brand: 'boolean'  };
+/**
+ * type string = string & { __brand: 'string'  };
+ * type boolean = boolean & { __brand: 'boolean'  };
+ */
 type date = string & { __brand: "date" };
 type time = string & { __brand: "time" };
 type naive_datetime = string & { __brand: "naive_datetime" };
 type utc_datetime = string & { __brand: "utc_datetime" };
 type binary = string & { __brand: "binary" };
 type text = string & { __brand: "text" };
-// array<string>, array<integer>, ...: an Ecto {:array, inner}; the inner type defaults to string
+/** array<string>, array<integer>, ...: an Ecto {:array, inner}; the inner type defaults to string */
 type array<T = string> = T[] & { __brand: "array" };
 type map = object & { __brand: "map" };
 type json = object & { __brand: "json" };
@@ -345,7 +347,7 @@ export type {
   log({ level: 1, color: "BLUE" }, `    in ${file}\n\n`);
 };
 
-// Copies the ImmutableGlobal fields into every empty GenType interface of the genfile
+/** Copies the ImmutableGlobal fields into every empty GenType interface of the genfile */
 const update_genfile = (genName: string, file: string) => {
   const fileContent = fs.readFileSync(file, "utf8"),
     interfaces = fileContent.match(/interface \w+\s+extends GenType<.*?> \{\}/gs),
@@ -376,7 +378,7 @@ const update_genfile = (genName: string, file: string) => {
   log({ level: 1, color: "BLUE" }, `    in ${file}\n\n`);
 };
 
-// An interface's name, its fields and its full text
+/** An interface's name, its fields and its full text */
 const parse_interface = (str: string): [string, string, string] => {
   const name = str.match(/interface\s(\w+)/)?.[1] || "",
     attr = str.match(/\w+\:\s\w+/gs)?.join("\n") || "";

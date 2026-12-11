@@ -13,7 +13,7 @@ import { join } from "@/utils/path";
 import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 
-// Hero animation component
+/** Hero animation component */
 const gen_evolution_tsx = async ({ AppNameSnake, AppDir }: AppData, uiName: string = "ui") => {
   const filename = "Evolution.tsx",
     dir = join(path.join(AppDir, `${AppNameSnake}_${uiName}`), "src/evolution"),
@@ -29,7 +29,7 @@ const gen_evolution_tsx = async ({ AppNameSnake, AppDir }: AppData, uiName: stri
  */
 import "./evolution.css";
 
-// The animation runtime loads after first paint. Used as a callback ref: returns a stop function.
+/** The animation runtime loads after first paint. Used as a callback ref: returns a stop function. */
 const loadEvolution = (host: HTMLElement | null) => {
   const abort = new AbortController(),
     started = import("./player").then(({ startEvolution }) =>

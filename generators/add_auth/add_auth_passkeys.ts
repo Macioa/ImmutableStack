@@ -38,6 +38,15 @@ const add_auth_passkey_handler = async ({
 
       # config: config :ithibati, handler: ${ApiNameCamel}.Passkeys
       ${ApiNameCamel}.Passkeys.relying_party()
+
+  A signed-in user enrolls another passkey on their own account.
+
+  Under require_2fa an unverified email is verified with an emailed code before any session.
+
+  Passkeys are bound to the RP ID (the host); the UI runs on its own port, so the same fixed
+  origin list the CORS plug allows is trusted.
+
+  Without a token registration stays open; with one the invitation must still be pending.
   """
   @behaviour Ithibati.Web.Handler
 
@@ -51,7 +60,6 @@ const add_auth_passkey_handler = async ({
   alias ${ApiNameCamel}.UserAuth
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
-  # A signed-in user enrolls another passkey on their own account.
   @impl true
   def registration_subject(%{assigns: %{current_user: %User{} = user}}, _params), do: {:ok, user}
 
@@ -114,7 +122,6 @@ const add_auth_passkey_handler = async ({
   @impl true
   def authenticate(conn, user), do: {:ok, verify_email_or(conn, user, &signed_in(&1, user))}
 
-  # Under require_2fa an unverified email is verified with an emailed code before any session
   defp verify_email_or(conn, user, sign_in) do
     if ${ApiNameCamel}.Accounts.TwoFactor.email_unverified?(user) do
       ${ApiNameCamel}.Accounts.TwoFactor.deliver_email_code(user)
@@ -128,13 +135,10 @@ const add_auth_passkey_handler = async ({
   def recovered(conn, user, nil), do: authenticate(conn, user)
   def recovered(conn, user, fresh), do: {:ok, signed_in(conn, user, %{recovery_codes: fresh})}
 
-  # Passkeys are bound to the RP ID (the host); the UI runs on its own port, so
-  # trust the same fixed origin list the CORS plug already allows.
   @impl true
   def relying_party(_conn, {rp_id, origin}),
     do: {rp_id, Enum.uniq([origin | Application.get_env(:${AppNameSnake}, CORSPlug)[:origin] || []])}
 
-  # Without a token registration stays open; with one the invitation must still be pending.
   defp accept_invitation(multi, %{"token" => token}) do
     case Invitations.fetch(token) do
       nil -> Multi.error(multi, :invitation, :invalid_invitation)
@@ -227,16 +231,20 @@ const add_auth_passkey_json_controller = async ({
       get("/users/passkeys", PasskeyJSONController, :index)
       put("/users/passkeys/:id", PasskeyJSONController, :update)
       delete("/users/passkeys/:id", PasskeyJSONController, :delete)
+
+  Rows are plain maps (show/1), so @field_types can only say each is a map of strings.
+
+  The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
+
+  Password accounts may drop their last passkey; passkey-only accounts may not.
   """
   use ${ApiNameCamel}, :controller
 
   alias Ithibati.Identity.Passkeys
 
-  # Rows are plain maps (show/1): the view schema can only say each is a map of strings
   Module.register_attribute(__MODULE__, :field_types, persist: true)
   @field_types data: {:array, {:map, :string}}
 
-  # Bodies built inline here, declared for mix swagger.update
   @doc false
   def __openapi__,
     do: %{
@@ -256,7 +264,6 @@ const add_auth_passkey_json_controller = async ({
   def update(conn, %{"id" => id, "label" => label}),
     do: conn.assigns.current_user |> Passkeys.rename_key(id, label) |> reply(conn)
 
-  # Password accounts may drop their last passkey; passkey-only accounts may not.
   @doc "DELETE /api/users/passkeys/:id: removes a passkey."
   def delete(%{assigns: %{current_user: user}} = conn, %{"id" => id}),
     do: user |> Passkeys.delete_key(id, last: if(user.hashed_password, do: :allow, else: :refuse)) |> reply(conn)
@@ -292,6 +299,10 @@ const add_auth_recovery_code_json_controller = async ({
 
       get("/users/recovery_codes", RecoveryCodeJSONController, :show)
       post("/users/recovery_codes", RecoveryCodeJSONController, :create)
+
+  The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
+
+  Issuing codes invalidates the old batch; the new codes are shown once and never again.
   """
   use ${ApiNameCamel}, :controller
 
@@ -302,7 +313,6 @@ const add_auth_recovery_code_json_controller = async ({
   Module.register_attribute(__MODULE__, :field_types, persist: true)
   @field_types remaining: :integer
 
-  # Bodies built inline here, declared for mix swagger.update
   @doc false
   def __openapi__,
     do: %{
@@ -317,7 +327,6 @@ const add_auth_recovery_code_json_controller = async ({
   def show(conn, _params),
     do: json(conn, %{remaining: RecoveryCodes.remaining(conn.assigns.current_user)})
 
-  # Invalidates the old batch; the new codes are shown once and never again.
   @doc "POST /api/users/recovery_codes: issues a fresh batch of recovery codes, shown once."
   def create(conn, _params),
     do: json(conn, %{recovery_codes: Recovery.issue(conn.assigns.current_user)})
@@ -350,6 +359,12 @@ const add_auth_invitation_json_controller = async ({
       get("/invitations", InvitationJSONController, :index)
       post("/invitations", InvitationJSONController, :create)
       delete("/invitations/:id", InvitationJSONController, :delete)
+
+  Rows are plain maps (show/1), so @field_types can only say each is a map of strings.
+
+  The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
+
+  With an email the invitation is locked to it, and emailed to them; without one the invitee picks their own.
   """
   use ${ApiNameCamel}, :controller
 
@@ -359,11 +374,9 @@ const add_auth_invitation_json_controller = async ({
 
   alias ${ApiNameCamel}.ApiSchemas
 
-  # Rows are plain maps (show/1): the view schema can only say each is a map of strings
   Module.register_attribute(__MODULE__, :field_types, persist: true)
   @field_types data: {:array, {:map, :string}}
 
-  # Bodies built inline here, declared for mix swagger.update
   @doc false
   def __openapi__,
     do: %{
@@ -390,7 +403,6 @@ const add_auth_invitation_json_controller = async ({
   @doc "GET /api/invitations: lists invitations."
   def index(conn, _params), do: json(conn, %{data: Enum.map(Invitations.pending(), &show/1)})
 
-  # With an email the invitation is locked to it; without one the invitee picks their own.
   @doc "POST /api/invitations: creates an invitation and emails its link."
   def create(conn, params) do
     %Invitation{invited_by_id: conn.assigns.current_user.id}
@@ -411,7 +423,6 @@ const add_auth_invitation_json_controller = async ({
     json(conn, %{status: "withdrawn"})
   end
 
-  # An invitation addressed to someone is also emailed to them
   defp email_invitation(_conn, %Invitation{email: nil}), do: :ok
 
   defp email_invitation(conn, %Invitation{email: email, note: note, token: token}),
@@ -454,6 +465,8 @@ const add_auth_setup_json_controller = async ({
 
       get("/setup", SetupJSONController, :show)
       post("/setup", SetupJSONController, :create)
+
+  The schema is a local call: PhoenixSpec reads a zero-arity remote call as a schema field, ignoring @field_types.
   """
   use ${ApiNameCamel}, :controller
 
@@ -473,7 +486,6 @@ const add_auth_setup_json_controller = async ({
   @doc "GET /auth/setup: answers whether the instance still needs its first account claimed."
   def show(conn, _params), do: json(conn, %{needs_setup: needs_setup?()})
 
-  # A local call: PhoenixSpec reads a zero-arity remote call as a schema field, ignoring @field_types
   defp needs_setup?, do: Instance.needs_setup?()
 end
 `,
@@ -618,6 +630,9 @@ const add_auth_sessions_test = async ({
       ),
       filename: "sessions_test.exs",
       content: `defmodule ${ApiNameCamel}.Ithibati.SessionsTest do
+  @moduledoc """
+  Proving only a digest is stored needs the raw row.
+  """
   use ${ApiNameCamel}.ConnCase, async: false
 
   alias ${AppNameCamel}.AuthRepo, as: Repo
@@ -646,7 +661,6 @@ const add_auth_sessions_test = async ({
 
   test "stores only a digest of the session token", %{user: user} do
     raw = user |> log_in() |> Base.url_decode64!()
-    # Proving only a digest is stored needs the raw row.
     # credo:disable-for-next-line Ithibati.Credo.NoDirectTableAccess
     [stored] = Repo.all(Ithibati.Session)
 
@@ -1005,11 +1019,13 @@ const add_auth_operator_guard_test = async ({
       ),
       filename: "operator_guard_test.exs",
       content: `defmodule ${ApiNameCamel}.Ithibati.OperatorGuardTest do
+  @moduledoc """
+  Prod's setting; dev, docker and test leave the first claim open.
+  """
   use ${ApiNameCamel}.ConnCase, async: false
 
   alias Ithibati.Identity.Instance
 
-  # Prod's setting; dev, docker and test leave the first claim open.
   setup do
     :ok = Ecto.Adapters.SQL.Sandbox.checkout(${AppNameCamel}.AuthRepo)
     Application.put_env(:ithibati, :initial_claim, :operator_code)
@@ -1070,6 +1086,19 @@ const add_auth_browser_test = async ({ WebDir, AppNameCamel, ApiNameCamel }: Api
       dir: join(WebDir || "", `test/browser`),
       filename: "passkeys_test.exs",
       content: `defmodule ${AppNameCamel}Web.Browser.PasskeysTest do
+  @moduledoc """
+  Account sections live in the account modal's left navigation; groups expand first.
+
+  evaluate/3 hands the page's value to a callback in this process.
+
+  The page's authenticator forgets the first key, so a second device enrolls the next.
+
+  The TOTP enable step's period is spent only for sign-in, so the current code still works.
+
+  The Playwright server gets a free port, so another project's cannot collide with it. Closing
+  the port does not stop node on Windows, so its process tree is killed. Tests wait for it to listen
+  before connecting.
+  """
   # Run with: BROWSER_TESTS=1 mix test --only e2e
   use PhoenixTest.Playwright.Case, async: false
 
@@ -1089,7 +1118,6 @@ const add_auth_browser_test = async ({ WebDir, AppNameCamel, ApiNameCamel }: Api
   defp menu(conn, item),
     do: conn |> click(".ant-avatar") |> click(".ant-dropdown-menu-item", item)
 
-  # Account sections live in the account modal's left navigation; groups expand first.
   defp account(conn, section, group \\\\ nil) do
     conn = menu(conn, "Account")
     conn = if group, do: click(conn, ".account-nav .ant-menu-submenu-title", group), else: conn
@@ -1107,7 +1135,6 @@ const add_auth_browser_test = async ({ WebDir, AppNameCamel, ApiNameCamel }: Api
   defp close_codes(conn),
     do: conn |> click_button("I've saved them") |> refute_has("[data-testid=recovery-codes]")
 
-  # evaluate/3 hands the page's value to a callback in this process.
   defp value(conn, js) do
     evaluate(conn, js, &send(self(), {:value, &1}))
     assert_receive {:value, value}
@@ -1172,7 +1199,6 @@ const add_auth_browser_test = async ({ WebDir, AppNameCamel, ApiNameCamel }: Api
   test "a second passkey is enrolled, renamed in the list and revoked", %{conn: conn} do
     conn = conn |> virtual_authenticator() |> visit("/") |> register("multi@example.com")
 
-    # The page's authenticator forgets the first key: a second device enrolls the next.
     conn
     |> close_codes()
     |> account("Passkeys")
@@ -1245,7 +1271,6 @@ const add_auth_browser_test = async ({ WebDir, AppNameCamel, ApiNameCamel }: Api
     |> click("[data-testid=two-factor-toggle]")
     |> assert_has("[data-testid=two-factor-toggle].ant-switch-checked")
 
-    # The enable step's period is spent only for sign-in, so the current code still works.
     conn
     |> visit("/")
     |> menu("Sign Out")
@@ -1278,7 +1303,6 @@ if :db in ExUnit.configuration()[:include] do
 end
 
 if browser_tests? do
-  # A free port, so another project's Playwright server cannot collide with this one
   {:ok, socket} = :gen_tcp.listen(0, ip: {127, 0, 0, 1})
   {:ok, port} = :inet.port(socket)
   :gen_tcp.close(socket)
@@ -1288,7 +1312,6 @@ if browser_tests? do
   server = Port.open({:spawn_executable, System.find_executable("node")}, [:binary, args: args])
   {:os_pid, os_pid} = Port.info(server, :os_pid)
 
-  # Closing the port does not stop node on Windows, so kill its process tree.
   ExUnit.after_suite(fn _ ->
     case :os.type() do
       {:win32, _} -> System.cmd("taskkill", ["/PID", "#{os_pid}", "/T", "/F"])
@@ -1296,7 +1319,6 @@ if browser_tests? do
     end
   end)
 
-  # Wait for the Playwright server to listen before connecting to it.
   Stream.repeatedly(fn -> Process.sleep(200) && :gen_tcp.connect(~c"127.0.0.1", port, []) end)
   |> Stream.take(50)
   |> Enum.find(&match?({:ok, _}, &1))
@@ -1332,7 +1354,7 @@ import { register, authenticate } from "ithibati";
 import { setUserdata } from "../state/User";
 import { authAPI } from "./User";
 
-// Ceremonies keep their challenge in the auth app's session cookie, which authAPI sends.
+/** Ceremonies keep their challenge in the auth app's session cookie, which authAPI sends. */
 const post = (path: string, body: object, dispatch?: Dispatch) =>
   authAPI(
     {
@@ -1363,7 +1385,7 @@ const signedIn = (dispatch: Dispatch) => (res: any) => {
   return res as { recovery_codes?: string[]; [key: string]: any };
 };
 
-// An invitation token, when present, binds or approves the email server-side.
+/** An invitation token, when present, binds or approves the email server-side. */
 const registerPasskey = (
   email: string,
   dispatch: Dispatch,
@@ -1397,7 +1419,7 @@ type Passkey = {
   inserted_at: string;
 };
 
-// Signed in: the bearer token makes the server enroll on the current account.
+/** Signed in: the bearer token makes the server enroll on the current account. */
 const addPasskey = (label: string) =>
   post("registration/challenge", {})
     .then(register)
@@ -1409,7 +1431,7 @@ const renamePasskey = (id: string, label: string) =>
   api(\`users/passkeys/\${id}\`, "PUT", { label });
 const deletePasskey = (id: string) => api(\`users/passkeys/\${id}\`, "DELETE");
 
-// Signs in with a single-use code; the last code returns a fresh batch.
+/** Signs in with a single-use code; the last code returns a fresh batch. */
 const recoverWithCode = (code: string, dispatch: Dispatch) =>
   post("recovery", { code }, dispatch).then(signedIn(dispatch));
 
@@ -1437,7 +1459,7 @@ const withdrawInvitation = (id: string) => api(\`invitations/\${id}\`, "DELETE")
 const inviteLink = (token: string) =>
   \`\${window.location.origin}/?invite=\${token}\`;
 
-// The operator code from \`mix ${AppNameSnake}_${ApiNameSnake}.setup_code\` unlocks the first sign-up.
+/** The operator code from \`mix ${AppNameSnake}_${ApiNameSnake}.setup_code\` unlocks the first sign-up. */
 const authorizeSetup = (code: string) => post("setup", { code });
 
 export {
@@ -1515,7 +1537,7 @@ const copy = (codes: string[]) =>
     .writeText(codes.join("\\n"))
     .then(() => message.success("Recovery codes copied"));
 
-// Codes in a two-column grid of tiles, with copy and download
+/** Codes in a two-column grid of tiles, with copy and download */
 export const RecoveryCodeList = ({ codes }: { codes: string[] }) => (
   <div className="recovery-codes">
     <ol className="recovery-codes-grid" data-testid="recovery-codes">
@@ -1577,13 +1599,15 @@ const RecoveryCodesModal = ({
   );
 };
 
-// Codes are only ever shown once, right after they are issued. Rendered in its own root
-// so callers can show it from a request callback, with the same theme as the auth modals.
+/**
+ * Codes are only ever shown once, right after they are issued. Rendered in its own root
+ * so callers can show it from a request callback, with the same theme as the auth modals.
+ */
 export const showRecoveryCodes = (codes?: string[]) => {
   if (!codes?.length) return;
   const host = document.body.appendChild(document.createElement("div")),
     root = createRoot(host),
-    // Unmount after the close animation
+    /** Unmount after the close animation */
     onClose = () =>
       setTimeout(() => {
         root.unmount();

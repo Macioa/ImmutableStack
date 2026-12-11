@@ -20,10 +20,10 @@ import { join } from "@/utils/path";
 type Field = [name: string, type: string];
 type SchemaOptions = { binaryId: boolean; timestampType: string };
 
-// Phoenix's file name for a schema module: OrderItem -> order_item
+/** Phoenix's file name for a schema module: OrderItem -> order_item */
 const underscore = (schema: string) => schema.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
 
-// Macro.camelize: order_items -> OrderItems
+/** Macro.camelize: order_items -> OrderItems */
 const camelize = (snake: string) =>
   snake.replace(/(^|_)([a-z0-9])/g, (_, __, c) => c.toUpperCase());
 
@@ -35,7 +35,7 @@ const schema_exists = ({ generate, AppData }: ImmutableGenerator) => {
   return existsSync(schema_file(schema || "", AppData));
 };
 
-// Genfile type -> Ecto type: json is not an Ecto type, map is; an array names its inner type
+/** Genfile type -> Ecto type: json is not an Ecto type, map is; an array names its inner type */
 const ecto_type = (type: string): string => {
   const inner = arrayInner(type);
   if (inner) return `array<${ecto_type(inner)}>`;
@@ -47,7 +47,7 @@ const ecto_type = (type: string): string => {
   }
 };
 
-// Schema.schema_type: the schema's field type, where it differs from the migration's
+/** Schema.schema_type: the schema's field type, where it differs from the migration's */
 const schema_type = (type: string): string => {
   const inner = arrayInner(type);
   if (inner) return `{:array, ${schema_type(inner)}}`;
@@ -61,13 +61,13 @@ const schema_type = (type: string): string => {
   }
 };
 
-// Schema.type_for_migration: {:array, :inner} or :type
+/** Schema.type_for_migration: {:array, :inner} or :type */
 const migration_type = (type: string) => {
   const inner = arrayInner(type);
   return inner ? `{:array, :${inner}}` : `:${type}`;
 };
 
-// The web app's `config :<web>, generators: [...]`, the options phx.gen.schema reads
+/** The web app's `config :<web>, generators: [...]`, the options phx.gen.schema reads */
 const schema_options = (umbrellaDir: string, webLib: string): SchemaOptions => {
   const file = join(umbrellaDir, "config/config.exs"),
     config = existsSync(file) ? readFileSync(file, "utf8") : "",
@@ -79,11 +79,11 @@ const schema_options = (umbrellaDir: string, webLib: string): SchemaOptions => {
   };
 };
 
-// Schema.schema_defaults and Schema.migration_defaults
+/** Schema.schema_defaults and Schema.migration_defaults */
 const field_default = (type: string, { migration = false } = {}) =>
   type === "boolean" ? `, default: false${migration ? ", null: false" : ""}` : "";
 
-// Schema.required_fields: map fields are optional
+/** Schema.required_fields: map fields are optional */
 const required = (fields: Field[]) => fields.filter(([, type]) => type !== "map");
 
 const timestamps = ({ timestampType }: SchemaOptions) =>
@@ -91,7 +91,7 @@ const timestamps = ({ timestampType }: SchemaOptions) =>
 
 const atoms = (fields: Field[]) => fields.map(([name]) => `:${name}`).join(", ");
 
-// priv/templates/phx.gen.schema/schema.ex.eex
+/** priv/templates/phx.gen.schema/schema.ex.eex */
 const schema_content = (module: string, table: string, fields: Field[], options: SchemaOptions) => {
   const singular = underscore(module.split(".").pop() || ""),
     primaryKey = options.binaryId
@@ -125,7 +125,7 @@ const migration_fields = (fields: Field[]) =>
     )
     .join("\n");
 
-// priv/templates/phx.gen.schema/migration.exs.eex
+/** priv/templates/phx.gen.schema/migration.exs.eex */
 const migration_content = (
   repo: string,
   table: string,
@@ -147,7 +147,7 @@ end
 `;
 };
 
-// phx.gen.schema's migration timestamp: UTC yyyyMMddHHmmss
+/** phx.gen.schema's migration timestamp: UTC yyyyMMddHHmmss */
 const migration_timestamp = () => new Date().toISOString().replace(/\D/g, "").slice(0, 14);
 
 const write_schema = async (generator: ImmutableGenerator, genTypes: GenTypes) => {

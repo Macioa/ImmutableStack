@@ -21,7 +21,7 @@ import { timed } from "@/utils/profile";
 
 type RunGenOptions = { quick: boolean };
 
-// Starts quick mode, then reads the genfile
+/** Starts quick mode, then reads the genfile */
 const startGen = async (filePath: string, { quick }: RunGenOptions) => {
   start_quick_mode((await getAppData())?.AppNameSnake || "app", "gen", { quick });
 
@@ -29,14 +29,14 @@ const startGen = async (filePath: string, { quick }: RunGenOptions) => {
   return timed("read genfile", () => readGenFile(filePath));
 };
 
-// Tags are not checked against the database (they may be added later), only that auth exists
+/** Tags are not checked against the database (they may be added later), only that auth exists */
 const require_auth_for_tags = ({ generate, AppData }: ImmutableGenerator) => {
   const tags = [...(generate.http_controller?.auth_tags || []), ...(generate.live?.auth_tags || [])];
   if (tags.length && !has_auth_app(AppData))
     throw new Error(`auth_tags ${JSON.stringify(tags)} need the auth app: run immutable -add_auth first`);
 };
 
-// Generates the react and phoenix code for the genfile and logs what was generated
+/** Generates the react and phoenix code for the genfile and logs what was generated */
 const run_gen = async (filePath: string, { quick }: RunGenOptions) => {
   const { generator, genTypes } = await startGen(filePath, { quick }),
     { name, AppData } = generator,

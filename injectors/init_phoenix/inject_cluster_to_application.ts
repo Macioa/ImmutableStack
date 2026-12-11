@@ -25,8 +25,10 @@ const clusterChildren = (camel: string) =>
       ${camel}.ClusterMonitor,
 `;
 
-// CLUSTER_HOSTS: compiled into <App>.Secrets (env var, connections/cluster.exs or Infisical at
-// build) first, then the env var at start, then the two local nodes
+/**
+ * CLUSTER_HOSTS: compiled into <App>.Secrets (env var, connections/cluster.exs or Infisical at
+ * build) first, then the env var at start, then the two local nodes
+ */
 const topologies = (app: string) => `    cluster_hosts =
       [
         ${toUpperCamel(app)}.Secrets.connection(:cluster, :cluster, :hosts),
@@ -45,7 +47,7 @@ const topologies = (app: string) => `    cluster_hosts =
 
 `;
 
-// Phoenix generates DNSCluster by default, so only Cluster.Supervisor marks an existing setup
+/** Phoenix generates DNSCluster by default, so only Cluster.Supervisor marks an existing setup */
 const childInjection = (content: string, app: string, camel: string): Injection =>
   DNS_CLUSTER_CHILD.test(content)
     ? [T.AFTER, DNS_CLUSTER_CHILD, clusterChildren(camel)]

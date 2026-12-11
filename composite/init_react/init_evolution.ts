@@ -18,7 +18,7 @@ import { gen_vite_brotli } from "../../generators/init_react/evolution/gen_vite_
 import { inject_evolution_vite } from "../../injectors/init_react/inject_evolution_vite";
 import { AppData } from "../../readers/get_app_data";
 
-// The hero animation; assets/ writes its evolution.riv.br
+/** The hero animation; assets/ writes its evolution.riv.br */
 const init_evolution = async (appdata: AppData, uiName: string = "ui") =>
   Promise.all([
     gen_evolution_tsx(appdata, uiName),

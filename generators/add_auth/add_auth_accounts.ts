@@ -592,6 +592,9 @@ const add_auth_user_schema = async ({ AuthLibDir, AppNameCamel, ApiNameCamel }: 
       %${ApiNameCamel}.Accounts.User{}
       |> ${ApiNameCamel}.Accounts.User.registration_changeset(%{email: "ada@example.com", password: "a long password"})
       ${ApiNameCamel}.Accounts.User.valid_password?(user, "a long password")
+
+  Passwords are hashed in the changeset rather than in Ecto.Changeset.prepare_changes/2,
+  so the database transaction stays short.
   """
   use Ecto.Schema
   use Ithibati.Schema.User,
@@ -699,8 +702,6 @@ const add_auth_user_schema = async ({ AuthLibDir, AppNameCamel, ApiNameCamel }: 
 
     if hash_password? && password && changeset.valid? do
       changeset
-      # Hashing could be done with Ecto.Changeset.prepare_changes/2, but that
-      # would keep the database transaction open longer and hurt performance.
       |> put_change(:hashed_password, Pbkdf2.hash_pwd_salt(password, rounds: pbkdf2_rounds()))
       |> delete_change(:password)
     else
@@ -806,6 +807,9 @@ const add_auth_user_token = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => 
 
       {token, user_token} = ${ApiNameCamel}.Accounts.UserToken.build_session_token(user)
       {:ok, query} = ${ApiNameCamel}.Accounts.UserToken.verify_session_token_query(token)
+
+  @reset_password_validity_in_days is kept short, since someone with access to the email
+  may take over the account.
   """
   use Ecto.Schema
   import Ecto.Query
@@ -816,8 +820,6 @@ const add_auth_user_token = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => 
   @hash_algorithm :sha256
   @rand_size 32
 
-  # It is very important to keep the reset password token expiry short,
-  # since someone with access to the email may take over the account.
   @reset_password_validity_in_days 1
   @confirm_validity_in_days 7
   @change_email_validity_in_days 7
@@ -991,7 +993,7 @@ end`;
   return generateFile({ dir, filename, content }, "add_auth_user_token");
 };
 
-// Themed HTML and plain-text bodies for every auth email
+/** Themed HTML and plain-text bodies for every auth email */
 const add_auth_email_template = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) =>
   generateFile(
     {
@@ -1116,7 +1118,7 @@ end
     "add_auth_email_template",
   );
 
-// Changing email, verified with a code while require_2fa is on
+/** Changing email, verified with a code while require_2fa is on */
 const add_auth_email_change = async ({ AuthLibDir, AppNameCamel, ApiNameCamel }: ApiAppData) =>
   generateFile(
     {
@@ -1195,7 +1197,7 @@ end
     "add_auth_email_change",
   );
 
-// OAuth accounts: link many, sign up with a chosen email
+/** OAuth accounts: link many, sign up with a chosen email */
 const add_auth_oauth_accounts = async ({ AuthLibDir, AppNameCamel, ApiNameCamel }: ApiAppData) =>
   generateFile(
     {
@@ -1216,6 +1218,8 @@ const add_auth_oauth_accounts = async ({ AuthLibDir, AppNameCamel, ApiNameCamel 
 
       ${ApiNameCamel}.Accounts.OAuthAccounts.list(user)
       ${ApiNameCamel}.Accounts.OAuthAccounts.user_for("github", "12345")
+
+  OAuth sign-ups have no password until the user sets one.
   """
   import Ecto.Query, warn: false
 
@@ -1311,7 +1315,7 @@ const add_auth_oauth_accounts = async ({ AuthLibDir, AppNameCamel, ApiNameCamel 
     with {:ok, attrs} <- pending_details(pending),
          :ok <- check_code(pending, email, code) do
       Ecto.Multi.new()
-      |> Ecto.Multi.insert(:account, signup_changeset(email))
+      |> Ecto.Multi.insert(:account, passwordless_signup_changeset(email))
       |> Accounts.claim_first_account()
       |> Ecto.Multi.insert(:oauth, &OAuthToken.changeset(%OAuthToken{user_id: &1.account.id}, attrs))
       |> Repo.transaction()
@@ -1323,8 +1327,7 @@ const add_auth_oauth_accounts = async ({ AuthLibDir, AppNameCamel, ApiNameCamel 
     end
   end
 
-  # OAuth accounts have no password until the user sets one
-  defp signup_changeset(email) do
+  defp passwordless_signup_changeset(email) do
     changeset = User.email_changeset(%User{}, %{email: email})
 
     if email_verification_required?(),
@@ -1352,8 +1355,7 @@ const add_auth_oauth_accounts = async ({ AuthLibDir, AppNameCamel, ApiNameCamel 
   @doc "The provider user id from a profile (id or sub), as a string."
   def provider_user_id(profile), do: to_string(profile["id"] || profile["sub"] || "")
 
-  # Providers that never share an email get an undeliverable placeholder; it is not worth showing
-  @doc "The profile email, or nil when missing or an undeliverable placeholder."
+  @doc "The profile email, or nil when missing or the undeliverable placeholder given by providers that never share an email."
   def provider_email(%{"email" => email}) when is_binary(email),
     do: if(String.ends_with?(email, ".oauth.invalid"), do: nil, else: email)
 
@@ -1379,7 +1381,7 @@ end
     "add_auth_oauth_accounts",
   );
 
-// Recovery codes in the configured batch size (config :app, recovery_code_count)
+/** Recovery codes in the configured batch size (config :app, recovery_code_count) */
 const add_auth_recovery = async ({
   AuthLibDir,
   AppNameCamel: _AppNameCamel,
@@ -1430,13 +1432,14 @@ const add_auth_user_notifier = async ({
 
       ${ApiNameCamel}.Accounts.UserNotifier.deliver_confirmation_instructions(user, url)
       ${ApiNameCamel}.Accounts.UserNotifier.deliver_two_factor_code(user, "123456")
+
+  The sender comes from external_service_keys/email.exs (from_name, from_address), via runtime.exs.
   """
   import Swoosh.Email
 
   alias ${ApiNameCamel}.Accounts.EmailTemplate
   alias ${AppNameCamel}.Mailer
 
-  # From external_service_keys/email.exs (from_name, from_address), via runtime.exs
   defp sender,
     do: Application.get_env(:${AppNameSnake}, :email, [])[:from] || {"${AppNameCamel}", "contact@example.com"}
 
@@ -1577,6 +1580,8 @@ const add_auth_oauth_token = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) =>
 
       %${ApiNameCamel}.Accounts.OAuthToken{}
       |> ${ApiNameCamel}.Accounts.OAuthToken.changeset(%{access_token: token, provider: "github"})
+
+  One provider account belongs to one user; a user may link many, even from one provider.
   """
   use Ecto.Schema
   import Ecto.Changeset
@@ -1626,7 +1631,6 @@ const add_auth_oauth_token = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) =>
     ])
     |> validate_required([:provider, :provider_user_id, :access_token, :user_id])
     |> validate_length(:provider, max: 50)
-    # One provider account belongs to one user; a user may link many, even from one provider
     |> unique_constraint([:provider, :provider_user_id])
   end
 end
@@ -1648,6 +1652,8 @@ const add_auth_account_schema = async ({ AuthLibDir, ApiNameCamel, AppNameCamel 
       %${ApiNameCamel}.Accounts.Account{}
       |> ${ApiNameCamel}.Accounts.Account.changeset(%{name: "Acme"})
       ${ApiNameCamel}.Accounts.Account.build_account_hierarchy_query(user.id)
+
+  require_2fa covers this account and every account below it; see Accounts.TwoFactor.
   """
   use Ecto.Schema
   import Ecto.Changeset
@@ -1677,7 +1683,6 @@ const add_auth_account_schema = async ({ AuthLibDir, ApiNameCamel, AppNameCamel 
     field :name, :string
     belongs_to :parent_account, Account, foreign_key: :parent_account_id
     belongs_to :owner, User, foreign_key: :owner_id
-    # Two-factor for this account and every account below it; see Accounts.TwoFactor
     field :require_2fa, :boolean, default: false
     field :master_account, :any, virtual: true, default: nil
     field :parent_accounts, {:array, :map}, virtual: true, default: []

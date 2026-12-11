@@ -12,7 +12,7 @@ import { join } from "@/utils/path";
 import { generateFile } from "..";
 import type { PaymentsAppData } from "./payments_app_data";
 
-// Requests for every UI: plans offered to an account, checkout, and payment status
+/** Requests for every UI: plans offered to an account, checkout, and payment status */
 const requests = ({ ApiPort }: PaymentsAppData) => `/**
  * Requests for the billing API: providers, plans, entitlements, payments and checkout.
  *
@@ -106,7 +106,7 @@ interface CheckoutParams {
   cancel_url?: string;
 }
 
-// Same request core as the auth requests; the auth token signs billing calls in
+/** Same request core as the auth requests; the auth token signs billing calls in */
 const paymentsAPI = <T = any,>(details: requestAPIinterface, dispatch?: Dispatch) =>
   Request.API<T>(
     { baseUrl: BILLING_URL, ...details, options: { credentials: "include", ...details.options } },
@@ -133,7 +133,7 @@ const getPlans = (account_id: string, dispatch?: Dispatch) =>
 const createPlan = (kind: PlanKind, account_id: string, plan: Partial<SubscriptionPlan>, dispatch?: Dispatch) =>
   paymentsAPI<{ data: Plan }>({ name: "createPlan", route: "api/payments/plans", options: json("POST", { kind, account_id, plan }) }, dispatch);
 
-// What covers the account now: its own and its ancestors' subtree subscriptions and purchases
+/** What covers the account now: its own and its ancestors' subtree subscriptions and purchases */
 const getEntitlements = (account_id: string, dispatch?: Dispatch) =>
   paymentsAPI<{ data: Entitlements }>(
     { name: "getEntitlements", route: \`api/payments/entitlements?\${query({ account_id })}\`, options: json("GET") },
@@ -149,7 +149,7 @@ const listPayments = (account_id: string, dispatch?: Dispatch) =>
 const getPayment = (id: string, dispatch?: Dispatch) =>
   paymentsAPI<{ data: Payment }>({ name: "getPayment", route: \`api/payments/\${id}\`, options: json("GET") }, dispatch);
 
-// Opens the provider's checkout page once the payment is recorded
+/** Opens the provider's checkout page once the payment is recorded */
 const checkout = (params: CheckoutParams, dispatch?: Dispatch) =>
   paymentsAPI<{ data: Payment }>(
     {

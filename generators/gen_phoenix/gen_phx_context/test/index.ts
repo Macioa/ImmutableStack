@@ -1,55 +1,40 @@
+/**
+ * Generates the ExUnit test file for an entity's context: picks the requested API tests and wraps them with the entity's test attrs. It is a generator, not a test.
+ *
+ * @module generators/gen_phoenix/gen_phx_context/test/index
+ * @example
+ * ```ts
+ * import { gen_phx_context_test } from "@/generators/gen_phoenix/gen_phx_context/test/index";
+ * await gen_phx_context_test(generator, typeDict);
+ * ```
+ */
 import { join } from "@/utils/path";
 import { ImmutableGenerator, ImmutableContext } from "@/commands/immutable_gen";
 import { generateFile } from "@/generators/index";
 import { StringOnlyMap } from "@/utils/map";
+import { compose_apis } from "../compose_apis";
+import type { ImmAPI, ApiIdMap, ApiGenFunction } from "../compose_apis";
 import { gen_create_api_tests } from "./create";
 import { gen_get_api_tests } from "./get";
 import { gen_delete_api_tests } from "./delete";
 import { gen_list_api_tests } from "./list";
 import { gen_update_api_tests } from "./update";
 import { api_test as custom_api_test } from "./custom";
-import { log } from "@/utils/logger";
 import { module_attrs, filter_field, update_assertions } from "./attrs";
-import { mark, CommentType } from "@/repair";
 
-const gen_api_tests = (requested_apis: string[], gen_ref_data: StringOnlyMap) => {
-  log({ level: 7 }, "Requested Apis: ", requested_apis);
-  const gen_apis: ApiGenFunction[] = [
+const gen_api_tests = (requested_apis: string[], gen_ref_data: StringOnlyMap) =>
+  compose_apis(
+    [
       gen_create_api_tests,
       gen_get_api_tests,
       gen_delete_api_tests,
       gen_list_api_tests,
       gen_update_api_tests,
     ],
-    { computed, remaining_apis } = gen_apis.reduce(
-      (acc, apiFn) => {
-        log({ level: 8 }, "APIFN REDUCER", acc, apiFn);
-        const { computed, remaining_apis } = acc,
-          _loggedCom = log({ level: 8 }, "APIFN COM", computed),
-          _loggedRem = log({ level: 8 }, "APIFN REM", remaining_apis),
-          _loggedRes = log({ level: 8 }, "APIFN RES", apiFn(remaining_apis, gen_ref_data)),
-          { result, remaining_apis: new_remaining } = apiFn(remaining_apis, gen_ref_data);
-        return {
-          computed:
-            computed +
-            mark(
-              { str: result, entity: gen_ref_data.genCamelName, type: "CONTEXT" },
-              "EX" as CommentType,
-            ),
-          remaining_apis: new_remaining,
-        };
-      },
-      { computed: "", remaining_apis: requested_apis },
-    ),
-    custom_apis = remaining_apis
-      .map((api) => custom_api_test.fn({ header: api }))
-      .map((api) =>
-        mark({ str: api, entity: gen_ref_data.genCamelName, type: "CONTEXT" }, "EX" as CommentType),
-      )
-      .join("\n");
-  log({ level: 7 }, "Computed Apis: ", computed);
-  return computed + "\n" + custom_apis;
-};
+    custom_api_test,
+    requested_apis,
+    gen_ref_data,
+  );
 
 const gen_phx_context_test = async (generator: ImmutableGenerator, typeDict: any) => {
   const { AppData, generate, name } = generator,
@@ -103,24 +88,5 @@ end
   );
 };
 
-interface ImmAPI {
-  id?: string;
-  fn: (args: StringOnlyMap) => string;
-  header: (args: StringOnlyMap) => string;
-}
-
-interface ApiIdMap {
-  [key: string]: (dict: StringOnlyMap) => string;
-}
-
-interface ApiGenFunction {
-  (
-    api_list: string[],
-    dict: StringOnlyMap,
-  ): {
-    result: string;
-    remaining_apis: string[];
-  };
-}
 export type { ImmAPI, ApiIdMap, ApiGenFunction };
 export { gen_phx_context_test };

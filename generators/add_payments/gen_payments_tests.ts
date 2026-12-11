@@ -11,7 +11,7 @@
 import { generateFile } from "..";
 import type { PaymentsAppData } from "./payments_app_data";
 
-// Runs on the Fake gateway (config/test.exs): no keys, no network. Users and accounts live in auth
+/** Runs on the Fake gateway (config/test.exs): no keys, no network. Users and accounts live in auth */
 const setup = ({
   Web,
   Repo,

@@ -11,6 +11,7 @@
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "./add_api_endpoint";
+import { api_paths } from "./api_paths";
 
 const add_api_web_module = async ({
   AppDir,
@@ -18,9 +19,9 @@ const add_api_web_module = async ({
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+  const { apiAppName, appDir } = api_paths({ AppDir, AppNameSnake, ApiNameSnake }),
     filename = `${apiAppName}.ex`,
-    dir = join(AppDir || "", `${apiAppName}/lib`),
+    dir = join(appDir, "lib"),
     content = `defmodule ${ApiNameCamel} do
   @moduledoc """
   The entrypoint for defining your web interface, such
