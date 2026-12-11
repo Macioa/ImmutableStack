@@ -26,6 +26,15 @@ const token_store = ({ AppNameCamel }: AppData) => `defmodule ${AppNameCamel}.Va
   The vault's short-lived state, one copy per cluster (a :global name): single-use token ids,
   per-user rate counters and step-up grants. Every node runs a Keeper that starts it again on
   another node if its node goes; failover drops this state, which only fails closed.
+
+  ## Examples
+
+      alias ${AppNameCamel}.Vault.TokenStore
+
+      TokenStore.put_single_use(jti, 30)
+      TokenStore.consume_single_use(jti)
+      TokenStore.stash({:step_up_challenge, user_id}, challenge, 120)
+      TokenStore.take({:step_up_challenge, user_id})
   """
   use GenServer
 
@@ -94,7 +103,14 @@ const token_store = ({ AppNameCamel }: AppData) => `defmodule ${AppNameCamel}.Va
   defp now, do: System.system_time(:second)
 
   defmodule Keeper do
-    @moduledoc "Runs on every node: starts the cluster's TokenStore, or watches the one running."
+    @moduledoc """
+    Runs on every node: starts the cluster's TokenStore, or watches the one running.
+
+    ## Examples
+
+        # In the core app's application.ex children:
+        ${AppNameCamel}.Vault.TokenStore.Keeper
+    """
     use GenServer
 
     def start_link(_opts), do: GenServer.start_link(__MODULE__, [], name: __MODULE__)
@@ -128,6 +144,16 @@ const guard = ({ AppNameCamel, AppNameSnake }: AppData) => `defmodule ${AppNameC
 
   Limits are {max, window_seconds} per action; override any in config:
       config :${AppNameSnake}, ${AppNameCamel}.Vault, limits: %{"reveal" => {10, 60}}, step_up_seconds: 300
+
+  ## Examples
+
+      alias ${AppNameCamel}.Vault.Guard
+
+      Guard.check(user_id, "reveal")
+      #=> :ok, or {:error, :rate_limited} past the limit
+
+      Guard.grant_step_up(user_id, session_id)
+      Guard.stepped_up?(user_id, session_id)
   """
   require Logger
   alias ${AppNameCamel}.Vault.TokenStore
@@ -193,6 +219,14 @@ const tokens = ({
   /vault_api. Signed with Ed25519 from its own seed (VAULT_TOKEN_SEED), apart from login tokens.
   Claims hold ids only, never a secret. Signatures use PASETO pre-authentication encoding (PAE):
   a count, then each piece with its length.
+
+  ## Examples
+
+      alias ${AppNameCamel}.Vault.Tokens
+
+      token = Tokens.mint(user_id, kind, record_id, field, "reveal")
+      Tokens.verify_and_consume(token, "reveal")
+      #=> {:ok, claims} once, then {:error, :unauthorized}
   """
   alias ${AppNameCamel}.Vault.TokenStore
 
@@ -295,6 +329,13 @@ const cipher = ({
   @moduledoc """
   AES-256-GCM for secret values at rest: a random 12 byte IV per value, stored as
   version <> iv <> tag <> ciphertext. The key is VAULT_ENCRYPTION_KEY (32 bytes, url-safe base64).
+
+  ## Examples
+
+      alias ${AppNameCamel}.Vault.Cipher
+
+      "s3cret" |> Cipher.encrypt() |> Cipher.decrypt()
+      #=> {:ok, "s3cret"}
   """
   @aad "${AppNameSnake}_vault_v1"
   @version <<1>>
@@ -329,7 +370,14 @@ end
 `;
 
 const encrypted_type = ({ AppNameCamel }: AppData) => `defmodule ${AppNameCamel}.Vault.Encrypted do
-  @moduledoc "An Ecto string that is stored encrypted (Vault.Cipher) and loaded decrypted."
+  @moduledoc """
+  An Ecto string that is stored encrypted (Vault.Cipher) and loaded decrypted.
+
+  ## Examples
+
+      # In a schema:
+      field :token, ${AppNameCamel}.Vault.Encrypted, redact: true
+  """
   use Ecto.Type
   alias ${AppNameCamel}.Vault.Cipher
 
@@ -365,7 +413,14 @@ const registry = (appData: AppData, kind: string, module: string) => {
       .map(([k, m]) => `  def context("${k}"), do: ${m}`)
       .join("\n");
   return `defmodule ${AppNameCamel}.Vault.Registry do
-  @moduledoc "Secure kinds made by immutable -secure_gen, and their vault contexts. Regenerated each run. Only kinds listed here are reachable through the vault IO controller."
+  @moduledoc """
+  Secure kinds made by immutable -secure_gen, and their vault contexts. Regenerated each run. Only kinds listed here are reachable through the vault IO controller.
+
+  ## Examples
+
+      ${AppNameCamel}.Vault.Registry.context(kind)
+      #=> the kind's vault context, or nil for a kind secure_gen did not make
+  """
 
 ${clauses}
   def context(_kind), do: nil

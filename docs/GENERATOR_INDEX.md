@@ -1225,7 +1225,7 @@ dep or route.
 
 - **Exports:** `gen_vault_core`, `vaultDir`, `vaultTestDir`, `kindsDir`, `contextModule`
 - **Writes:** `cipher.ex`, `cipher_test.exs`, `encrypted.ex`, `guard.ex`, `guard_test.exs`, `registry.ex`, `token_store.ex`, `tokens.ex`, `tokens_test.exs`
-- **Elixir modules:** `AppData.AppNameCamel`, `Ecto.Type`, `Ecto.UUID`, `ExUnit.Case`, `Vault.Cipher`, `Vault.CipherTest`, `Vault.Encrypted`, `Vault.Guard`, `Vault.GuardTest`, `Vault.Registry`, `Vault.TokenStore`, `Vault.Tokens`, `Vault.TokensTest`
+- **Elixir modules:** `AppData.AppNameCamel`, `Ecto.Type`, `Ecto.UUID`, `ExUnit.Case`, `Vault.Cipher`, `Vault.CipherTest`, `Vault.Encrypted`, `Vault.Guard`, `Vault.GuardTest`, `Vault.Registry`, `Vault.TokenStore`, `Vault.TokenStore.Keeper`, `Vault.Tokens`, `Vault.TokensTest`
 - **Config:** `:${AppNameSnake}`
 - **Deps:** `ok`
 
