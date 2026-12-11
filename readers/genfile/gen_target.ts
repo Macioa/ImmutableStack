@@ -19,13 +19,25 @@ import type { AppData } from "@/readers/get_app_data";
 type GenTargetOptions = { api?: string; db?: string; ui?: string[] | string; ui_path?: string };
 
 type GenTarget = {
-  Api: string; // web, or an add_api name
-  WebDir: string; // apps/my_app_web or apps/my_app_billing
-  WebLib: string; // my_app_web or my_app_billing: the folder under lib/
-  WebModule: string; // MyAppWeb or BillingWeb
+  /** web, or an add_api name
+   */
+  Api: string;
+  /** apps/my_app_web or apps/my_app_billing
+   */
+  WebDir: string;
+  /** my_app_web or my_app_billing: the folder under lib/
+   */
+  WebLib: string;
+  /** MyAppWeb or BillingWeb
+   */
+  WebModule: string;
   Db: DbNames;
-  MigrationDir: string; // the db's migrations folder: apps/<db>/priv/<repo>/migrations
-  StoreDirs: string[]; // the UI and mobile app dirs whose store gets the reducer
+  /** the db's migrations folder: apps/<db>/priv/<repo>/migrations
+   */
+  MigrationDir: string;
+  /** the UI and mobile app dirs whose store gets the reducer
+   */
+  StoreDirs: string[];
 };
 
 const camel = (snake: string) => snake.replace(/(^|_)([a-z0-9])/g, (_, __, c) => c.toUpperCase());

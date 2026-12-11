@@ -16,7 +16,12 @@ type ApiPathInput = { AppDir?: string; AppNameSnake?: string; ApiNameSnake: stri
 const api_paths = ({ AppDir, AppNameSnake, ApiNameSnake }: ApiPathInput) => {
   const apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
     appDir = join(AppDir || "", apiAppName);
-  return { apiAppName, appDir, libDir: join(appDir, "lib", apiAppName), testDir: join(appDir, "test") };
+  return {
+    apiAppName,
+    appDir,
+    libDir: join(appDir, "lib", apiAppName),
+    testDir: join(appDir, "test"),
+  };
 };
 
 export { api_paths };

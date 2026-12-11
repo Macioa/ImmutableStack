@@ -9,7 +9,8 @@
  * ```
  */
 
-import { edit_once } from "../../utils/edit_once";import { join } from "../../utils/path";
+import { edit_once } from "../../utils/edit_once";
+import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 
@@ -487,7 +488,11 @@ const api_auth_test = ({
 end
 `;
 
-const socket_auth_test = ({ AppNameSnake, AppNameCamel, ApiNameCamel }: ApiAppData) => `defmodule ${ApiNameCamel}.SocketAuthTest do
+const socket_auth_test = ({
+  AppNameSnake,
+  AppNameCamel,
+  ApiNameCamel,
+}: ApiAppData) => `defmodule ${ApiNameCamel}.SocketAuthTest do
   use ExUnit.Case, async: false
   @moduletag :db
 
@@ -564,7 +569,9 @@ const socket_auth_test = ({ AppNameSnake, AppNameCamel, ApiNameCamel }: ApiAppDa
 end
 `;
 
-const auth_cookie_helpers = ({ ApiNameCamel }: ApiAppData) => `defmodule ${ApiNameCamel}.AuthCookieHelpers do
+const auth_cookie_helpers = ({
+  ApiNameCamel,
+}: ApiAppData) => `defmodule ${ApiNameCamel}.AuthCookieHelpers do
   @moduledoc """
   Test helpers for cookie-only sign-in: the access token is in an HttpOnly cookie, never in a body.
 
@@ -600,7 +607,11 @@ const add_auth_api_token = (apiAppData: ApiAppData) => {
     support = join(AuthAppDir, "test/support"),
     files: [string, string, string][] = [
       [join(AuthLibDir, "accounts"), "api_token.ex", api_token_module(apiAppData)],
-      [join(AuthLibDir, "controllers"), "api_token_json_controller.ex", api_token_controller(apiAppData)],
+      [
+        join(AuthLibDir, "controllers"),
+        "api_token_json_controller.ex",
+        api_token_controller(apiAppData),
+      ],
       [AuthTestDir, "api_token_test.exs", api_token_test(apiAppData)],
       [join(AuthTestDir, "plugs"), "api_auth_test.exs", api_auth_test(apiAppData)],
       [join(AuthTestDir, "plugs"), "socket_auth_test.exs", socket_auth_test(apiAppData)],
@@ -608,7 +619,9 @@ const add_auth_api_token = (apiAppData: ApiAppData) => {
     ];
 
   return Promise.all([
-    ...files.map(([dir, filename, content]) => generateFile({ dir, filename, content }, "add_auth_api_token")),
+    ...files.map(([dir, filename, content]) =>
+      generateFile({ dir, filename, content }, "add_auth_api_token"),
+    ),
     edit_once(
       join(support, "conn_case.ex"),
       "AuthCookieHelpers",

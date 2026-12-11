@@ -24,15 +24,24 @@ const CALLER = "add_auth_app_auth";
 const API_PIPELINE = /pipeline :api do\s*\n\s*plug\(:accepts, \["json"\]\)\n/;
 const SSE_PIPELINE =
   /(pipeline :sse do\s*\n)(\s*plug\(:sse_token\)\n)?(\s*end\n)(\s*defp sse_token\(conn, _opts\) do[\s\S]*?\n  end\n)?/;
-const SOCKET = /socket\(?"\/socket", ([\w.]+\.UserSocket),\s*websocket: true,\s*longpoll: false\s*\)?/;
+const SOCKET =
+  /socket\(?"\/socket", ([\w.]+\.UserSocket),\s*websocket: true,\s*longpoll: false\s*\)?/;
 const OPEN_SOCKET =
   /def connect\(_params, socket, _connect_info\) do\s*\{:ok, socket\}\s*end(\s*)def id\(_socket\), do: nil/;
 
-const editIfPresent = (file: string, marker: string, anchor: RegExp, replace: (match: string) => string) =>
-  edit_once_if_present(file, marker, anchor, replace, CALLER);
+const editIfPresent = (
+  file: string,
+  marker: string,
+  anchor: RegExp,
+  replace: (match: string) => string,
+) => edit_once_if_present(file, marker, anchor, replace, CALLER);
 
-const editIfMatches = (file: string, marker: string, anchor: RegExp, replace: (match: string) => string) =>
-  edit_once_if_matches(file, marker, anchor, replace, CALLER);
+const editIfMatches = (
+  file: string,
+  marker: string,
+  anchor: RegExp,
+  replace: (match: string) => string,
+) => edit_once_if_matches(file, marker, anchor, replace, CALLER);
 
 const umbrellaAppFiles = ({ AppDir, AppNameSnake }: AppData, name: string) => {
   const app = `${AppNameSnake}_${name}`,
@@ -60,7 +69,14 @@ const add_auth_app_auth = (appData: AppData, name: string) => {
 
   return [
     isAuth ? [] : editIfPresent(mix, authDep, coreDep, (m) => `${m}      ${authDep},\n`),
-    isAuth ? [] : editIfPresent(router, `${plug})\n`, API_PIPELINE, (m) => `${m}    plug(${plug})\n${access}`),
+    isAuth
+      ? []
+      : editIfPresent(
+          router,
+          `${plug})\n`,
+          API_PIPELINE,
+          (m) => `${m}    plug(${plug})\n${access}`,
+        ),
     isAuth
       ? []
       : editIfMatches(router, `pipeline :sse do\n    plug(${plug})`, SSE_PIPELINE, (m) =>
@@ -76,8 +92,11 @@ const add_auth_app_auth = (appData: AppData, name: string) => {
       (m) => `def connect(params, socket, connect_info),
     do: ${auth}.SocketAuth.connect(params, socket, connect_info${tags})${m.replace(OPEN_SOCKET, "$1")}def id(socket), do: ${auth}.SocketAuth.id(socket)`,
     ),
-    editIfMatches(socket, `/socket: ${who}`, /\/socket: accepts every connection/, () =>
-      `/socket: ${who}, by the HttpOnly access cookie (see ${auth}.SocketAuth)`,
+    editIfMatches(
+      socket,
+      `/socket: ${who}`,
+      /\/socket: accepts every connection/,
+      () => `/socket: ${who}, by the HttpOnly access cookie (see ${auth}.SocketAuth)`,
     ),
   ].flat();
 };

@@ -21,7 +21,10 @@ import { AppData } from "../../readers/get_app_data";
  */
 type SwaggerApp = { app: string; libDir: string; router: string; spec: string };
 
-const webSwagger = ({ AppDir, AppNameSnake, AppNameCamel }: AppData, webName: string = "web"): SwaggerApp => {
+const webSwagger = (
+  { AppDir, AppNameSnake, AppNameCamel }: AppData,
+  webName: string = "web",
+): SwaggerApp => {
   const app = `${AppNameSnake}_${webName}`,
     libDir = join(AppDir, app, "lib", `${AppNameSnake}_web`);
   return { app, libDir, router: join(libDir, "router.ex"), spec: `${AppNameCamel}Web.ApiSpec` };
@@ -36,7 +39,10 @@ const apiSwagger = (
   return { app, libDir, router: join(libDir, "router.ex"), spec: `${ApiNameCamel}.ApiSpec` };
 };
 
-const swaggerModule = ({ AppNameCamel, AppNameSnake }: AppData) => `defmodule ${AppNameCamel}.Swagger do
+const swaggerModule = ({
+  AppNameCamel,
+  AppNameSnake,
+}: AppData) => `defmodule ${AppNameCamel}.Swagger do
   @moduledoc """
   Swagger for every Phoenix app in the umbrella, each on its own server. A release writes each
   app's spec from its router (\`mix swagger.update\`, when \`auto_swagger\` is on), and the app
@@ -62,7 +68,10 @@ const swaggerModule = ({ AppNameCamel, AppNameSnake }: AppData) => `defmodule ${
 end
 `;
 
-const specPlug = ({ AppNameCamel, AppNameSnake }: AppData) => `defmodule ${AppNameCamel}.Swagger.Spec do
+const specPlug = ({
+  AppNameCamel,
+  AppNameSnake,
+}: AppData) => `defmodule ${AppNameCamel}.Swagger.Spec do
   @moduledoc """
   Serves an app's OpenAPI spec at /openapi.json: the routes its release wrote to priv, with the
   app's ApiSpec overrides merged over them on each request, so URLs that depend on where things
@@ -119,7 +128,10 @@ const specPlug = ({ AppNameCamel, AppNameSnake }: AppData) => `defmodule ${AppNa
 end
 `;
 
-const swaggerTask = ({ AppNameCamel, AppNameSnake }: AppData) => `defmodule Mix.Tasks.Swagger.Update do
+const swaggerTask = ({
+  AppNameCamel,
+  AppNameSnake,
+}: AppData) => `defmodule Mix.Tasks.Swagger.Update do
   @shortdoc "Writes the OpenAPI spec of each Phoenix app (or the named ones) for Swagger UI"
   @moduledoc """
   Infers an OpenAPI 3.1 spec of each app's /api routes from its router, JSON views and Ecto
@@ -366,9 +378,22 @@ const gen_swagger = (appData: AppData) => {
   const { LibDir, AppNameSnake } = appData,
     lib = join(LibDir, "lib");
   return Promise.all([
-    generateFile({ dir: join(lib, AppNameSnake), filename: "swagger.ex", content: swaggerModule(appData) }, "gen_swagger"),
-    generateFile({ dir: join(lib, AppNameSnake, "swagger"), filename: "spec.ex", content: specPlug(appData) }, "gen_swagger"),
-    generateFile({ dir: join(lib, "mix", "tasks"), filename: "swagger.update.ex", content: swaggerTask(appData) }, "gen_swagger"),
+    generateFile(
+      { dir: join(lib, AppNameSnake), filename: "swagger.ex", content: swaggerModule(appData) },
+      "gen_swagger",
+    ),
+    generateFile(
+      { dir: join(lib, AppNameSnake, "swagger"), filename: "spec.ex", content: specPlug(appData) },
+      "gen_swagger",
+    ),
+    generateFile(
+      {
+        dir: join(lib, "mix", "tasks"),
+        filename: "swagger.update.ex",
+        content: swaggerTask(appData),
+      },
+      "gen_swagger",
+    ),
   ]);
 };
 

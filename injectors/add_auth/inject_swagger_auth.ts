@@ -74,8 +74,10 @@ const inject_swagger_auth = async (apiAppData: ApiAppData) => {
     auth = apiSwagger(apiAppData, apiAppData),
     web = await inject_auth_scheme(
       webSwagger(apiAppData),
-      authScheme("auth_url()", "Signs in through the auth app and sends its access token as a Bearer header.") +
-        webAuthUrl(AppNameSnake),
+      authScheme(
+        "auth_url()",
+        "Signs in through the auth app and sends its access token as a Bearer header.",
+      ) + webAuthUrl(AppNameSnake),
     ),
     own = await inject_auth_scheme(
       auth,

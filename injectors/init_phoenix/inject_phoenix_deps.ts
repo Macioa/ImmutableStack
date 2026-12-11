@@ -18,7 +18,11 @@ const inject_web_app_deps = async ({ AppDir, AppNameSnake }: AppData, webName: s
   const WebDir = web_dir({ AppNameSnake, AppDir }, webName),
     file = path.join(WebDir, "mix.exs"),
     injections: Injection[] = [
-      [T.AFTER, /defp\sdeps\sdo\s*\n{0,5}\s*\[/, `\n      {:cors_plug, "~> 3.0"},\n      {:open_api_spex, "~> 3.22"},\n      {:phoenix_live_view, "1.2.15"},\n`],
+      [
+        T.AFTER,
+        /defp\sdeps\sdo\s*\n{0,5}\s*\[/,
+        `\n      {:cors_plug, "~> 3.0"},\n      {:open_api_spex, "~> 3.22"},\n      {:phoenix_live_view, "1.2.15"},\n`,
+      ],
       [T.REPLACE, /\{:phoenix_live_dashboard, "[^"]*"\}/, `{:phoenix_live_dashboard, "~> 0.9.1"}`],
     ];
 

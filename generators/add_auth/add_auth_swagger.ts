@@ -13,7 +13,9 @@ import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 
-const swagger_oauth_controller = ({ ApiNameCamel }: ApiAppData) => `defmodule ${ApiNameCamel}.SwaggerOAuthController do
+const swagger_oauth_controller = ({
+  ApiNameCamel,
+}: ApiAppData) => `defmodule ${ApiNameCamel}.SwaggerOAuthController do
   @moduledoc """
   OAuth2 endpoints for Swagger UI's Authorize button, so it can call the API apps with an access
   token. The password grant signs in with email and password. The authorization code grant (with
@@ -169,7 +171,10 @@ const swagger_oauth_controller = ({ ApiNameCamel }: ApiAppData) => `defmodule ${
 end
 `;
 
-const swagger_oauth_controller_test = ({ ApiNameCamel, AppNameCamel }: ApiAppData) => `defmodule ${ApiNameCamel}.SwaggerOAuthControllerTest do
+const swagger_oauth_controller_test = ({
+  ApiNameCamel,
+  AppNameCamel,
+}: ApiAppData) => `defmodule ${ApiNameCamel}.SwaggerOAuthControllerTest do
   use ${ApiNameCamel}.ConnCase, async: false
 
   alias ${ApiNameCamel}.Accounts

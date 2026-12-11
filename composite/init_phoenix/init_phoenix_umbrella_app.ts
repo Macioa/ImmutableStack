@@ -34,7 +34,10 @@ import { inject_phoenix_deps } from "../../injectors/init_phoenix/inject_phoenix
 import { inject_socket_to_endpoint } from "../../injectors/init_phoenix/inject_socket_to_endpoint";
 import { inject_status_route } from "../../injectors/init_phoenix/inject_status_route";
 import { inject_swagger_route } from "../../injectors/init_phoenix/inject_swagger_route";
-import { inject_swagger_config, inject_swagger_alias } from "../../injectors/init_phoenix/inject_swagger_config";
+import {
+  inject_swagger_config,
+  inject_swagger_alias,
+} from "../../injectors/init_phoenix/inject_swagger_config";
 import { gen_swagger, gen_api_spec, webSwagger } from "../../generators/init_phoenix/gen_swagger";
 import { inject_test_helper_exclusions } from "../../injectors/init_phoenix/inject_test_helper_exclusions";
 import { inject_test_config } from "../../injectors/init_phoenix/inject_test_config";

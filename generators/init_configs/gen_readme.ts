@@ -37,7 +37,8 @@ const describe = ({ kind, name }: Component) => {
 };
 
 /** The repository of an app: the lib is <app>_lib, every other app is named after its folder (utils/git) */
-const repoName = (app: string, { AppNameSnake }: AppData) => (app === AppNameSnake ? `${AppNameSnake}_lib` : app);
+const repoName = (app: string, { AppNameSnake }: AppData) =>
+  app === AppNameSnake ? `${AppNameSnake}_lib` : app;
 
 /**
  * gitDom is "github.com/my_org" or a full URL; unset (settings may hold "false"), an app has no
@@ -127,7 +128,10 @@ const sync_readme = async (appData: AppData) => {
     start = readme.indexOf(START),
     end = readme.indexOf(END);
   if (start < 0 || end < 0) return null;
-  writeFileSync(file, readme.slice(0, start) + (await appsBlock(appData)) + readme.slice(end + END.length));
+  writeFileSync(
+    file,
+    readme.slice(0, start) + (await appsBlock(appData)) + readme.slice(end + END.length),
+  );
   return file;
 };
 

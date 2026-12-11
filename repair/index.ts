@@ -255,10 +255,7 @@ const marked = (
     regX: regX || `.*`,
   };
   //@ts-ignore
-  [e, t, r] = [e, t, r]
-    .map(regexSource)
-    .map(uncaptureGroups)
-    .map(captureGroup);
+  [e, t, r] = [e, t, r].map(regexSource).map(uncaptureGroups).map(captureGroup);
   const id = new RegExp("([a-z\\d\\-]{36})", "g").source,
     commentType = new RegExp(`[\\s\\${COMMENT_TYPES[lang]}]{3}`, "g").source,
     prefix = new RegExp(

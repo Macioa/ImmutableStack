@@ -190,7 +190,12 @@ const ENV_BLOCKS: [ConfigEnv, (dbData: DbAppData) => string][] = [
 const inject_db_env_configs = (dbData: DbAppData) =>
   Promise.all(
     ENV_BLOCKS.map(([env, block]) =>
-      appendIfPresent(envConfigFile(dbData.UmbrellaDir, env), repoConfigKey(dbData), block(dbData), `inject_db_${env}_config`),
+      appendIfPresent(
+        envConfigFile(dbData.UmbrellaDir, env),
+        repoConfigKey(dbData),
+        block(dbData),
+        `inject_db_${env}_config`,
+      ),
     ),
   ).then((files) => files.flat());
 

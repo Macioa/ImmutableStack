@@ -27,11 +27,19 @@ const cleanLines = (chunk: Buffer) =>
     .split(/\r?\n/)
     .filter((line) => line.trim());
 
-const runImmutable = (argv: string[], { cwd, onLine = () => {}, tailLines = 200 }: RunOptions = {}) =>
+const runImmutable = (
+  argv: string[],
+  { cwd, onLine = () => {}, tailLines = 200 }: RunOptions = {},
+) =>
   new Promise<RunResult>((resolve) => {
     const lines: string[] = [],
-      child = spawn(immutableBin(), argv, { cwd, env: process.env, stdio: ["ignore", "pipe", "pipe"] }),
-      collect = (chunk: Buffer) => cleanLines(chunk).forEach((line) => (lines.push(line), onLine(line))),
+      child = spawn(immutableBin(), argv, {
+        cwd,
+        env: process.env,
+        stdio: ["ignore", "pipe", "pipe"],
+      }),
+      collect = (chunk: Buffer) =>
+        cleanLines(chunk).forEach((line) => (lines.push(line), onLine(line))),
       done = (code: number) => resolve({ code, tail: lines.slice(-tailLines).join("\n") });
     child.stdout.on("data", collect);
     child.stderr.on("data", collect);

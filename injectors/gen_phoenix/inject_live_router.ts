@@ -30,7 +30,8 @@ const inject_live_router = async (generator: ImmutableGenerator) => {
         ? content
         : content.replace(
             API_SCOPE,
-            (match) => `  ${sse_router_block(WebModule, has_auth_app(AppData))}${match.trimStart()}`,
+            (match) =>
+              `  ${sse_router_block(WebModule, has_auth_app(AppData))}${match.trimStart()}`,
           ),
     injections: Injection[] = [
       [

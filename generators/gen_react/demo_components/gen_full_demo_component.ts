@@ -37,13 +37,25 @@ import { useDispatch, useSelector } from "react-redux";
 import type { Dispatch } from "redux";
 import type { ${singleUpperCamel} as ${singleUpperCamel}T } from "../../state/${singleUpperCamel}";
 import { select${singleUpperCamel}, select${pluralUpperCamel}, set${singleUpperCamel} } from "../../state/${singleUpperCamel}";
-${rest ? `import { create${singleUpperCamel}, delete${singleUpperCamel} } from "../../requests/${singleUpperCamel}";
-` : ""}import { ${hook} } from "../../requests/${singleUpperCamel}Live";
-${rest ? `import { Create${singleUpperCamel} } from "./create";
-` : ""}import { ${pluralUpperCamel} } from "./list";
+${
+  rest
+    ? `import { create${singleUpperCamel}, delete${singleUpperCamel} } from "../../requests/${singleUpperCamel}";
+`
+    : ""
+}import { ${hook} } from "../../requests/${singleUpperCamel}Live";
+${
+  rest
+    ? `import { Create${singleUpperCamel} } from "./create";
+`
+    : ""
+}import { ${pluralUpperCamel} } from "./list";
 import { ${singleUpperCamel} } from "./show";
-${rest ? `import { preventDefault, useRequestError } from "../../utils/run";
-` : ""}import "../styles.css";
+${
+  rest
+    ? `import { preventDefault, useRequestError } from "../../utils/run";
+`
+    : ""
+}import "../styles.css";
 
 export const ${singleUpperCamel}Demo = () => {
   const dispatch = useDispatch<Dispatch>(),
@@ -83,8 +95,12 @@ export const ${singleUpperCamel}Demo = () => {
         ${rest ? `{error && <p className="error-text">{error}</p>}` : ""}
         <${pluralUpperCamel}
           ${pluralLowerCamel}={${pluralLowerCamel}}
-          onSelect={onSelect}${rest ? `
-          onDelete={onDelete}` : ""}
+          onSelect={onSelect}${
+            rest
+              ? `
+          onDelete={onDelete}`
+              : ""
+          }
         />
       </div>
     </div>

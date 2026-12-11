@@ -18,7 +18,7 @@ import { log } from "@/utils/logger";
 import { run_command, start_quick_mode } from "@/utils/quick";
 import { exitWithUsage, requirePortInRange } from "@/utils/command";
 import { toCleanSnake } from "@/utils/string";
-import { toUiName } from "@/composite/add_ui/command";
+import { toUiName } from "@/composite/add_ui/ui_name";
 import { resolve_api_port } from "@/injectors/add_api/inject_api_to_dev_config";
 
 type AuthOptions = { port?: number; quick?: boolean };

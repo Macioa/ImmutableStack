@@ -3296,8 +3296,16 @@ const add_auth_account_identity_test = async ({
 
   defp emailed_code(subject) do
     assert_received {:email, %{subject: ^subject, text_body: body}}
-    [code] = Regex.run(~r/\\b\\d{6}\\b/, body)
+    [code] = Regex.run(~r/\\b\\d{6}\\b/, latest_email_body(subject, body))
     code
+  end
+
+  defp latest_email_body(subject, body) do
+    receive do
+      {:email, %{subject: ^subject, text_body: newer}} -> latest_email_body(subject, newer)
+    after
+      0 -> body
+    end
   end
 
   defp provider_callback_profile_and_tokens(id, email \\\\ nil),
@@ -3607,7 +3615,7 @@ const add_auth_account_identity_test = async ({
         assert {:ok, _} = OAuthAccounts.link(user, :github, profile, tokens)
       end
 
-      {profile, tokens} = provider_account("g-1")
+      {profile, tokens} = provider_callback_profile_and_tokens("g-1")
       assert {:ok, _} = OAuthAccounts.link(user, :google, profile, tokens)
 
       assert %{"data" => accounts} =
@@ -3626,7 +3634,7 @@ const add_auth_account_identity_test = async ({
 
     test "a provider account linked to one user cannot be linked to another", %{user: user} do
       {:ok, other} = Accounts.register_user(%{email: unique_email(), password: @password})
-      {profile, tokens} = provider_account("gh-shared")
+      {profile, tokens} = provider_callback_profile_and_tokens("gh-shared")
 
       assert {:ok, _} = OAuthAccounts.link(user, :github, profile, tokens)
 
@@ -3636,7 +3644,7 @@ const add_auth_account_identity_test = async ({
 
     test "a user cannot remove someone else's linked account", %{user: user} do
       {:ok, other} = Accounts.register_user(%{email: unique_email(), password: @password})
-      {profile, tokens} = provider_account("gh-theirs")
+      {profile, tokens} = provider_callback_profile_and_tokens("gh-theirs")
       {:ok, token} = OAuthAccounts.link(other, :github, profile, tokens)
 
       assert user |> api() |> delete("/api/users/oauth/#{token.id}") |> json_response(404)
@@ -3676,6 +3684,7 @@ const add_auth_account_identity_test = async ({
     test "an unverified account cannot use its authenticator app until the email is verified", %{user: user} do
       require_2fa(true)
       assert %{"two_factor" => %{"methods" => ["email"], "verify_email" => true}} = user |> log_in() |> json_response(200)
+      assert emailed_code("Your sign-in code")
     end
 
     test "off: sign-up signs in straight away" do

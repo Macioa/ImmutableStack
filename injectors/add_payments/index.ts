@@ -69,7 +69,8 @@ const add_payments_mix_dependency = async ({
   return formatted([...new Set([...auth, ...mishka])]);
 };
 
-/** mishka_installer's registry (outside Mishka CMS), the keys plugin and the webhook listener, before the endpoint */
+/** mishka_installer's registry (outside Mishka CMS), the keys plugin and the webhook listener, before the endpoint
+ */
 const add_payments_application = ({ BillingDir, BillingApp, Web }: PaymentsAppData) =>
   formatted(
     edit_once(
@@ -85,7 +86,8 @@ const add_payments_application = ({ BillingDir, BillingApp, Web }: PaymentsAppDa
     ),
   );
 
-/** Webhooks need the raw body, so the plug goes before Plug.Parsers */
+/** Webhooks need the raw body, so the plug goes before Plug.Parsers
+ */
 const add_payments_endpoint = ({ BillingDir, BillingApp }: PaymentsAppData) =>
   formatted(
     edit_once(
@@ -157,7 +159,8 @@ const add_payments_config = ({ UmbrellaDir }: PaymentsAppData) =>
     ),
   );
 
-/** Tests charge nothing: the Fake gateway, and mishka_pay's HTTP client stubbed if anything reaches it */
+/** Tests charge nothing: the Fake gateway, and mishka_pay's HTTP client stubbed if anything reaches it
+ */
 const add_payments_test_config = ({ UmbrellaDir, BillingApp, Web }: PaymentsAppData) =>
   formatted(
     edit_once(
@@ -198,7 +201,8 @@ const PAYMENT_GROUPS: KeyGroup[] = [
   },
 ];
 
-/** Never overwrite a keys file: it may already hold pasted secrets */
+/** Never overwrite a keys file: it may already hold pasted secrets
+ */
 const add_payments_env_keys = ({ UmbrellaDir, AppNameSnake }: PaymentsAppData, env: ConfigEnv) =>
   existsSync(envKeyFile(UmbrellaDir, env, "payments"))
     ? [envKeyFile(UmbrellaDir, env, "payments")]
@@ -230,7 +234,8 @@ const add_payments_keys = async (data: PaymentsAppData) => [
   ...(await add_payments_runtime_keys(data)),
 ];
 
-/** The example data loads with the billing database's seeds */
+/** The example data loads with the billing database's seeds
+ */
 const add_payments_seeds = ({ SeedsFile, Web }: PaymentsAppData) =>
   existsSync(SeedsFile)
     ? edit_once(
@@ -243,7 +248,8 @@ const add_payments_seeds = ({ SeedsFile, Web }: PaymentsAppData) =>
       )
     : [];
 
-/** mishka_installer keeps its plugin registry in .mnesia/<env> */
+/** mishka_installer keeps its plugin registry in .mnesia/<env>
+ */
 const append_mnesia_ignore = (file: string) =>
   edit_once(
     file,

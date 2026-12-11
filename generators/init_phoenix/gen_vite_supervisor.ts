@@ -12,7 +12,10 @@ import { join } from "../../utils/path";
 import { generateFile } from "../index";
 import { AppData } from "../../readers/get_app_data";
 
-const gen_vite_supervisor = async ({ AppNameCamel, AppNameSnake, LibDir }: AppData, uiName: string = "ui") => {
+const gen_vite_supervisor = async (
+  { AppNameCamel, AppNameSnake, LibDir }: AppData,
+  uiName: string = "ui",
+) => {
   const supervisorPath = join(LibDir, `/lib/mix/processes/`),
     content = `
 if Mix.env() == :dev do

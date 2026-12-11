@@ -5,22 +5,29 @@
   <img src="https://raw.githubusercontent.com/macioa/immutablestuff/alpha/assets/alpha.png" width="300"/>
 </div>
 
-## 
-
-The Immutable Stack provides comprehensive tooling for creating applications with Elixir/Phoenix and React/Redux including:
 ##
 
-- **-New Immutable Projects-**   Generate new ready-to-go Immutable projects with both live ssr and static rendering. Full integration with mix commands like:
+The Immutable Stack provides comprehensive tooling for creating applications with Elixir/Phoenix and React/Redux including:
+
+##
+
+- **-New Immutable Projects-** Generate new ready-to-go Immutable projects with both live ssr and static rendering. Full integration with mix commands like:
   - mix deps.get (retreives full stack dependencies)
   - mix compile (compiles front and back end)
   - mix phx.server (In -dev-, starts vite with hot-reload and serves static files from phoenix endpoint)
+
 ##
-- **-AI Code Repair-**   Add an adapter for your llm of choice or connect to an extisting adapter for command line file repair with targeted code and context selection.
+
+- **-AI Code Repair-** Add an adapter for your llm of choice or connect to an extisting adapter for command line file repair with targeted code and context selection.
+
 ##
-- **-Pre-connected Channel Generation-**    Prewired Phoenix Channels for full-duplex communication. Includes socket hooks, channel hooks, components, and server code. Simply add channel state or call handlers.
+
+- **-Pre-connected Channel Generation-** Prewired Phoenix Channels for full-duplex communication. Includes socket hooks, channel hooks, components, and server code. Simply add channel state or call handlers.
+
 ##
-- **-Entity Driven Code Generation-**    Code generation through control files provide 'instant gen' or highly customizable code generations. Fine tune entity attributes, appstate, and more. Toggle crud routes and apis with `cmd + /`. Add new routes and apis to generate boiler. Repair tool can be used to fill in new custom functions. 
-  
+
+- **-Entity Driven Code Generation-** Code generation through control files provide 'instant gen' or highly customizable code generations. Fine tune entity attributes, appstate, and more. Toggle crud routes and apis with `cmd + /`. Add new routes and apis to generate boiler. Repair tool can be used to fill in new custom functions.
+
   - Customizable (Ex : Ts) type-mapping
 
   **(back - end)**
@@ -36,7 +43,7 @@ The Immutable Stack provides comprehensive tooling for creating applications wit
   - State Definitions
   - Entity Request functions
   - Global State Getters/Setters (reducers/selectors)
-  - Demo front-end entity components 
+  - Demo front-end entity components
 
 <div style="margin-left: 10em;">
   <br/>
@@ -45,8 +52,11 @@ The Immutable Stack provides comprehensive tooling for creating applications wit
 </div>
 
 ##
+
 - **Foundations** for **scalable**, **resusable** code and scalable **architecture**
+
 ##
+
 - **Easy Customization** with **transparency** and Generation Logs - "Built to be forked". Generators primarily use easily-modified TS string-literals for code generation. Code generation include histories, making it easy to find which generators touched a file and in what order. Includes utility for quickly converting live-code to literal generators.
 <br>
 
@@ -55,7 +65,6 @@ The Immutable Stack provides comprehensive tooling for creating applications wit
   <a href="https://github.com/Macioa/ImmutableStuff/blob/master/assets/sample_history_file.md"><strong><em>Example Log</em></strong></a>
   <br/><br/><br/>
 </div>
-
 
 - **MacOs Toolkit** - automated installs for common, language-agnostic dev tools, including:
 
@@ -66,20 +75,23 @@ The Immutable Stack provides comprehensive tooling for creating applications wit
   - **[DBeaver](https://dbeaver.io/)** - A db-agnostic database utility
 
 ## Explainers
-* [Determinism in ImmutableStack](https://github.com/Macioa/ImmutableStuff/blob/master/determinism.md)
-* [Composability in ImmutableStack](https://github.com/Macioa/ImmutableStuff/blob/master/composability.md)
+
+- [Determinism in ImmutableStack](https://github.com/Macioa/ImmutableStuff/blob/master/determinism.md)
+- [Composability in ImmutableStack](https://github.com/Macioa/ImmutableStuff/blob/master/composability.md)
 
 ## Documentation
-* [Quickest Start (Docker)](https://github.com/Macioa/ImmutableStuff/blob/master/quickeststart.md)
-* [Quick Start (local dev)](https://github.com/Macioa/ImmutableStuff/blob/master/quickstart.md)
-* [Dataflow in ImmutableStack](https://github.com/Macioa/ImmutableStuff/blob/master/dataflow.md)
-* [File Structure in ImmutableStack](https://github.com/Macioa/ImmutableStuff/blob/master/filestructure.md)
-* [Architecture in ImmutableStack](https://github.com/Macioa/ImmutableStuff/blob/master/architecture.md)
-* [Databases (add_db)](docs/ADD_DB.md)
-* [Mobile apps (add_mobile)](docs/ADD_MOBILE.md)
-* [Automated File Repair](https://github.com/Macioa/ImmutableStuff/blob/master/filerepair.md)
-* [Customizing the ImmutableStack](https://github.com/Macioa/ImmutableStuff/blob/master/customimmutable.md)
+
+- [Quickest Start (Docker)](https://github.com/Macioa/ImmutableStuff/blob/master/quickeststart.md)
+- [Quick Start (local dev)](https://github.com/Macioa/ImmutableStuff/blob/master/quickstart.md)
+- [Dataflow in ImmutableStack](https://github.com/Macioa/ImmutableStuff/blob/master/dataflow.md)
+- [File Structure in ImmutableStack](https://github.com/Macioa/ImmutableStuff/blob/master/filestructure.md)
+- [Architecture in ImmutableStack](https://github.com/Macioa/ImmutableStuff/blob/master/architecture.md)
+- [Databases (add_db)](docs/ADD_DB.md)
+- [Mobile apps (add_mobile)](docs/ADD_MOBILE.md)
+- [Automated File Repair](https://github.com/Macioa/ImmutableStuff/blob/master/filerepair.md)
+- [Customizing the ImmutableStack](https://github.com/Macioa/ImmutableStuff/blob/master/customimmutable.md)
 
 ## Other
-* [Source](https://github.com/Macioa/ImmutableStack)
-* [Homebrew](https://github.com/Macioa/homebrew-immutable)
+
+- [Source](https://github.com/Macioa/ImmutableStack)
+- [Homebrew](https://github.com/Macioa/homebrew-immutable)

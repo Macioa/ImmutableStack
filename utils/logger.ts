@@ -17,14 +17,22 @@ var log_level = 3;
 var log_file: string | null = null;
 
 const COLOR = {
-  GREEN: "\x1b[38;2;0;255;0m%s\x1b[0m", // #00FF00
-  RED: "\x1b[38;2;255;0;0m%s\x1b[0m", // #FF0000
-  YELLOW: "\x1b[38;2;255;255;0m%s\x1b[0m", // #FFFF00
-  BLUE: "\x1b[38;2;0;0;255m%s\x1b[0m", // #0000FF
-  TEAL: "\x1b[38;2;0;255;255m%s\x1b[0m", // #00FFFF
-  PURPLE: "\x1b[38;2;255;0;255m%s\x1b[0m", // #FF00FF
-  TAN: "\x1b[38;2;210;180;140m%s\x1b[0m", // #D2B48C
-  PINK: "\x1b[38;2;255;0;127m%s\x1b[0m", // #FF007F
+  /** #00FF00 */
+  GREEN: "\x1b[38;2;0;255;0m%s\x1b[0m",
+  /** #FF0000 */
+  RED: "\x1b[38;2;255;0;0m%s\x1b[0m",
+  /** #FFFF00 */
+  YELLOW: "\x1b[38;2;255;255;0m%s\x1b[0m",
+  /** #0000FF */
+  BLUE: "\x1b[38;2;0;0;255m%s\x1b[0m",
+  /** #00FFFF */
+  TEAL: "\x1b[38;2;0;255;255m%s\x1b[0m",
+  /** #FF00FF */
+  PURPLE: "\x1b[38;2;255;0;255m%s\x1b[0m",
+  /** #D2B48C */
+  TAN: "\x1b[38;2;210;180;140m%s\x1b[0m",
+  /** #FF007F */
+  PINK: "\x1b[38;2;255;0;127m%s\x1b[0m",
 };
 
 interface LogOptions {

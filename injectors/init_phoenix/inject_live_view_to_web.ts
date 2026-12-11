@@ -18,7 +18,11 @@ import { AUTH_API } from "../../generators/add_payments/payments_app_data";
 
 const webModule = (lib: string, _web: string) => {
   const injections: Injection[] = [
-    [T.AFTER, /def router do[\s\S]*?import Phoenix\.Controller\n/, `      import Phoenix.LiveView.Router\n`],
+    [
+      T.AFTER,
+      /def router do[\s\S]*?import Phoenix\.Controller\n/,
+      `      import Phoenix.LiveView.Router\n`,
+    ],
     [
       T.BEFORE,
       /\n  def verified_routes do/,
@@ -42,10 +46,16 @@ const endpoint = (lib: string, AppNameSnake: string) => {
     ],
   ];
 
-  return inject_file({ file: path.join(lib, "endpoint.ex"), injections, formatFirst: true }, "inject_live_view_to_web");
+  return inject_file(
+    { file: path.join(lib, "endpoint.ex"), injections, formatFirst: true },
+    "inject_live_view_to_web",
+  );
 };
 
-const sse_router_block = (web: string, signIn: boolean) => `pipeline :sse do${signIn ? `\n    plug(${AUTH_API.ApiNameCamel}.Plugs.ApiAuth)` : ""}
+const sse_router_block = (
+  web: string,
+  signIn: boolean,
+) => `pipeline :sse do${signIn ? `\n    plug(${AUTH_API.ApiNameCamel}.Plugs.ApiAuth)` : ""}
   end
 
   scope "/sse", ${web} do
@@ -78,7 +88,11 @@ const inject_live_view_to_web = async (appData: AppData, webName: string = "web"
     lib = path.join(AppDir, `${AppNameSnake}_${webName}`, "lib", `${AppNameSnake}_web`),
     web = `${AppNameCamel}Web`;
 
-  return [await webModule(lib, web), await endpoint(lib, AppNameSnake), await router(lib, web)].flat();
+  return [
+    await webModule(lib, web),
+    await endpoint(lib, AppNameSnake),
+    await router(lib, web),
+  ].flat();
 };
 
 export { inject_live_view_to_web, sse_router_block };

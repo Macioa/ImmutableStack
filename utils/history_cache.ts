@@ -12,12 +12,7 @@
 import { writeFileSync } from "fs";
 import { resolve } from "./path";
 
-import {
-  StringOnlyMap,
-  validate,
-  get_in,
-  referenced_set_in as set_in,
-} from "./map";
+import { StringOnlyMap, validate, get_in, referenced_set_in as set_in } from "./map";
 
 type Command = {
   command: string;

@@ -570,7 +570,10 @@ end`;
 
   return Promise.all([
     generateFile({ dir, filename, content }, "add_auth_user_json"),
-    generateFile({ dir, filename: "api_schemas.ex", content: api_schemas(ApiNameCamel) }, "add_auth_user_json"),
+    generateFile(
+      { dir, filename: "api_schemas.ex", content: api_schemas(ApiNameCamel) },
+      "add_auth_user_json",
+    ),
   ]).then((files) => files.flat());
 };
 
@@ -1002,6 +1005,11 @@ const add_auth_user_session_json_controller = async ({ AuthLibDir, ApiNameCamel 
       delete_all: %{responses: %{200 => ${ApiNameCamel}.ApiSchemas.status("revoked")}}
     }
 
+  defp two_factor_challenge(conn, user) do
+    if TwoFactor.email_unverified?(user), do: TwoFactor.deliver_email_code(user)
+    json(conn, %{two_factor: TwoFactor.challenge_payload(user)})
+  end
+
   @doc "POST /api/users/log_in: checks email and password and answers the signed-in user, or a second-factor challenge when one is required."
   def create(conn, params) do
     user_params = params["user"] || params
@@ -1011,10 +1019,7 @@ const add_auth_user_session_json_controller = async ({ AuthLibDir, ApiNameCamel 
     if email && password do
       if user = Accounts.get_user_by_email_and_password(email, password) do
         if TwoFactor.required?(user),
-          do:
-            json(conn, %{
-              two_factor: TwoFactor.challenge_payload(user)
-            }),
+          do: two_factor_challenge(conn, user),
           else: signed_in(conn, user, user_params)
       else
         conn

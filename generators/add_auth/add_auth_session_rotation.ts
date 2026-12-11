@@ -124,7 +124,10 @@ const add_auth_session_rotation = async ({
 end
 `;
 
-  return generateFile({ dir, filename: "session_rotation.ex", content }, "add_auth_session_rotation");
+  return generateFile(
+    { dir, filename: "session_rotation.ex", content },
+    "add_auth_session_rotation",
+  );
 };
 
 export { add_auth_session_rotation };

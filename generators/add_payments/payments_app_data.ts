@@ -17,17 +17,30 @@ import type { ApiAppData } from "@/generators/add_api";
  * <App>.BillingRepo). Auth accounts are the tenants: billing reads them, never writes them
  */
 type PaymentsNames = {
-  BillingApp: string; // my_app_billing
-  Web: string; // BillingWeb
-  Repo: string; // MyApp.BillingRepo
-  AuthWeb: string; // AuthWeb: the auth app's namespace, for accounts and users
-  AuthRepo: string; // MyApp.AuthRepo
-  BillingDir: string; // <umbrella>/apps/my_app_billing
-  PaymentsDir: string; // <umbrella>/apps/my_app_billing/lib/my_app_billing/payments
-  ControllersDir: string; // <umbrella>/apps/my_app_billing/lib/my_app_billing/controllers
-  TestDir: string; // <umbrella>/apps/my_app_billing/test/payments
-  MigrationsDir: string; // <umbrella>/apps/my_app_billing_db/priv/billing_repo/migrations
-  SeedsFile: string; // <umbrella>/apps/my_app_billing_db/priv/billing_repo/seeds.exs
+  /** my_app_billing */
+  BillingApp: string;
+  /** BillingWeb */
+  Web: string;
+  /** MyApp.BillingRepo */
+  Repo: string;
+  /** AuthWeb: the auth app's namespace, for accounts and users */
+  AuthWeb: string;
+  /** MyApp.AuthRepo */
+  AuthRepo: string;
+  /** <umbrella>/apps/my_app_billing */
+  BillingDir: string;
+  /** <umbrella>/apps/my_app_billing_db */
+  DbDir: string;
+  /** <umbrella>/apps/my_app_billing/lib/my_app_billing/payments */
+  PaymentsDir: string;
+  /** <umbrella>/apps/my_app_billing/lib/my_app_billing/controllers */
+  ControllersDir: string;
+  /** <umbrella>/apps/my_app_billing/test/payments */
+  TestDir: string;
+  /** <umbrella>/apps/my_app_billing_db/priv/billing_repo/migrations */
+  MigrationsDir: string;
+  /** <umbrella>/apps/my_app_billing_db/priv/billing_repo/seeds.exs */
+  SeedsFile: string;
 };
 
 type PaymentsAppData = ApiAppData & PaymentsNames;
@@ -49,6 +62,7 @@ const paymentsAppData = (appData: AppData): PaymentsAppData => {
     AuthWeb: AUTH_API.ApiNameCamel,
     AuthRepo,
     BillingDir,
+    DbDir,
     PaymentsDir: join(BillingDir, `lib/${BillingApp}/payments`),
     ControllersDir: join(BillingDir, `lib/${BillingApp}/controllers`),
     TestDir: join(BillingDir, "test/payments"),

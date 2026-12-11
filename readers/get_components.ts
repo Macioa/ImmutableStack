@@ -21,8 +21,10 @@ import { closing } from "@/injectors/release/inject_components_config";
 type ComponentKind = "db" | "ui" | "elixir" | "mobile";
 
 type Component = {
-  name: string; // the key in config :imm_release_manager, components: (web, auth_db, admin)
-  app: string; // its umbrella app (my_app_web, my_app_auth_db)
+  /** the key in config :imm_release_manager, components: (web, auth_db, admin) */
+  name: string;
+  /** its umbrella app (my_app_web, my_app_auth_db) */
+  app: string;
   kind: ComponentKind;
   aspects: DbAspect[];
 };

@@ -17,7 +17,10 @@ import { generateFile } from "../index";
  * A web app's FallbackController: the main web app (MyAppWeb, with ErrorHTML) or an add_api app (BillingWeb, JSON only).
  * Generated controllers and JSON views rely on its error_transform/1.
  */
-const fallback_controller_content = (WebModule: string, { html = true }: { html?: boolean } = {}) => {
+const fallback_controller_content = (
+  WebModule: string,
+  { html = true }: { html?: boolean } = {},
+) => {
   const views = html
     ? `html: ${WebModule}.ErrorHTML, json: ${WebModule}.ErrorJSON`
     : `json: ${WebModule}.ErrorJSON`;

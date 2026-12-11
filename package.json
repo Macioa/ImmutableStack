@@ -1,6 +1,10 @@
 {
   "name": "immutablestack",
   "version": "v0.911.183",
+  "description": "Toolkit for working with the Immutable Stack (elixir/phoenix + react/redux)",
+  "keywords": [],
+  "license": "Apache-2.0",
+  "author": "macioa",
   "scripts": {
     "fetchMD": "curl -s https://raw.githubusercontent.com/macioa/ImmutableStuff/master/intro.md > README.md",
     "test": "echo \"Error: no test specified\" && exit 1",
@@ -36,10 +40,12 @@
     "format:check": "oxfmt --check \"**/*.{ts,js,mjs,cjs}\"",
     "docs": "typedoc"
   },
-  "keywords": [],
-  "author": "macioa",
-  "license": "Apache-2.0",
-  "description": "Toolkit for working with the Immutable Stack (elixir/phoenix + react/redux)",
+  "dependencies": {
+    "crypto": "^1.0.1",
+    "pluralize": "^8.0.0",
+    "ts-node": "^10.9.2",
+    "yargs": "^17.7.2"
+  },
   "devDependencies": {
     "@types/node": "^22.5.4",
     "@types/pluralize": "^0.0.33",
@@ -50,11 +56,5 @@
     "oxlint": "^1.96.0",
     "typedoc": "0.28.20",
     "typescript": "^5.7.2"
-  },
-  "dependencies": {
-    "crypto": "^1.0.1",
-    "pluralize": "^8.0.0",
-    "ts-node": "^10.9.2",
-    "yargs": "^17.7.2"
   }
 }

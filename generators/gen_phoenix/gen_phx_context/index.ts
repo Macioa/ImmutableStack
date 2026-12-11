@@ -24,13 +24,7 @@ import { live_pubsub } from "./live";
 
 const gen_apis = (requested_apis: string[], gen_ref_data: StringOnlyMap) =>
   compose_apis(
-    [
-      gen_create_apis,
-      gen_delete_apis,
-      gen_get_apis,
-      gen_list_apis,
-      gen_update_apis,
-    ],
+    [gen_create_apis, gen_delete_apis, gen_get_apis, gen_list_apis, gen_update_apis],
     custom_api,
     requested_apis,
     gen_ref_data,

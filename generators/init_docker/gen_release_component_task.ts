@@ -68,7 +68,11 @@ end
 
 const gen_release_component_task = ({ LibDir }: AppData) =>
   generateFile(
-    { dir: join(LibDir, "lib", "mix", "tasks"), filename: "release.component.ex", content: releaseComponentTask() },
+    {
+      dir: join(LibDir, "lib", "mix", "tasks"),
+      filename: "release.component.ex",
+      content: releaseComponentTask(),
+    },
     "gen_release_component_task",
   );
 

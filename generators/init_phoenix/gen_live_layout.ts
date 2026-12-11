@@ -50,7 +50,10 @@ const gen_live_layout = async (appData: AppData, webName: string = "web") => {
   const { AppNameSnake, AppDir } = appData,
     dir = join(AppDir, `${AppNameSnake}_${webName}`, `lib/${AppNameSnake}_web/components`);
 
-  return generateFile({ dir, filename: "layouts.ex", content: layouts(appData) }, "gen_live_layout");
+  return generateFile(
+    { dir, filename: "layouts.ex", content: layouts(appData) },
+    "gen_live_layout",
+  );
 };
 
 export { gen_live_layout };

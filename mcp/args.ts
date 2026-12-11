@@ -25,11 +25,18 @@ const flag = (value: unknown, name: string) => (value === true ? [name] : []);
 // [flag, value] when the value is set
 const valueFlag = (value: unknown, name: string) => (str(value) ? [name, str(value)] : []);
 
-const QUEUE_TYPES: Record<string, string> = { queue: "-queue", pubsub: "-pubsub", logstream: "-logstream" };
+const QUEUE_TYPES: Record<string, string> = {
+  queue: "-queue",
+  pubsub: "-pubsub",
+  logstream: "-logstream",
+};
 
 // key: value pairs as -settings takes them: "key:" "value"
 const settingsSet = (values: unknown) =>
-  Object.entries((values || {}) as Record<string, unknown>).flatMap(([key, value]) => [`${key}:`, str(value)]);
+  Object.entries((values || {}) as Record<string, unknown>).flatMap(([key, value]) => [
+    `${key}:`,
+    str(value),
+  ]);
 
 const settingsArgs = ({ action, key, values }: Input) => {
   switch (action) {
@@ -68,8 +75,16 @@ const ARGV: Record<string, (input: Input) => string[]> = {
     ...flag(vector, "-vector"),
   ],
   addMobile: ({ name }) => ["-add_mobile", ...opt(name)],
-  addQueue: ({ queue_name, type }) => ["-add_queue", str(queue_name), QUEUE_TYPES[str(type)] || "-queue"],
-  addWorker: ({ worker_name, queue }) => ["-add_worker", str(worker_name), ...valueFlag(queue, "-queue")],
+  addQueue: ({ queue_name, type }) => [
+    "-add_queue",
+    str(queue_name),
+    QUEUE_TYPES[str(type)] || "-queue",
+  ],
+  addWorker: ({ worker_name, queue }) => [
+    "-add_worker",
+    str(worker_name),
+    ...valueFlag(queue, "-queue"),
+  ],
   addPayments: () => ["-add_payments"],
   release: (input) => ["-release", ...releaseArgs(input)],
   settings: (input) => ["-settings", ...settingsArgs(input)],

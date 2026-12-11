@@ -338,7 +338,10 @@ it("stays signed out with no cookies", async () => {
 });
 `;
 
-  return generateFile({ dir, filename: "User.refresh.test.ts", content }, "add_auth_user_refresh_test");
+  return generateFile(
+    { dir, filename: "User.refresh.test.ts", content },
+    "add_auth_user_refresh_test",
+  );
 };
 
 const add_auth_user_response = async ({ LibDir }: ApiAppData) => {

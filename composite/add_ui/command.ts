@@ -14,7 +14,7 @@ import { inject_component_to_config } from "@/injectors/release";
 import { sync_docker } from "@/composite/init_docker";
 import { write_assets } from "@/assets";
 import { gen_gitignore_react } from "@/generators/init_configs/gen_gitignore_react";
-import { toCleanSnake } from "@/utils/string";
+import { toUiName } from "@/composite/add_ui/ui_name";
 import { build_tool_agnostic_init_tasks_for_add_ui } from "@/composite/add_ui/build_tool_agnostic_init_tasks_for_add_ui";
 import { init_react_app_for_add_ui } from "@/composite/add_ui/init_react_app_for_add_ui";
 import { add_auth_to_ui, has_auth_ui } from "@/injectors/add_auth";
@@ -27,12 +27,6 @@ import { timed } from "@/utils/profile";
 import { uses_dep_cache } from "@/utils/dep_cache";
 
 type UiAppData = NonNullable<Awaited<ReturnType<typeof getAppData>>>;
-
-/** Every UI's name ends in _ui: add_ui admin creates <app>_admin_ui (component admin_ui) */
-const toUiName = (arg: string) => {
-  const cleanName = toCleanSnake(arg);
-  return cleanName.endsWith("_ui") ? cleanName : `${cleanName}_ui`;
-};
 
 /** The umbrella project's AppData, or add_ui's mix.exs error and exit when run outside one */
 const requireUiProject = async (): Promise<UiAppData> => {

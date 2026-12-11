@@ -13,13 +13,15 @@ import { inject_file, Injection, InjectType } from "../index";
 import { AppData } from "../../readers/get_app_data";
 import { web_dir } from "../shared/app_dirs";
 
-/** The root Plug.Static, which raises in dev (raise_on_missing_only) for folders outside its `only` list */
+/** The root Plug.Static, which raises in dev (raise_on_missing_only) for folders outside its `only` list
+ */
 const rootStaticPlug = (AppNameSnake: string) =>
   new RegExp(
     `plug\\(Plug\\.Static,\\s*\\n\\s*at:\\s*"\\/",\\s*\\n\\s*from:\\s*:${AppNameSnake}_web,`,
   );
 
-/** UI plugs go before the root plug, so /<ui> requests are served before the root plug can raise */
+/** UI plugs go before the root plug, so /<ui> requests are served before the root plug can raise
+ */
 const uiStaticPlug = (AppNameSnake: string, uiName: string): Injection => [
   InjectType.BEFORE,
   rootStaticPlug(AppNameSnake),

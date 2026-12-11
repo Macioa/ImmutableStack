@@ -144,8 +144,12 @@ ${sliceName ? `\n${Slice}\n` : ""}
 
 ${genericAppState}
 
-${tstype ? `export type ${singleUpperCamel}ReadProps = EntityReadProps<${tstype}, "${singleLowerCamel}", "${pluralLowerCamel}">;
-export type ${singleUpperCamel}WriteProps = EntityWriteProps<${tstype}>;` : ""}
+${
+  tstype
+    ? `export type ${singleUpperCamel}ReadProps = EntityReadProps<${tstype}, "${singleLowerCamel}", "${pluralLowerCamel}">;
+export type ${singleUpperCamel}WriteProps = EntityWriteProps<${tstype}>;`
+    : ""
+}
 
 ${exports}
 `;

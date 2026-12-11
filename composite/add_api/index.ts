@@ -91,7 +91,10 @@ const injectApi = (apiAppData: ApiAppData) => {
 /** Its ApiSpec, and Swagger's routes in its router (add_auth adds them again to its own router) */
 const addSwagger = async (apiAppData: ApiAppData) => {
   const swaggerApp = apiSwagger(apiAppData, apiAppData);
-  return [await gen_api_spec(apiAppData, swaggerApp), await inject_swagger_route(apiAppData, swaggerApp)];
+  return [
+    await gen_api_spec(apiAppData, swaggerApp),
+    await inject_swagger_route(apiAppData, swaggerApp),
+  ];
 };
 
 /** movePackages: false when the caller adds packages to the new app itself and moves them after (add_auth) */
@@ -103,7 +106,9 @@ const add_api = async (
     generators = await generateApi(apiAppData),
     injectors = await injectApi(apiAppData),
     swagger = await addSwagger(apiAppData),
-    joinExistingAuthApp = existsSync(apiAppData.AuthAppDir) ? add_auth_app_auth(apiAppData, ApiNameSnake) : [],
+    joinExistingAuthApp = existsSync(apiAppData.AuthAppDir)
+      ? add_auth_app_auth(apiAppData, ApiNameSnake)
+      : [],
     releaseAfterApiConfigWritesConfigExs = [
       await inject_component_to_config(apiAppData, {
         name: ApiNameSnake,

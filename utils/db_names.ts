@@ -15,17 +15,37 @@ import type { AppData } from "@/readers/get_app_data";
 type DbAspect = "time_series" | "vector";
 
 type DbNames = {
-  Name: string; // auth, or the app name for the main database
+  /** auth, or the app name for the main database
+   */
+  Name: string;
   Main: boolean;
-  OtpApp: string; // my_app_auth_db
-  OtpAppCamel: string; // MyAppAuthDb
-  Component: string; // auth_db, as declared in config :imm_release_manager, components:
-  Repo: string; // MyApp.AuthRepo; MyApp.Repo for the main database
-  RepoFile: string; // auth_repo.ex
-  EnvPrefix: string; // AUTH: its settings are AUTH_DATABASE_<OPTION>, overriding the shared DATABASE_<OPTION>; MY_APP for the main database
-  UrlEnv: string; // AUTH_DATABASE_URL; MY_APP_DATABASE_URL for the main database
-  DbDir: string; // <umbrella>/apps/my_app_auth_db
-  PrivDir: string; // priv/auth_repo: Ecto's default for the repo, so it needs no priv: config
+  /** my_app_auth_db
+   */
+  OtpApp: string;
+  /** MyAppAuthDb
+   */
+  OtpAppCamel: string;
+  /** auth_db, as declared in config :imm_release_manager, components:
+   */
+  Component: string;
+  /** MyApp.AuthRepo; MyApp.Repo for the main database
+   */
+  Repo: string;
+  /** auth_repo.ex
+   */
+  RepoFile: string;
+  /** AUTH: its settings are AUTH_DATABASE_<OPTION>, overriding the shared DATABASE_<OPTION>; MY_APP for the main database
+   */
+  EnvPrefix: string;
+  /** AUTH_DATABASE_URL; MY_APP_DATABASE_URL for the main database
+   */
+  UrlEnv: string;
+  /** <umbrella>/apps/my_app_auth_db
+   */
+  DbDir: string;
+  /** priv/auth_repo: Ecto's default for the repo, so it needs no priv: config
+   */
+  PrivDir: string;
   Aspects: DbAspect[];
 };
 
