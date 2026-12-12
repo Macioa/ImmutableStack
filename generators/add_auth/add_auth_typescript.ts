@@ -397,6 +397,12 @@ const add_auth_user_state = async ({ LibDir }: ApiAppData) => {
  */
 import { createSlice } from "@reduxjs/toolkit";
 import type { PayloadAction } from "@reduxjs/toolkit";
+import {
+  readAccountId,
+  readIncludeSubAccounts,
+  storeAccountId,
+  storeIncludeSubAccounts,
+} from "../utils/storedAccount";
 
 // ** IMMUTABLE Account TYPEDEF a7c32642-db39-4182-b0b6-fbbe96ce9785 **
 type Account = {
@@ -404,6 +410,10 @@ type Account = {
   name: string | null;
   parent_account_id: string | null;
   owner_id: string | null;
+  depth: number;
+  /** The signed-in user's role: their own, or the nearest one inherited from above */
+  role: "owner" | "admin" | "member";
+  inherited: boolean;
   master_account: Account | null;
   parent_accounts: Account[] | null;
   access_tags: Record<string, any>[] | null;
@@ -427,11 +437,36 @@ type User = {
 // ** IMMUTABLE User APPSTATE 5f91e83a-2224-4eef-a1f2-cdc4f5863fba **
 interface UserStoreState {
   userdata: User | null;
+  /** The account requests act in; null until a signed-in user has one */
+  currentAccountId: string | null;
+  includeSubAccounts: boolean;
 }
 // ** IMMUTABLE User APPSTATE 5f91e83a-2224-4eef-a1f2-cdc4f5863fba **
 
 // ** IMMUTABLE User INITIAL_APPSTATE e3c55e4a-8283-4d3a-a29e-8510132f832a **
-const initialUserStoreStateState: UserStoreState = { userdata: null };
+const initialUserStoreStateState: UserStoreState = {
+  userdata: null,
+  currentAccountId: null,
+  includeSubAccounts: false,
+};
+
+const switchAccount = (state: UserStoreState, id: string | null) => {
+  state.currentAccountId = id;
+  state.includeSubAccounts = false;
+  storeAccountId(id);
+  storeIncludeSubAccounts(false);
+};
+
+/** Keeps the current account while it is listed, else the stored one, else the first */
+const pickAccount = (state: UserStoreState, accounts: Account[]) => {
+  const listed = (id: string | null) => accounts.some((account) => account.id === id),
+    stored = readAccountId();
+  if (listed(state.currentAccountId)) return;
+  if (!listed(stored)) return switchAccount(state, accounts[0]?.id || null);
+
+  state.currentAccountId = stored;
+  state.includeSubAccounts = readIncludeSubAccounts();
+};
 // ** IMMUTABLE User INITIAL_APPSTATE e3c55e4a-8283-4d3a-a29e-8510132f832a **
 
 const userSlice = createSlice({
@@ -441,8 +476,16 @@ const userSlice = createSlice({
     // ** IMMUTABLE User REDUCER f65d0bf8-fd5f-434c-bbeb-0d897d641d45 **
     setUserdata(state: UserStoreState, action: PayloadAction<User>) {
       state.userdata = action.payload;
+      pickAccount(state, action.payload?.accounts || []);
     },
     // ** IMMUTABLE User REDUCER f65d0bf8-fd5f-434c-bbeb-0d897d641d45 **
+    setCurrentAccount(state: UserStoreState, action: PayloadAction<string | null>) {
+      switchAccount(state, action.payload);
+    },
+    setIncludeSubAccounts(state: UserStoreState, action: PayloadAction<boolean>) {
+      state.includeSubAccounts = action.payload;
+      storeIncludeSubAccounts(action.payload);
+    },
   },
 });
 const UserReducer = userSlice.reducer;
@@ -451,6 +494,19 @@ const UserReducer = userSlice.reducer;
 const selectUserdata = (state: GenericAppState) => state.UserStore.userdata;
 // ** IMMUTABLE User SELECTOR 1311feef-8b6f-4a8d-87e7-3090e82916da **
 
+const noAccounts: Account[] = [];
+const selectAccounts = (state: GenericAppState): Account[] =>
+  state.UserStore.userdata?.accounts || noAccounts;
+const selectIncludeSubAccounts = (state: GenericAppState) => state.UserStore.includeSubAccounts;
+const selectCurrentAccount = (state: GenericAppState) =>
+  selectAccounts(state).find(({ id }) => id === state.UserStore.currentAccountId) || null;
+
+/** Ids of every listed account beneath the given one */
+const descendantIds = (accounts: Account[], parent: string): string[] =>
+  accounts
+    .filter(({ id, parent_account_id }) => !!id && parent_account_id === parent)
+    .flatMap(({ id }) => [id as string, ...descendantIds(accounts, id as string)]);
+
 // ** IMMUTABLE User GENERIC_APPSTATE 6a5d9da8-b06b-4d18-8da6-d2e26d40887c **
 interface GenericAppState {
   UserStore: UserStoreState;
@@ -458,8 +514,9 @@ interface GenericAppState {
 }
 // ** IMMUTABLE User GENERIC_APPSTATE 6a5d9da8-b06b-4d18-8da6-d2e26d40887c **
 
-const { setUserdata } = userSlice.actions;
-export { setUserdata };
+const { setUserdata, setCurrentAccount, setIncludeSubAccounts } = userSlice.actions;
+export { setUserdata, setCurrentAccount, setIncludeSubAccounts };
+export { selectAccounts, selectCurrentAccount, selectIncludeSubAccounts, descendantIds };
 export type { User, Account, UserStoreState, GenericAppState };
 export { initialUserStoreStateState, UserReducer, selectUserdata };
 export default userSlice;
@@ -472,11 +529,18 @@ const add_auth_user_state_test = async ({ LibDir }: ApiAppData) => {
   const dir = join(LibDir || "", "lib/typescript/state"),
     filename = "User.test.tsx",
     content = `import userSlice, {
+  descendantIds,
+  setCurrentAccount,
+  setIncludeSubAccounts,
   setUserdata,
+  selectCurrentAccount,
   selectUserdata,
   initialUserStoreStateState,
+  type Account,
   type User,
 } from "./User";
+
+beforeEach(() => localStorage.clear());
 
 // ** IMMUTABLE User REDUCER TEST f343e76a-d7db-4ece-bf87-36883c03c149 **
 it("setUserdata(state: UserStoreState, action: PayloadAction<User>", () => {
@@ -496,9 +560,51 @@ it("setUserdata(state: UserStoreState, action: PayloadAction<User>", () => {
 
 // ** IMMUTABLE User REDUCER TEST f1b784e1-cd6e-49c9-9ba7-9a1dd12e4a96 **
 it("holds no auth token: auth is HttpOnly cookies only", () => {
-  expect(Object.keys(initialUserStoreStateState)).toEqual(["userdata"]);
+  expect(Object.keys(initialUserStoreStateState)).toEqual([
+    "userdata",
+    "currentAccountId",
+    "includeSubAccounts",
+  ]);
 });
 // ** IMMUTABLE User REDUCER TEST f1b784e1-cd6e-49c9-9ba7-9a1dd12e4a96 **
+
+const account = (id: string, parent_account_id: string | null = null) =>
+    ({ id, name: id, parent_account_id, role: "owner" }) as Account,
+  withAccounts = (accounts: Account[], state = initialUserStoreStateState) =>
+    userSlice.reducer(state, setUserdata({ id: "u1", accounts } as User)),
+  current = (state: ReturnType<typeof withAccounts>) =>
+    selectCurrentAccount({ UserStore: state })?.id;
+
+it("starts in the first account, and keeps the chosen one when the user reloads", () => {
+  const accounts = [account("a"), account("b")],
+    first = withAccounts(accounts),
+    chosen = userSlice.reducer(first, setCurrentAccount("b"));
+  expect(current(first)).toBe("a");
+  expect(current(withAccounts(accounts, chosen))).toBe("b");
+  expect(current(withAccounts(accounts))).toBe("b");
+});
+
+it("leaves an account that is no longer listed, and drops it on sign out", () => {
+  const state = withAccounts([account("a")]),
+    moved = withAccounts([account("b")], state),
+    signedOut = userSlice.reducer(moved, setUserdata(null as any));
+  expect(current(moved)).toBe("b");
+  expect(signedOut.currentAccountId).toBeNull();
+  expect(Object.keys(localStorage)).toEqual([]);
+});
+
+it("switching accounts turns sub-accounts off", () => {
+  const state = userSlice.reducer(withAccounts([account("a")]), setIncludeSubAccounts(true));
+  expect(state.includeSubAccounts).toBe(true);
+  expect(userSlice.reducer(state, setCurrentAccount("b")).includeSubAccounts).toBe(false);
+});
+
+it("descendantIds walks every level", () => {
+  expect(descendantIds([account("a"), account("b", "a"), account("c", "b")], "a")).toEqual([
+    "b",
+    "c",
+  ]);
+});
 
 // ** IMMUTABLE User SELECTOR TEST 82c1b7e6-2f10-43c0-a09e-c0fdeed85c01 **
 it("selectUserdata = (state: GenericAppState)", () => {

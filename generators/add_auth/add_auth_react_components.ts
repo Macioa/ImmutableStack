@@ -52,6 +52,7 @@ import {
   AccountModal,
   ResetPasswordModal,
 } from "./auth";
+import { AccountSwitcher } from "./auth/account/AccountSwitcher";
 import { authTheme } from "./auth/AuthModal";
 import "./styles.css";
 
@@ -312,6 +313,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
     <>
       <div className="user-menu" style={style}>
         <ConfigProvider theme={authTheme}>
+          {isSignedIn && <AccountSwitcher />}
           <Dropdown
             menu={{ items: menuItems }}
             trigger={["click"]}

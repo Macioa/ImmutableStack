@@ -85,6 +85,7 @@ const Immutable: ImmutableGenerator = {
   // Where the code goes. Leave a value empty for its default.
   api: "", // web API from add_api (default: web, the main web app)
   db: "", // database from add_db (default: the main database)
+  tenant: false, // true: each row belongs to one account. Needs add_auth, and no live or liveRequests
   ui: [], // UI or mobile app names whose store gets the reducer (default: every UI and mobile app)
   generate: {
     // BACK END
@@ -260,6 +261,7 @@ interface ImmutableGenerator {
   name: string;
   api?: string;
   db?: string;
+  tenant?: boolean;
   ui?: string[];
   generate: ImmutableGenerate;
 }

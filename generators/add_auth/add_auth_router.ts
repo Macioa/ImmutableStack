@@ -130,6 +130,15 @@ defmodule ${ApiNameCamel}.Router do
     get("/users/oauth", OAuthAccountJSONController, :index)
     post("/users/oauth/link", OAuthAccountJSONController, :link)
     delete("/users/oauth/:id", OAuthAccountJSONController, :delete)
+    get("/accounts", AccountJSONController, :index)
+    post("/accounts", AccountJSONController, :create)
+    put("/accounts/:id", AccountJSONController, :update)
+    delete("/accounts/:id", AccountJSONController, :delete)
+    put("/accounts/:id/parent", AccountJSONController, :move)
+    put("/accounts/:id/owner", AccountJSONController, :transfer)
+    get("/accounts/:id/members", AccountJSONController, :members)
+    post("/accounts/:id/members", AccountJSONController, :add_member)
+    delete("/accounts/:id/members/:user_id", AccountJSONController, :remove_member)
   end
 
   pipeline :invitations do

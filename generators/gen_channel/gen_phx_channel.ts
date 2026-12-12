@@ -12,12 +12,22 @@ import { join } from "@/utils/path";
 import { AppData } from "@/readers/get_app_data";
 import { generateFile } from "@/generators/index";
 import { Names } from "@/commands/immutable_gen";
+import { hasTenantRepo } from "@/utils/db_names";
 
-const gen_phx_channel = (
-  { singleSnake, singleUpperCamel }: Names,
-  { WebDir, AppNameCamel }: AppData,
-) => {
-  const filename = `${singleSnake}_channel.ex`,
+const gen_phx_channel = ({ singleSnake, singleUpperCamel }: Names, appData: AppData) => {
+  const { WebDir, AppNameCamel } = appData,
+    tenant = hasTenantRepo(appData),
+    joined = tenant ? "join_account(socket)" : "{:ok, socket}",
+    joinAccount = tenant
+      ? `
+  @doc "Limits this channel's queries to the account the socket connected with."
+  def join_account(socket) do
+    ${AppNameCamel}.Repo.put_account_id(socket.assigns[:account_id])
+    {:ok, socket}
+  end
+`
+      : "",
+    filename = `${singleSnake}_channel.ex`,
     dir = join(WebDir, "lib/channels"),
     content = `defmodule ${AppNameCamel}Web.${singleUpperCamel}Channel do
   @moduledoc """
@@ -38,14 +48,14 @@ const gen_phx_channel = (
       room_id == "full_room" -> {:error, %{reason: "room_at_capacity"}}
       room_id == "cluster_error" -> {:error, %{reason: "cluster_join_failed"}}
       Map.has_key?(params, "invalid") -> {:error, %{reason: "invalid_parameters"}}
-      true -> {:ok, socket}
+      true -> ${joined}
     end
   end
 
   def join(_invalid_topic, _params, _socket) do
     {:error, %{reason: "invalid_topic_format"}}
   end
-
+${joinAccount}
   def handle_in("ping", payload, socket) do
     {:reply, {:ok, payload}, socket}
   end

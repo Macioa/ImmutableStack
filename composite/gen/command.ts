@@ -43,6 +43,21 @@ const require_auth_for_tags = ({ generate, AppData }: ImmutableGenerator) => {
     );
 };
 
+/** Why the genfile cannot have tenant: true, if it cannot */
+const tenant_problem = ({ generate, AppData, target, db }: ImmutableGenerator) => {
+  if (!has_auth_app(AppData)) return "needs the auth app: run immutable -add_auth first";
+  if (generate.live || generate.liveRequests)
+    return "does not work with live or liveRequests, which would send every account's rows: remove them";
+  return target.Db.Main ? "" : `works only with the main database, not db: "${db}"`;
+};
+
+/** Stops before anything is written, so a refused genfile leaves the project as it was
+ */
+const require_tenant_support = (generator: ImmutableGenerator) => {
+  const problem = generator.tenant ? tenant_problem(generator) : "";
+  if (problem) throw new Error(`tenant: true ${problem}`);
+};
+
 /** Generates the react and phoenix code for the genfile and logs what was generated
  */
 const run_gen = async (filePath: string, { quick }: RunGenOptions) => {
@@ -51,6 +66,7 @@ const run_gen = async (filePath: string, { quick }: RunGenOptions) => {
     { pluralUpperCamel, singleSnake } = name,
     { AppNameCaps, UmbrellaDir } = AppData;
   require_auth_for_tags(generator);
+  require_tenant_support(generator);
   setUmbrellaDirCache(UmbrellaDir);
 
   await run_command(async () => {

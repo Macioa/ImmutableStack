@@ -39,7 +39,16 @@ const add_auth_require_access_plug = async ({
         get "/invoices", InvoiceController, :index
       end
 
-  Responds 401 without a user and 403 without a matching grant.
+  With \`account_param:\` the grant must hold in the account that request parameter names, and
+  grants limited to that account or one above it count too:
+
+      pipeline :account_billing do
+        plug ${ApiNameCamel}.Plugs.RequireAccess, ["billing:read", account_param: "account_id"]
+      end
+
+  Responds 401 without a user, 403 without a matching grant, and 400 when
+  \`account_param:\` is set and the parameter is missing or not an id. It narrows the other
+  entries, so it cannot stand alone.
 
   ## Examples
 
@@ -59,22 +68,46 @@ const add_auth_require_access_plug = async ({
     requirements
     |> Enum.flat_map(&normalize/1)
     |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
-    |> then(&%{tags: Map.get(&1, :tag, []), groups: Map.get(&1, :group, [])})
+    |> then(
+      &%{
+        tags: Map.get(&1, :tag, []),
+        groups: Map.get(&1, :group, []),
+        account_param: &1 |> Map.get(:account_param, []) |> List.first()
+      }
+    )
+    |> require_any!()
   end
 
   def init(other), do: invalid!(other)
 
   @impl Plug
-  def call(%{assigns: %{current_user: %{} = user}} = conn, %{tags: tags, groups: groups}) do
-    case Accounts.user_has_access?(user, tags, groups) do
-      true -> conn
-      false -> deny(conn, :forbidden, "Forbidden")
+  def call(%{assigns: %{current_user: %{} = user}} = conn, requirements) do
+    case access_opts(conn, requirements.account_param) do
+      {:ok, opts} -> check(conn, user, requirements, opts)
+      :error -> deny(conn, :bad_request, "Account required")
     end
   end
 
   def call(conn, _requirements), do: deny(conn, :unauthorized, "Not authenticated")
 
-  defp normalize({type, name}) when type in [:tag, :group], do: [{type, name_string(name)}]
+  defp check(conn, user, %{tags: tags, groups: groups}, opts) do
+    case Accounts.user_has_access?(user, tags, groups, opts) do
+      true -> conn
+      false -> deny(conn, :forbidden, "Forbidden")
+    end
+  end
+
+  defp access_opts(_conn, nil), do: {:ok, []}
+
+  defp access_opts(conn, param) do
+    with {:ok, id} <- Ecto.UUID.cast(conn.params[param]), do: {:ok, [account_id: id]}
+  end
+
+  defp require_any!(%{tags: [], groups: []} = requirements), do: invalid!(requirements)
+  defp require_any!(requirements), do: requirements
+
+  defp normalize({type, name}) when type in [:tag, :group, :account_param],
+    do: [{type, name_string(name)}]
 
   defp normalize(name), do: [{:tag, name_string(name)}, {:group, name_string(name)}]
 

@@ -105,6 +105,7 @@ const add_auth_passkey_handler = async ({
     |> Multi.insert(:account, User.identifier_changeset(%User{}, %{"email" => email}))
     |> accept_invitation(params)
     |> Accounts.claim_first_account(get_session(conn, :initial_claim_authorization))
+    |> Accounts.create_personal_account()
     |> Grant.with_key_and_codes(key_attrs, count: ${ApiNameCamel}.Accounts.Recovery.count())
     |> Repo.transaction()
     |> case do
@@ -150,7 +151,7 @@ const add_auth_passkey_handler = async ({
 
   defp signed_in(conn, user, extra \\\\ %{}) do
     conn = UserAuth.log_in_user_json(conn, user)
-    json(conn, Map.merge(${ApiNameCamel}.UserJSON.show(%{user: user}), extra))
+    json(conn, Map.merge(${ApiNameCamel}.UserJSON.show(%{user: Accounts.put_accounts(user)}), extra))
   end
 
   defp taken_or_invalid(changeset),

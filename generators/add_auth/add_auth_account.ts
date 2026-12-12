@@ -497,7 +497,7 @@ const add_auth_account_modal = async ({ LibDir }: ApiAppData) =>
       filename: "AccountModal.tsx",
       content: `/**
  * The signed-in user's account modal: a menu of panels for the overview, email, password,
- * two-factor, passkeys, recovery codes, sessions, connected accounts and invitations.
+ * two-factor, passkeys, recovery codes, sessions, connected accounts, team and invitations.
  *
  * @module components/auth/account/AccountModal
  * @example
@@ -512,6 +512,7 @@ import {
   ApiOutlined,
   MailOutlined,
   SafetyOutlined,
+  TeamOutlined,
   UserAddOutlined,
   UserOutlined,
 } from "@ant-design/icons";
@@ -529,6 +530,7 @@ import { EmailCodesPanel } from "./EmailCodesPanel";
 import { PasskeysPanel } from "./PasskeysPanel";
 import { RecoveryCodesPanel } from "./RecoveryCodesPanel";
 import { SessionsPanel } from "./SessionsPanel";
+import { TeamPanel } from "./TeamPanel";
 import { InvitationsPanel } from "./InvitationsPanel";
 import type { PanelProps } from "./panel";
 import "./account.css";
@@ -544,6 +546,7 @@ type Section =
   | "passkeys"
   | "recovery-codes"
   | "sessions"
+  | "team"
   | "invitations";
 
 /** Groups expand in the left navigation; each leaf key opens one panel. */
@@ -569,6 +572,7 @@ const navigation: MenuProps["items"] = [
       { key: "sessions", label: "Sessions" },
     ],
   },
+  { key: "team", icon: <TeamOutlined />, label: "Team" },
   {
     key: "people",
     icon: <UserAddOutlined />,
@@ -588,6 +592,7 @@ const panels: Record<Section, React.FC<PanelProps>> = {
   passkeys: PasskeysPanel,
   "recovery-codes": RecoveryCodesPanel,
   sessions: SessionsPanel,
+  team: TeamPanel,
   invitations: InvitationsPanel,
 };
 
@@ -1429,6 +1434,40 @@ const add_auth_account_styles = async ({ LibDir }: ApiAppData) =>
   background: var(--imm-surface-sunken);
 }
 
+.user-menu:has(> .account-switcher) {
+  display: flex;
+  align-items: center;
+}
+
+.account-switcher {
+  max-width: 220px;
+  margin-right: 12px;
+  overflow: hidden;
+  padding: 4px 12px;
+  border: 1px solid var(--imm-line-strong);
+  border-radius: var(--imm-radius);
+  background: var(--imm-navy);
+  color: var(--imm-text);
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.account-switcher-toggle {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
 @media (max-width: 640px) {
   .account-layout {
     flex-direction: column;
@@ -1794,7 +1833,9 @@ const add_auth_account_requests = async ({ LibDir }: ApiAppData) =>
  * \`\`\`
  */
 import type { Dispatch } from "redux";
+import { Request, type RequestError } from "./index";
 import { api, signedIn } from "./Passkeys";
+import type { Account } from "../state/User";
 
 type TwoFactorMethod = "totp" | "email";
 
@@ -1915,7 +1956,64 @@ const completeOAuthSignup =
 /** From the ?confirm=<token> link in the confirmation email */
 const confirmAccount = (token: string) => api(\`users/confirm/\${token}\`, "POST");
 
+/** Accounts and their members (signed in) */
+type AccountMember = {
+  user_id: string;
+  email: string;
+  role: Account["role"];
+  inherited: boolean;
+  from_account_id: string | null;
+};
+const result = (res: { data: any }) => res.data;
+
+const listAccounts = (): Promise<Account[]> => api("accounts").then(result);
+const createAccount = (attrs: { name: string; parent_account_id?: string }): Promise<Account> =>
+  api("accounts", "POST", attrs).then(result);
+const renameAccount = (id: string, name: string): Promise<Account> =>
+  api(\`accounts/\${id}\`, "PUT", { name }).then(result);
+const moveAccount = (id: string, parent_account_id: string | null): Promise<Account> =>
+  api(\`accounts/\${id}/parent\`, "PUT", { parent_account_id }).then(result);
+const transferAccountOwnership = (id: string, user_id: string): Promise<Account> =>
+  api(\`accounts/\${id}/owner\`, "PUT", { user_id }).then(result);
+
+const PURGE_NOT_NEEDED = [404, 409];
+
+/**
+ * Deletes the app's rows of a deleted account. Sent without the account's header, which the
+ * server refuses once the account is gone. 404: the app has no tenant entities; 409: the account
+ * still exists.
+ */
+const purgeAccount = (id: string) =>
+  Request.API({
+    name: "purgeAccount",
+    route: \`tenancy/\${id}\`,
+    options: { method: "DELETE" },
+    skipAccount: true,
+  }).catch((error: RequestError) => {
+    if (!PURGE_NOT_NEEDED.includes(error.status as number)) throw error;
+  });
+const deleteAccount = (id: string) =>
+  api(\`accounts/\${id}\`, "DELETE").then(() => purgeAccount(id));
+
+const listAccountMembers = (id: string): Promise<AccountMember[]> =>
+  api(\`accounts/\${id}/members\`).then(result);
+const addAccountMember = (
+  id: string,
+  attrs: { email: string; role?: "member" | "admin" },
+): Promise<AccountMember> => api(\`accounts/\${id}/members\`, "POST", attrs).then(result);
+const removeAccountMember = (id: string, user_id: string) =>
+  api(\`accounts/\${id}/members/\${user_id}\`, "DELETE");
+
 export {
+  listAccounts,
+  createAccount,
+  renameAccount,
+  deleteAccount,
+  moveAccount,
+  transferAccountOwnership,
+  listAccountMembers,
+  addAccountMember,
+  removeAccountMember,
   completeOAuthSignup,
   confirmEmailChange,
   listOAuthAccounts,
@@ -1941,6 +2039,7 @@ export {
   resetPassword,
 };
 export type {
+  AccountMember,
   EmailChange,
   OAuthAccount,
   Security,

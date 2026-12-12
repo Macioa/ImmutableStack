@@ -18,7 +18,7 @@ import { log } from "@/utils/logger";
 import { join } from "@/utils/path";
 
 type Field = [name: string, type: string];
-type SchemaOptions = { binaryId: boolean; timestampType: string };
+type SchemaOptions = { binaryId: boolean; timestampType: string; tenantRepo?: string };
 
 /** Phoenix's file name for a schema module: OrderItem -> order_item */
 const underscore = (schema: string) => schema.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
@@ -91,9 +91,22 @@ const timestamps = ({ timestampType }: SchemaOptions) =>
 
 const atoms = (fields: Field[]) => fields.map(([name]) => `:${name}`).join(", ");
 
+/** A tenant entity's account: set from the request by the repo, never cast from its params */
+const tenant_schema = (singular: string, { tenantRepo }: SchemaOptions) =>
+  tenantRepo
+    ? {
+        field: "\n    field :account_id, :binary_id",
+        change: `
+    |> put_change(:account_id, ${singular}.account_id || ${tenantRepo}.get_account_id())
+    |> validate_required([:account_id], message: "is required; send the x-account-id header")`,
+        marker: "\n  @doc false\n  def __tenant__, do: true\n",
+      }
+    : { field: "", change: "", marker: "" };
+
 /** priv/templates/phx.gen.schema/schema.ex.eex */
 const schema_content = (module: string, table: string, fields: Field[], options: SchemaOptions) => {
   const singular = underscore(module.split(".").pop() || ""),
+    tenant = tenant_schema(singular, options),
     primaryKey = options.binaryId
       ? `\n  @primary_key {:id, :binary_id, autogenerate: true}\n  @foreign_key_type :binary_id`
       : "";
@@ -102,7 +115,7 @@ const schema_content = (module: string, table: string, fields: Field[], options:
   import Ecto.Changeset
 ${primaryKey}
   schema "${table}" do
-${fields.map(([name, type]) => `    field :${name}, ${schema_type(type)}${field_default(type)}`).join("\n")}
+${fields.map(([name, type]) => `    field :${name}, ${schema_type(type)}${field_default(type)}`).join("\n")}${tenant.field}
 
     ${timestamps(options)}
   end
@@ -111,9 +124,9 @@ ${fields.map(([name, type]) => `    field :${name}, ${schema_type(type)}${field_
   def changeset(${singular}, attrs) do
     ${singular}
     |> cast(attrs, [${atoms(fields)}])
-    |> validate_required([${atoms(required(fields))}])
+    |> validate_required([${atoms(required(fields))}])${tenant.change}
   end
-end
+${tenant.marker}end
 `;
 };
 
@@ -132,16 +145,18 @@ const migration_content = (
   fields: Field[],
   options: SchemaOptions,
 ) => {
-  const primaryKey = options.binaryId ? "      add :id, :binary_id, primary_key: true\n" : "";
+  const primaryKey = options.binaryId ? "      add :id, :binary_id, primary_key: true\n" : "",
+    account = options.tenantRepo ? "\n      add :account_id, :binary_id, null: false" : "",
+    accountIndex = options.tenantRepo ? `\n\n    create index(:${table}, [:account_id])` : "";
   return `defmodule ${repo}.Migrations.Create${camelize(table)} do
   use Ecto.Migration
 
   def change do
     create table(:${table}${options.binaryId ? ", primary_key: false" : ""}) do
-${primaryKey}${migration_fields(fields)}
+${primaryKey}${migration_fields(fields)}${account}
 
       ${timestamps(options)}
-    end
+    end${accountIndex}
   end
 end
 `;
@@ -151,7 +166,7 @@ end
 const migration_timestamp = () => new Date().toISOString().replace(/\D/g, "").slice(0, 14);
 
 const write_schema = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
-  const { generate, AppData, target } = generator,
+  const { generate, AppData, target, tenant } = generator,
     { schema, databaseTable } = generate,
     { AppNameCamel, UmbrellaDir } = AppData,
     { WebLib, Db, MigrationDir } = target,
@@ -159,7 +174,10 @@ const write_schema = async (generator: ImmutableGenerator, genTypes: GenTypes) =
     table = databaseTable || "",
     source = (genTypes.Schema || genTypes.ImmutableGlobal)?.["ex"] || {},
     fields: Field[] = Object.keys(source).map((k) => [k, ecto_type(String(source[k]))]),
-    options = schema_options(UmbrellaDir, WebLib),
+    options: SchemaOptions = {
+      ...schema_options(UmbrellaDir, WebLib),
+      ...(tenant ? { tenantRepo: Db.Repo } : {}),
+    },
     _logged = log({ level: 9 }, "Gen schema source: ", source),
     _announced = log(
       { level: 2, color: "BLUE" },

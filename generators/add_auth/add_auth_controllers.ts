@@ -397,15 +397,37 @@ const api_schemas = (ApiNameCamel: string) => `defmodule ${ApiNameCamel}.ApiSche
       properties: %{name: %{type: "string"}, desc: @nullable_string}
     }
 
-  defp account,
+  @doc "A response body that holds its result under data."
+  def data(schema), do: %{type: "object", required: ["data"], properties: %{data: schema}}
+
+  @doc "A member of an account. An inherited one is a member of the account above it named by from_account_id."
+  def account_member,
     do: %{
       type: "object",
-      required: ~w(id name parent_account_id owner_id inserted_at updated_at),
+      required: ~w(user_id email role inherited from_account_id),
+      properties: %{
+        user_id: @uuid,
+        email: %{type: "string", format: "email"},
+        role: %{type: "string", enum: ["owner", "admin", "member"]},
+        inherited: %{type: "boolean"},
+        from_account_id: %{type: ["string", "null"], format: "uuid"}
+      }
+    }
+
+  @doc "An account, with the signed-in user's role there: their own, or inherited from above."
+  def account,
+    do: %{
+      type: "object",
+      required:
+        ~w(id name parent_account_id owner_id depth role inherited inserted_at updated_at),
       properties: %{
         id: @uuid,
         name: @nullable_string,
         parent_account_id: %{type: ["string", "null"], format: "uuid"},
         owner_id: %{type: ["string", "null"], format: "uuid"},
+        depth: %{type: "integer"},
+        role: %{type: "string", enum: ["owner", "admin", "member"]},
+        inherited: %{type: "boolean"},
         inserted_at: @timestamp,
         updated_at: @timestamp
       }
@@ -560,6 +582,9 @@ const add_auth_user_json = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
       name: Map.get(account, :name),
       parent_account_id: Map.get(account, :parent_account_id),
       owner_id: Map.get(account, :owner_id),
+      depth: Map.get(account, :depth),
+      role: Map.get(account, :role),
+      inherited: Map.get(account, :inherited),
       inserted_at: Map.get(account, :inserted_at),
       updated_at: Map.get(account, :updated_at)
     }
@@ -1036,7 +1061,7 @@ const add_auth_user_session_json_controller = async ({ AuthLibDir, ApiNameCamel 
   @doc "Signs the user in with HttpOnly cookies and renders the user, as every sign-in path answers."
   def signed_in(conn, user, params \\\\ %{}, extra \\\\ %{}) do
     conn = UserAuth.log_in_user_json(conn, user, params)
-    json(conn, Map.merge(${ApiNameCamel}.UserJSON.show(%{user: user}), extra))
+    json(conn, Map.merge(${ApiNameCamel}.UserJSON.show(%{user: Accounts.put_accounts(user)}), extra))
   end
 
   @doc "DELETE /api/users/sessions: revokes every session of the current user."
@@ -1089,7 +1114,7 @@ const add_auth_user_settings_json_controller = async ({ AuthLibDir, ApiNameCamel
 
   @doc "GET /api/users/settings: answers the current user."
   def show(conn, _params) do
-    user = conn.assigns.current_user
+    user = ${ApiNameCamel}.Accounts.put_accounts(conn.assigns.current_user)
 
     conn
     |> put_view(json: ${ApiNameCamel}.UserJSON)
@@ -1098,7 +1123,7 @@ const add_auth_user_settings_json_controller = async ({ AuthLibDir, ApiNameCamel
 
   @doc "PUT /api/users/settings: updates the current user settings."
   def update(conn, _params) do
-    user = conn.assigns.current_user
+    user = ${ApiNameCamel}.Accounts.put_accounts(conn.assigns.current_user)
 
     conn
     |> put_view(json: ${ApiNameCamel}.UserJSON)

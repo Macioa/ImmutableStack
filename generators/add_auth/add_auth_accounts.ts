@@ -15,6 +15,7 @@ import { ApiAppData } from "../add_api";
 const add_auth_accounts_context = async ({
   AuthLibDir,
   AppNameCamel,
+  AppNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
   const dir = AuthLibDir,
@@ -33,6 +34,10 @@ const add_auth_accounts_context = async ({
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
   alias ${ApiNameCamel}.Accounts.{
+    Account,
+    AccountAccess,
+    AccountAccessGroup,
+    AccountMember,
     GroupTag,
     OAuthState,
     OAuthToken,
@@ -111,6 +116,7 @@ const add_auth_accounts_context = async ({
     Ecto.Multi.new()
     |> Ecto.Multi.insert(:account, User.registration_changeset(%User{}, attrs))
     |> claim_first_account()
+    |> create_personal_account()
     |> Repo.transaction()
     |> case do
       {:ok, %{account: user}} -> {:ok, user}
@@ -430,15 +436,93 @@ const add_auth_accounts_context = async ({
   ## Access control
 
   @doc """
-  The tag and group ids the user holds, for the claims of an API access token. A tag granted
-  through a group only counts while that group still contains it.
+  Grants an access tag to the user. Granting twice returns the existing grant.
+
+  ## Options
+
+    * \`:group\` - the tag is held through this access group
+    * \`:account_id\` - the grant only counts in this account and beneath it
+    * \`:granted_by\` - the \`%User{}\` granting it
+    * \`:reason\`, \`:expires_at\`
+  """
+  def grant_access(%User{} = user, tag, opts \\\\ []) do
+    attrs = %{
+      user_id: user.id,
+      tag_id: to_string(tag),
+      group_id: opts[:group],
+      account_id: opts[:account_id],
+      granted_by: opts[:granted_by] && opts[:granted_by].id,
+      reason: opts[:reason],
+      expires_at: opts[:expires_at]
+    }
+
+    with {:ok, _grant} <-
+           %UserAccess{} |> UserAccess.changeset(attrs) |> Repo.insert(on_conflict: :nothing),
+         do: {:ok, user |> grants_query(tag, opts) |> Repo.one!()}
+  end
+
+  @doc "Removes a grant made with the same \`:group\` and \`:account_id\`. Returns \`{:ok, count}\`."
+  def revoke_access(%User{} = user, tag, opts \\\\ []) do
+    {count, _} = user |> grants_query(tag, opts) |> Repo.delete_all()
+    {:ok, count}
+  end
+
+  defp grants_query(%User{id: user_id}, tag, opts) do
+    from(ua in UserAccess, where: ua.user_id == ^user_id and ua.tag_id == ^to_string(tag))
+    |> where(^matches(:group_id, opts[:group]))
+    |> where(^matches(:account_id, opts[:account_id]))
+  end
+
+  defp matches(field, nil), do: dynamic([row], is_nil(field(row, ^field)))
+  defp matches(field, value), do: dynamic([row], field(row, ^field) == ^value)
+
+  @doc "Every effective member of the account then holds the tag there and beneath it."
+  def grant_account_access(%Account{id: id}, tag),
+    do:
+      %AccountAccess{}
+      |> AccountAccess.changeset(%{account_id: id, tag_id: to_string(tag)})
+      |> Repo.insert(on_conflict: :nothing)
+
+  def revoke_account_access(%Account{id: id}, tag) do
+    {count, _} =
+      from(aa in AccountAccess, where: aa.account_id == ^id and aa.tag_id == ^to_string(tag))
+      |> Repo.delete_all()
+
+    {:ok, count}
+  end
+
+  @doc "Every effective member of the account then holds the group there and beneath it."
+  def grant_account_group(%Account{id: id}, group),
+    do:
+      %AccountAccessGroup{}
+      |> AccountAccessGroup.changeset(%{account_id: id, group_id: to_string(group)})
+      |> Repo.insert(on_conflict: :nothing)
+
+  def revoke_account_group(%Account{id: id}, group) do
+    {count, _} =
+      from(ag in AccountAccessGroup,
+        where: ag.account_id == ^id and ag.group_id == ^to_string(group)
+      )
+      |> Repo.delete_all()
+
+    {:ok, count}
+  end
+
+  @doc """
+  The tag and group ids the user holds everywhere, for the claims of an API access token. A tag
+  granted through a group only counts while that group still contains it. Expired grants and
+  grants limited to one account are left out: a token says nothing about which account it is for.
   """
   def user_access(%User{id: user_id}) do
+    now = DateTime.utc_now() |> DateTime.truncate(:second)
+
     rows =
       from(ua in UserAccess,
         left_join: gt in GroupTag,
         on: gt.group_id == ua.group_id and gt.tag_id == ua.tag_id,
         where: ua.user_id == ^user_id,
+        where: is_nil(ua.account_id),
+        where: is_nil(ua.expires_at) or ua.expires_at > ^now,
         where: is_nil(ua.group_id) or not is_nil(gt.group_id),
         select: {ua.tag_id, ua.group_id}
       )
@@ -453,17 +537,329 @@ const add_auth_accounts_context = async ({
   @doc """
   Returns true when the user holds any of the given tags or groups.
 
-  Grants made through a group only count while that group still contains the tag.
+  Grants made through a group only count while that group still contains the tag, and
+  expired grants never count. With \`account_id:\` an effective member's grants in that
+  account or above it count too, as does access granted to those accounts themselves.
+  Without it only app-wide grants count.
   """
-  def user_has_access?(%User{id: user_id}, tags, groups) when is_list(tags) and is_list(groups) do
+  def user_has_access?(%User{} = user, tags, groups, opts \\\\ [])
+      when is_list(tags) and is_list(groups) do
+    chain = member_chain(user, opts[:account_id])
+    user_grant?(user, tags, groups, chain) or account_grant?(chain, tags, groups)
+  end
+
+  # The account and everything above it, when the user is an effective member
+  defp member_chain(_user, nil), do: []
+
+  defp member_chain(user, account_id) do
+    chain = [account_id | ancestor_ids(account_id)]
+    if user |> memberships(chain) |> nearest_role(chain), do: chain, else: []
+  end
+
+  defp user_grant?(%User{id: user_id}, tags, groups, chain) do
+    now = DateTime.utc_now() |> DateTime.truncate(:second)
+
     from(ua in UserAccess,
       left_join: gt in GroupTag,
       on: gt.group_id == ua.group_id and gt.tag_id == ua.tag_id,
       where: ua.user_id == ^user_id,
+      where: is_nil(ua.expires_at) or ua.expires_at > ^now,
       where: is_nil(ua.group_id) or not is_nil(gt.group_id),
-      where: ua.tag_id in ^tags or ua.group_id in ^groups
+      where: ua.tag_id in ^tags or ua.group_id in ^groups,
+      where: is_nil(ua.account_id) or ua.account_id in ^chain
     )
     |> Repo.exists?()
+  end
+
+  defp account_grant?([], _tags, _groups), do: false
+
+  defp account_grant?(chain, tags, groups),
+    do: account_tag?(chain, tags) or account_group?(chain, tags, groups)
+
+  defp account_tag?(chain, tags),
+    do:
+      from(aa in AccountAccess, where: aa.account_id in ^chain and aa.tag_id in ^tags)
+      |> Repo.exists?()
+
+  defp account_group?(chain, tags, groups) do
+    from(ag in AccountAccessGroup,
+      left_join: gt in GroupTag,
+      on: gt.group_id == ag.group_id,
+      where: ag.account_id in ^chain,
+      where: ag.group_id in ^groups or gt.tag_id in ^tags
+    )
+    |> Repo.exists?()
+  end
+
+  ## Account membership
+
+  def add_account_member(%Account{id: id}, %User{} = user, role \\\\ "member") do
+    %AccountMember{}
+    |> AccountMember.changeset(%{account_id: id, user_id: user.id, role: role})
+    |> Repo.insert()
+    |> case do
+      {:error, %{errors: [{:account_id, {_, [{:constraint, :unique} | _]}} | _]}} ->
+        {:error, :already_member}
+
+      result ->
+        result
+    end
+  end
+
+  @doc "Removes the member and their grants scoped to the account. The owner stays."
+  def remove_account_member(%Account{owner_id: owner_id}, %User{id: owner_id}),
+    do: {:error, :owner}
+
+  def remove_account_member(%Account{id: id}, %User{id: user_id}) do
+    Ecto.Multi.new()
+    |> Ecto.Multi.delete_all(:member, member_query(id, user_id))
+    |> Ecto.Multi.delete_all(
+      :grants,
+      from(ua in UserAccess, where: ua.account_id == ^id and ua.user_id == ^user_id)
+    )
+    |> Repo.transaction()
+    |> case do
+      {:ok, %{member: {count, _}}} -> {:ok, count}
+      {:error, _step, reason, _changes} -> {:error, reason}
+    end
+  end
+
+  def direct_member?(account_id, %User{id: user_id}),
+    do: account_id |> member_query(user_id) |> Repo.exists?()
+
+  defp member_query(account_id, user_id),
+    do: from(m in AccountMember, where: m.account_id == ^account_id and m.user_id == ^user_id)
+
+  def list_direct_members(%Account{id: id}) do
+    from(m in AccountMember,
+      join: u in assoc(m, :user),
+      where: m.account_id == ^id,
+      order_by: u.email,
+      select: %{user_id: u.id, email: u.email, role: m.role}
+    )
+    |> Repo.all()
+  end
+
+  @doc "Direct members, then each ancestor's members who are not listed yet."
+  def list_members(%Account{id: id} = account) do
+    direct = account |> list_direct_members() |> Enum.map(&member_entry(&1, nil))
+
+    inherited =
+      id
+      |> ancestor_ids()
+      |> Enum.flat_map(fn ancestor_id ->
+        %Account{id: ancestor_id}
+        |> list_direct_members()
+        |> Enum.map(&member_entry(&1, ancestor_id))
+      end)
+
+    Enum.uniq_by(direct ++ inherited, & &1.user_id)
+  end
+
+  defp member_entry(row, from_account_id),
+    do: Map.merge(row, %{inherited: from_account_id != nil, from_account_id: from_account_id})
+
+  ## Account tree
+
+  def max_account_depth, do: Application.get_env(:${AppNameSnake}, :account_max_depth, 10)
+
+  def descendant_ids(account_id), do: Account.descendant_ids(account_id, max_account_depth())
+
+  def ancestor_ids(account_id), do: Account.ancestor_ids(account_id, max_account_depth())
+
+  @doc "The user's role in the account: its own, or the nearest one inherited from above."
+  def effective_role(%User{} = user, account_id) do
+    chain = [account_id | ancestor_ids(account_id)]
+    user |> memberships(chain) |> nearest_role(chain)
+  end
+
+  def account_member?(account_id, %User{} = user), do: effective_role(user, account_id) != nil
+
+  # %{account_id => role}. An account's owner counts as its owner even without a member row.
+  defp memberships(%User{id: user_id}) do
+    owned = from(a in Account, where: a.owner_id == ^user_id, select: a.id)
+    joined = from(m in AccountMember, where: m.user_id == ^user_id)
+    roles(owned, joined)
+  end
+
+  defp memberships(%User{id: user_id}, account_ids) do
+    owned =
+      from(a in Account, where: a.owner_id == ^user_id and a.id in ^account_ids, select: a.id)
+
+    joined =
+      from(m in AccountMember, where: m.user_id == ^user_id and m.account_id in ^account_ids)
+
+    roles(owned, joined)
+  end
+
+  defp roles(owned, joined) do
+    joined
+    |> select([m], {m.account_id, m.role})
+    |> Repo.all()
+    |> Map.new()
+    |> Map.merge(owned |> Repo.all() |> Map.new(&{&1, "owner"}))
+  end
+
+  defp nearest_role(roles, chain), do: Enum.find_value(chain, &Map.get(roles, &1))
+
+  ## Accounts
+
+  @doc "Creates an account owned by the user, beneath \`parent_account_id\` when given."
+  def create_account(%User{} = owner, attrs) do
+    name = attrs[:name] || attrs["name"]
+    parent_id = attrs[:parent_account_id] || attrs["parent_account_id"]
+
+    with :ok <- allow_parent(owner, parent_id),
+         do: insert_account(owner, %{name: name, parent_account_id: parent_id, owner_id: owner.id})
+  end
+
+  defp allow_parent(_owner, nil), do: :ok
+
+  defp allow_parent(owner, parent_id) do
+    cond do
+      not account_admin?(owner, parent_id) -> {:error, :forbidden}
+      length(ancestor_ids(parent_id)) + 2 > max_account_depth() -> {:error, :too_deep}
+      true -> :ok
+    end
+  end
+
+  defp insert_account(owner, attrs) do
+    Ecto.Multi.new()
+    |> Ecto.Multi.insert(:account, Account.changeset(%Account{}, attrs))
+    |> Ecto.Multi.insert(
+      :member,
+      &AccountMember.changeset(%AccountMember{}, %{
+        account_id: &1.account.id,
+        user_id: owner.id,
+        role: "owner"
+      })
+    )
+    |> Repo.transaction()
+    |> case do
+      {:ok, %{account: account}} -> {:ok, account}
+      {:error, _step, changeset, _changes} -> {:error, changeset}
+    end
+  end
+
+  @doc "Appends the new user's personal account to a multi whose \`:account\` step inserts a user."
+  def create_personal_account(multi) do
+    if Application.get_env(:${AppNameSnake}, :auto_create_account, true),
+      do:
+        Ecto.Multi.run(multi, :personal_account, fn _repo, %{account: user} ->
+          create_account(user, %{name: personal_account_name(user)})
+        end),
+      else: multi
+  end
+
+  defp personal_account_name(%User{email: email}),
+    do: email |> String.split("@") |> hd() |> String.slice(0, 120)
+
+  @doc "True when the user owns or administers the account. False for a malformed id."
+  def account_admin?(%User{} = user, account_id) do
+    case Ecto.UUID.cast(account_id) do
+      {:ok, id} -> effective_role(user, id) in ["owner", "admin"]
+      :error -> false
+    end
+  end
+
+  @doc "Every account the user can act in: direct memberships and everything beneath them."
+  def list_accounts(%User{} = user) do
+    roles = memberships(user)
+    direct_ids = Map.keys(roles)
+    ids = Enum.uniq(direct_ids ++ Enum.flat_map(direct_ids, &descendant_ids/1))
+
+    from(a in Account, where: a.id in ^ids)
+    |> Repo.all()
+    |> Enum.map(&account_entry(&1, roles))
+    |> Enum.sort_by(&{&1.depth, &1.name})
+  end
+
+  @doc "The same fields as \`list_accounts/1\`, for one account."
+  def describe_account(%User{} = user, %Account{} = account),
+    do: account_entry(account, memberships(user))
+
+  defp account_entry(%Account{id: id} = account, roles) do
+    ancestors = ancestor_ids(id)
+
+    %{
+      id: id,
+      name: account.name,
+      parent_account_id: account.parent_account_id,
+      owner_id: account.owner_id,
+      inserted_at: account.inserted_at,
+      updated_at: account.updated_at,
+      depth: length(ancestors),
+      role: nearest_role(roles, [id | ancestors]),
+      inherited: not Map.has_key?(roles, id)
+    }
+  end
+
+  @doc "Puts the accounts the user can act in on the struct, as sign-in responses render them."
+  def put_accounts(%User{} = user), do: %{user | accounts: list_accounts(user)}
+
+  @doc "The account when the user is an effective member of it, or nil."
+  def get_account(%User{} = user, id) do
+    with {:ok, id} <- Ecto.UUID.cast(id),
+         %Account{} = account <- Repo.get(Account, id),
+         true <- account_member?(id, user) do
+      account
+    else
+      _ -> nil
+    end
+  end
+
+  def account_exists?(id), do: Repo.exists?(from(a in Account, where: a.id == ^id))
+
+  def rename_account(%Account{} = account, name),
+    do: account |> Account.changeset(%{name: name}) |> Repo.update()
+
+  @doc "Moves the account and everything beneath it. \`nil\` makes it top-level."
+  def move_account(%Account{} = account, new_parent_id) do
+    with :ok <- allow_move(account, new_parent_id),
+         do: account |> Account.changeset(%{parent_account_id: new_parent_id}) |> Repo.update()
+  end
+
+  defp allow_move(_account, nil), do: :ok
+
+  defp allow_move(%Account{id: id}, parent_id) do
+    cond do
+      parent_id == id or parent_id in descendant_ids(id) -> {:error, :cycle}
+      moved_levels(id, parent_id) > max_account_depth() -> {:error, :too_deep}
+      true -> :ok
+    end
+  end
+
+  # Levels from the top down to the deepest account of the subtree, once beneath the parent
+  defp moved_levels(id, parent_id),
+    do: length(ancestor_ids(parent_id)) + 2 + Account.subtree_height(id, max_account_depth())
+
+  def delete_account(%Account{id: id} = account) do
+    if Repo.exists?(from(a in Account, where: a.parent_account_id == ^id)),
+      do: {:error, :has_children},
+      else: Repo.delete(account)
+  end
+
+  @doc "Whether this is the only account the user is a direct member of."
+  def last_account?(%User{} = user, %Account{id: id}),
+    do: user |> memberships() |> Map.keys() == [id]
+
+  def transfer_account_ownership(%Account{} = account, %User{} = new_owner) do
+    if direct_member?(account.id, new_owner),
+      do: swap_owner(account, new_owner),
+      else: {:error, :not_a_member}
+  end
+
+  # The previous owner steps down first, so transferring to the current owner changes nothing
+  defp swap_owner(%Account{id: id, owner_id: owner_id} = account, new_owner) do
+    Ecto.Multi.new()
+    |> Ecto.Multi.update(:account, Account.changeset(account, %{owner_id: new_owner.id}))
+    |> Ecto.Multi.update_all(:previous, member_query(id, owner_id), set: [role: "admin"])
+    |> Ecto.Multi.update_all(:owner, member_query(id, new_owner.id), set: [role: "owner"])
+    |> Repo.transaction()
+    |> case do
+      {:ok, %{account: account}} -> {:ok, account}
+      {:error, _step, reason, _changes} -> {:error, reason}
+    end
   end
 
   ## OAuth
@@ -1317,6 +1713,7 @@ const add_auth_oauth_accounts = async ({ AuthLibDir, AppNameCamel, ApiNameCamel 
       Ecto.Multi.new()
       |> Ecto.Multi.insert(:account, passwordless_signup_changeset(email))
       |> Accounts.claim_first_account()
+      |> Accounts.create_personal_account()
       |> Ecto.Multi.insert(:oauth, &OAuthToken.changeset(%OAuthToken{user_id: &1.account.id}, attrs))
       |> Repo.transaction()
       |> case do
@@ -1697,8 +2094,83 @@ const add_auth_account_schema = async ({ AuthLibDir, ApiNameCamel, AppNameCamel 
     account
     |> cast(attrs, [:name, :parent_account_id, :owner_id, :require_2fa])
     |> validate_required([:name, :owner_id])
+    |> validate_length(:name, min: 1, max: 120)
+    |> validate_parent()
     |> assoc_constraint(:parent_account)
     |> assoc_constraint(:owner)
+  end
+
+  defp validate_parent(changeset) do
+    id = get_field(changeset, :id)
+
+    if id && get_field(changeset, :parent_account_id) == id,
+      do: add_error(changeset, :parent_account_id, "cannot be its own parent"),
+      else: changeset
+  end
+
+  @doc "Ids of every account beneath the given one."
+  def descendant_ids(account_id, max_depth) do
+    account_id
+    |> descendants_query(max_depth)
+    |> select([a, _t], a.id)
+    |> AuthRepo.all()
+  end
+
+  @doc "How many levels of accounts are beneath the given one."
+  def subtree_height(account_id, max_depth) do
+    account_id
+    |> descendants_query(max_depth)
+    |> select([_a, t], max(t.depth))
+    |> AuthRepo.one()
+    |> Kernel.||(0)
+  end
+
+  defp descendants_query(account_id, max_depth) do
+    base =
+      from(a in Account,
+        where: a.parent_account_id == ^account_id,
+        select: %{id: a.id, depth: 1}
+      )
+
+    step =
+      from(a in Account,
+        join: t in "account_tree",
+        on: a.parent_account_id == t.id,
+        where: t.depth < ^max_depth,
+        select: %{id: a.id, depth: t.depth + 1}
+      )
+
+    Account
+    |> recursive_ctes(true)
+    |> with_cte("account_tree", as: ^union_all(base, ^step))
+    |> join(:inner, [a], t in "account_tree", on: t.id == a.id)
+  end
+
+  @doc "Ids of every account above the given one, nearest first."
+  def ancestor_ids(account_id, max_depth) do
+    base =
+      from(a in Account,
+        join: c in Account,
+        on: c.parent_account_id == a.id,
+        where: c.id == ^account_id,
+        select: %{id: a.id, parent_account_id: a.parent_account_id, depth: 1}
+      )
+
+    step =
+      from(a in Account,
+        join: t in "account_tree",
+        on: t.parent_account_id == a.id,
+        where: t.depth < ^max_depth,
+        select: %{id: a.id, parent_account_id: a.parent_account_id, depth: t.depth + 1}
+      )
+
+    Account
+    |> recursive_ctes(true)
+    |> with_cte("account_tree", as: ^union_all(base, ^step))
+    |> join(:inner, [a], t in "account_tree", on: t.id == a.id)
+    |> order_by([_a, t], asc: t.depth)
+    |> select([a, _t], a.id)
+    |> AuthRepo.all()
   end
 
   @doc """
@@ -1890,12 +2362,13 @@ const add_auth_account_access = async ({ AuthLibDir, ApiNameCamel }: ApiAppData)
     filename = "account_access.ex",
     content = `defmodule ${ApiNameCamel}.Accounts.AccountAccess do
   @moduledoc """
-  Ecto schema joining a user to an account they can reach.
+  Ecto schema giving every member of an account an access tag, there and in every account
+  beneath it.
 
   ## Examples
 
       %${ApiNameCamel}.Accounts.AccountAccess{}
-      |> ${ApiNameCamel}.Accounts.AccountAccess.changeset(%{user_id: user.id, account_id: account.id})
+      |> ${ApiNameCamel}.Accounts.AccountAccess.changeset(%{account_id: account.id, tag_id: "reports"})
   """
   use Ecto.Schema
   import Ecto.Changeset
@@ -1945,45 +2418,57 @@ const add_auth_user_access = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) =>
     filename = "user_access.ex",
     content = `defmodule ${ApiNameCamel}.Accounts.UserAccess do
   @moduledoc """
-  Ecto schema giving a user an access tag or group.
+  Ecto schema giving a user an access tag or group: everywhere, or only in one account and
+  beneath it, and for good or until expires_at. Accounts.grant_access/3 makes them.
 
   ## Examples
 
       %${ApiNameCamel}.Accounts.UserAccess{}
-      |> ${ApiNameCamel}.Accounts.UserAccess.changeset(%{user_id: user.id, access_tag_id: tag.id})
+      |> ${ApiNameCamel}.Accounts.UserAccess.changeset(%{user_id: user.id, tag_id: "reports", account_id: account.id})
   """
   use Ecto.Schema
   import Ecto.Changeset
 
-  alias ${ApiNameCamel}.Accounts.{AccessGroup, AccessTag, User}
+  alias ${ApiNameCamel}.Accounts.{AccessGroup, AccessTag, Account, User}
 
   @foreign_key_type :binary_id
 
   @type t :: %__MODULE__{
+          id: Ecto.UUID.t() | nil,
           user_id: Ecto.UUID.t() | nil,
           tag_id: String.t() | nil,
           group_id: String.t() | nil,
           user: User.t() | nil,
           tag: AccessTag.t() | nil,
           group: AccessGroup.t() | nil,
+          account_id: Ecto.UUID.t() | nil,
+          account: Account.t() | nil,
+          granted_by: Ecto.UUID.t() | nil,
+          granter: User.t() | nil,
+          reason: String.t() | nil,
+          expires_at: DateTime.t() | nil,
           inserted_at: DateTime.t() | nil,
           updated_at: DateTime.t() | nil
         }
 
-  @primary_key false
+  @primary_key {:id, :binary_id, autogenerate: true}
   schema "user_access" do
-    belongs_to :user, User, primary_key: true
+    belongs_to :user, User
 
     belongs_to :tag, AccessTag,
       foreign_key: :tag_id,
       references: :name,
-      type: :string,
-      primary_key: true
+      type: :string
 
     belongs_to :group, AccessGroup,
       foreign_key: :group_id,
       references: :name,
       type: :string
+
+    belongs_to :account, Account
+    belongs_to :granter, User, foreign_key: :granted_by
+    field :reason, :string
+    field :expires_at, :utc_datetime
 
     timestamps(type: :utc_datetime)
   end
@@ -1991,8 +2476,13 @@ const add_auth_user_access = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) =>
   @doc "Casts and validates a user access entry."
   def changeset(user_access, attrs) do
     user_access
-    |> cast(attrs, [:user_id, :tag_id, :group_id])
+    |> cast(attrs, [:user_id, :tag_id, :group_id, :account_id, :granted_by, :reason, :expires_at])
     |> validate_required([:user_id, :tag_id])
+    |> validate_length(:reason, max: 500)
+    |> unique_constraint(:tag_id, name: :user_access_direct_global_index)
+    |> unique_constraint(:tag_id, name: :user_access_direct_account_index)
+    |> unique_constraint(:tag_id, name: :user_access_group_global_index)
+    |> unique_constraint(:tag_id, name: :user_access_group_account_index)
   end
 end`;
 

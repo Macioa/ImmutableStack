@@ -32,6 +32,10 @@ const MIGRATION_ORDER = [
   // Refresh token rotation: references users
   "create_session_rotations.exs",
   "add_admin_access_tag.exs",
+  // Nested accounts: grants reference accounts, memberships start from the accounts' owners
+  "rebuild_user_access.exs",
+  "create_account_members.exs",
+  "create_account_access_groups.exs",
 ];
 
 /** Ecto requires unique versions, and users must migrate before tables that reference it */
@@ -470,6 +474,7 @@ end
 };
 
 export {
+  migrationFilename,
   add_auth_admin_tag_migration,
   add_auth_session_rotations_migration,
   add_auth_migration,
