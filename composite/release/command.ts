@@ -16,18 +16,18 @@ import {
   timeSeriesUnsupported,
   timeSeriesWarning,
 } from "@/generators/release/terraform/tf_common";
+import { queueWarnings } from "@/generators/release/terraform/tf_queues";
+import type { Release } from "@/generators/release/gen_release_dockerfile";
 import { AppData } from "@/readers/get_app_data";
+import { exitWithUsage, fail, isEnvName } from "@/utils/command";
 import { setUmbrellaDirCache, writeLog } from "@/utils/history_cache";
 import { log } from "@/utils/logger";
 
 type RunReleaseArgs = { env: string; names: string; cloud?: string; platform: string };
 
-// Prints the message and exits
-const fail = (message: string) => (console.error(message), process.exit(1));
-
 // Exits with a message when env, -cloud or the platform is not valid
 const exit_if_bad_release_args = ({ env, cloud, platform }: RunReleaseArgs, usage: string[]) => {
-  if (!env || !/^[a-z0-9_]+$/.test(env)) return fail(usage.join("\n"));
+  if (!isEnvName(env)) return exitWithUsage(usage);
   if (cloud && !CLOUDS.includes(cloud as Cloud))
     return fail(`-cloud must be one of: ${CLOUDS.join(", ")}`);
   if (!PLATFORMS.includes(platform as Platform))
@@ -39,6 +39,11 @@ const exit_if_bad_release_args = ({ env, cloud, platform }: RunReleaseArgs, usag
 const warn_time_series = (cloud: Cloud, components: Parameters<typeof timeSeriesUnsupported>[1]) =>
   timeSeriesUnsupported(cloud, components).forEach((db) =>
     log({ level: 1, color: "YELLOW" }, `\nWARNING: ${timeSeriesWarning(cloud, db)}`),
+  );
+
+const warn_queues_missing_from_terraform = (appData: AppData, releaseData: Release, cloud: Cloud) =>
+  queueWarnings(appData, releaseData, cloud).forEach((warning) =>
+    log({ level: 1, color: "YELLOW" }, `\nWARNING: ${warning}`),
   );
 
 // Writes the release files for env and logs them
@@ -54,6 +59,7 @@ const run_release = async (appData: AppData, { env, names, cloud, platform }: Ru
   if (notes.length) return log({ level: 1, color: "GREEN" }, `\n${notes.join("\n")}\n`);
   writeLog(appData.UmbrellaDir, `release_${env}`);
   warn_time_series(cloud as Cloud, releaseData.components);
+  if (cloud) warn_queues_missing_from_terraform(appData, releaseData, cloud as Cloud);
 
   log(
     { level: 1, color: "GREEN" },

@@ -82,10 +82,12 @@ const ARGV: Record<string, (input: Input) => string[]> = {
     str(queue_name),
     QUEUE_TYPES[str(type)] || "-queue",
   ],
-  addWorker: ({ worker_name, queue }) => [
+  addWorker: ({ worker_name, queue, process_on, env }) => [
     "-add_worker",
     str(worker_name),
     ...valueFlag(queue, "-queue"),
+    ...valueFlag(process_on, "-process_on"),
+    ...valueFlag(env, "-env"),
   ],
   addPayments: () => ["-add_payments"],
   release: (input) => ["-release", ...releaseArgs(input)],

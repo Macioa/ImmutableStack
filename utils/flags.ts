@@ -1,5 +1,5 @@
 /**
- * Parses command flags (-sqlite, -cache, -quick, -agents, -cloud, db aspects) and the positional args left after them.
+ * Parses command flags (-sqlite, -cache, -quick, -agents, -cloud, -process_on, -env, db aspects) and the positional args left after them.
  *
  * @module utils/flags
  * @example
@@ -9,6 +9,7 @@
  *   [name] = positionalArgs(args);
  * ```
  */
+import { commaList } from "./comma_list";
 import { Database } from "./database";
 import type { DbAspect } from "./db_names";
 
@@ -19,6 +20,8 @@ type Flags = {
   agents: string[];
   aspects: DbAspect[];
   cloud?: string;
+  processOn?: string;
+  env?: string;
 };
 
 const DEFAULT_FLAGS: Flags = {
@@ -44,13 +47,10 @@ const ASPECT_FLAGS: Record<string, DbAspect> = {
 
 /** Flags that take the next arg as their value */
 const VALUE_FLAGS: Record<string, (value: string) => Partial<Flags>> = {
-  "-agents": (value) => ({
-    agents: value
-      .split(",")
-      .map((agent) => agent.trim().toLowerCase())
-      .filter(Boolean),
-  }),
+  "-agents": (value) => ({ agents: commaList(value.toLowerCase()) }),
   "-cloud": (value) => ({ cloud: value.trim().toLowerCase() }),
+  "-process_on": (value) => ({ processOn: value.trim().toLowerCase() }),
+  "-env": (value) => ({ env: value.trim().toLowerCase() }),
 };
 
 const isFlag = (arg: string) => arg in FLAGS || arg in VALUE_FLAGS || arg in ASPECT_FLAGS;

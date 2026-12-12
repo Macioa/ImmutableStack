@@ -12,8 +12,9 @@
  * await execute({ command: "mix deps.get", dir: appData.UmbrellaDir }, "init_deps");
  * ```
  */
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "fs";
+import { existsSync, readdirSync, writeFileSync } from "fs";
 import { join } from "path";
+import { readIfExists } from "./read_file";
 
 type Entries = Map<string, string>;
 
@@ -22,8 +23,6 @@ const MIX_ENTRY = /^ {2}"([^"]+)": (\{.*\}),$/gm;
 const DEP_TUPLE = /\{:(\w+), "[^"]*", \[([^\]]*)\]\}/g;
 const DECLARED_DEP = /\{:(\w+),/g;
 const PNPM_SECTIONS = ["packages", "snapshots"];
-
-const read = (file: string) => (existsSync(file) ? readFileSync(file, "utf8") : "");
 
 const mixEntries = (lock: string): Entries =>
   new Map([...lock.matchAll(MIX_ENTRY)].map(([, name, value]) => [name, value]));
@@ -60,13 +59,13 @@ const mixFiles = (UmbrellaDir: string) => {
 
 const declaredDeps = (UmbrellaDir: string) =>
   mixFiles(UmbrellaDir).flatMap((file) =>
-    [...read(file).matchAll(DECLARED_DEP)].map(([, name]) => name),
+    [...readIfExists(file).matchAll(DECLARED_DEP)].map(([, name]) => name),
   );
 
 const seed_mix_lock = (UmbrellaDir: string) => {
   const file = join(UmbrellaDir, "mix.lock"),
-    project = mixEntries(read(file)),
-    known = mixEntries(read(join(KNOWN_GOOD_DIR, "mix.lock"))),
+    project = mixEntries(readIfExists(file)),
+    known = mixEntries(readIfExists(join(KNOWN_GOOD_DIR, "mix.lock"))),
     needed = declaredDeps(UmbrellaDir).reduce(
       (names, name) => withRequired(known, names, name),
       new Set<string>(),
@@ -106,8 +105,8 @@ const missingPnpmBlocks = (project: string, known: string, section: string) => {
 
 const seed_pnpm_lock = (AppDir: string) => {
   const file = join(AppDir, "pnpm-lock.yaml"),
-    project = read(file),
-    known = read(join(KNOWN_GOOD_DIR, "pnpm-lock.yaml")),
+    project = readIfExists(file),
+    known = readIfExists(join(KNOWN_GOOD_DIR, "pnpm-lock.yaml")),
     missing = PNPM_SECTIONS.map((section) => missingPnpmBlocks(project, known, section)),
     seeded = PNPM_SECTIONS.reduce(
       (lock, section, i) => withPnpmBlocks(lock, section, missing[i]),
