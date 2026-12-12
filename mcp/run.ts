@@ -1,5 +1,5 @@
 /**
- * Runs the installed `immutable` (or IMMUTABLE_BIN) in a directory, hands each output line to
+ * Runs the installed `immutable` (or IMMUTABLE_BIN, or any bin given) in a directory, hands each output line to
  * onLine as it arrives (for progress notifications), and resolves with the exit code and the
  * last lines of output.
  *
@@ -13,7 +13,12 @@
 import { spawn } from "child_process";
 
 type RunResult = { code: number; tail: string };
-type RunOptions = { cwd?: string; onLine?: (line: string) => void; tailLines?: number };
+type RunOptions = {
+  cwd?: string;
+  onLine?: (line: string) => void;
+  tailLines?: number;
+  bin?: string;
+};
 
 // eslint-disable-next-line no-control-regex
 const ANSI = /\x1b\[[0-9;]*[A-Za-z]/g;
@@ -29,11 +34,11 @@ const cleanLines = (chunk: Buffer) =>
 
 const runImmutable = (
   argv: string[],
-  { cwd, onLine = () => {}, tailLines = 200 }: RunOptions = {},
+  { cwd, onLine = () => {}, tailLines = 200, bin = immutableBin() }: RunOptions = {},
 ) =>
   new Promise<RunResult>((resolve) => {
     const lines: string[] = [],
-      child = spawn(immutableBin(), argv, {
+      child = spawn(bin, argv, {
         cwd,
         env: process.env,
         stdio: ["ignore", "pipe", "pipe"],
@@ -43,7 +48,7 @@ const runImmutable = (
       done = (code: number) => resolve({ code, tail: lines.slice(-tailLines).join("\n") });
     child.stdout.on("data", collect);
     child.stderr.on("data", collect);
-    child.on("error", (error) => (lines.push(`${immutableBin()}: ${error.message}`), done(127)));
+    child.on("error", (error) => (lines.push(`${bin}: ${error.message}`), done(127)));
     child.on("close", (code) => done(code ?? 1));
   });
 
