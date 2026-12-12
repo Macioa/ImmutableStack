@@ -70,4 +70,4 @@ const gen_line_endings = async ({ UmbrellaDir }: AppData) =>
     ),
   ]);
 
-export { gen_line_endings };
+export { gen_line_endings, gitattributes };

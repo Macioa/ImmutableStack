@@ -828,7 +828,7 @@ dep or route.
 
 ## generators/init_configs/gen_line_endings.ts
 
-- **Exports:** `gen_line_endings`
+- **Exports:** `gen_line_endings`, `gitattributes`
 - **Writes:** `.editorconfig`, `.gitattributes`
 
 ## generators/init_configs/gen_readme.ts

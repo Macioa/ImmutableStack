@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Immutable MCP server (stdio): one tool per `immutable` command, listed from tools.json. A call
+ * Immutable MCP server (stdio): one tool per `immutable` command, plus `git`, listed from tools.json. A call
  * runs the installed `immutable` (or IMMUTABLE_BIN) in the tool's cwd, streams each output line
  * as a progress notification when the client asks for progress, and returns the exit code and
  * the output's tail.
@@ -17,6 +17,7 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprot
 import TOOL_LIST from "./tools.json";
 import { toArgv, Input } from "./args";
 import { runImmutable } from "./run";
+import { runGit } from "./git";
 
 type ToolDef = { name: string; description: string; template?: string; inputSchema: object };
 type Notify = (notification: { method: "notifications/progress"; params: object }) => Promise<void>;
@@ -49,9 +50,26 @@ const runTool = async (argv: string[], cwd: unknown, onLine: (line: string) => v
   return textResult(`$ immutable ${argv.join(" ")}\nexit code: ${code}\n\n${tail}`, code !== 0);
 };
 
+// Runs git (or immgit) from the project home and reports where it ran
+const gitReport = async (argv: string[], cwd: string, onLine: (line: string) => void) => {
+  const { code, tail, home, bin } = await runGit(argv, { cwd, onLine });
+  return textResult(
+    `$ ${bin} ${argv.join(" ")}   (in ${home})\nexit code: ${code}\n\n${tail}`,
+    code !== 0,
+  );
+};
+
+const gitTool = (input: Input, onLine: (line: string) => void) => {
+  const { cwd, args } = input,
+    argv = Array.isArray(args) ? args.map(String) : [];
+  if (!cwd || !argv.length) return textResult("git needs cwd and args", true);
+  return gitReport(argv, String(cwd), onLine);
+};
+
 const callTool = async (name: string, input: Input, onLine: (line: string) => void) => {
   const argv = toArgv(name, input),
     { cwd } = input;
+  if (name === "git") return gitTool(input, onLine);
   if (!argv) return textResult(`Unknown tool: ${name}`, true);
   if (name !== "settings" && !cwd) return textResult(`${name} needs cwd`, true);
   return runTool(argv, cwd, onLine);

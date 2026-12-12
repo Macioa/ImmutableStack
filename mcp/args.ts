@@ -44,6 +44,8 @@ const settingsArgs = ({ action, key, values }: Input) => {
       return ["-get", str(key)];
     case "print":
       return ["-print"];
+    case "clear":
+      return ["-clear"];
     default:
       return settingsSet(values);
   }
