@@ -1198,13 +1198,17 @@ dep or route.
 - **Exports:** `gen_release_tfvars`
 - **Writes:** `${terraformName(release, cloud)}.auto.tfvars`
 
+## generators/release/terraform/hcl.ts
+
+- **Exports:** `hclName`, `attributes`, `envBlocks`
+
 ## generators/release/terraform/tf_aws.ts
 
 - **Exports:** `tf_aws`
 
 ## generators/release/terraform/tf_aws_queue.ts
 
-- **Exports:** `awsQueues`
+- **Exports:** `assumeRole`, `awsQueues`
 
 ## generators/release/terraform/tf_azure.ts
 
@@ -1221,11 +1225,11 @@ dep or route.
 
 ## generators/release/terraform/tf_gcp_queue.ts
 
-- **Exports:** `gcpQueues`, `serviceAccountName`
+- **Exports:** `gcpQueues`, `serviceAccountName`, `VPC_ACCESS`
 
 ## generators/release/terraform/tf_queues.ts
 
-- **Exports:** `releaseQueues`, `queueWarnings`, `functionWorkers`, `queueOfWorker`
+- **Exports:** `releaseQueues`, `queueWarnings`, `functionWorkers`, `serverComponents`, `queueOfWorker`
 
 ## generators/secure_gen/gen_vault_controllers.ts
 
@@ -1454,7 +1458,7 @@ dep or route.
 
 ## injectors/add_worker/inject_process_on.ts
 
-- **Exports:** `inject_process_on`, `withProcessOn`, `PROCESS_ON_VALUES`
+- **Exports:** `inject_process_on`, `withProcessOn`
 - **Config:** `:imm_queue`
 
 ## injectors/gen_channel/inject_channel_to_socket.ts

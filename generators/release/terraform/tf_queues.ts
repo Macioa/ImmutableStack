@@ -35,6 +35,9 @@ const CLOUD_OF: Record<FunctionProcessOn, Cloud> = { lambda: "aws", cloud_run: "
 const has = (components: Component[]) => (c?: Component) =>
   !!c && components.some(({ name }) => name === c.name);
 
+/** The worker components of a release that run as functions */
+const functionWorkers = (queues: ReleaseQueue[]) => queues.flatMap(({ workers }) => workers);
+
 const toReleaseQueue =
   ({ components }: Release) =>
   (queue: FunctionQueue): ReleaseQueue => {
@@ -42,14 +45,19 @@ const toReleaseQueue =
     return { ...queue, owned: has(components)(queue.queue), workers, publishers: [] };
   };
 
+/** The release's components that run as servers: all but the workers that run as functions */
+const serverComponents = ({ components }: Release, queues: ReleaseQueue[]) => {
+  const workers = functionWorkers(queues);
+  return runnable(components).filter((c) => !workers.includes(c));
+};
+
 /** The release's off-server queues on cloud: those whose queue or a worker is in the release */
 const releaseQueues = (appData: AppData, release: Release, cloud: Cloud): ReleaseQueue[] => {
   const queues = get_function_queues(appData, release.env, get_components(appData))
       .filter(({ processOn }) => CLOUD_OF[processOn] === cloud)
       .map(toReleaseQueue(release))
       .filter(({ owned, workers }) => owned || workers.length),
-    workers = queues.flatMap((q) => q.workers),
-    servers = runnable(release.components).filter((c) => !workers.includes(c));
+    servers = serverComponents(release, queues);
   return queues.map((q) => ({ ...q, publishers: q.owned ? servers : [] }));
 };
 
@@ -74,12 +82,9 @@ const queueWarnings = (appData: AppData, release: Release, cloud: Cloud) =>
     .map((queue) => queueWarning(release, cloud, queue))
     .filter(Boolean);
 
-/** The worker components of a release that run as functions */
-const functionWorkers = (queues: ReleaseQueue[]) => queues.flatMap(({ workers }) => workers);
-
 /** The queue a function worker works */
 const queueOfWorker = (queues: ReleaseQueue[], worker: Component) =>
   queues.find(({ workers }) => workers.includes(worker))!;
 
-export { releaseQueues, queueWarnings, functionWorkers, queueOfWorker };
+export { releaseQueues, queueWarnings, functionWorkers, serverComponents, queueOfWorker };
 export type { ReleaseQueue };

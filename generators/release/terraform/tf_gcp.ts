@@ -10,7 +10,7 @@
  */
 import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
-import { CONTAINER_PORT, runnable, databases } from "@/generators/init_docker/docker_names";
+import { CONTAINER_PORT, databases } from "@/generators/init_docker/docker_names";
 import {
   SECRET_VARIABLES,
   INFISICAL_PROVIDER,
@@ -24,8 +24,9 @@ import {
   header,
   timeSeriesComment,
 } from "./tf_common";
-import { releaseQueues, functionWorkers, type ReleaseQueue } from "./tf_queues";
-import { gcpQueues, serviceAccountName } from "./tf_gcp_queue";
+import { envBlocks } from "./hcl";
+import { releaseQueues, serverComponents, type ReleaseQueue } from "./tf_queues";
+import { gcpQueues, serviceAccountName, VPC_ACCESS } from "./tf_gcp_queue";
 import type { Release } from "../gen_release_dockerfile";
 
 const dbHost = (db: Component) => `google_sql_database_instance.${db.app}.private_ip_address`;
@@ -58,20 +59,10 @@ resource "google_sql_user" "${db.app}" {
   password = local.db_passwords["${db.app}"]
 }`;
 
-const envBlocks = (pairs: [string, string][]) =>
-  pairs
-    .map(
-      ([name, value]) =>
-        `      env {\n        name  = "${name}"\n        value = ${value}\n      }`,
-    )
-    .join("\n");
-
-// Only components serving HTTP take requests from outside the project
-const ingress = (appData: AppData, component: Component) =>
+const internalOnlyIngress = (appData: AppData, component: Component) =>
   hasEndpoint(appData, component) ? "" : `\n  ingress  = "INGRESS_TRAFFIC_INTERNAL_ONLY"`;
 
-// Its own service account when it publishes to an off-server queue
-const serviceAccount = (component: Component, queues: ReleaseQueue[]) =>
+const publisherServiceAccount = (component: Component, queues: ReleaseQueue[]) =>
   queues.some(({ publishers }) => publishers.includes(component))
     ? `\n    service_account = google_service_account.${serviceAccountName(component)}.email`
     : "";
@@ -82,8 +73,8 @@ const service =
   (component: Component) =>
     `resource "google_cloud_run_v2_service" "${component.name}" {
   name     = "${cloudName(env, appData.AppNameSnake, component.name)}"
-  location = var.region${ingress(appData, component)}
-  template {${serviceAccount(component, queues)}
+  location = var.region${internalOnlyIngress(appData, component)}
+  template {${publisherServiceAccount(component, queues)}
     scaling {
       min_instance_count = 1
     }
@@ -94,13 +85,7 @@ const service =
       }
 ${envBlocks(releaseEnv(appData, components, component, dbHost))}
     }
-    vpc_access {
-      network_interfaces {
-        network    = var.network
-        subnetwork = var.subnetwork
-      }
-      egress = "PRIVATE_RANGES_ONLY"
-    }
+${VPC_ACCESS}
   }
 }`;
 
@@ -119,17 +104,10 @@ resource "google_service_networking_connection" "sql" {
   reserved_peering_ranges = [google_compute_global_address.sql.name]
 }`;
 
-// Off-server workers run as scale-to-zero services of their own
-const services = (appData: AppData, release: Release, queues: ReleaseQueue[]) => {
-  const workers = functionWorkers(queues);
-  return runnable(release.components)
-    .filter((c) => !workers.includes(c))
-    .map(service(appData, release, queues));
-};
-
 const tf_gcp = (appData: AppData, release: Release, name: string) => {
   const queues = releaseQueues(appData, release, "gcp"),
-    dbs = databases(release.components);
+    dbs = databases(release.components),
+    servers = serverComponents(release, queues).map(service(appData, release, queues));
   return `${header("gcp", name)}
 terraform {
   required_providers {
@@ -194,7 +172,7 @@ data "google_compute_network" "app" {
   name = var.network
 }
 
-${[...(dbs.length ? [privateSql(releaseResource(appData, release))] : []), ...dbs.map(database(release.env)), ...services(appData, release, queues), gcpQueues(appData, release, queues, dbHost)].filter(Boolean).join("\n\n")}
+${[...(dbs.length ? [privateSql(releaseResource(appData, release))] : []), ...dbs.map(database(release.env)), ...servers, gcpQueues(appData, release, queues, dbHost)].filter(Boolean).join("\n\n")}
 `;
 };
 

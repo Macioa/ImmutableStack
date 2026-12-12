@@ -9,6 +9,7 @@
  * await inject_process_on(appData, { queue: "orders", processOn: "lambda", env: "prod" });
  * ```
  */
+import { commaList } from "@/utils/comma_list";
 import { releaseConfigFile } from "@/utils/config_paths";
 import { inject_file, Injection, InjectType as T } from "..";
 import { AppData } from "@/readers/get_app_data";
@@ -16,18 +17,13 @@ import type { FunctionProcessOn } from "@/readers/get_process_on";
 
 type ProcessOnOpts = { queue: string; processOn: FunctionProcessOn; env: string };
 
-const PROCESS_ON_VALUES: FunctionProcessOn[] = ["lambda", "cloud_run"];
-
 /** The process_on line of the env file, uncommented */
 const LINE = /^config\s+:imm_queue,\s*process_on:\s*\[([^\]]*)\]/m;
 
 const withPair = (list: string, queue: string, processOn: FunctionProcessOn) => {
   const pair = `${queue}: :${processOn}`,
     isQueue = (p: string) => new RegExp(`^"?${queue}"?:`).test(p),
-    pairs = list
-      .split(",")
-      .map((p) => p.trim())
-      .filter(Boolean);
+    pairs = commaList(list);
   return (pairs.some(isQueue) ? pairs.map((p) => (isQueue(p) ? pair : p)) : [...pairs, pair]).join(
     ", ",
   );
@@ -52,5 +48,5 @@ const inject_process_on = ({ UmbrellaDir }: AppData, opts: ProcessOnOpts) => {
   );
 };
 
-export { inject_process_on, withProcessOn, PROCESS_ON_VALUES };
+export { inject_process_on, withProcessOn };
 export type { ProcessOnOpts };
