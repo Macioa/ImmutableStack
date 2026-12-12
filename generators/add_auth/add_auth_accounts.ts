@@ -2380,7 +2380,6 @@ const add_auth_account_access = async ({ AuthLibDir, ApiNameCamel }: ApiAppData)
   @type t :: %__MODULE__{
           account_id: Ecto.UUID.t() | nil,
           tag_id: String.t() | nil,
-          group_ids: [String.t()],
           account: Account.t() | nil,
           tag: AccessTag.t() | nil,
           inserted_at: DateTime.t() | nil,
@@ -2397,15 +2396,13 @@ const add_auth_account_access = async ({ AuthLibDir, ApiNameCamel }: ApiAppData)
       type: :string,
       primary_key: true
 
-    field :group_ids, {:array, :string}, default: []
-
     timestamps(type: :utc_datetime)
   end
 
   @doc "Casts and validates an account access entry."
   def changeset(account_access, attrs) do
     account_access
-    |> cast(attrs, [:account_id, :tag_id, :group_ids])
+    |> cast(attrs, [:account_id, :tag_id])
     |> validate_required([:account_id, :tag_id])
   end
 end`;

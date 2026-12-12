@@ -182,7 +182,10 @@ const add_auth_account_access_groups_migration = async ({
   const { uuid } = db(Database),
     dir = join(AppDir, `${AppNameSnake}_auth_db/priv/auth_repo/migrations`),
     content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.CreateAccountAccessGroups do
-  @moduledoc "Creates the access groups every member of an account holds."
+  @moduledoc """
+  Creates the access groups every member of an account holds. They replace
+  account_access.group_ids, which nothing read.
+  """
   use Ecto.Migration
 
   def change do
@@ -203,6 +206,10 @@ const add_auth_account_access_groups_migration = async ({
     end
 
     create unique_index(:account_access_groups, [:account_id, :group_id])
+
+    alter table(:account_access) do
+      remove :group_ids, {:array, :string}, null: false, default: []
+    end
   end
 end
 `;
