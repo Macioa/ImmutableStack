@@ -34,6 +34,7 @@ This rule takes priority over every other project rule.
 - oxlint enforces it (`immutable/module-doc`). `npm run docs` builds the API docs into `docs/api` (gitignored).
 
 ## Pull Requests and GitHub Actions
+- Follow-ups to a task stay on that task's branch. Any other work gets a new branch off origin/beta.
 - ALWAYS open pull requests into the `beta` branch, unless specifically asked to use another branch.
 - Do NOT touch the GitHub Actions (`.github/workflows`) without explicit consent.
 
