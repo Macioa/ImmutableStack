@@ -207,7 +207,7 @@
     },
     {
       "name": "git",
-      "description": "Run any git command: args are everything after `git` (status, add, commit, push, log, diff, checkout, ...). Always run git from the project home, the umbrella root: pass any folder of the project as cwd and the tool runs from the umbrella root above it. Never run git inside an app folder. When the gitDom setting is set it runs immstgit, which gives each app its own repo: commit and push from home and each app's changes reach its repo, new apps get a repo and submodule. Commit after every immutable command.",
+      "description": "Run any git command: args are everything after `git` (status, add, commit, push, log, diff, checkout, ...). Always run git from the project home, the umbrella root: pass any folder of the project as cwd and the tool runs from the umbrella root above it. Never run git inside an app folder. When the gitDom setting is set it runs immgit, which gives each app its own repo: commit and push from home and each app's changes reach its repo, new apps get a repo and submodule. Commit after every immutable command.",
       "template": "Commit everything in this project with the message {{message}}, then push.",
       "inputSchema": {
         "type": "object",

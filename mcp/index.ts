@@ -50,10 +50,13 @@ const runTool = async (argv: string[], cwd: unknown, onLine: (line: string) => v
   return textResult(`$ immutable ${argv.join(" ")}\nexit code: ${code}\n\n${tail}`, code !== 0);
 };
 
-// Runs git (or immstgit) from the project home and reports where it ran
+// Runs git (or immgit) from the project home and reports where it ran
 const gitReport = async (argv: string[], cwd: string, onLine: (line: string) => void) => {
   const { code, tail, home, bin } = await runGit(argv, { cwd, onLine });
-  return textResult(`$ ${bin} ${argv.join(" ")}   (in ${home})\nexit code: ${code}\n\n${tail}`, code !== 0);
+  return textResult(
+    `$ ${bin} ${argv.join(" ")}   (in ${home})\nexit code: ${code}\n\n${tail}`,
+    code !== 0,
+  );
 };
 
 const gitTool = (input: Input, onLine: (line: string) => void) => {

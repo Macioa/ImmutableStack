@@ -137,10 +137,10 @@ const writeLineEndings = (repoDir: string) => {
 const isApp = (appsDir: string) => (dir: string) =>
   ["mix.exs", "package.json"].some((file) => existsSync(join(appsDir, dir, file)));
 
-const LINKS_START = "<!-- immstgit:repos -->";
-const LINKS_END = "<!-- /immstgit:repos -->";
+const LINKS_START = "<!-- immgit:repos -->";
+const LINKS_END = "<!-- /immgit:repos -->";
 
-/** The app README's links to the umbrella and every other app, in the block immstgit keeps updated */
+/** The app README's links to the umbrella and every other app, in the block immgit keeps updated */
 const linksBlock = (app: string, apps: string[], { gitDomain = "", projectName = "" } = {}) => {
   const umbrella = `${projectName}_umbrella`,
     link = (repo: string) => `[${repo}](${domainUrl(gitDomain)}/${repo})`,
@@ -158,7 +158,7 @@ const linksBlock = (app: string, apps: string[], { gitDomain = "", projectName =
   ].join("\n");
 };
 
-/** The umbrella README's list of every app repo, in the same block immstgit keeps updated */
+/** The umbrella README's list of every app repo, in the same block immgit keeps updated */
 const umbrellaLinksBlock = (apps: string[], { gitDomain = "", projectName = "" } = {}) =>
   [
     LINKS_START,

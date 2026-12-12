@@ -1,7 +1,7 @@
 /**
  * Runs a git command for the MCP `git` tool. It always runs from the project home: the umbrella
  * root found by walking up from cwd (the folder with `apps/` and `mix.exs`), or cwd itself when
- * there is no umbrella above it. When the Immutable `gitDom` setting is set it runs `immstgit`,
+ * there is no umbrella above it. When the Immutable `gitDom` setting is set it runs `immgit`,
  * which sends each app's changes to the app's own repo; otherwise plain `git`.
  *
  * @module mcp/git
@@ -37,7 +37,7 @@ const gitDomain = async () => {
 
 const runGit = async (args: string[], { cwd, onLine }: GitOptions) => {
   const home = projectHome(cwd),
-    bin = (await gitDomain()) ? "immstgit" : "git",
+    bin = (await gitDomain()) ? "immgit" : "git",
     { code, tail } = await runImmutable(args, { cwd: home, onLine, bin });
   return { code, tail, home, bin };
 };
