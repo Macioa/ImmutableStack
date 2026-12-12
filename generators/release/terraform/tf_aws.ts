@@ -24,8 +24,9 @@ import {
   header,
   timeSeriesComment,
 } from "./tf_common";
-import { releaseQueues, functionWorkers, type ReleaseQueue } from "./tf_queues";
-import { awsQueues } from "./tf_aws_queue";
+import { attributes } from "./hcl";
+import { releaseQueues, serverComponents, type ReleaseQueue } from "./tf_queues";
+import { assumeRole, awsQueues } from "./tf_aws_queue";
 import type { Release } from "../gen_release_dockerfile";
 
 const dbHost = (db: Component) => `aws_db_instance.${db.app}.address`;
@@ -49,8 +50,7 @@ const database = (env: string) => (db: Component) =>
 const containerEnv = (pairs: [string, string][]) =>
   pairs.map(([name, value]) => `        { name = "${name}", value = ${value} }`).join(",\n");
 
-// Who may reach the web components: not emitted when the release serves no HTTP
-const INGRESS_VARIABLE = `variable "ingress_cidrs" {
+const WEB_INGRESS_VARIABLE = `variable "ingress_cidrs" {
   type        = list(string)
   description = "CIDR blocks allowed to reach the web containers, e.g. a load balancer's subnet"
   default     = ["0.0.0.0/0"]
@@ -67,9 +67,8 @@ const webIngress = (web: boolean) =>
   }`
     : "";
 
-// The task's own role and its logs, when the release has off-server queues to publish to
-const taskExtras = (appData: AppData, env: string, component: Component, queues: boolean) =>
-  queues
+const publisherRoleAndLogs = (component: Component, publishes: boolean) =>
+  publishes
     ? {
         role: `\n  task_role_arn            = aws_iam_role.task.arn`,
         logs: `
@@ -87,10 +86,16 @@ const taskExtras = (appData: AppData, env: string, component: Component, queues:
 const service =
   (appData: AppData, { env, components }: Release, queues: ReleaseQueue[]) =>
   (component: Component) => {
-    const extras = taskExtras(appData, env, component, queues.length > 0),
+    const extras = publisherRoleAndLogs(component, queues.length > 0),
       ports = hasEndpoint(appData, component)
-        ? `\n      portMappings = [{ containerPort = ${CONTAINER_PORT} }]`
-        : "";
+        ? [["portMappings", `[{ containerPort = ${CONTAINER_PORT} }]`] as [string, string]]
+        : [],
+      definition: [string, string][] = [
+        ["name", `"${component.name}"`],
+        ["image", `"\${aws_ecr_repository.${component.name}.repository_url}:\${var.image_tag}"`],
+        ["essential", "true"],
+        ...ports,
+      ];
     return `resource "aws_ecr_repository" "${component.name}" {
   name = "${cloudName(env, appData.AppNameSnake, component.name)}"
 }
@@ -104,9 +109,7 @@ resource "aws_ecs_task_definition" "${component.name}" {
   execution_role_arn       = aws_iam_role.task_execution.arn${extras.role}
   container_definitions = jsonencode([
     {
-      name         = "${component.name}"
-      image        = "\${aws_ecr_repository.${component.name}.repository_url}:\${var.image_tag}"
-      essential    = true${ports}
+${attributes(definition, 6)}
       environment = [
 ${containerEnv(releaseEnv(appData, components, component, dbHost))}
       ]${extras.logs}
@@ -128,25 +131,16 @@ resource "aws_ecs_service" "${component.name}" {
 }`;
   };
 
-// Off-server workers run as functions instead of ECS services
-const services = (appData: AppData, release: Release, queues: ReleaseQueue[]) => {
-  const workers = functionWorkers(queues);
-  return runnable(release.components)
-    .filter((c) => !workers.includes(c))
-    .map(service(appData, release, queues));
-};
-
-// What ECS services run in: not emitted when the release only has functions
-const ecs = (appData: AppData, release: Release) => `resource "aws_ecs_cluster" "app" {
+const ecsClusterAndRole = (
+  appData: AppData,
+  release: Release,
+) => `resource "aws_ecs_cluster" "app" {
   name = "${releaseResource(appData, release)}"
 }
 
 resource "aws_iam_role" "task_execution" {
   name = "${releaseResource(appData, release)}-task-execution"
-  assume_role_policy = jsonencode({
-    Version   = "2012-10-17"
-    Statement = [{ Effect = "Allow", Action = "sts:AssumeRole", Principal = { Service = "ecs-tasks.amazonaws.com" } }]
-  })
+  assume_role_policy = ${assumeRole("ecs-tasks.amazonaws.com")}
 }
 
 resource "aws_iam_role_policy_attachment" "task_execution" {
@@ -156,7 +150,7 @@ resource "aws_iam_role_policy_attachment" "task_execution" {
 
 const tf_aws = (appData: AppData, release: Release, name: string) => {
   const queues = releaseQueues(appData, release, "aws"),
-    servers = services(appData, release, queues),
+    servers = serverComponents(release, queues).map(service(appData, release, queues)),
     web = runnable(release.components).some((c) => hasEndpoint(appData, c));
   return `${header("aws", name)}
 terraform {
@@ -192,7 +186,7 @@ variable "assign_public_ip" {
   default = false
 }
 
-${web ? `${INGRESS_VARIABLE}\n\n` : ""}${SECRET_VARIABLES}
+${web ? `${WEB_INGRESS_VARIABLE}\n\n` : ""}${SECRET_VARIABLES}
 ${queues.length ? `\n${queueVariables(queues)}\n` : ""}
 ${infisical(release.env)}
 
@@ -220,7 +214,7 @@ locals {
 
 ${dbPasswords(appData, release.components)}
 
-${servers.length ? `${ecs(appData, release)}\n\n` : ""}# Components and databases reach each other inside the VPC
+${servers.length ? `${ecsClusterAndRole(appData, release)}\n\n` : ""}# Components and databases reach each other inside the VPC
 resource "aws_security_group" "app" {
   name   = "${releaseResource(appData, release)}"
   vpc_id = local.vpc_id

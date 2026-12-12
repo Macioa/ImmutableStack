@@ -49,13 +49,11 @@ const iosSteps = (appData: AppData, { app }: Component) => [
 
 type ReleaseData = { env: string; components: Component[] };
 
-// The Terraform folder for a cloud: main.tf and its .auto.tfvars
 const terraformFiles = async (appData: AppData, releaseData: ReleaseData, cloud: Cloud) => [
   ...(await gen_release_terraform(appData, releaseData, cloud)),
   ...(await gen_release_tfvars(appData, releaseData, cloud)),
 ];
 
-// The dockerfile, and the Terraform folder for a cloud
 const releaseFiles = async (appData: AppData, releaseData: ReleaseData, cloud?: Cloud) => {
   const dockerfile = await gen_release_dockerfile(appData, releaseData),
     terraform = cloud ? await terraformFiles(appData, releaseData, cloud) : [];
@@ -79,8 +77,10 @@ const releaseFor = async (
   };
 };
 
-// immutable -release <env> [components] [android|ios] [-cloud gcp|aws|azure]: docker/build/<env>/<env>__<components>.dockerfile,
-// and for a cloud <env>__<components>__<cloud>/main.tf with its .auto.tfvars. Each is written only when new.
+/**
+ * immutable -release <env> [components] [android|ios] [-cloud gcp|aws|azure]: docker/build/<env>/<env>__<components>.dockerfile,
+ * and for a cloud <env>__<components>__<cloud>/main.tf with its .auto.tfvars. Each is written only when new.
+ */
 const release = async (
   appData: AppData,
   env: string,

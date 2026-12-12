@@ -19,24 +19,33 @@ import { AppData } from "@/readers/get_app_data";
 import { setUmbrellaDirCache, writeLog } from "@/utils/history_cache";
 import { log } from "@/utils/logger";
 import { run_command, start_quick_mode } from "@/utils/quick";
-import { inject_process_on, PROCESS_ON_VALUES } from "@/injectors/add_worker/inject_process_on";
-import { get_queue_entries, type FunctionProcessOn } from "@/readers/get_process_on";
+import { fail, isEnvName } from "@/utils/command";
+import { inject_process_on } from "@/injectors/add_worker/inject_process_on";
+import {
+  FUNCTION_PROCESS_ON,
+  get_queue_entries,
+  type FunctionProcessOn,
+} from "@/readers/get_process_on";
 
 type RunAddWorkerOptions = { queue?: string; quick: boolean; processOn?: string; env?: string };
 
-/** -process_on needs -env, and is lambda or cloud_run */
-const exit_if_bad_process_on = (
-  { processOn, env }: { processOn?: string; env?: string },
-  usage: string[],
-) => {
-  if (!processOn && !env) return true;
-  if (!processOn || !env || !/^[a-z0-9_]+$/.test(env))
-    return (console.error(usage.join("\n")), process.exit(1));
-  if (!PROCESS_ON_VALUES.includes(processOn as FunctionProcessOn))
-    return (
-      console.error(`-process_on must be one of: ${PROCESS_ON_VALUES.join(", ")}`), process.exit(1)
-    );
-  return true;
+type ProcessOnArgs = { processOn?: string; env?: string };
+
+/** Why -process_on and -env can't be used together as given, undefined when they can */
+const processOnProblem = ({ processOn, env }: ProcessOnArgs, usage: string[]) =>
+  [
+    { wrong: !processOn || !isEnvName(env), message: usage.join("\n") },
+    {
+      wrong: !FUNCTION_PROCESS_ON.includes(processOn as FunctionProcessOn),
+      message: `-process_on must be one of: ${FUNCTION_PROCESS_ON.join(", ")}`,
+    },
+  ].find(({ wrong }) => wrong);
+
+/** Both are optional, but each needs the other */
+const exit_if_bad_process_on = (args: ProcessOnArgs, usage: string[]) => {
+  const given = args.processOn || args.env,
+    problem = given ? processOnProblem(args, usage) : undefined;
+  return problem ? fail(problem.message) : true;
 };
 
 /** Exits when the worker's app, or (without -queue) its own queue's app, is taken */

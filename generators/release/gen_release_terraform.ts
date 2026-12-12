@@ -23,7 +23,6 @@ const PROVIDERS: Record<Cloud, (appData: AppData, release: Release, name: string
   azure: tf_azure,
 };
 
-// Beside the release dockerfile, in a folder of its own: prod__web-auth__gcp/main.tf
 const gen_release_terraform = (appData: AppData, release: Release, cloud: Cloud) =>
   generateFileOnce(
     {

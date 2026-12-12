@@ -7,7 +7,7 @@
  * @example
  * ```ts
  * import { gcpQueues, serviceAccountName } from "@/generators/release/terraform/tf_gcp_queue";
- * const tf = gcpQueues(appData, release, releaseQueues(appData, release, "gcp"), envBlocks);
+ * const tf = gcpQueues(appData, release, releaseQueues(appData, release, "gcp"), dbHost);
  * ```
  */
 import { AppData } from "@/readers/get_app_data";
@@ -15,15 +15,13 @@ import type { Component } from "@/readers/get_components";
 import { CONTAINER_PORT } from "@/generators/init_docker/docker_names";
 import { toUpperCamel } from "@/utils/string";
 import { cloudName, releaseEnv } from "./tf_common";
+import { envBlocks, hclName } from "./hcl";
 import { functionWorkers, queueOfWorker, type ReleaseQueue } from "./tf_queues";
 import type { Release } from "../gen_release_dockerfile";
 
 const APIS = ["run", "pubsub", "iam", "sqladmin", "servicenetworking", "artifactregistry"];
 
-// HCL names take underscores
-const key = (id: string) => id.replace(/\W/g, "_");
-
-// Service account ids: 6 to 30 lowercase letters, digits and dashes
+/** Google takes 6 to 30 lowercase letters, digits and dashes */
 const accountId = (...parts: string[]) =>
   cloudName(...parts)
     .toLowerCase()
@@ -33,56 +31,53 @@ const accountId = (...parts: string[]) =>
 
 const serviceAccountName = (component: Component) => `${component.name}_sa`;
 
-// imm_queue routes a push by subscription name: the queue id, or "<id>.<worker module>" on a pub_sub
+/** imm_queue routes a push by this name: the queue id, or "<id>.<worker module>" on a pub_sub */
 const subscriptionName = ({ id, type }: ReleaseQueue, worker: Component) =>
   type === "queue" ? id : `${id}.${toUpperCamel(worker.app)}`;
 
-// imm_queue names the topic by the queue id, so the broker keeps that name
 const topicRef = ({ id, owned }: ReleaseQueue, suffix: string = "") =>
   owned
-    ? `google_pubsub_topic.${key(id)}${suffix}`
-    : `data.google_pubsub_topic.${key(id)}${suffix}`;
+    ? `google_pubsub_topic.${hclName(id)}${suffix}`
+    : `data.google_pubsub_topic.${hclName(id)}${suffix}`;
 
-// The release holding the queue's app creates the topics; any other release looks them up
+/** Created by the release holding the queue's app; any other release looks them up by name */
 const broker = (q: ReleaseQueue) =>
   q.owned
     ? `# Named by the queue id, as imm_queue finds it
-resource "google_pubsub_topic" "${key(q.id)}" {
+resource "google_pubsub_topic" "${hclName(q.id)}" {
   name       = "${q.id}"
   depends_on = [google_project_service.apis]
 }
 
-resource "google_pubsub_topic" "${key(q.id)}_dlq" {
+resource "google_pubsub_topic" "${hclName(q.id)}_dlq" {
   name       = "${q.id}-dlq"
   depends_on = [google_project_service.apis]
 }
 
 # Holds dead letters until someone reads them: a topic without a subscription drops them
-resource "google_pubsub_subscription" "${key(q.id)}_dlq" {
+resource "google_pubsub_subscription" "${hclName(q.id)}_dlq" {
   name                       = "${q.id}-dlq"
-  topic                      = google_pubsub_topic.${key(q.id)}_dlq.id
+  topic                      = google_pubsub_topic.${hclName(q.id)}_dlq.id
   message_retention_duration = "604800s"
   expiration_policy {
     ttl = ""
   }
 }`
-    : `data "google_pubsub_topic" "${key(q.id)}" {
+    : `data "google_pubsub_topic" "${hclName(q.id)}" {
   name = "${q.id}"
 }
 
-data "google_pubsub_topic" "${key(q.id)}_dlq" {
+data "google_pubsub_topic" "${hclName(q.id)}_dlq" {
   name = "${q.id}-dlq"
 }`;
 
-// Every server component of the release holding the queue's app may publish to it
 const publishGrant = (q: ReleaseQueue) => (publisher: Component) =>
-  `resource "google_pubsub_topic_iam_member" "${key(q.id)}_${publisher.name}_publish" {
+  `resource "google_pubsub_topic_iam_member" "${hclName(q.id)}_${publisher.name}_publish" {
   topic  = ${topicRef(q)}.name
   role   = "roles/pubsub.publisher"
   member = "serviceAccount:\${google_service_account.${serviceAccountName(publisher)}.email}"
 }`;
 
-// A service account per publishing server component, set on its Cloud Run service
 const publisherAccount =
   (appData: AppData, { env }: Release) =>
   (publisher: Component) =>
@@ -90,15 +85,15 @@ const publisherAccount =
   account_id = "${accountId(env, publisher.name)}"
 }`;
 
-const envBlocks = (pairs: [string, string][]) =>
-  pairs
-    .map(
-      ([name, value]) =>
-        `      env {\n        name  = "${name}"\n        value = ${value}\n      }`,
-    )
-    .join("\n");
+/** Databases are reached on their private addresses */
+const VPC_ACCESS = `    vpc_access {
+      network_interfaces {
+        network    = var.network
+        subnetwork = var.subnetwork
+      }
+      egress = "PRIVATE_RANGES_ONLY"
+    }`;
 
-// Scales to zero; Pub/Sub pushes each message to it, signed by the push account
 const cloudRunWorker =
   (appData: AppData, release: Release, queues: ReleaseQueue[], dbHost: (db: Component) => string) =>
   (worker: Component) => {
@@ -136,13 +131,7 @@ resource "google_cloud_run_v2_service" "${worker.name}" {
       }
 ${envBlocks(releaseEnv(appData, components, worker, dbHost))}
     }
-    vpc_access {
-      network_interfaces {
-        network    = var.network
-        subnetwork = var.subnetwork
-      }
-      egress = "PRIVATE_RANGES_ONLY"
-    }
+${VPC_ACCESS}
   }
 }
 
@@ -229,4 +218,4 @@ const gcpQueues = (
     : "";
 };
 
-export { gcpQueues, serviceAccountName };
+export { gcpQueues, serviceAccountName, VPC_ACCESS };

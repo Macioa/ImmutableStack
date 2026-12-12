@@ -15,6 +15,15 @@ import { toCleanSnake } from "./string";
 const UMBRELLA_MISSING =
   "Could not find umbrella project. Please run this command from the umbrella root directory.";
 
+/** Prints the message and exits */
+const fail = (message: string): never => {
+  console.error(message);
+  return process.exit(1);
+};
+
+/** Whether env can name a release environment and its folder */
+const isEnvName = (env: string = "") => /^[a-z0-9_]+$/.test(env);
+
 /** Prints the usage lines and exits */
 const exitWithUsage = (usage: string[]): never => {
   usage.forEach((line) => console.error(line));
@@ -48,6 +57,8 @@ const toProjectName = (arg: string) => toCleanSnake(arg);
 const toSnakeName = (arg = "") => arg.toLowerCase().replace(/[^a-z0-9_]/g, "");
 
 export {
+  fail,
+  isEnvName,
   exitWithUsage,
   requireArg,
   requirePortInRange,

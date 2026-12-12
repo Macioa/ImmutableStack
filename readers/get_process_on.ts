@@ -10,10 +10,11 @@
  * const offServer = get_function_queues(appData, "prod", components);
  * ```
  */
-import { existsSync, readFileSync } from "fs";
 import { join } from "@/utils/path";
 import { closingBracket } from "@/utils/brackets";
 import { releaseConfigFile } from "@/utils/config_paths";
+import { commaList } from "@/utils/comma_list";
+import { readIfExists } from "@/utils/read_file";
 import { toUpperCamel } from "@/utils/string";
 import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
@@ -50,8 +51,8 @@ const ENTRIES = /queues_and_streams:\s*\[/g;
 const PROCESS_ON = /config\s+:imm_queue,[^\[]*?process_on:\s*\[([^\]]*)\]/g;
 const PAIR = /"?(\w+)"?:\s*:(\w+)/g;
 
-const read = (path: string) => (existsSync(path) ? readFileSync(path, "utf8") : "");
-const configExs = ({ UmbrellaDir }: AppData) => read(join(UmbrellaDir, "config", "config.exs"));
+const configExs = ({ UmbrellaDir }: AppData) =>
+  readIfExists(join(UmbrellaDir, "config", "config.exs"));
 
 /** Commented lines are not config */
 const uncommented = (config: string) =>
@@ -61,12 +62,6 @@ const uncommented = (config: string) =>
     .join("\n");
 
 const attr = (rest: string, pattern: RegExp) => rest.match(pattern)?.[1];
-
-const modules = (list: string = "") =>
-  list
-    .split(",")
-    .map((m) => m.trim())
-    .filter(Boolean);
 
 const queueLists = (config: string) =>
   [...config.matchAll(ENTRIES)].map(({ 0: head, index }) =>
@@ -85,7 +80,7 @@ const toEntry = ({ id, rest }: { id: string; rest: string }): QueueEntry => ({
   type: (attr(rest, /type:\s*:(\w+)/) || "queue") as QueueType,
   handler: attr(rest, /handler:\s*:(\w+)/) || "",
   maxConcurrency: Number(attr(rest, /max_concurrency:\s*(\d+)/) || DEFAULT_MAX_CONCURRENCY),
-  workerModules: modules(attr(rest, /workers:\s*\[([^\]]*)\]/)),
+  workerModules: commaList(attr(rest, /workers:\s*\[([^\]]*)\]/)),
 });
 
 /** Every live queue entry in config/config.exs */
@@ -96,7 +91,9 @@ const get_queue_entries = (appData: AppData): QueueEntry[] =>
 
 /** config.exs, then the env's file, as Elixir loads them */
 const envConfig = (appData: AppData, env: string) =>
-  uncommented(`${configExs(appData)}\n${read(releaseConfigFile(appData.UmbrellaDir, env))}`);
+  uncommented(
+    `${configExs(appData)}\n${readIfExists(releaseConfigFile(appData.UmbrellaDir, env))}`,
+  );
 
 /** queue id => where its workers run, from config/<env>/config.exs; later lines win, as config merges */
 const get_process_on = (appData: AppData, env: string): Record<string, ProcessOn> =>
@@ -131,5 +128,11 @@ const get_function_queues = (
     }));
 };
 
-export { get_queue_entries, get_process_on, get_function_queues, DEFAULT_MAX_CONCURRENCY };
+export {
+  get_queue_entries,
+  get_process_on,
+  get_function_queues,
+  DEFAULT_MAX_CONCURRENCY,
+  FUNCTION_PROCESS_ON,
+};
 export type { ProcessOn, FunctionProcessOn, QueueEntry, FunctionQueue };

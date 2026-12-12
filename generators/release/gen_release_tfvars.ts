@@ -17,7 +17,6 @@ import { releaseQueues, type ReleaseQueue } from "./terraform/tf_queues";
 import { hasEndpoint, type Cloud } from "./terraform/tf_common";
 import { runnable } from "@/generators/init_docker/docker_names";
 
-// The values each cloud's main.tf reads, as the lines of the file
 const CLOUD_VALUES: Record<Cloud, string[]> = {
   aws: [
     `region = "us-east-1"`,
@@ -34,9 +33,10 @@ const CLOUD_VALUES: Record<Cloud, string[]> = {
   azure: [`# location = "eastus"`, `# subscription_id = "..."`],
 };
 
-// Azure has no Infisical lookup yet
+const CLOUDS_WITHOUT_INFISICAL: Cloud[] = ["azure"];
+
 const secretValues = (cloud: Cloud, { env }: Release) =>
-  cloud === "azure"
+  CLOUDS_WITHOUT_INFISICAL.includes(cloud)
     ? []
     : [
         ``,
@@ -60,7 +60,7 @@ const queueValues = (queues: ReleaseQueue[]) =>
     : [];
 
 const tfvars = (appData: AppData, release: Release, cloud: Cloud) => {
-  const queues = cloud === "azure" ? [] : releaseQueues(appData, release, cloud),
+  const queues = releaseQueues(appData, release, cloud),
     web = runnable(release.components).some((c) => hasEndpoint(appData, c));
   return [
     `# ${terraformName(release, cloud)}: plain values, written once by immutable -release, then yours.`,

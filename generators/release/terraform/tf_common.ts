@@ -11,6 +11,7 @@
 import { createHash } from "crypto";
 import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
+import { attributes } from "./hcl";
 import type { FunctionQueue } from "@/readers/get_process_on";
 import {
   CONTAINER_PORT,
@@ -42,9 +43,13 @@ const INGRESS_VARIABLE = `variable "ingress_cidrs" {
 // prod-my-app-auth-db: cloud names take dashes
 const cloudName = (...parts: string[]) => parts.join("-").replace(/_/g, "-");
 
-// Names shared by a whole release (cluster, roles, network) hold its components, so two releases of
-// one env never claim the same name. IAM roles take 64 characters: longer names end in a hash
+/** IAM roles take 64 characters, suffixes included */
 const MAX_RELEASE_NAME = 45;
+
+/**
+ * The name of what a whole release shares (cluster, roles, network). It holds the components, so two
+ * releases of one env never claim the same name; past MAX_RELEASE_NAME it ends in a hash.
+ */
 const releaseResource = (
   { AppNameSnake }: AppData,
   { env, components }: { env: string; components: Component[] },
@@ -72,7 +77,6 @@ const appEnv = (
   ]),
 ];
 
-// AWS and GCP: the password is optional, so TF_VAR_db_password (infisical run) overrides every database
 const SECRET_VARIABLES = `variable "image_tag" {
   type    = string
   default = "latest"
@@ -85,7 +89,6 @@ variable "db_password" {
   default   = null
 }`;
 
-// The Infisical provider entry for required_providers
 const INFISICAL_PROVIDER = `    infisical = {
       source = "infisical/infisical"
     }
@@ -93,8 +96,10 @@ const INFISICAL_PROVIDER = `    infisical = {
       source = "hashicorp/random"
     }`;
 
-// Secrets from Infisical when a project id is set; the provider reads
-// INFISICAL_UNIVERSAL_AUTH_CLIENT_ID / _CLIENT_SECRET from the env, so nothing secret is on disk
+/**
+ * Looks secrets up only when a project id is set. The provider logs in with
+ * INFISICAL_UNIVERSAL_AUTH_CLIENT_ID / _CLIENT_SECRET from the env, so nothing secret is on disk.
+ */
 const infisical = (env: string) => `variable "infisical_host" {
   type    = string
   default = "https://app.infisical.com"
@@ -124,9 +129,13 @@ data "infisical_secrets" "app" {
   folder_path  = "/"
 }`;
 
-// Per database: TF_VAR_db_password, then Infisical's <PREFIX>_DATABASE_PASSWORD, then a generated one
-const dbPassword = (appData: AppData) => (db: Component) =>
-  `    ${db.app} = coalesce(var.db_password, try(local.secrets["${dbEnvPrefix(appData, db)}_DATABASE_PASSWORD"].value, null), random_password.${db.app}.result)`;
+/** TF_VAR_db_password, then Infisical's <PREFIX>_DATABASE_PASSWORD, then a generated one */
+const dbPassword =
+  (appData: AppData) =>
+  (db: Component): [string, string] => [
+    db.app,
+    `coalesce(var.db_password, try(local.secrets["${dbEnvPrefix(appData, db)}_DATABASE_PASSWORD"].value, null), random_password.${db.app}.result)`,
+  ];
 
 const randomPassword = (db: Component) => `resource "random_password" "${db.app}" {
   length  = 32
@@ -138,16 +147,16 @@ const dbPasswords = (appData: AppData, components: Component[]) => {
   return `locals {
   secrets = try(data.infisical_secrets.app[0].secrets, {})
   db_passwords = {
-${dbs.map(dbPassword(appData)).join("\n")}
+${attributes(dbs.map(dbPassword(appData)), 4)}
   }
 }${dbs.map((db) => `\n\n${randomPassword(db)}`).join("")}`;
 };
 
-// Components serving HTTP: a UI, or an Elixir app with a router (AppData.WebApiDirs)
+/** A UI, or an Elixir app with a router (AppData.WebApiDirs) */
 const hasEndpoint = ({ WebApiDirs = [] }: AppData, { kind, app }: Component) =>
   kind === "ui" || WebApiDirs.some((dir) => dir.replace(/\\/g, "/").endsWith(`/${app}`));
 
-// A database's own settings (ImmReleaseManager.Db): host, name, password and SSL
+/** The env vars ImmReleaseManager.Db reads for one database */
 const dbEnv =
   (appData: AppData, dbHost: (db: Component) => string) =>
   (db: Component): [string, string][] => {
@@ -160,7 +169,7 @@ const dbEnv =
     ];
   };
 
-// AWS and GCP settings: PORT only for components that serve HTTP, each database on its own
+/** PORT only for components that serve HTTP */
 const releaseEnv = (
   appData: AppData,
   components: Component[],
@@ -175,7 +184,7 @@ const releaseEnv = (
   ...databases(components).flatMap(dbEnv(appData, dbHost)),
 ];
 
-// The developer owns these: change a default here or override it in the release's .auto.tfvars
+/** Defaults the developer changes here or in the release's .auto.tfvars */
 const queueVariables = (queues: (FunctionQueue & { workers: Component[] })[]) =>
   queues.length
     ? [

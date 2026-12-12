@@ -12,48 +12,44 @@
  */
 import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
-import { databases, dbEnvPrefix, runnable } from "@/generators/init_docker/docker_names";
+import { databases, dbEnvPrefix } from "@/generators/init_docker/docker_names";
 import { cloudName, releaseEnv, releaseResource } from "./tf_common";
-import { functionWorkers, queueOfWorker, type ReleaseQueue } from "./tf_queues";
+import { attributes, hclName } from "./hcl";
+import { functionWorkers, queueOfWorker, serverComponents, type ReleaseQueue } from "./tf_queues";
 import type { Release } from "../gen_release_dockerfile";
 
-// HCL names take underscores
-const key = (id: string) => id.replace(/\W/g, "_");
-
-// imm_queue names the SQS queue by the queue id, so the broker keeps that name
 const queueRef = ({ id, owned }: ReleaseQueue) =>
-  owned ? `aws_sqs_queue.${key(id)}` : `data.aws_sqs_queue.${key(id)}`;
+  owned ? `aws_sqs_queue.${hclName(id)}` : `data.aws_sqs_queue.${hclName(id)}`;
 
 const assumeRole = (service: string) => `jsonencode({
     Version   = "2012-10-17"
     Statement = [{ Effect = "Allow", Action = "sts:AssumeRole", Principal = { Service = "${service}" } }]
   })`;
 
-// The release holding the queue's app creates it; any other release looks it up by name
+/** Created by the release holding the queue's app; any other release looks it up by name */
 const broker = (q: ReleaseQueue) =>
   q.owned
-    ? `resource "aws_sqs_queue" "${key(q.id)}_dlq" {
+    ? `resource "aws_sqs_queue" "${hclName(q.id)}_dlq" {
   name                      = "${q.id}-dlq"
   message_retention_seconds = 1209600
 }
 
 # Named by the queue id, as imm_queue finds it. Visible longer than a function call may run
-resource "aws_sqs_queue" "${key(q.id)}" {
+resource "aws_sqs_queue" "${hclName(q.id)}" {
   name                       = "${q.id}"
   visibility_timeout_seconds = var.function_timeout * 6
   redrive_policy = jsonencode({
-    deadLetterTargetArn = aws_sqs_queue.${key(q.id)}_dlq.arn
+    deadLetterTargetArn = aws_sqs_queue.${hclName(q.id)}_dlq.arn
     maxReceiveCount     = 5
   })
 }`
-    : `data "aws_sqs_queue" "${key(q.id)}" {
+    : `data "aws_sqs_queue" "${hclName(q.id)}" {
   name = "${q.id}"
 }`;
 
-// Every server component of the release holding the queue's app may publish to it
 const publishPolicy = (q: ReleaseQueue) =>
   q.publishers.length
-    ? `resource "aws_iam_role_policy" "publish_${key(q.id)}" {
+    ? `resource "aws_iam_role_policy" "publish_${hclName(q.id)}" {
   # imm_queue calls CreateQueue and SetQueueAttributes on its first publish
   name = "publish-${q.id}"
   role = aws_iam_role.task.id
@@ -64,9 +60,8 @@ const publishPolicy = (q: ReleaseQueue) =>
 }`
     : "";
 
-// The ECS tasks' own role (publish grants) and their logs
-const taskRole = (appData: AppData, release: Release) => `resource "aws_iam_role" "task" {
-  name               = "${releaseResource(appData, release)}-task"
+const taskRoleAndLogs = (appData: AppData, release: Release) => `resource "aws_iam_role" "task" {
+  name = "${releaseResource(appData, release)}-task"
   assume_role_policy = ${assumeRole("ecs-tasks.amazonaws.com")}
 }
 
@@ -75,23 +70,21 @@ resource "aws_cloudwatch_log_group" "tasks" {
   retention_in_days = 14
 }`;
 
-// Through the RDS Proxy when var.db_proxy is on: functions open many short connections
+/** Functions open many short connections, which the RDS Proxy pools when var.db_proxy is on */
 const lambdaDbHost = (db: Component) =>
   `var.db_proxy ? aws_db_proxy.${db.app}[0].endpoint : aws_db_instance.${db.app}.address`;
 
-// A function holds few connections: each call is one process
+/** Each call is one process, so it needs few connections */
+const FUNCTION_POOL_SIZE = 2;
+
 const lambdaEnv = (appData: AppData, { components }: Release, worker: Component) => [
   ...releaseEnv(appData, components, worker, lambdaDbHost),
   ...databases(components).map((db): [string, string] => [
     `${dbEnvPrefix(appData, db)}_DATABASE_POOL_SIZE`,
-    `"2"`,
+    `"${FUNCTION_POOL_SIZE}"`,
   ]),
 ];
 
-const envVariables = (pairs: [string, string][]) =>
-  pairs.map(([name, value]) => `      ${name} = ${value}`).join("\n");
-
-// Functions reach the databases inside the VPC
 const vpcAccess = (worker: Component, withDb: boolean) =>
   withDb
     ? {
@@ -109,7 +102,6 @@ resource "aws_iam_role_policy_attachment" "${worker.name}_vpc" {
       }
     : { policy: "", config: "" };
 
-// The worker's image runs as a Lambda function; imm_queue starts the Lambda runtime from process_on
 const lambdaWorker =
   (appData: AppData, release: Release, queues: ReleaseQueue[]) => (worker: Component) => {
     const name = cloudName(release.env, appData.AppNameSnake, worker.name),
@@ -120,7 +112,7 @@ const lambdaWorker =
 }
 
 resource "aws_iam_role" "${worker.name}" {
-  name               = "${name}"
+  name = "${name}"
   assume_role_policy = ${assumeRole("lambda.amazonaws.com")}
 }
 
@@ -145,7 +137,7 @@ resource "aws_lambda_function" "${worker.name}" {
   reserved_concurrent_executions = var.${worker.name}_max_concurrency
   environment {
     variables = {
-${envVariables(lambdaEnv(appData, release, worker))}
+${attributes(lambdaEnv(appData, release, worker), 6)}
     }
   }${vpc.config}
   depends_on = [aws_cloudwatch_log_group.${worker.name}, aws_iam_role_policy_attachment.${worker.name}_sqs]
@@ -160,7 +152,6 @@ resource "aws_lambda_event_source_mapping" "${worker.name}" {
 }`;
   };
 
-// An RDS Proxy per database, off unless var.db_proxy: it pools the functions' connections
 const dbProxy =
   (appData: AppData, { env }: Release) =>
   (db: Component) => {
@@ -177,8 +168,8 @@ resource "aws_secretsmanager_secret_version" "${db.app}_proxy" {
 }
 
 resource "aws_iam_role" "${db.app}_proxy" {
-  count              = var.db_proxy ? 1 : 0
-  name               = "${name}"
+  count = var.db_proxy ? 1 : 0
+  name  = "${name}"
   assume_role_policy = ${assumeRole("rds.amazonaws.com")}
 }
 
@@ -231,10 +222,6 @@ variable "db_proxy" {
   default = false
 }`;
 
-// A release of functions only has no server to give a role
-const hasServices = ({ components }: Release, workers: Component[]) =>
-  runnable(components).some((c) => !workers.includes(c));
-
 /** Everything the release needs for its off-server queues; "" when it has none */
 const awsQueues = (appData: AppData, release: Release, queues: ReleaseQueue[]) => {
   const workers = functionWorkers(queues),
@@ -243,7 +230,7 @@ const awsQueues = (appData: AppData, release: Release, queues: ReleaseQueue[]) =
     ? [
         FUNCTION_VARIABLES,
         ...(dbs.length ? [DB_PROXY_VARIABLE] : []),
-        ...(hasServices(release, workers) ? [taskRole(appData, release)] : []),
+        ...(serverComponents(release, queues).length ? [taskRoleAndLogs(appData, release)] : []),
         ...queues.map(broker),
         ...queues.map(publishPolicy),
         ...workers.map(lambdaWorker(appData, release, queues)),
@@ -254,4 +241,4 @@ const awsQueues = (appData: AppData, release: Release, queues: ReleaseQueue[]) =
     : "";
 };
 
-export { awsQueues };
+export { assumeRole, awsQueues };
