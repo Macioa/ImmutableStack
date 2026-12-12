@@ -14,7 +14,8 @@ import { generateFileOnce } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { terraformName, terraformDir, type Release } from "./gen_release_dockerfile";
 import { releaseQueues, type ReleaseQueue } from "./terraform/tf_queues";
-import type { Cloud } from "./terraform/tf_common";
+import { hasEndpoint, type Cloud } from "./terraform/tf_common";
+import { runnable } from "@/generators/init_docker/docker_names";
 
 // The values each cloud's main.tf reads, as the lines of the file
 const CLOUD_VALUES: Record<Cloud, string[]> = {
@@ -59,11 +60,12 @@ const queueValues = (queues: ReleaseQueue[]) =>
     : [];
 
 const tfvars = (appData: AppData, release: Release, cloud: Cloud) => {
-  const queues = cloud === "azure" ? [] : releaseQueues(appData, release, cloud);
+  const queues = cloud === "azure" ? [] : releaseQueues(appData, release, cloud),
+    web = runnable(release.components).some((c) => hasEndpoint(appData, c));
   return [
     `# ${terraformName(release, cloud)}: plain values, written once by immutable -release, then yours.`,
     `# image_tag = "<git sha>"  # set by the image pipeline`,
-    ...CLOUD_VALUES[cloud],
+    ...CLOUD_VALUES[cloud].filter((line) => web || !line.includes("ingress_cidrs")),
     ...secretValues(cloud, release),
     ...queueValues(queues),
     ``,

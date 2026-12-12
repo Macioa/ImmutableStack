@@ -16,6 +16,8 @@ import {
   timeSeriesUnsupported,
   timeSeriesWarning,
 } from "@/generators/release/terraform/tf_common";
+import { queueWarnings } from "@/generators/release/terraform/tf_queues";
+import type { Release } from "@/generators/release/gen_release_dockerfile";
 import { AppData } from "@/readers/get_app_data";
 import { setUmbrellaDirCache, writeLog } from "@/utils/history_cache";
 import { log } from "@/utils/logger";
@@ -41,6 +43,12 @@ const warn_time_series = (cloud: Cloud, components: Parameters<typeof timeSeries
     log({ level: 1, color: "YELLOW" }, `\nWARNING: ${timeSeriesWarning(cloud, db)}`),
   );
 
+// Warns about off-server queues this release's Terraform does not create or run
+const warn_queues = (appData: AppData, releaseData: Release, cloud: Cloud) =>
+  queueWarnings(appData, releaseData, cloud).forEach((warning) =>
+    log({ level: 1, color: "YELLOW" }, `\nWARNING: ${warning}`),
+  );
+
 // Writes the release files for env and logs them
 const run_release = async (appData: AppData, { env, names, cloud, platform }: RunReleaseArgs) => {
   const _cache = setUmbrellaDirCache(appData.UmbrellaDir),
@@ -54,6 +62,7 @@ const run_release = async (appData: AppData, { env, names, cloud, platform }: Ru
   if (notes.length) return log({ level: 1, color: "GREEN" }, `\n${notes.join("\n")}\n`);
   writeLog(appData.UmbrellaDir, `release_${env}`);
   warn_time_series(cloud as Cloud, releaseData.components);
+  if (cloud) warn_queues(appData, releaseData, cloud as Cloud);
 
   log(
     { level: 1, color: "GREEN" },

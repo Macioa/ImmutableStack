@@ -8,18 +8,19 @@
  * await run_add_worker(appData, "mailer", { queue: "jobs", quick: true });
  * ```
  */
+import { existsSync } from "fs";
 import { exit_if_name_in_use } from "@/utils/name_in_use";
 import { mix_deps_get } from "@/runners/install";
 import { join } from "@/utils/path";
 import { findQueueType, baseName, queueApp } from "@/generators/add_queue";
-import { workerApp } from "@/generators/add_worker";
+import { workerApp, workerModule } from "@/generators/add_worker";
 import { add_worker } from "@/composite/add_worker";
 import { AppData } from "@/readers/get_app_data";
 import { setUmbrellaDirCache, writeLog } from "@/utils/history_cache";
 import { log } from "@/utils/logger";
 import { run_command, start_quick_mode } from "@/utils/quick";
 import { inject_process_on, PROCESS_ON_VALUES } from "@/injectors/add_worker/inject_process_on";
-import type { FunctionProcessOn } from "@/readers/get_process_on";
+import { get_queue_entries, type FunctionProcessOn } from "@/readers/get_process_on";
 
 type RunAddWorkerOptions = { queue?: string; quick: boolean; processOn?: string; env?: string };
 
@@ -76,6 +77,22 @@ const write_process_on = (
       })
     : [];
 
+/** Moves an existing worker's queue, changing nothing else: safe to run again */
+const move_worker = async (
+  appData: AppData,
+  name: string,
+  { queue, processOn, env }: RunAddWorkerOptions,
+) => {
+  const module = workerModule(appData, name),
+    worked = get_queue_entries(appData).find(({ workerModules }) => workerModules.includes(module)),
+    target = queue || worked?.id,
+    _written = await write_process_on(appData, { name, queue: target, processOn, env });
+  log(
+    { level: 1, color: "GREEN" },
+    `\n\nWorker ${name}: queue ${baseName(target || name)} runs on ${processOn} in ${env}.\n`,
+  );
+};
+
 /** Generates the worker, fetches deps and logs it */
 const generate_worker = (
   appData: AppData,
@@ -91,8 +108,8 @@ const generate_worker = (
   });
 };
 
-/** Adds worker <name> to the umbrella, for -queue or with its own queue */
-const run_add_worker = async (
+/** Generates worker <name> in the umbrella, for -queue or with its own queue */
+const create_worker = async (
   appData: AppData,
   name: string,
   { queue, quick, processOn, env }: RunAddWorkerOptions,
@@ -109,5 +126,11 @@ const run_add_worker = async (
 
   log({ level: 1, color: "GREEN" }, `\n\nWorker ${name} generated.\n`);
 };
+
+/** Adds worker <name>, or with -process_on moves the queue of one that exists */
+const run_add_worker = (appData: AppData, name: string, opts: RunAddWorkerOptions) =>
+  opts.processOn && existsSync(join(appData.AppDir, workerApp(appData, name)))
+    ? move_worker(appData, name, opts)
+    : create_worker(appData, name, opts);
 
 export { run_add_worker, exit_if_bad_process_on };

@@ -12,8 +12,8 @@
  */
 import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
-import { databases, dbEnvPrefix } from "@/generators/init_docker/docker_names";
-import { cloudName, releaseEnv } from "./tf_common";
+import { databases, dbEnvPrefix, runnable } from "@/generators/init_docker/docker_names";
+import { cloudName, releaseEnv, releaseResource } from "./tf_common";
 import { functionWorkers, queueOfWorker, type ReleaseQueue } from "./tf_queues";
 import type { Release } from "../gen_release_dockerfile";
 
@@ -65,13 +65,13 @@ const publishPolicy = (q: ReleaseQueue) =>
     : "";
 
 // The ECS tasks' own role (publish grants) and their logs
-const taskRole = (appData: AppData, { env }: Release) => `resource "aws_iam_role" "task" {
-  name               = "${cloudName(env, appData.AppNameSnake)}-task"
+const taskRole = (appData: AppData, release: Release) => `resource "aws_iam_role" "task" {
+  name               = "${releaseResource(appData, release)}-task"
   assume_role_policy = ${assumeRole("ecs-tasks.amazonaws.com")}
 }
 
 resource "aws_cloudwatch_log_group" "tasks" {
-  name              = "/ecs/${cloudName(env, appData.AppNameSnake)}"
+  name              = "/ecs/${releaseResource(appData, release)}"
   retention_in_days = 14
 }`;
 
@@ -231,6 +231,10 @@ variable "db_proxy" {
   default = false
 }`;
 
+// A release of functions only has no server to give a role
+const hasServices = ({ components }: Release, workers: Component[]) =>
+  runnable(components).some((c) => !workers.includes(c));
+
 /** Everything the release needs for its off-server queues; "" when it has none */
 const awsQueues = (appData: AppData, release: Release, queues: ReleaseQueue[]) => {
   const workers = functionWorkers(queues),
@@ -239,7 +243,7 @@ const awsQueues = (appData: AppData, release: Release, queues: ReleaseQueue[]) =
     ? [
         FUNCTION_VARIABLES,
         ...(dbs.length ? [DB_PROXY_VARIABLE] : []),
-        taskRole(appData, release),
+        ...(hasServices(release, workers) ? [taskRole(appData, release)] : []),
         ...queues.map(broker),
         ...queues.map(publishPolicy),
         ...workers.map(lambdaWorker(appData, release, queues)),

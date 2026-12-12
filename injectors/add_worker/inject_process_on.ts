@@ -1,6 +1,6 @@
 /**
  * Writes where a queue's workers run in an env: `config :imm_queue, process_on: [<queue>: :lambda]`
- * in config/<env>.exs, merged into the line when there is one. Running it again changes nothing.
+ * in config/<env>/config.exs, merged into the line when there is one. Running it again changes nothing.
  *
  * @module injectors/add_worker/inject_process_on
  * @example
@@ -9,7 +9,7 @@
  * await inject_process_on(appData, { queue: "orders", processOn: "lambda", env: "prod" });
  * ```
  */
-import { join } from "@/utils/path";
+import { releaseConfigFile } from "@/utils/config_paths";
 import { inject_file, Injection, InjectType as T } from "..";
 import { AppData } from "@/readers/get_app_data";
 import type { FunctionProcessOn } from "@/readers/get_process_on";
@@ -47,7 +47,7 @@ const withProcessOn =
 const inject_process_on = ({ UmbrellaDir }: AppData, opts: ProcessOnOpts) => {
   const injections: Injection[] = [[T.REPLACE, /[\s\S]*/, withProcessOn(opts)]];
   return inject_file(
-    { file: join(UmbrellaDir || "", "config", `${opts.env}.exs`), injections },
+    { file: releaseConfigFile(UmbrellaDir || "", opts.env), injections },
     "inject_process_on",
   );
 };

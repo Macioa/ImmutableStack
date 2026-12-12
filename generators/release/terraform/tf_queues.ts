@@ -53,6 +53,27 @@ const releaseQueues = (appData: AppData, release: Release, cloud: Cloud): Releas
   return queues.map((q) => ({ ...q, publishers: q.owned ? servers : [] }));
 };
 
+/** Why an off-server queue is missing from the Terraform on cloud, "" when it is all there */
+const queueWarning = (
+  { components }: Release,
+  cloud: Cloud,
+  { id, processOn, queue }: FunctionQueue,
+) => {
+  const wanted = CLOUD_OF[processOn];
+  if (wanted !== cloud)
+    return `queue ${id} has process_on: :${processOn}, which needs -cloud ${wanted}, not ${cloud}: its worker is written as a server.`;
+  return has(components)(queue)
+    ? ""
+    : `this release looks up queue ${id} and does not create it: first apply a release holding ${queue?.name || `${id}_queue`}, with the components that publish to it.`;
+};
+
+/** The warnings for the off-server queues whose workers are in the release */
+const queueWarnings = (appData: AppData, release: Release, cloud: Cloud) =>
+  get_function_queues(appData, release.env, get_components(appData))
+    .filter(({ workerComponents }) => workerComponents.some(has(release.components)))
+    .map((queue) => queueWarning(release, cloud, queue))
+    .filter(Boolean);
+
 /** The worker components of a release that run as functions */
 const functionWorkers = (queues: ReleaseQueue[]) => queues.flatMap(({ workers }) => workers);
 
@@ -60,5 +81,5 @@ const functionWorkers = (queues: ReleaseQueue[]) => queues.flatMap(({ workers })
 const queueOfWorker = (queues: ReleaseQueue[], worker: Component) =>
   queues.find(({ workers }) => workers.includes(worker))!;
 
-export { releaseQueues, functionWorkers, queueOfWorker };
+export { releaseQueues, queueWarnings, functionWorkers, queueOfWorker };
 export type { ReleaseQueue };

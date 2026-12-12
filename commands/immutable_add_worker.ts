@@ -4,7 +4,8 @@
  * umbrella root.
  *
  * With -process_on lambda|cloud_run -env <env> it also writes where the queue's workers run in that
- * env (config :imm_queue, process_on: in config/<env>.exs).
+ * env (config :imm_queue, process_on: in config/<env>/config.exs). On a worker
+ * that already exists it changes only that.
  *
  * Usage: immutable -add_worker <worker_name> [-queue <queue_name>] [-process_on lambda|cloud_run -env <env>] [-quick]
  *

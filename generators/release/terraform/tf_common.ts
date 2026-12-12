@@ -8,6 +8,7 @@
  * const top = header("gcp", "prod__web");
  * ```
  */
+import { createHash } from "crypto";
 import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
 import type { FunctionQueue } from "@/readers/get_process_on";
@@ -40,6 +41,20 @@ const INGRESS_VARIABLE = `variable "ingress_cidrs" {
 
 // prod-my-app-auth-db: cloud names take dashes
 const cloudName = (...parts: string[]) => parts.join("-").replace(/_/g, "-");
+
+// Names shared by a whole release (cluster, roles, network) hold its components, so two releases of
+// one env never claim the same name. IAM roles take 64 characters: longer names end in a hash
+const MAX_RELEASE_NAME = 45;
+const releaseResource = (
+  { AppNameSnake }: AppData,
+  { env, components }: { env: string; components: Component[] },
+) => {
+  const full = cloudName(env, AppNameSnake, ...components.map(({ name }) => name)),
+    hash = createHash("sha256").update(full).digest("hex").slice(0, 6);
+  return full.length <= MAX_RELEASE_NAME
+    ? full
+    : `${full.slice(0, MAX_RELEASE_NAME - 7).replace(/-+$/, "")}-${hash}`;
+};
 
 // A component's settings as [name, HCL expression]: each repo pointed at its own managed database
 const appEnv = (
@@ -98,6 +113,8 @@ variable "infisical_env" {
 
 provider "infisical" {
   host = var.infisical_host
+  # The provider wants some login even when no project id is set and it is never called
+  service_token = var.infisical_project_id == "" ? "unused" : null
 }
 
 data "infisical_secrets" "app" {
@@ -214,6 +231,7 @@ export {
   COMMON_VARIABLES,
   INGRESS_VARIABLE,
   cloudName,
+  releaseResource,
   appEnv,
   header,
   timeSeriesUnsupported,

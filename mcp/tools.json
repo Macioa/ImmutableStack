@@ -155,7 +155,7 @@
           "process_on": {
             "type": "string",
             "enum": ["lambda", "cloud_run"],
-            "description": "Run the queue's workers off the server in env: writes config :imm_queue, process_on: in config/<env>.exs"
+            "description": "Run the queue's workers off the server in env: writes config :imm_queue, process_on: in config/<env>/config.exs"
           },
           "env": { "type": "string", "description": "The env file process_on goes in, e.g. prod" }
         },

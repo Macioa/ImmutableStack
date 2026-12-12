@@ -55,6 +55,16 @@ resource "google_pubsub_topic" "${key(q.id)}" {
 resource "google_pubsub_topic" "${key(q.id)}_dlq" {
   name       = "${q.id}-dlq"
   depends_on = [google_project_service.apis]
+}
+
+# Holds dead letters until someone reads them: a topic without a subscription drops them
+resource "google_pubsub_subscription" "${key(q.id)}_dlq" {
+  name                       = "${q.id}-dlq"
+  topic                      = google_pubsub_topic.${key(q.id)}_dlq.id
+  message_retention_duration = "604800s"
+  expiration_policy {
+    ttl = ""
+  }
 }`
     : `data "google_pubsub_topic" "${key(q.id)}" {
   name = "${q.id}"

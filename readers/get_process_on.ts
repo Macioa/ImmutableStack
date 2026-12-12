@@ -1,7 +1,7 @@
 /**
  * Reads where each queue's workers run: the queue entries of config :imm_queue in config/config.exs
  * and the env's `config :imm_queue, process_on: [<queue_id>: :lambda | :cloud_run]` in
- * config/<env>.exs. A queue that is not listed runs on :server.
+ * config/<env>/config.exs. A queue that is not listed runs on :server.
  *
  * @module readers/get_process_on
  * @example
@@ -12,6 +12,8 @@
  */
 import { existsSync, readFileSync } from "fs";
 import { join } from "@/utils/path";
+import { closingBracket } from "@/utils/brackets";
+import { releaseConfigFile } from "@/utils/config_paths";
 import { toUpperCamel } from "@/utils/string";
 import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
@@ -40,16 +42,16 @@ type FunctionQueue = QueueEntry & {
 const DEFAULT_MAX_CONCURRENCY = 10;
 const FUNCTION_PROCESS_ON: FunctionProcessOn[] = ["lambda", "cloud_run"];
 
-/** One `[id: "orders", ...]` queue entry per line */
-const ENTRY = /^\s*\[id:\s*"([^"]+)"([^\n]*)\]/gm;
+/** The start of a `[id: "orders", ...]` queue entry, which may span lines */
+const ENTRY = /\[\s*id:\s*"([^"]+)"/g;
+/** The list the entries are in, so no other config's `[id: ...]` is taken for a queue */
+const ENTRIES = /queues_and_streams:\s*\[/g;
 /** process_on: [orders: :lambda, "reports": :cloud_run] in a config :imm_queue call */
 const PROCESS_ON = /config\s+:imm_queue,[^\[]*?process_on:\s*\[([^\]]*)\]/g;
 const PAIR = /"?(\w+)"?:\s*:(\w+)/g;
 
-const readConfig = ({ UmbrellaDir }: AppData, file: string) => {
-  const path = join(UmbrellaDir, "config", file);
-  return existsSync(path) ? readFileSync(path, "utf8") : "";
-};
+const read = (path: string) => (existsSync(path) ? readFileSync(path, "utf8") : "");
+const configExs = ({ UmbrellaDir }: AppData) => read(join(UmbrellaDir, "config", "config.exs"));
 
 /** Commented lines are not config */
 const uncommented = (config: string) =>
@@ -66,7 +68,19 @@ const modules = (list: string = "") =>
     .map((m) => m.trim())
     .filter(Boolean);
 
-const toEntry = ([, id, rest]: RegExpMatchArray): QueueEntry => ({
+const queueLists = (config: string) =>
+  [...config.matchAll(ENTRIES)].map(({ 0: head, index }) =>
+    config.slice(index + head.length, closingBracket(config, index + head.length - 1)),
+  );
+
+/** Each entry's id, and its text up to the closing bracket */
+const entries = (list: string) =>
+  [...list.matchAll(ENTRY)].map(({ 1: id, index }) => ({
+    id,
+    rest: list.slice(index, closingBracket(list, index) + 1),
+  }));
+
+const toEntry = ({ id, rest }: { id: string; rest: string }): QueueEntry => ({
   id,
   type: (attr(rest, /type:\s*:(\w+)/) || "queue") as QueueType,
   handler: attr(rest, /handler:\s*:(\w+)/) || "",
@@ -76,12 +90,18 @@ const toEntry = ([, id, rest]: RegExpMatchArray): QueueEntry => ({
 
 /** Every live queue entry in config/config.exs */
 const get_queue_entries = (appData: AppData): QueueEntry[] =>
-  [...uncommented(readConfig(appData, "config.exs")).matchAll(ENTRY)].map(toEntry);
+  queueLists(uncommented(configExs(appData)))
+    .flatMap(entries)
+    .map(toEntry);
 
-/** queue id => where its workers run, from config/<env>.exs; later lines win, as config merges */
+/** config.exs, then the env's file, as Elixir loads them */
+const envConfig = (appData: AppData, env: string) =>
+  uncommented(`${configExs(appData)}\n${read(releaseConfigFile(appData.UmbrellaDir, env))}`);
+
+/** queue id => where its workers run, from config/<env>/config.exs; later lines win, as config merges */
 const get_process_on = (appData: AppData, env: string): Record<string, ProcessOn> =>
   Object.fromEntries(
-    [...uncommented(readConfig(appData, `${env}.exs`)).matchAll(PROCESS_ON)].flatMap(([, list]) =>
+    [...envConfig(appData, env).matchAll(PROCESS_ON)].flatMap(([, list]) =>
       [...list.matchAll(PAIR)].map(([, id, on]) => [id, on as ProcessOn]),
     ),
   );

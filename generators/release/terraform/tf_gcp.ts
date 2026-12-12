@@ -20,6 +20,7 @@ import {
   releaseEnv,
   queueVariables,
   cloudName,
+  releaseResource,
   header,
   timeSeriesComment,
 } from "./tf_common";
@@ -104,8 +105,8 @@ ${envBlocks(releaseEnv(appData, components, component, dbHost))}
 }`;
 
 // Cloud SQL's private addresses come from a range peered into the VPC
-const privateSql = (env: string, app: string) => `resource "google_compute_global_address" "sql" {
-  name          = "${cloudName(env, app, "sql")}"
+const privateSql = (name: string) => `resource "google_compute_global_address" "sql" {
+  name          = "${name}-sql"
   purpose       = "VPC_PEERING"
   address_type  = "INTERNAL"
   prefix_length = 16
@@ -180,7 +181,7 @@ locals {
 ${dbPasswords(appData, release.components)}
 
 resource "google_artifact_registry_repository" "images" {
-  repository_id = "${cloudName(release.env, appData.AppNameSnake)}"
+  repository_id = "${releaseResource(appData, release)}"
   location      = var.region
   format        = "DOCKER"
 }
@@ -193,7 +194,7 @@ data "google_compute_network" "app" {
   name = var.network
 }
 
-${[...(dbs.length ? [privateSql(release.env, appData.AppNameSnake)] : []), ...dbs.map(database(release.env)), ...services(appData, release, queues), gcpQueues(appData, release, queues, dbHost)].filter(Boolean).join("\n\n")}
+${[...(dbs.length ? [privateSql(releaseResource(appData, release))] : []), ...dbs.map(database(release.env)), ...services(appData, release, queues), gcpQueues(appData, release, queues, dbHost)].filter(Boolean).join("\n\n")}
 `;
 };
 

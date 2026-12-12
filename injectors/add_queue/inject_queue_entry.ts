@@ -9,6 +9,7 @@
  * ```
  */
 import { join } from "@/utils/path";
+import { closingBracket } from "@/utils/brackets";
 import { inject_file, Injection, InjectType as T } from "..";
 import { AppData } from "@/readers/get_app_data";
 import { QueueOpts } from "@/generators/add_queue";
@@ -22,11 +23,22 @@ ${MARKER},
   ${LIST}]
 `;
 
+/** The end of the components list, which holds lists of its own (db: {:my_db, db: []}) */
+const endOfComponents = (content: string) => {
+  const list = content.match(/config :imm_release_manager,\s*components:\s*\[/);
+  return list ? closingBracket(content, list.index! + list[0].length - 1) + 1 : 0;
+};
+
 /** After the components list (imm_release_manager), so queues sit with the other components */
-const withBlock = (content: string) =>
-  content.includes(MARKER)
-    ? content
-    : content.replace(/(config :imm_release_manager,\s*components:\s*\[[^\]]*\]\n)/, `$1${BLOCK}`);
+const withBlock = (content: string) => {
+  const end = endOfComponents(content);
+  if (content.includes(MARKER)) return content;
+  if (!end)
+    throw new Error(
+      "No imm_release_manager components list in config/config.exs to add queues after",
+    );
+  return `${content.slice(0, end)}\n${BLOCK}${content.slice(end).replace(/^\n/, "")}`;
+};
 
 /** A queue or logstream without a worker stops startup, so it waits commented until add_worker */
 const entryLine = ({ name, type }: QueueOpts) =>

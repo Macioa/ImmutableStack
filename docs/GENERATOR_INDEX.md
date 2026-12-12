@@ -1213,7 +1213,7 @@ dep or route.
 
 ## generators/release/terraform/tf_common.ts
 
-- **Exports:** `CLOUDS`, `SECRET_VARIABLES`, `INFISICAL_PROVIDER`, `infisical`, `dbPasswords`, `hasEndpoint`, `releaseEnv`, `queueVariables`, `COMMON_VARIABLES`, `INGRESS_VARIABLE`, `cloudName`, `appEnv`, `header`, `timeSeriesUnsupported`, `timeSeriesWarning`, `timeSeriesComment`
+- **Exports:** `CLOUDS`, `SECRET_VARIABLES`, `INFISICAL_PROVIDER`, `infisical`, `dbPasswords`, `hasEndpoint`, `releaseEnv`, `queueVariables`, `COMMON_VARIABLES`, `INGRESS_VARIABLE`, `cloudName`, `releaseResource`, `appEnv`, `header`, `timeSeriesUnsupported`, `timeSeriesWarning`, `timeSeriesComment`
 
 ## generators/release/terraform/tf_gcp.ts
 
@@ -1225,7 +1225,7 @@ dep or route.
 
 ## generators/release/terraform/tf_queues.ts
 
-- **Exports:** `releaseQueues`, `functionWorkers`, `queueOfWorker`
+- **Exports:** `releaseQueues`, `queueWarnings`, `functionWorkers`, `queueOfWorker`
 
 ## generators/secure_gen/gen_vault_controllers.ts
 
@@ -1455,7 +1455,6 @@ dep or route.
 ## injectors/add_worker/inject_process_on.ts
 
 - **Exports:** `inject_process_on`, `withProcessOn`, `PROCESS_ON_VALUES`
-- **Edits:** `config`
 - **Config:** `:imm_queue`
 
 ## injectors/gen_channel/inject_channel_to_socket.ts

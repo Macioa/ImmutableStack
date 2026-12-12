@@ -20,6 +20,7 @@ import {
   releaseEnv,
   queueVariables,
   cloudName,
+  releaseResource,
   header,
   timeSeriesComment,
 } from "./tf_common";
@@ -135,8 +136,27 @@ const services = (appData: AppData, release: Release, queues: ReleaseQueue[]) =>
     .map(service(appData, release, queues));
 };
 
+// What ECS services run in: not emitted when the release only has functions
+const ecs = (appData: AppData, release: Release) => `resource "aws_ecs_cluster" "app" {
+  name = "${releaseResource(appData, release)}"
+}
+
+resource "aws_iam_role" "task_execution" {
+  name = "${releaseResource(appData, release)}-task-execution"
+  assume_role_policy = jsonencode({
+    Version   = "2012-10-17"
+    Statement = [{ Effect = "Allow", Action = "sts:AssumeRole", Principal = { Service = "ecs-tasks.amazonaws.com" } }]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "task_execution" {
+  role       = aws_iam_role.task_execution.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
+}`;
+
 const tf_aws = (appData: AppData, release: Release, name: string) => {
   const queues = releaseQueues(appData, release, "aws"),
+    servers = services(appData, release, queues),
     web = runnable(release.components).some((c) => hasEndpoint(appData, c));
   return `${header("aws", name)}
 terraform {
@@ -200,26 +220,9 @@ locals {
 
 ${dbPasswords(appData, release.components)}
 
-resource "aws_ecs_cluster" "app" {
-  name = "${cloudName(release.env, appData.AppNameSnake)}"
-}
-
-resource "aws_iam_role" "task_execution" {
-  name = "${cloudName(release.env, appData.AppNameSnake)}-task-execution"
-  assume_role_policy = jsonencode({
-    Version   = "2012-10-17"
-    Statement = [{ Effect = "Allow", Action = "sts:AssumeRole", Principal = { Service = "ecs-tasks.amazonaws.com" } }]
-  })
-}
-
-resource "aws_iam_role_policy_attachment" "task_execution" {
-  role       = aws_iam_role.task_execution.name
-  policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
-}
-
-# Components and databases reach each other inside the VPC
+${servers.length ? `${ecs(appData, release)}\n\n` : ""}# Components and databases reach each other inside the VPC
 resource "aws_security_group" "app" {
-  name   = "${cloudName(release.env, appData.AppNameSnake)}"
+  name   = "${releaseResource(appData, release)}"
   vpc_id = local.vpc_id
   ingress {
     from_port = 0
@@ -236,11 +239,11 @@ resource "aws_security_group" "app" {
 }
 
 resource "aws_db_subnet_group" "app" {
-  name       = "${cloudName(release.env, appData.AppNameSnake)}"
+  name       = "${releaseResource(appData, release)}"
   subnet_ids = local.subnet_ids
 }
 
-${[...databases(release.components).map(database(release.env)), ...services(appData, release, queues), awsQueues(appData, release, queues)].filter(Boolean).join("\n\n")}
+${[...databases(release.components).map(database(release.env)), ...servers, awsQueues(appData, release, queues)].filter(Boolean).join("\n\n")}
 `;
 };
 

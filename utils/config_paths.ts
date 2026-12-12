@@ -8,6 +8,7 @@
  * const files = CONFIG_ENVS.map((env) => envConfigFile(appData.UmbrellaDir, env));
  * ```
  */
+import { existsSync } from "fs";
 import { join } from "@/utils/path";
 
 /**
@@ -22,6 +23,11 @@ const envConfigDir = (umbrellaDir: string, env: ConfigEnv) =>
   join(umbrellaDir || ".", "config", env);
 const envConfigFile = (umbrellaDir: string, env: ConfigEnv) =>
   join(envConfigDir(umbrellaDir, env), "config.exs");
+/** The env's config file, or prod's when the env has none: releases are built with MIX_ENV=prod */
+const releaseConfigFile = (umbrellaDir: string, env: string) => {
+  const own = envConfigFile(umbrellaDir, env as ConfigEnv);
+  return existsSync(own) ? own : envConfigFile(umbrellaDir, "prod");
+};
 const envKeysDir = (umbrellaDir: string, env: ConfigEnv) =>
   join(envConfigDir(umbrellaDir, env), "external_service_keys");
 const envKeyFile = (umbrellaDir: string, env: ConfigEnv, category: string) =>
@@ -36,6 +42,7 @@ export {
   ConfigEnv,
   envConfigDir,
   envConfigFile,
+  releaseConfigFile,
   envKeysDir,
   envKeyFile,
   envConnectionsDir,
