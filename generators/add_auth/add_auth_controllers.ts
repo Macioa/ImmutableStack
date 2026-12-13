@@ -397,20 +397,81 @@ const api_schemas = (ApiNameCamel: string) => `defmodule ${ApiNameCamel}.ApiSche
       properties: %{name: %{type: "string"}, desc: @nullable_string}
     }
 
+  @doc "A request body."
+  def body(required, properties),
+    do: %{type: "object", required: required, properties: properties}
+
+  def uuid, do: @uuid
+  def strings, do: %{type: "array", items: %{type: "string"}}
+
+  @doc "What an account offers, who holds it, and what its admins may choose from."
+  def account_access,
+    do: %{
+      type: "object",
+      required: ~w(access tags groups people),
+      properties: %{
+        access: %{type: "array", items: offer()},
+        tags: %{type: "array", items: access_tag()},
+        groups: %{
+          type: "array",
+          items:
+            body(~w(id label tags own), %{
+              id: %{type: "string"},
+              label: %{type: "string"},
+              tags: strings(),
+              own: %{type: "boolean"}
+            })
+        },
+        people: %{type: "array", items: body(~w(user_id email), person())}
+      }
+    }
+
+  defp offer,
+    do:
+      body(~w(id tag_id group_id label applies_to members locked holders), %{
+        id: @uuid,
+        tag_id: @nullable_string,
+        group_id: @nullable_string,
+        label: %{type: "string"},
+        applies_to: %{type: "string", enum: ["account", "subaccounts"]},
+        members: %{type: "boolean"},
+        locked: %{type: "boolean"},
+        holders: %{
+          type: "array",
+          items:
+            body(
+              ~w(user_id email expires_at),
+              Map.put(person(), :expires_at, %{type: ["string", "null"], format: "date-time"})
+            )
+        }
+      })
+
+  defp person, do: %{user_id: @uuid, email: %{type: "string", format: "email"}}
+
+  @doc """
+  Adds the refusals a route can answer with to its responses.
+
+      ApiSchemas.refusals(%{200 => ApiSchemas.empty()}, [401, 403])
+  """
+  def refusals(responses, statuses),
+    do: Map.merge(responses, Map.new(statuses, &{&1, %{"$ref": "#/components/schemas/Errors"}}))
+
   @doc "A response body that holds its result under data."
   def data(schema), do: %{type: "object", required: ["data"], properties: %{data: schema}}
 
-  @doc "A member of an account. An inherited one is a member of the account above it named by from_account_id."
+  @doc "A member of an account. An inherited one is a member of the account above it named by from_account_id and from_account_name."
   def account_member,
     do: %{
       type: "object",
-      required: ~w(user_id email role inherited from_account_id),
+      required: ~w(user_id email role admin inherited from_account_id from_account_name),
       properties: %{
         user_id: @uuid,
         email: %{type: "string", format: "email"},
-        role: %{type: "string", enum: ["owner", "admin", "member"]},
+        role: %{type: "string", enum: ["owner", "member"]},
+        admin: %{type: "boolean"},
         inherited: %{type: "boolean"},
-        from_account_id: %{type: ["string", "null"], format: "uuid"}
+        from_account_id: %{type: ["string", "null"], format: "uuid"},
+        from_account_name: %{type: ["string", "null"]}
       }
     }
 
@@ -419,14 +480,15 @@ const api_schemas = (ApiNameCamel: string) => `defmodule ${ApiNameCamel}.ApiSche
     do: %{
       type: "object",
       required:
-        ~w(id name parent_account_id owner_id depth role inherited inserted_at updated_at),
+        ~w(id name parent_account_id owner_id depth role admin inherited inserted_at updated_at),
       properties: %{
         id: @uuid,
         name: @nullable_string,
         parent_account_id: %{type: ["string", "null"], format: "uuid"},
         owner_id: %{type: ["string", "null"], format: "uuid"},
         depth: %{type: "integer"},
-        role: %{type: "string", enum: ["owner", "admin", "member"]},
+        role: %{type: "string", enum: ["owner", "member"]},
+        admin: %{type: "boolean"},
         inherited: %{type: "boolean"},
         inserted_at: @timestamp,
         updated_at: @timestamp
@@ -515,12 +577,42 @@ const api_schemas = (ApiNameCamel: string) => `defmodule ${ApiNameCamel}.ApiSche
             email_available: %{type: "boolean"},
             required_by_server: %{type: "boolean"},
             required_by_account: %{type: "boolean"},
+            email_codes_allowed: %{type: "boolean"},
+            setup_required: %{type: "boolean"},
             has_password: %{type: "boolean"},
             recovery_codes_remaining: %{type: "integer"}
           }
         }
       }
     }
+
+  @doc false
+  def account_security do
+    pair = %{
+      type: "object",
+      required: ~w(require_2fa allow_email_codes),
+      properties: %{require_2fa: %{type: "boolean"}, allow_email_codes: %{type: "boolean"}}
+    }
+
+    %{
+      type: "object",
+      required: ["data"],
+      properties: %{
+        data: %{
+          type: "object",
+          required: ~w(id require_2fa allow_email_codes inherited server can_edit),
+          properties: %{
+            id: %{type: "string", format: "uuid"},
+            require_2fa: %{type: "boolean"},
+            allow_email_codes: %{type: "boolean"},
+            inherited: pair,
+            server: pair,
+            can_edit: %{type: "boolean"}
+          }
+        }
+      }
+    }
+  end
 
   @doc false
   def settings, do: Map.put(signed_in(), :required, ["data"])
@@ -584,6 +676,7 @@ const add_auth_user_json = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
       owner_id: Map.get(account, :owner_id),
       depth: Map.get(account, :depth),
       role: Map.get(account, :role),
+      admin: Map.get(account, :admin),
       inherited: Map.get(account, :inherited),
       inserted_at: Map.get(account, :inserted_at),
       updated_at: Map.get(account, :updated_at)
@@ -984,7 +1077,7 @@ const add_auth_user_session_json_controller = async ({ AuthLibDir, ApiNameCamel 
   use ${ApiNameCamel}, :controller
 
   alias ${ApiNameCamel}.Accounts
-  alias ${ApiNameCamel}.Accounts.TwoFactor
+  alias ${ApiNameCamel}.Accounts.{SignInLockout, TwoFactor}
   alias ${ApiNameCamel}.UserAuth
 
   action_fallback(${ApiNameCamel}.FallbackController)
@@ -1041,25 +1134,42 @@ const add_auth_user_session_json_controller = async ({ AuthLibDir, ApiNameCamel 
     email = user_params["email"]
     password = user_params["password"]
 
-    if email && password do
-      if user = Accounts.get_user_by_email_and_password(email, password) do
-        if TwoFactor.required?(user),
+    lock_keys = SignInLockout.keys(email, conn.remote_ip)
+
+    cond do
+      !(email && password) ->
+        conn
+        |> put_status(:unprocessable_entity)
+        |> json(%{error: "Email and password are required"})
+
+      SignInLockout.locked?(lock_keys) ->
+        locked(conn)
+
+      user = Accounts.get_user_by_email_and_password(email, password) ->
+        if TwoFactor.challenge?(user),
           do: two_factor_challenge(conn, user),
           else: signed_in(conn, user, user_params)
-      else
+
+      true ->
+        SignInLockout.failed(lock_keys)
+
         conn
         |> put_status(:unauthorized)
         |> json(%{error: "Invalid email or password"})
-      end
-    else
-      conn
-      |> put_status(:unprocessable_entity)
-      |> json(%{error: "Email and password are required"})
     end
   end
 
+  @doc "Answers a sign-in refused while its email or IP is locked out."
+  def locked(conn),
+    do:
+      conn
+      |> put_status(:too_many_requests)
+      |> json(%{error: "Too many failed sign-ins. Try again later."})
+
+
   @doc "Signs the user in with HttpOnly cookies and renders the user, as every sign-in path answers."
   def signed_in(conn, user, params \\\\ %{}, extra \\\\ %{}) do
+    SignInLockout.succeeded(SignInLockout.keys(user.email, conn.remote_ip))
     conn = UserAuth.log_in_user_json(conn, user, params)
     json(conn, Map.merge(${ApiNameCamel}.UserJSON.show(%{user: Accounts.put_accounts(user)}), extra))
   end

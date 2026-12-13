@@ -283,10 +283,23 @@ const swaggerTask = ({
 
     declared
     |> Enum.reduce(without_inferred_success(responses, declared), fn {status, schema}, acc ->
-      Map.update(acc, status, %{description: "Success", content: json_body(schema)}, &Map.put(&1, :content, json_body(schema)))
+      Map.update(
+        acc,
+        status,
+        %{description: describe_status(status), content: json_body(schema)},
+        &Map.put(&1, :content, json_body(schema))
+      )
+    end)
+    |> Map.new(fn {status, response} ->
+      {status, error_body(status, response, Map.has_key?(declared, status))}
     end)
     |> Map.new(fn {status, response} -> {status, error_body(status, response, Map.has_key?(declared, status))} end)
   end
+
+  defp describe_status("2" <> _), do: "Success"
+
+  defp describe_status(status),
+    do: status |> String.to_integer() |> Plug.Conn.Status.reason_phrase()
 
   defp without_inferred_success(responses, declared) do
     if Enum.any?(Map.keys(declared), &String.starts_with?(&1, "2")),

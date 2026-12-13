@@ -25,90 +25,183 @@ const add_auth_require_access_plug = async ({
   @moduledoc """
   Restricts routes to users holding any of the listed access tags or groups.
 
-  A plain entry (atom or string) matches a tag or a group of that name: the
-  database keeps tag and group names apart. Use \`tag:\` or \`group:\` to require
-  only one kind. Run it after
-  \`:fetch_current_user\`, inside a pipeline:
+  ## App access
 
-      pipeline :billing do
-        plug ${ApiNameCamel}.Plugs.RequireAccess, [:finance, :admins, "billing:read"]
-      end
+  A plain entry (atom or string) matches a tag or a group of that name: the database keeps tag
+  and group names apart. Use \`tag:\` or \`group:\` to require only one kind. Run it after
+  \`:fetch_current_user\`, inside a pipeline or a controller:
 
-      scope "/api/billing", ${ApiNameCamel} do
-        pipe_through [:api, :billing]
-        get "/invoices", InvoiceController, :index
-      end
+      plug ${ApiNameCamel}.Plugs.RequireAccess, ["invitations"]                      # tag or group
+      plug ${ApiNameCamel}.Plugs.RequireAccess, [:finance, :admins, "billing:read"]  # any of these
+      plug ${ApiNameCamel}.Plugs.RequireAccess, tag: :admin                          # tag only
+      plug ${ApiNameCamel}.Plugs.RequireAccess, group: "admins"                      # group only
+      plug ${ApiNameCamel}.Plugs.RequireAccess, tag: "reports", group: "admins"      # either
+      plug ${ApiNameCamel}.Plugs.RequireAccess, tags: ["reports", "billing"], groups: ["admins"]
 
-  With \`account_param:\` the grant must hold in the account that request parameter names, and
-  grants limited to that account or one above it count too:
+  Without \`through:\` only access given app-wide counts. To require two tags together, use the
+  plug twice.
 
-      pipeline :account_billing do
-        plug ${ApiNameCamel}.Plugs.RequireAccess, ["billing:read", account_param: "account_id"]
-      end
+  ## Data owned by an account or a member
 
-  Responds 401 without a user, 403 without a matching grant, and 400 when
-  \`account_param:\` is set and the parameter is missing or not an id. It narrows the other
-  entries, so it cannot stand alone.
+  The plug cannot know who owns the data, so the route says so with \`through:\`. Access held in an
+  account then counts, as far as it reaches (see \`${ApiNameCamel}.Accounts.AccountAccess\`). With \`A\` and
+  \`M\` saying where the owner is found:
+
+  | Needs | App | Account | Member | Member within an account |
+  | --- | --- | --- | --- | --- |
+  | Tag or group | \`["x"]\` | \`["x", through: [account: A]]\` | \`["x", through: [member: M]]\` | \`["x", through: [account: A, member: M]]\` |
+  | Tag only | \`[tag: "x"]\` | \`[tag: "x", through: [account: A]]\` | \`[tag: "x", through: [member: M]]\` | \`[tag: "x", through: [account: A, member: M]]\` |
+  | Group only | \`[group: "g"]\` | \`[group: "g", through: [account: A]]\` | \`[group: "g", through: [member: M]]\` | \`[group: "g", through: [account: A, member: M]]\` |
+  | Any of several | \`[tag: "x", group: "g"]\` | \`[tag: "x", group: "g", through: [account: A]]\` | \`[tag: "x", group: "g", through: [member: M]]\` | \`[tag: "x", group: "g", through: [account: A, member: M]]\` |
+
+  Data owned by a member needs access with \`members: true\` in an account that person directly
+  belongs to. Their own data does not.
+
+  | Where the owner is | \`A\` | \`M\` |
+  | --- | --- | --- |
+  | On the row | \`{Note, :account_id}\` | \`{Document, :user_id}\` |
+  | On a related row | \`{Comment, [:note, :account_id]}\` | \`{Comment, [:document, :user_id]}\` |
+  | In the request | \`:account_id\` | \`:user_id\` |
+  | The selected account (\`${ApiNameCamel}.Plugs.CurrentAccount\`) | \`:current\` | |
+  | Every owner the user can reach | \`:list\` | \`:list\` |
+
+  Prefer the row. An id in the request only fits a route about that account or user: a caller can
+  name their own account and ask for another account's row.
 
   ## Examples
 
-      plug(${ApiNameCamel}.Plugs.RequireAccess, tags: ["billing"], groups: ["admins"])
+      defmodule MyAppWeb.NoteController do
+        alias MyApp.{Comment, Document, Note}
+        alias ${ApiNameCamel}.Plugs.RequireAccess
 
-  Tag and group names never collide (db triggers), so a plain name matches either.
+        # Account-owned row: the account is read from the note, never from the request
+        plug RequireAccess, [tag: "notes:read", through: [account: {Note, :account_id}]]
+             when action in [:show]
+
+        # Create: no row exists yet, so use the selected account
+        plug RequireAccess, [tag: "notes:write", through: [account: :current]]
+             when action in [:create]
+
+        # List across every account the user can reach
+        plug RequireAccess, [tag: "notes:read", through: [account: :list]]
+             when action in [:index]
+      end
+
+      # Member-owned row
+      plug RequireAccess, tag: "documents:read", through: [member: {Document, :user_id}]
+
+      # Member-owned, and it must be in the row's own account
+      plug RequireAccess,
+        tag: "timesheets:read",
+        through: [account: {Timesheet, :account_id}, member: {Timesheet, :user_id}]
+
+      # Owner is on a related row
+      plug RequireAccess, tag: "notes:read", through: [account: {Comment, [:note, :account_id]}]
+
+      # The id has another name in the route, or the table is in another database
+      plug RequireAccess,
+        tag: "reports:read",
+        through: [account: {Report, :account_id}, id: "report_id", repo: MyApp.ReportsRepo]
+
+  ## Lists
+
+  A plug cannot filter rows. \`:list\` passes when the user can reach at least one owner, and the
+  controller must filter by \`conn.assigns.access\`: \`:all\` for app access, otherwise
+  \`%{accounts: ids, members: ids, pairs: [{account_id, member_id}]}\`. When account and member are
+  both set, filter by the pairs.
+
+  ## Answers
+
+    * 401 without a user
+    * 400 when an id is missing or malformed, or no account is selected for \`:current\`
+    * 404 when a row is missing or not allowed, so ids cannot be probed
+    * 403 otherwise
+
+  A request naming several rows needs access to all of them. An app tag or group passes a
+  \`through:\` route for any owner, when the route names it.
   """
   @behaviour Plug
 
-  import Plug.Conn
-  import Phoenix.Controller, only: [get_format: 1, json: 2]
+  import ${ApiNameCamel}.Plugs.Deny, only: [deny: 3]
+  import Plug.Conn, only: [assign: 3]
 
   alias ${ApiNameCamel}.Accounts
+  alias ${ApiNameCamel}.Accounts.Reach
+  alias ${ApiNameCamel}.Plugs.RequireAccess.Through
 
   @impl Plug
   def init([_ | _] = requirements) do
-    requirements
-    |> Enum.flat_map(&normalize/1)
-    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
-    |> then(
-      &%{
-        tags: Map.get(&1, :tag, []),
-        groups: Map.get(&1, :group, []),
-        account_param: &1 |> Map.get(:account_param, []) |> List.first()
-      }
-    )
-    |> require_any!()
+    {through, names} = Enum.split_with(requirements, &match?({:through, _}, &1))
+    by_kind = names |> Enum.flat_map(&normalize/1) |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+
+    require_any!(%{
+      tags: Map.get(by_kind, :tag, []),
+      groups: Map.get(by_kind, :group, []),
+      through: Through.init(through)
+    })
   end
 
   def init(other), do: invalid!(other)
 
   @impl Plug
   def call(%{assigns: %{current_user: %{} = user}} = conn, requirements) do
-    case access_opts(conn, requirements.account_param) do
-      {:ok, opts} -> check(conn, user, requirements, opts)
-      :error -> deny(conn, :bad_request, "Account required")
+    case Accounts.user_has_access?(user, requirements.tags, requirements.groups) do
+      true -> assign_list(conn, requirements.through, :all)
+      false -> check_owners(conn, user, requirements)
     end
   end
 
   def call(conn, _requirements), do: deny(conn, :unauthorized, "Not authenticated")
 
-  defp check(conn, user, %{tags: tags, groups: groups}, opts) do
-    case Accounts.user_has_access?(user, tags, groups, opts) do
-      true -> conn
-      false -> deny(conn, :forbidden, "Forbidden")
+  defp check_owners(conn, _user, %{through: nil}), do: deny(conn, :forbidden, "Forbidden")
+
+  defp check_owners(conn, user, %{tags: tags, groups: groups, through: through}) do
+    with {:ok, owners} <- Through.owners(conn, through),
+         {:ok, pairs} <- user |> Reach.of(tags, groups) |> reach_all(user, owners) do
+      assign_list(conn, through, pairs)
+    else
+      {:error, :bad_request} -> deny(conn, :bad_request, "Owner required")
+      {:error, _refused} -> refuse(conn, Through.row?(through))
     end
   end
 
-  defp access_opts(_conn, nil), do: {:ok, []}
+  defp reach_all(reach, user, owners) do
+    matches = Enum.map(owners, &Reach.matches(reach, user, &1))
 
-  defp access_opts(conn, param) do
-    with {:ok, id} <- Ecto.UUID.cast(conn.params[param]), do: {:ok, [account_id: id]}
+    case Enum.any?(matches, &Enum.empty?/1) do
+      true -> {:error, :out_of_reach}
+      false -> {:ok, matches |> Enum.concat() |> Enum.uniq()}
+    end
+  end
+
+  defp refuse(conn, true), do: deny(conn, :not_found, "Not found")
+  defp refuse(conn, false), do: deny(conn, :forbidden, "Forbidden")
+
+  defp assign_list(conn, through, allowed) do
+    case Through.list?(through) do
+      true -> assign(conn, :access, show_list(allowed))
+      false -> conn
+    end
+  end
+
+  defp show_list(:all), do: :all
+
+  defp show_list(pairs) do
+    {accounts, members} = Enum.unzip(pairs)
+
+    %{
+      accounts: Enum.uniq(accounts),
+      members: members |> Enum.reject(&is_nil/1) |> Enum.uniq(),
+      pairs: pairs
+    }
   end
 
   defp require_any!(%{tags: [], groups: []} = requirements), do: invalid!(requirements)
   defp require_any!(requirements), do: requirements
 
-  defp normalize({type, name}) when type in [:tag, :group, :account_param],
-    do: [{type, name_string(name)}]
-
+  defp normalize({kind, name}) when kind in [:tag, :group], do: [{kind, name_string(name)}]
+  defp normalize({:tags, [_ | _] = names}), do: Enum.map(names, &{:tag, name_string(&1)})
+  defp normalize({:groups, [_ | _] = names}), do: Enum.map(names, &{:group, name_string(&1)})
   defp normalize(name), do: [{:tag, name_string(name)}, {:group, name_string(name)}]
 
   defp name_string(name) when is_binary(name) and byte_size(name) > 0, do: name
@@ -122,14 +215,6 @@ const add_auth_require_access_plug = async ({
     raise ArgumentError,
           "RequireAccess expects a non-empty list of tags or group: entries, got: #{inspect(value)}"
   end
-
-  defp deny(conn, status, message), do: conn |> respond(get_format(conn), status, message) |> halt()
-
-  defp respond(conn, "json", status, message),
-    do: conn |> put_status(status) |> json(%{error: message})
-
-  defp respond(conn, _format, status, message),
-    do: conn |> put_resp_content_type("text/plain") |> send_resp(status, message)
 end
 `;
 

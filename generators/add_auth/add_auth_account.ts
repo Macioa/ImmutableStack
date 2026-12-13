@@ -162,6 +162,37 @@ test("password registration shows the recovery codes", async () => {
     "cccc-dddd",
   );
 });
+
+test("required two-factor with no accepted method sets up an authenticator to sign in", async () => {
+  const server = fakeAuthServer({
+      "POST /users/log_in": () => ({
+        two_factor: { challenge: "c1", methods: [], setup_required: true },
+      }),
+      "POST /users/log_in/two_factor/totp": () => ({
+        secret: "JBSWY3DPEHPK3PXP",
+        uri: "otpauth://totp/x?secret=JBSWY3DPEHPK3PXP",
+      }),
+      "POST /users/log_in/two_factor": () => ({ data: user, token: "t1" }),
+      "GET /users/settings": () => ({ data: user }),
+    }),
+    onCancel = vi.fn();
+  renderWithStore(<LoginModal visible onCancel={onCancel} />);
+  await userEvent.type(screen.getByPlaceholderText("Email"), "me@example.com");
+  await userEvent.type(screen.getByPlaceholderText("Password"), "a long password");
+  await userEvent.click(button("Sign In"));
+
+  expect(await screen.findByText("JBSWY3DPEHPK3PXP")).toBeInTheDocument();
+  await userEvent.type(screen.getByPlaceholderText("123456"), "123456");
+  await userEvent.click(button("Turn on and sign in"));
+
+  await waitFor(() => expect(onCancel).toHaveBeenCalled());
+  expect(server.called("POST /users/log_in/two_factor")[0].body).toEqual({
+    challenge: "c1",
+    method: "totp_setup",
+    secret: "JBSWY3DPEHPK3PXP",
+    code: "123456",
+  });
+});
 `,
     },
     "add_auth_login_modal_test",
@@ -496,8 +527,10 @@ const add_auth_account_modal = async ({ LibDir }: ApiAppData) =>
       dir: join(LibDir || "", "lib/typescript/components/auth/account"),
       filename: "AccountModal.tsx",
       content: `/**
- * The signed-in user's account modal: a menu of panels for the overview, email, password,
- * two-factor, passkeys, recovery codes, sessions, connected accounts, team and invitations.
+ * The signed-in user's profile modal: a menu of panels for the overview, email, password,
+ * two-factor, passkeys, recovery codes, sessions and connected accounts, an Account group with
+ * the accounts and sub-accounts, team and access, and invitations. Access only shows to an admin
+ * of the current account.
  *
  * @module components/auth/account/AccountModal
  * @example
@@ -510,6 +543,8 @@ import React, { useEffect, useState } from "react";
 import { ConfigProvider, Menu, Modal, message, type MenuProps } from "antd";
 import {
   ApiOutlined,
+  ApartmentOutlined,
+  KeyOutlined,
   MailOutlined,
   SafetyOutlined,
   TeamOutlined,
@@ -517,7 +552,7 @@ import {
   UserOutlined,
 } from "@ant-design/icons";
 import { useSelector } from "react-redux";
-import { selectUserdata } from "../../../state/User";
+import { selectCurrentAccount, selectUserdata } from "../../../state/User";
 import { getSecurity, type Security } from "../../../requests/Account";
 import { authTheme } from "../AuthModal";
 import { OverviewPanel } from "./OverviewPanel";
@@ -530,7 +565,10 @@ import { EmailCodesPanel } from "./EmailCodesPanel";
 import { PasskeysPanel } from "./PasskeysPanel";
 import { RecoveryCodesPanel } from "./RecoveryCodesPanel";
 import { SessionsPanel } from "./SessionsPanel";
+import { AccountsPanel } from "./AccountsPanel";
 import { TeamPanel } from "./TeamPanel";
+import { AccessPanel } from "./AccessPanel";
+import { AccountSecurityPanel } from "./AccountSecurityPanel";
 import { InvitationsPanel } from "./InvitationsPanel";
 import type { PanelProps } from "./panel";
 import "./account.css";
@@ -546,11 +584,14 @@ type Section =
   | "passkeys"
   | "recovery-codes"
   | "sessions"
+  | "accounts"
   | "team"
+  | "access"
+  | "account-security"
   | "invitations";
 
-/** Groups expand in the left navigation; each leaf key opens one panel. */
-const navigation: MenuProps["items"] = [
+/** Groups expand in the left navigation; each leaf key opens one panel. Access and Security settings are for admins. */
+const navigation = (isAdmin: boolean): NonNullable<MenuProps["items"]> => [
   { key: "overview", icon: <UserOutlined />, label: "Overview" },
   { key: "email", icon: <MailOutlined />, label: "Email" },
   {
@@ -572,7 +613,25 @@ const navigation: MenuProps["items"] = [
       { key: "sessions", label: "Sessions" },
     ],
   },
-  { key: "team", icon: <TeamOutlined />, label: "Team" },
+  {
+    key: "account",
+    icon: <ApartmentOutlined />,
+    label: "Account",
+    children: [
+      { key: "accounts", label: "Accounts" },
+      { key: "team", icon: <TeamOutlined />, label: "Team" },
+      ...(isAdmin
+        ? [
+            { key: "access", icon: <KeyOutlined />, label: "Access" },
+            {
+              key: "account-security",
+              icon: <SafetyOutlined />,
+              label: "Security settings",
+            },
+          ]
+        : []),
+    ],
+  },
   {
     key: "people",
     icon: <UserAddOutlined />,
@@ -580,6 +639,9 @@ const navigation: MenuProps["items"] = [
     children: [{ key: "invitations", label: "Manage invitations" }],
   },
 ];
+
+/** Panels only an account admin sees; anyone else lands on Team. */
+const adminOnly: Section[] = ["access", "account-security"];
 
 const panels: Record<Section, React.FC<PanelProps>> = {
   overview: OverviewPanel,
@@ -592,7 +654,10 @@ const panels: Record<Section, React.FC<PanelProps>> = {
   passkeys: PasskeysPanel,
   "recovery-codes": RecoveryCodesPanel,
   sessions: SessionsPanel,
+  accounts: AccountsPanel,
   team: TeamPanel,
+  access: AccessPanel,
+  "account-security": AccountSecurityPanel,
   invitations: InvitationsPanel,
 };
 
@@ -606,7 +671,13 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   onCancel,
 }) => {
   const userdata = useSelector(selectUserdata),
-    [section, setSection] = useState<Section>("overview"),
+    isAdmin = !!useSelector(selectCurrentAccount)?.admin,
+    [chosen, setSection] = useState<Section>(() => {
+      const opened = sessionStorage.getItem("immutable_profile_section") as Section | null;
+      sessionStorage.removeItem("immutable_profile_section");
+      return opened || "overview";
+    }),
+    section = adminOnly.includes(chosen) && !isAdmin ? "team" : chosen,
     [security, setSecurity] = useState<Security | null>(null),
     refresh = () =>
       getSecurity()
@@ -621,7 +692,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   return (
     <ConfigProvider theme={authTheme}>
       <Modal
-        title={<span className="auth-modal-title">Account</span>}
+        title={<span className="auth-modal-title">Profile</span>}
         open={visible}
         onCancel={onCancel}
         footer={null}
@@ -634,9 +705,9 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           <Menu
             className="account-nav"
             mode="inline"
-            items={navigation}
+            items={navigation(isAdmin)}
             selectedKeys={[section]}
-            defaultOpenKeys={["security"]}
+            defaultOpenKeys={["security", "account"]}
             onClick={({ key }) => setSection(key as Section)}
           />
           <section
@@ -793,6 +864,14 @@ export const EmailCodesPanel: React.FC<PanelProps> = ({
         setCode("");
         message.success("Email codes turned on");
       });
+
+  if (security?.email_codes_allowed === false)
+    return (
+      <PanelHeader title="Email codes">
+        <Tag>Off</Tag> Emailed codes are turned off for your account. Use an authenticator app or a
+        passkey instead.
+      </PanelHeader>
+    );
 
   /** require_2fa on the server or an account: email codes are on and cannot be turned off */
   if (security?.required_by_server || security?.required_by_account)
@@ -1434,38 +1513,89 @@ const add_auth_account_styles = async ({ LibDir }: ApiAppData) =>
   background: var(--imm-surface-sunken);
 }
 
-.user-menu:has(> .account-switcher) {
-  display: flex;
-  align-items: center;
-}
-
-.account-switcher {
-  max-width: 220px;
-  margin-right: 12px;
-  overflow: hidden;
-  padding: 4px 12px;
-  border: 1px solid var(--imm-line-strong);
-  border-radius: var(--imm-radius);
-  background: var(--imm-navy);
-  color: var(--imm-text);
-  text-overflow: ellipsis;
-  vertical-align: middle;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.account-switcher-toggle {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  justify-content: space-between;
-}
-
 .account-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 16px;
+}
+
+.list-boxes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
+}
+
+.list-box {
+  height: 240px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--imm-line-strong);
+  border-radius: var(--imm-radius);
+  background: var(--imm-surface-sunken);
+}
+
+.list-box-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--imm-line);
+}
+
+.list-box-row.selected {
+  background: var(--imm-navy);
+  outline: 1px solid var(--imm-line-strong);
+}
+
+.list-box-empty {
+  padding: 6px 10px;
+  opacity: 0.6;
+}
+
+.list-box-note {
+  font-size: 12px;
+  opacity: 0.6;
+}
+
+.list-box-buttons,
+.list-box-reach {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.list-box-wide {
+  grid-column: 1 / -1;
+}
+
+.member-access-list {
+  margin-bottom: 12px !important;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.member-access-list li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 0;
+}
+
+.add-picker {
+  display: flex;
+  gap: 8px;
+}
+
+.add-picker-select {
+  min-width: 180px;
 }
 
 @media (max-width: 640px) {
@@ -1483,6 +1613,171 @@ const add_auth_account_styles = async ({ LibDir }: ApiAppData) =>
   .account-panel {
     padding: 16px 0 0;
   }
+}
+
+.row-between {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.account-search {
+  max-width: 240px;
+}
+
+.account-table-current > td {
+  background: var(--imm-navy) !important;
+}
+
+.account-table .ant-table-tbody > tr > td.account-tree-cell {
+  position: relative;
+  padding-left: calc(var(--indent) + 8px) !important;
+  background-clip: padding-box;
+  border-bottom-color: transparent;
+}
+
+.account-table .ant-table-tbody > tr > td.account-tree-cell::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 var(--indent);
+  z-index: -1;
+  background: inherit;
+}
+
+.account-table .ant-table-tbody > tr > td.account-tree-cell::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: var(--indent);
+  border-bottom: 1px solid var(--imm-line);
+}
+
+.account-tree-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 20px;
+  margin-left: 8px;
+  pointer-events: none;
+}
+
+.account-tree-line.pipe::before,
+.account-tree-line.tee::before,
+.account-tree-line.elbow::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-left: 1px solid var(--imm-line-strong);
+}
+
+.account-tree-line.elbow::before {
+  bottom: 50%;
+}
+
+.account-tree-line.tee::after,
+.account-tree-line.elbow::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 12px;
+  border-top: 1px solid var(--imm-line-strong);
+}
+
+.account-current-tag {
+  margin-left: 8px;
+}
+
+.account-row-actions {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.team-group-name {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  margin: 18px 0 4px;
+  padding: 6px 12px;
+  border-radius: var(--imm-radius);
+  background: rgba(42, 109, 244, 0.28);
+  border-left: 3px solid #2a6df4;
+  font-weight: 600;
+}
+
+.team-group-note {
+  font-size: 12px;
+  font-weight: 400;
+  opacity: 0.65;
+}
+
+.team-you {
+  margin: 0 6px;
+  font-size: 11px;
+  color: #ffd479;
+}
+
+.access-editing {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  margin-bottom: 14px;
+  padding: 8px 12px;
+  border-radius: var(--imm-radius);
+  background: rgba(42, 109, 244, 0.28);
+  border-left: 3px solid #2a6df4;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.access-editing-name {
+  white-space: nowrap;
+}
+
+.team-split {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.team-tree {
+  height: auto;
+  min-height: 160px;
+  max-height: 320px;
+}
+
+.team-member {
+  display: flex;
+  flex: 1;
+  align-items: center;
+}
+
+.team-from {
+  margin-left: auto;
+  opacity: 0.8;
+}
+
+@media (max-width: 640px) {
+  .team-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+.team-members,
+.account-table .ant-table-body {
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.member-access-list {
+  max-height: 280px;
+  overflow-y: auto;
 }
 `,
     },
@@ -1713,6 +2008,7 @@ import {
   type TwoFactorMethod,
 } from "../../../requests/Account";
 import { showRecoveryCodes } from "../RecoveryCodes";
+import { TotpSetupForm } from "./TotpSetupForm";
 
 const labels: Record<TwoFactorMethod, string> = {
   totp: "Authenticator app",
@@ -1729,12 +2025,24 @@ export interface TwoFactorFormProps {
   onBack: () => void;
 }
 
-/** Second step of a password sign-in for accounts that require two factors. */
-export const TwoFactorForm: React.FC<TwoFactorFormProps> = ({
-  pending,
-  onSignedIn,
-  onBack,
-}) => {
+/** Second step of a password sign-in for accounts that require two factors. A challenge that needs an authenticator set up first opens TotpSetupForm, also after its email is verified. */
+export const TwoFactorForm: React.FC<TwoFactorFormProps> = (props) => {
+  const [current, setCurrent] = useState(props.pending);
+
+  return current.setup_required && !current.verify_email ? (
+    <TotpSetupForm
+      challenge={current.challenge}
+      onSignedIn={props.onSignedIn}
+      onBack={props.onBack}
+    />
+  ) : (
+    <CodeForm {...props} pending={current} onChallenge={setCurrent} />
+  );
+};
+
+const CodeForm: React.FC<
+  TwoFactorFormProps & { onChallenge: (next: TwoFactorChallenge) => void }
+> = ({ pending, onSignedIn, onBack, onChallenge }) => {
   const dispatch = useDispatch<Dispatch>(),
     [method, setMethod] = useState<TwoFactorMethod>(pending.methods[0]),
     [loading, setLoading] = useState(false),
@@ -1745,9 +2053,9 @@ export const TwoFactorForm: React.FC<TwoFactorFormProps> = ({
     verify = ({ code }: { code: string }) => {
       setLoading(true);
       completeTwoFactor(pending.challenge, method, code.trim(), dispatch)
-        .then((res: { recovery_codes?: string[] }) => {
+        .then((res: { recovery_codes?: string[]; two_factor?: TwoFactorChallenge }) => {
           showRecoveryCodes(res?.recovery_codes);
-          onSignedIn();
+          return res?.two_factor ? onChallenge(res.two_factor) : onSignedIn();
         })
         .catch((e) =>
           message.error(
@@ -1849,6 +2157,10 @@ type Security = {
   required_by_server: boolean;
   /** An account the user owns, or one above it, requires two-factor (only while the server does not) */
   required_by_account: boolean;
+  /** Emailed codes count as a second factor: off when the server or an account above turns them off */
+  email_codes_allowed: boolean;
+  /** Two-factor is required but no method the user has is accepted: set up an authenticator */
+  setup_required: boolean;
   has_password: boolean;
   recovery_codes_remaining: number;
 };
@@ -1858,6 +2170,21 @@ type TwoFactorChallenge = {
   challenge: string;
   methods: TwoFactorMethod[];
   verify_email?: boolean;
+  /** Two-factor is required and nothing the user has is accepted: scan an authenticator first */
+  setup_required?: boolean;
+};
+
+type AccountSecuritySettings = {
+  require_2fa: boolean;
+  allow_email_codes: boolean;
+};
+
+/** An account's own security settings, what accounts above it and the server set, and whether the user may change them */
+type AccountSecurity = AccountSecuritySettings & {
+  id: string;
+  inherited: AccountSecuritySettings;
+  server: AccountSecuritySettings;
+  can_edit: boolean;
 };
 
 const security = (res: { data: Security }) => res.data;
@@ -1900,6 +2227,10 @@ const passwordSignIn = (
 
 const sendSignInEmailCode = (challenge: string) =>
   api("users/log_in/two_factor/email", "POST", { challenge });
+/** A verified email can still need an authenticator set up: then the answer is a new challenge. */
+const signedInOrChallenge =
+  (dispatch: Dispatch) => (res: { two_factor?: TwoFactorChallenge; recovery_codes?: string[] }) =>
+    res.two_factor ? res : signedIn(dispatch)(res);
 const completeTwoFactor = (
   challenge: string,
   method: TwoFactorMethod,
@@ -1907,8 +2238,25 @@ const completeTwoFactor = (
   dispatch: Dispatch,
 ) =>
   api("users/log_in/two_factor", "POST", { challenge, method, code }).then(
-    signedIn(dispatch),
+    signedInOrChallenge(dispatch),
   );
+const newSignInTotp = (challenge: string): Promise<{ secret: string; uri: string }> =>
+  api("users/log_in/two_factor/totp", "POST", { challenge });
+const completeTotpSetup = (challenge: string, secret: string, code: string, dispatch: Dispatch) =>
+  api("users/log_in/two_factor", "POST", {
+    challenge,
+    method: "totp_setup",
+    secret,
+    code,
+  }).then(signedIn(dispatch));
+
+/** Account security settings (admins and owners change them) */
+const getAccountSecurity = (id: string): Promise<AccountSecurity> =>
+  api(\`accounts/\${id}/security\`).then(result);
+const updateAccountSecurity = (
+  id: string,
+  attrs: Partial<AccountSecuritySettings>,
+): Promise<AccountSecurity> => api(\`accounts/\${id}/security\`, "PUT", attrs).then(result);
 
 const requestPasswordReset = (email: string) =>
   api("users/reset_password", "POST", { email });
@@ -1961,8 +2309,10 @@ type AccountMember = {
   user_id: string;
   email: string;
   role: Account["role"];
+  admin: boolean;
   inherited: boolean;
   from_account_id: string | null;
+  from_account_name: string | null;
 };
 const result = (res: { data: any }) => res.data;
 
@@ -1997,10 +2347,8 @@ const deleteAccount = (id: string) =>
 
 const listAccountMembers = (id: string): Promise<AccountMember[]> =>
   api(\`accounts/\${id}/members\`).then(result);
-const addAccountMember = (
-  id: string,
-  attrs: { email: string; role?: "member" | "admin" },
-): Promise<AccountMember> => api(\`accounts/\${id}/members\`, "POST", attrs).then(result);
+const addAccountMember = (id: string, email: string): Promise<AccountMember> =>
+  api(\`accounts/\${id}/members\`, "POST", { email }).then(result);
 const removeAccountMember = (id: string, user_id: string) =>
   api(\`accounts/\${id}/members/\${user_id}\`, "DELETE");
 
@@ -2035,11 +2383,17 @@ export {
   passwordSignIn,
   sendSignInEmailCode,
   completeTwoFactor,
+  newSignInTotp,
+  completeTotpSetup,
+  getAccountSecurity,
+  updateAccountSecurity,
   requestPasswordReset,
   resetPassword,
 };
 export type {
   AccountMember,
+  AccountSecurity,
+  AccountSecuritySettings,
   EmailChange,
   OAuthAccount,
   Security,
@@ -2107,16 +2461,27 @@ const add_auth_two_factor = async ({
   """
   def server_required?, do: Application.get_env(:${AppNameSnake}, :require_2fa, false) == true
 
+  @doc "Whether the server accepts emailed codes as a second factor (env ALLOW_EMAIL_CODES)."
+  def server_email_codes?, do: Application.get_env(:${AppNameSnake}, :allow_email_codes, true) != false
+
+  @doc """
+  Whether an account the user owns, or any account above it, turns emailed codes off.
+  """
+  def account_blocks_email_codes?(%User{} = user),
+    do: owned_chain_has?(user, :allow_email_codes, false)
+
+  @doc """
+  Whether emailed codes count as a second factor for the user: the server's setting wins,
+  then any account up the chain that turns them off. Verifying a new email still uses a code.
+  """
+  def email_codes_allowed?(%User{} = user),
+    do: server_email_codes?() and not account_blocks_email_codes?(user)
+
   @doc """
   Whether an account the user owns, or any account above it, sets \`require_2fa\`.
   Only read while the server's require_2fa is off; see enforced_by/1.
   """
-  def account_required?(%User{id: user_id}),
-    do:
-      from(a in Account, where: a.owner_id == ^user_id)
-      |> account_chain()
-      |> where([a], a.require_2fa == true)
-      |> Repo.exists?()
+  def account_required?(%User{} = user), do: owned_chain_has?(user, :require_2fa, true)
 
   @doc """
   What forces two-factor on for the user, highest first: \`:required_by_server\`, then
@@ -2136,19 +2501,63 @@ const add_auth_two_factor = async ({
 
   @doc """
   Sets \`require_2fa\` on an account, which then covers it and every account below it.
-  Only the owner of that account, or of an account above it, can change it.
+  Only someone who can manage the account (see can_manage?/2) can change it.
   """
-  def set_account_required(%User{id: user_id}, %Account{id: account_id} = account, enabled) do
-    owner? =
+  def set_account_required(%User{} = user, %Account{} = account, enabled),
+    do: set_account_security(user, account, %{require_2fa: enabled == true})
+
+  @account_settings [:require_2fa, :allow_email_codes]
+
+  @doc """
+  Sets an account's security settings (\`require_2fa\`, \`allow_email_codes\`), which then cover
+  it and every account below it. Only someone who can manage the account (see can_manage?/2).
+  """
+  def set_account_security(%User{} = user, %Account{} = account, attrs) do
+    changes =
+      attrs
+      |> Map.new(fn {k, v} -> {to_string(k), v} end)
+      |> Map.take(Enum.map(@account_settings, &to_string/1))
+      |> Map.new(fn {k, v} -> {String.to_existing_atom(k), v == true} end)
+
+    if can_manage?(user, account),
+      do: account |> Changeset.change(changes) |> Repo.update(),
+      else: {:error, :forbidden}
+  end
+
+  @doc "Whether the user owns the account or one above it, or holds its account_admin."
+  def can_manage?(%User{id: user_id} = user, %Account{id: account_id}),
+    do:
       from(a in Account, where: a.id == ^account_id)
       |> account_chain()
       |> where([a], a.owner_id == ^user_id)
-      |> Repo.exists?()
+      |> Repo.exists?() or ${ApiNameCamel}.Accounts.Offers.admin?(user, account_id)
 
-    if owner?,
-      do: account |> Changeset.change(require_2fa: enabled == true) |> Repo.update(),
-      else: {:error, :forbidden}
+  @doc """
+  An account's security settings as the account page shows them: its own values, what the
+  accounts above it and the server already set, and whether the user can change them.
+  """
+  def account_security(%User{} = user, %Account{id: id} = account) do
+    above = from(a in Account, where: a.id in ^Account.ancestor_ids(id, 50)) |> Repo.all()
+
+    %{
+      id: id,
+      require_2fa: account.require_2fa,
+      allow_email_codes: account.allow_email_codes,
+      inherited: %{
+        require_2fa: Enum.any?(above, & &1.require_2fa),
+        allow_email_codes: Enum.all?(above, & &1.allow_email_codes)
+      },
+      server: %{require_2fa: server_required?(), allow_email_codes: server_email_codes?()},
+      can_edit: can_manage?(user, account)
+    }
   end
+
+  defp owned_chain_has?(%User{id: user_id}, field, value),
+    do:
+      from(a in Account, where: a.owner_id == ^user_id)
+      |> account_chain()
+      |> where([a], field(a, ^field) == ^value)
+      |> Repo.exists?()
 
   defp account_chain(base) do
     chain =
@@ -2169,7 +2578,7 @@ const add_auth_two_factor = async ({
   end
 
   defp email_on?(%User{email_otp_enabled_at: enabled_at} = user),
-    do: not is_nil(enabled_at) or enforced?(user)
+    do: email_codes_allowed?(user) and (not is_nil(enabled_at) or enforced?(user))
 
   @doc "The second factors the user has set up and can use right now."
   def methods(%User{} = user),
@@ -2194,8 +2603,18 @@ const add_auth_two_factor = async ({
     do: %{
       challenge: challenge(user),
       methods: challenge_methods(user),
-      verify_email: email_unverified?(user)
+      verify_email: email_unverified?(user),
+      setup_required: setup_required?(user)
     }
+
+  @doc """
+  Whether the server or an account requires two-factor but the user has no method it accepts
+  (no authenticator, and emailed codes off). Sign-in then sets up an authenticator first.
+  """
+  def setup_required?(%User{} = user), do: enforced?(user) and methods(user) == []
+
+  @doc "Whether a password sign-in must stop for a second factor, or to set one up."
+  def challenge?(%User{} = user), do: required?(user) or setup_required?(user)
 
   @doc "Marks the email verified; a correct emailed code proves it."
   def confirm_email(%User{confirmed_at: nil} = user), do: save(user, confirmed_at: now())
@@ -2215,6 +2634,8 @@ const add_auth_two_factor = async ({
       totp_enabled: not is_nil(user.totp_enabled_at),
       email_otp_enabled: email_on?(user),
       email_available: email_available?(),
+      email_codes_allowed: email_codes_allowed?(user),
+      setup_required: setup_required?(user),
       required_by_server: enforced_by == :required_by_server,
       required_by_account: enforced_by == :required_by_account,
       has_password: not is_nil(user.hashed_password)
@@ -2285,9 +2706,11 @@ const add_auth_two_factor = async ({
     UserNotifier.deliver_two_factor_code(user, code)
   end
 
-  @doc "Turns on email codes once the user enters one we sent."
+  @doc "Turns on email codes once the user enters one we sent, where email codes are allowed."
   def enable_email(%User{} = user, code) do
-    with {:ok, user} <- verify_email(user, code), do: save(user, email_otp_enabled_at: now())
+    with true <- email_codes_allowed?(user) || {:error, :email_codes_off},
+         {:ok, user} <- verify_email(user, code),
+         do: save(user, email_otp_enabled_at: now())
   end
 
   @doc "Turns off email codes, unless the server or an account requires them."
@@ -2531,6 +2954,14 @@ const add_auth_security_json_controller = async ({
         responses: %{200 => ApiSchemas.security()}
       },
       disable_email: %{responses: %{200 => ApiSchemas.security()}},
+      show_account_security: %{responses: %{200 => ApiSchemas.account_security()}},
+      update_account_security: %{
+        request: %{
+          type: "object",
+          properties: %{require_2fa: %{type: "boolean"}, allow_email_codes: %{type: "boolean"}}
+        },
+        responses: %{200 => ApiSchemas.account_security()}
+      },
       update_account: %{
         request: %{type: "object", required: ["require_2fa"], properties: %{require_2fa: %{type: "boolean"}}},
         responses: %{
@@ -2571,8 +3002,16 @@ const add_auth_security_json_controller = async ({
 
   @doc "POST /api/users/security/email: emails a code that enables email codes."
   def send_email_code(conn, _params) do
-    TwoFactor.deliver_email_code(conn.assigns.current_user)
-    json(conn, %{status: "sent"})
+    user = conn.assigns.current_user
+
+    case TwoFactor.email_codes_allowed?(user) do
+      true ->
+        TwoFactor.deliver_email_code(user)
+        json(conn, %{status: "sent"})
+
+      false ->
+        conn |> put_status(:unprocessable_entity) |> json(%{error: "email_codes_off"})
+    end
   end
 
   @doc "PUT /api/users/security/email: enables email codes once the emailed code is entered."
@@ -2584,18 +3023,56 @@ const add_auth_security_json_controller = async ({
 
   @doc """
   PUT /api/accounts/:id/require_2fa: requires two-factor for an account and every account
-  below it, or stops requiring it. Only the owner of that account, or of one above it.
+  below it, or stops requiring it. Owners of it or an account above it, and its admins.
   """
   def update_account(conn, %{"id" => id, "require_2fa" => enabled}) do
-    with {:ok, uuid} <- Ecto.UUID.cast(id),
-         %Account{} = account <- Repo.get(Account, uuid),
-         {:ok, account} <- TwoFactor.set_account_required(conn.assigns.current_user, account, enabled == true) do
+    with {:ok, account} <- fetch_account(id),
+         {:ok, account} <-
+           TwoFactor.set_account_required(conn.assigns.current_user, account, enabled == true) do
       json(conn, %{data: %{id: account.id, require_2fa: account.require_2fa}})
     else
-      {:error, :forbidden} -> conn |> put_status(:forbidden) |> json(%{error: "forbidden"})
-      _ -> conn |> put_status(:not_found) |> json(%{error: "not_found"})
+      error -> account_error(conn, error)
     end
   end
+
+  @doc "GET /api/accounts/:id/security: the account's security settings, what covers them from above, and whether the user can change them."
+  def show_account_security(conn, %{"id" => id}) do
+    case fetch_account(id) do
+      {:ok, account} ->
+        json(conn, %{data: TwoFactor.account_security(conn.assigns.current_user, account)})
+
+      error ->
+        account_error(conn, error)
+    end
+  end
+
+  @doc """
+  PUT /api/accounts/:id/security: sets \`require_2fa\` and/or \`allow_email_codes\` on an account,
+  covering it and every account below it.
+  """
+  def update_account_security(conn, %{"id" => id} = params) do
+    user = conn.assigns.current_user
+
+    with {:ok, account} <- fetch_account(id),
+         {:ok, account} <- TwoFactor.set_account_security(user, account, params) do
+      json(conn, %{data: TwoFactor.account_security(user, account)})
+    else
+      error -> account_error(conn, error)
+    end
+  end
+
+  defp fetch_account(id) do
+    with {:ok, uuid} <- Ecto.UUID.cast(id),
+         %Account{} = account <- Repo.get(Account, uuid),
+         do: {:ok, account},
+         else: (_ -> {:error, :not_found})
+  end
+
+  defp account_error(conn, {:error, :forbidden}),
+    do: conn |> put_status(:forbidden) |> json(%{error: "forbidden"})
+
+  defp account_error(conn, _error),
+    do: conn |> put_status(:not_found) |> json(%{error: "not_found"})
 
   defp respond(conn, {:ok, user}), do: render_status(conn, user)
 
@@ -2634,12 +3111,17 @@ const add_auth_two_factor_json_controller = async ({
 
       post("/users/log_in/two_factor", TwoFactorJSONController, :create)
       post("/users/log_in/two_factor/email", TwoFactorJSONController, :send_code)
+      post("/users/log_in/two_factor/totp", TwoFactorJSONController, :new_totp)
+
+  When two-factor is required and the user has no method it accepts, the challenge says
+  \`setup_required\`: the user scans a new authenticator secret (new_totp) and signs in with
+  method "totp_setup", that secret and a code from it.
 
   The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
   """
   use ${ApiNameCamel}, :controller
 
-  alias ${ApiNameCamel}.Accounts.{Recovery, TwoFactor}
+  alias ${ApiNameCamel}.Accounts.{Recovery, SignInLockout, TwoFactor}
   alias ${ApiNameCamel}.UserSessionJSONController
   alias ${ApiNameCamel}.ApiSchemas
 
@@ -2652,12 +3134,27 @@ const add_auth_two_factor_json_controller = async ({
           required: ~w(challenge method code),
           properties: %{
             challenge: %{type: "string", description: "The challenge from the password sign-in"},
-            method: %{type: "string", enum: ["totp", "email"]},
-            code: %{type: "string"}
+            method: %{type: "string", enum: ["totp", "email", "totp_setup"]},
+            code: %{type: "string"},
+            secret: %{type: "string", description: "The new authenticator secret (totp_setup)"}
           }
         },
         responses: %{
           200 => ApiSchemas.signed_in() |> put_in([:properties, :recovery_codes], ApiSchemas.recovery_codes())
+        }
+      },
+      new_totp: %{
+        request: %{
+          type: "object",
+          required: ["challenge"],
+          properties: %{challenge: %{type: "string"}}
+        },
+        responses: %{
+          200 => %{
+            type: "object",
+            required: ~w(secret uri),
+            properties: %{secret: %{type: "string"}, uri: %{type: "string"}}
+          }
         }
       },
       send_code: %{
@@ -2666,10 +3163,21 @@ const add_auth_two_factor_json_controller = async ({
       }
     }
 
+  @doc "POST /api/users/log_in/two_factor/totp: a new authenticator secret for a sign-in that must set one up."
+  def new_totp(conn, %{"challenge" => challenge}) do
+    with {:ok, user} <- TwoFactor.challenged_user(challenge),
+         true <- TwoFactor.setup_required?(user) || {:error, :setup_not_required} do
+      %{secret: secret} = TwoFactor.new_totp()
+      json(conn, %{secret: secret, uri: TwoFactor.totp_uri(user, secret)})
+    else
+      {:error, reason} -> error(conn, reason)
+    end
+  end
+
   @doc "POST /api/users/log_in/two_factor/email: emails a sign-in code for the pending sign-in challenge."
   def send_code(conn, %{"challenge" => challenge}) do
     with {:ok, user} <- TwoFactor.challenged_user(challenge),
-         true <- "email" in TwoFactor.methods(user) || {:error, :method_not_enabled} do
+         true <- "email" in TwoFactor.challenge_methods(user) || {:error, :method_not_enabled} do
       TwoFactor.deliver_email_code(user)
       json(conn, %{status: "sent"})
     else
@@ -2682,19 +3190,52 @@ const add_auth_two_factor_json_controller = async ({
 
   A sign-up that had to verify its email gets its recovery codes in this response, once.
   """
-  def create(conn, %{"challenge" => challenge, "method" => method, "code" => code}) do
+  def create(conn, %{"challenge" => challenge, "method" => method, "code" => code} = params) do
     with {:ok, user} <- TwoFactor.challenged_user(challenge),
+         lock_keys = SignInLockout.keys(user.email, conn.remote_ip),
+         false <- SignInLockout.locked?(lock_keys),
          verifying_email = TwoFactor.email_unverified?(user),
-         {:ok, user} <- TwoFactor.verify(user, method, code),
-         {:ok, user} <- if(method == "email", do: TwoFactor.confirm_email(user), else: {:ok, user}) do
-      extra = if verifying_email, do: %{recovery_codes: Recovery.issue(user)}, else: %{}
-      UserSessionJSONController.signed_in(conn, user, %{}, extra)
+         {:ok, user} <- verify(user, method, code, params["secret"], lock_keys),
+         {:ok, user} <-
+           if(method == "email", do: TwoFactor.confirm_email(user), else: {:ok, user}) do
+      sign_in_or_set_up(conn, user, verifying_email)
     else
       {:error, reason} -> error(conn, reason)
+      true -> error(conn, :locked)
     end
   end
 
   def create(conn, _params), do: error(conn, :invalid_request)
+
+  defp sign_in_or_set_up(conn, user, verifying_email) do
+    extra = first_sign_in_extras(user, verifying_email)
+
+    case TwoFactor.setup_required?(user) do
+      true -> json(conn, Map.put(extra, :two_factor, TwoFactor.challenge_payload(user)))
+      false -> UserSessionJSONController.signed_in(conn, user, %{}, extra)
+    end
+  end
+
+  defp first_sign_in_extras(user, true), do: %{recovery_codes: Recovery.issue(user)}
+  defp first_sign_in_extras(_user, false), do: %{}
+
+  defp verify(user, method, code, secret, lock_keys) do
+    with {:error, reason} <- check(user, method, code, secret) do
+      SignInLockout.failed(lock_keys)
+      {:error, reason}
+    end
+  end
+
+  defp check(user, "totp_setup", code, secret) do
+    case {TwoFactor.setup_required?(user), TwoFactor.email_unverified?(user)} do
+      {true, false} -> TwoFactor.enable_totp(user, secret, code)
+      _ -> {:error, :method_not_enabled}
+    end
+  end
+
+  defp check(user, method, code, _secret), do: TwoFactor.verify(user, method, code)
+
+  defp error(conn, :locked), do: UserSessionJSONController.locked(conn)
 
   defp error(conn, reason),
     do: conn |> put_status(:unauthorized) |> json(%{error: to_string(reason)})
@@ -2951,6 +3492,8 @@ export const security = (overrides = {}) => ({
     email_available: true,
     required_by_server: false,
     required_by_account: false,
+    email_codes_allowed: true,
+    setup_required: false,
     has_password: true,
     recovery_codes_remaining: 12,
     ...overrides,

@@ -25,11 +25,14 @@ const add_auth_accounts_api_test = async ({
   use ${ApiNameCamel}.ConnCase, async: false
 
   alias Ithibati.Identity.Sessions
+  import ${ApiNameCamel}.AccessHelpers
+
   alias ${ApiNameCamel}.Accounts
+  alias ${ApiNameCamel}.Accounts.{AccountAccess, Offers}
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
-  @password "correct horse battery"
-  @account_keys ~w(depth id inherited inserted_at name owner_id parent_account_id role updated_at)
+  @password "a valid long password"
+  @account_keys ~w(admin depth id inherited inserted_at name owner_id parent_account_id role updated_at)
 
   setup do
     :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
@@ -40,26 +43,14 @@ const add_auth_accounts_api_test = async ({
     {:ok, owner: owner, a: a, b: b, c: account(owner, "C", b)}
   end
 
-  defp user do
-    {:ok, user} =
-      Accounts.register_user(%{
-        email: "user#{System.unique_integer([:positive])}@example.com",
-        password: @password
-      })
+  defp admin(account) do
+    user = member(account)
 
-    user
-  end
+    {:ok, _} =
+      AccountAccess
+      |> Repo.get_by!(account_id: account.id, tag_id: "account_admin")
+      |> Offers.give(user)
 
-  defp account(owner, name, parent \\\\ nil) do
-    {:ok, account} =
-      Accounts.create_account(owner, %{name: name, parent_account_id: parent && parent.id})
-
-    account
-  end
-
-  defp member(account, role) do
-    user = user()
-    {:ok, _} = Accounts.add_account_member(account, user, role)
     user
   end
 
@@ -91,7 +82,7 @@ const add_auth_accounts_api_test = async ({
              owner |> call(:post, "", %{name: ""}) |> json_response(422)
 
     assert a
-           |> member("member")
+           |> member()
            |> call(:post, "", %{name: "X", parent_account_id: a.id})
            |> error(403) == "Forbidden"
   end
@@ -136,7 +127,7 @@ const add_auth_accounts_api_test = async ({
   end
 
   test "a plain member gets 403 on changes but may list members", %{owner: owner, a: a} do
-    plain = member(a, "member")
+    plain = member(a)
 
     [
       {:put, "", %{name: "X"}},
@@ -154,7 +145,7 @@ const add_auth_accounts_api_test = async ({
   end
 
   test "an admin cannot delete or transfer", %{a: a} do
-    admin = member(a, "admin")
+    admin = admin(a)
     assert admin |> call(:delete, "/#{a.id}") |> error(403) == "Forbidden"
 
     assert admin |> call(:put, "/#{a.id}/owner", %{user_id: admin.id}) |> error(403) ==
@@ -162,7 +153,7 @@ const add_auth_accounts_api_test = async ({
   end
 
   test "renames", %{a: a} do
-    admin = member(a, "admin")
+    admin = admin(a)
 
     assert %{"data" => %{"name" => "New"}} =
              admin |> call(:put, "/#{a.id}", %{name: "New"}) |> json_response(200)
@@ -191,10 +182,10 @@ const add_auth_accounts_api_test = async ({
              |> call(:put, "/#{c.id}/parent", %{parent_account_id: nil})
              |> json_response(200)
 
-    # An admin of the account who does not administer the new parent
-    admin = member(b, "admin")
+    admin = admin(b)
+    {:ok, top} = Accounts.create_account(owner, %{name: "Not theirs"})
     path = "/#{b.id}/parent"
-    assert admin |> call(:put, path, %{parent_account_id: c.id}) |> error(403) == "Forbidden"
+    assert admin |> call(:put, path, %{parent_account_id: top.id}) |> error(403) == "Forbidden"
     assert admin |> call(:put, path, %{parent_account_id: "nope"}) |> error(403) == "Forbidden"
   end
 
@@ -203,9 +194,9 @@ const add_auth_accounts_api_test = async ({
     assert owner |> call(:put, path, %{user_id: user().id}) |> error(422) == "not_a_member"
     assert owner |> call(:put, path, %{user_id: "nope"}) |> error(422) == "not_a_member"
 
-    assert %{"data" => %{"role" => "admin"}} =
+    assert %{"data" => %{"role" => "member", "admin" => true}} =
              owner
-             |> call(:put, path, %{user_id: member(a, "member").id})
+             |> call(:put, path, %{user_id: member(a).id})
              |> json_response(200)
   end
 
@@ -216,13 +207,14 @@ const add_auth_accounts_api_test = async ({
     assert %{
              "data" => %{
                "user_id" => id,
-               "role" => "admin",
+               "role" => "member",
+               "admin" => false,
                "inherited" => false,
                "from_account_id" => nil
              }
            } =
              owner
-             |> call(:post, path, %{email: other.email, role: "admin"})
+             |> call(:post, path, %{email: other.email, role: "owner"})
              |> json_response(201)
 
     assert id == other.id
@@ -236,14 +228,8 @@ const add_auth_accounts_api_test = async ({
     assert owner |> call(:delete, "#{path}/#{id}") |> response(204)
   end
 
-  test "nobody can be added as another owner", %{a: a} do
-    admin = member(a, "admin")
-    body = %{email: user().email, role: "owner"}
-    assert admin |> call(:post, "/#{a.id}/members", body) |> error(422) == "invalid_role"
-  end
-
   test "a grandchild lists the top account's members as inherited", %{owner: owner, a: a, c: c} do
-    top = member(a, "member")
+    top = member(a)
     %{"data" => members} = owner |> call(:get, "/#{c.id}/members") |> json_response(200)
 
     assert %{"inherited" => false} = Enum.find(members, &(&1["user_id"] == owner.id))
@@ -295,7 +281,6 @@ const add_auth_accounts_tenancy_test = async ({
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.{AccessGroup, AccessTag, Account, GroupTag, Invitation, OAuthAccounts, UserAccess}
   alias ${ApiNameCamel}.Passkeys
-  alias ${ApiNameCamel}.Plugs.RequireAccess
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
   setup do
@@ -351,15 +336,13 @@ const add_auth_accounts_tenancy_test = async ({
       assert grants(user) == 0
     end
 
-    test "direct, group and account grants of one tag are separate", %{user: user, a: a} do
+    test "direct and group grants of one tag are separate", %{user: user} do
       {:ok, _} = Accounts.grant_access(user, "billing")
       {:ok, _} = Accounts.grant_access(user, "billing", group: "admins")
-      {:ok, _} = Accounts.grant_access(user, "billing", account_id: a.id)
-      {:ok, _} = Accounts.grant_access(user, "billing", account_id: a.id, group: "admins")
-      {:ok, _} = Accounts.grant_access(user, "billing", account_id: a.id, group: "admins")
-      assert grants(user) == 4
-      assert {:ok, 1} = Accounts.revoke_access(user, "billing", account_id: a.id)
-      assert grants(user) == 3
+      {:ok, _} = Accounts.grant_access(user, "billing", group: "admins")
+      assert grants(user) == 2
+      assert {:ok, 1} = Accounts.revoke_access(user, "billing")
+      assert grants(user) == 1
     end
 
     test "deleting an access group deletes its grants", %{user: user} do
@@ -383,13 +366,12 @@ const add_auth_accounts_tenancy_test = async ({
       other = user()
       assert {:ok, _} = Accounts.add_account_member(a, other)
       assert {:error, :already_member} = Accounts.add_account_member(a, other)
-      assert {:error, %Ecto.Changeset{}} = Accounts.add_account_member(a, user(), "king")
+      assert {:error, %Ecto.Changeset{}} = Accounts.add_account_member(a, user(), "admin")
     end
 
     test "removing a member keeps app-wide grants", %{a: a} do
       other = user()
       {:ok, _} = Accounts.add_account_member(a, other)
-      {:ok, _} = Accounts.grant_access(other, "reports", account_id: a.id)
       {:ok, _} = Accounts.grant_access(other, "reports")
       assert {:ok, 1} = Accounts.remove_account_member(a, other)
       refute Accounts.direct_member?(a.id, other)
@@ -408,11 +390,11 @@ const add_auth_accounts_tenancy_test = async ({
     end
 
     test "roles flow down, never up", %{a: a, b: b, c: c} do
-      admin = user()
-      {:ok, _} = Accounts.add_account_member(b, admin, "admin")
-      assert Accounts.effective_role(admin, b.id) == "admin"
-      assert Accounts.effective_role(admin, c.id) == "admin"
-      assert Accounts.effective_role(admin, a.id) == nil
+      other = user()
+      {:ok, _} = Accounts.add_account_member(b, other)
+      assert Accounts.effective_role(other, b.id) == "member"
+      assert Accounts.effective_role(other, c.id) == "member"
+      assert Accounts.effective_role(other, a.id) == nil
     end
 
     test "the nearest role wins", %{a: a, b: b, c: c} do
@@ -485,6 +467,14 @@ const add_auth_accounts_tenancy_test = async ({
                |> Enum.map(&{&1.name, &1.depth, &1.inherited})
     end
 
+    test "lists each account right before its own sub-accounts", %{user: user, a: a} do
+      account(user, "D", account(user, "Aside", a))
+      account(user, "Zed")
+
+      names = for %{name: name} <- Accounts.list_accounts(user), not (name =~ "user"), do: name
+      assert names == ["A", "Aside", "D", "B", "C", "Zed"]
+    end
+
     test "get_account hides other accounts", %{user: user, a: a} do
       assert %Account{} = Accounts.get_account(user, a.id)
       assert Accounts.get_account(user(), a.id) == nil
@@ -498,7 +488,7 @@ const add_auth_accounts_tenancy_test = async ({
       assert {:ok, %{owner_id: owner_id} = a} = Accounts.transfer_account_ownership(a, other)
       assert owner_id == other.id
       assert Accounts.effective_role(other, a.id) == "owner"
-      assert Accounts.effective_role(user, a.id) == "admin"
+      assert Accounts.effective_role(user, a.id) == "member"
 
       assert {:ok, _} = Accounts.transfer_account_ownership(a, other)
       assert Accounts.effective_role(other, a.id) == "owner"
@@ -506,56 +496,19 @@ const add_auth_accounts_tenancy_test = async ({
   end
 
   describe "access" do
-    test "a scoped grant counts in its account and beneath it", %{user: user, b: b, a: a, c: c} do
-      {:ok, _} = Accounts.grant_access(user, "reports", account_id: b.id)
-      assert Accounts.user_has_access?(user, ["reports"], [], account_id: b.id)
-      assert Accounts.user_has_access?(user, ["reports"], [], account_id: c.id)
-      refute Accounts.user_has_access?(user, ["reports"], [], account_id: a.id)
-      refute Accounts.user_has_access?(user, ["reports"], [], account_id: account(user, "Z").id)
-      refute Accounts.user_has_access?(user, ["reports"], [])
-    end
-
-    test "a scoped grant needs membership", %{a: a} do
-      outsider = user()
-      {:ok, _} = Accounts.grant_access(outsider, "reports", account_id: a.id)
-      refute Accounts.user_has_access?(outsider, ["reports"], [], account_id: a.id)
-    end
-
-    test "an app-wide grant counts everywhere", %{user: user, c: c} do
+    test "an app-wide grant counts everywhere", %{user: user} do
       {:ok, _} = Accounts.grant_access(user, "reports")
       assert Accounts.user_has_access?(user, ["reports"], [])
-      assert Accounts.user_has_access?(user, ["reports"], [], account_id: c.id)
     end
 
     test "an expired grant fails", %{user: user} do
       {:ok, _} = Accounts.grant_access(user, "reports", expires_at: past())
       refute Accounts.user_has_access?(user, ["reports"], [])
     end
-
-    test "an account's own tags count for its members", %{user: user, a: a, b: b, c: c} do
-      {:ok, _} = Accounts.grant_account_access(b, "reports")
-      {:ok, _} = Accounts.grant_account_access(b, "reports")
-      assert Accounts.user_has_access?(user, ["reports"], [], account_id: b.id)
-      assert Accounts.user_has_access?(user, ["reports"], [], account_id: c.id)
-      refute Accounts.user_has_access?(user, ["reports"], [], account_id: a.id)
-      refute Accounts.user_has_access?(user(), ["reports"], [], account_id: b.id)
-      assert {:ok, 1} = Accounts.revoke_account_access(b, "reports")
-      refute Accounts.user_has_access?(user, ["reports"], [], account_id: b.id)
-    end
-
-    test "an account's groups count for its members", %{user: user, a: a, c: c} do
-      {:ok, _} = Accounts.grant_account_group(a, "admins")
-      assert Accounts.user_has_access?(user, [], ["admins"], account_id: c.id)
-      assert Accounts.user_has_access?(user, ["billing"], [], account_id: c.id)
-      refute Accounts.user_has_access?(user, ["reports"], [], account_id: c.id)
-      assert {:ok, 1} = Accounts.revoke_account_group(a, "admins")
-      refute Accounts.user_has_access?(user, [], ["admins"], account_id: c.id)
-    end
   end
 
   describe "token claims" do
-    test "carry app-wide, unexpired grants only", %{user: user, a: a} do
-      {:ok, _} = Accounts.grant_access(user, "reports", account_id: a.id)
+    test "carry unexpired app grants only", %{user: user} do
       {:ok, _} = Accounts.grant_access(user, "billing", expires_at: past())
       assert %{tags: [], groups: []} = Accounts.user_access(user)
 
@@ -585,29 +538,6 @@ const add_auth_accounts_tenancy_test = async ({
       refute Map.has_key?(socket.assigns, :account_id)
       assert :error = open_socket(user(), a.id)
       assert :error = open_socket(user, "nope")
-    end
-  end
-
-  describe "RequireAccess account_param" do
-    defp require_access(user, params) do
-      opts = RequireAccess.init(["reports", account_param: "account_id"])
-
-      %{build_conn() | params: params}
-      |> Phoenix.Controller.put_format("json")
-      |> assign(:current_user, user)
-      |> RequireAccess.call(opts)
-    end
-
-    test "answers 400, 403 or passes", %{user: user, a: a, b: b} do
-      {:ok, _} = Accounts.grant_access(user, "reports", account_id: b.id)
-      assert require_access(user, %{}).status == 400
-      assert require_access(user, %{"account_id" => "nope"}).status == 400
-      assert require_access(user, %{"account_id" => a.id}).status == 403
-      refute require_access(user, %{"account_id" => b.id}).halted
-    end
-
-    test "cannot stand alone" do
-      assert_raise ArgumentError, fn -> RequireAccess.init(account_param: "account_id") end
     end
   end
 
@@ -704,15 +634,19 @@ const add_auth_tenancy_migrations_test = async ({
   end
 
   defp migrate(repo, opts) do
-    Ecto.Migrator.run(Repo, path(), :up, [dynamic_repo: repo, log: false, all: opts == []] ++ opts)
+    Ecto.Migrator.run(Repo, path(), :up, [dynamic_repo: repo, log: false] ++ opts)
   end
 
-  defp path, do: Application.app_dir(:${AppNameSnake}_auth_db, "priv/auth_repo/migrations")
+  defp path, do: Application.app_dir(:${AppNameSnake}_${ApiNameSnake}_db, "priv/auth_repo/migrations")
 
-  defp last_before do
-    [file] = Path.wildcard(Path.join(path(), "*_rebuild_user_access.exs"))
+  defp last_before, do: version("rebuild_user_access") - 1
+
+  defp last_tenancy, do: version("create_account_access_groups")
+
+  defp version(name) do
+    [file] = Path.wildcard(Path.join(path(), "*_#{name}.exs"))
     {version, _name} = file |> Path.basename() |> Integer.parse()
-    version - 1
+    version
   end
 
   defp insert(table, columns, values),
@@ -732,10 +666,14 @@ const add_auth_tenancy_migrations_test = async ({
     insert("accounts", "id, name, owner_id", ["a1", "Old", "u1"])
     insert("access_tags", "name", ["reports"])
     insert("access_groups", "name", ["admins"])
-    Enum.each(1..3, fn _ -> insert("user_access", "user_id, tag_id, group_id", ["u1", "reports", nil]) end)
+
+    Enum.each(1..3, fn _ ->
+      insert("user_access", "user_id, tag_id, group_id", ["u1", "reports", nil])
+    end)
+
     insert("user_access", "user_id, tag_id, group_id", ["u1", "reports", "admins"])
 
-    migrate(repo, [])
+    migrate(repo, to: last_tenancy())
 
     assert [["u1", nil], ["u1", "admins"]] =
              rows("SELECT user_id, group_id FROM user_access ORDER BY group_id")

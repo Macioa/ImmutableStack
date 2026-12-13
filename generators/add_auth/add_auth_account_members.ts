@@ -26,19 +26,19 @@ const add_auth_account_member = async ({
     content = `defmodule ${ApiNameCamel}.Accounts.AccountMember do
   @moduledoc """
   Ecto schema for a user's membership of an account, with the role held there and in every
-  account beneath it: owner, admin or member.
+  account beneath it: owner or member. Managing an account takes its account_admin tag.
 
   ## Examples
 
       %${ApiNameCamel}.Accounts.AccountMember{}
-      |> ${ApiNameCamel}.Accounts.AccountMember.changeset(%{account_id: account.id, user_id: user.id, role: "admin"})
+      |> ${ApiNameCamel}.Accounts.AccountMember.changeset(%{account_id: account.id, user_id: user.id, role: "member"})
   """
   use Ecto.Schema
   import Ecto.Changeset
 
   alias ${ApiNameCamel}.Accounts.{Account, User}
 
-  @roles ~w(owner admin member)
+  @roles ~w(owner member)
 
   @foreign_key_type :binary_id
 
@@ -76,78 +76,10 @@ end
   return generateFile({ dir, filename: "account_member.ex", content }, "add_auth_account_member");
 };
 
-/** Schema: an access group every member of an account holds */
-const add_auth_account_access_group = async ({
-  AppDir,
-  AppNameSnake,
-  ApiNameSnake,
-  ApiNameCamel,
-}: ApiAppData) => {
-  const dir = join(
-      AppDir,
-      `${AppNameSnake}_${ApiNameSnake}/lib/${AppNameSnake}_${ApiNameSnake}/accounts`,
-    ),
-    content = `defmodule ${ApiNameCamel}.Accounts.AccountAccessGroup do
-  @moduledoc """
-  Ecto schema giving every member of an account an access group, there and in every account
-  beneath it.
-
-  ## Examples
-
-      %${ApiNameCamel}.Accounts.AccountAccessGroup{}
-      |> ${ApiNameCamel}.Accounts.AccountAccessGroup.changeset(%{account_id: account.id, group_id: "admins"})
-  """
-  use Ecto.Schema
-  import Ecto.Changeset
-
-  alias ${ApiNameCamel}.Accounts.{AccessGroup, Account}
-
-  @foreign_key_type :binary_id
-
-  @type t :: %__MODULE__{
-          id: Ecto.UUID.t() | nil,
-          account_id: Ecto.UUID.t() | nil,
-          group_id: String.t() | nil,
-          account: Account.t() | nil,
-          group: AccessGroup.t() | nil,
-          inserted_at: DateTime.t() | nil,
-          updated_at: DateTime.t() | nil
-        }
-
-  @primary_key {:id, :binary_id, autogenerate: true}
-  schema "account_access_groups" do
-    belongs_to(:account, Account)
-
-    belongs_to(:group, AccessGroup,
-      foreign_key: :group_id,
-      references: :name,
-      type: :string
-    )
-
-    timestamps(type: :utc_datetime)
-  end
-
-  @doc "Casts and validates an account access group."
-  def changeset(account_access_group, attrs) do
-    account_access_group
-    |> cast(attrs, [:account_id, :group_id])
-    |> validate_required([:account_id, :group_id])
-    |> unique_constraint([:account_id, :group_id])
-  end
-end
-`;
-
-  return generateFile(
-    { dir, filename: "account_access_group.ex", content },
-    "add_auth_account_access_group",
-  );
-};
-
 /** The /api/accounts endpoints */
 const add_auth_account_json_controller = async ({
   AppDir,
   AppNameSnake,
-  AppNameCamel,
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
@@ -158,7 +90,8 @@ const add_auth_account_json_controller = async ({
     content = `defmodule ${ApiNameCamel}.AccountJSONController do
   @moduledoc """
   Accounts and their members. An account the user is not a member of answers 404, so ids
-  cannot be probed; a member whose role is too low gets 403.
+  cannot be probed; a member who may not do it gets 403. Changes need the account_admin tag,
+  and deleting or transferring an account needs its owner.
 
   ## Examples
 
@@ -168,19 +101,17 @@ const add_auth_account_json_controller = async ({
       post("/accounts/:id/members", AccountJSONController, :add_member)
 
   The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
-  add_member only adds existing users, and never as another owner: ownership is transferred.
+  add_member only adds existing users, as plain members: ownership is transferred, and
+  ${ApiNameCamel}.AccountAccessController gives account_admin.
   """
   use ${ApiNameCamel}, :controller
 
+  import ${ApiNameCamel}.AccountErrors, only: [fail: 2]
+
   alias ${ApiNameCamel}.{Accounts, ApiSchemas}
-  alias ${ApiNameCamel}.Accounts.User
-  alias ${AppNameCamel}.AuthRepo, as: Repo
+  alias ${ApiNameCamel}.Accounts.{Offers, User}
 
   action_fallback(${ApiNameCamel}.FallbackController)
-
-  @admin ["owner", "admin"]
-  @owner ["owner"]
-  @grantable_roles ["member", "admin"]
 
   @doc false
   def __openapi__ do
@@ -191,34 +122,27 @@ const add_auth_account_json_controller = async ({
         responses: %{200 => ApiSchemas.data(%{type: "array", items: ApiSchemas.account()})}
       },
       create: %{
-        request: body(~w(name), %{name: name(), parent_account_id: uuid_or_null()}),
+        request: ApiSchemas.body(~w(name), %{name: name(), parent_account_id: uuid_or_null()}),
         responses: %{201 => ApiSchemas.data(ApiSchemas.account())}
       },
-      update: %{request: body(~w(name), %{name: name()}), responses: account},
+      update: %{request: ApiSchemas.body(~w(name), %{name: name()}), responses: account},
       move: %{
-        request: body(~w(parent_account_id), %{parent_account_id: uuid_or_null()}),
+        request: ApiSchemas.body(~w(parent_account_id), %{parent_account_id: uuid_or_null()}),
         responses: account
       },
-      transfer: %{request: body(~w(user_id), %{user_id: uuid()}), responses: account},
+      transfer: %{request: ApiSchemas.body(~w(user_id), %{user_id: ApiSchemas.uuid()}), responses: account},
       members: %{
         responses: %{200 => ApiSchemas.data(%{type: "array", items: ApiSchemas.account_member()})}
       },
       add_member: %{
         request:
-          body(~w(email), %{
-            email: %{type: "string", format: "email"},
-            role: %{type: "string", enum: @grantable_roles}
-          }),
+          ApiSchemas.body(~w(email), %{email: %{type: "string", format: "email"}}),
         responses: %{201 => ApiSchemas.data(ApiSchemas.account_member())}
       }
     }
   end
 
-  defp body(required, properties),
-    do: %{type: "object", required: required, properties: properties}
-
   defp name, do: %{type: "string", minLength: 1, maxLength: 120}
-  defp uuid, do: %{type: "string", format: "uuid"}
   defp uuid_or_null, do: %{type: ["string", "null"], format: "uuid"}
 
   @doc "GET /api/accounts: every account the user can act in."
@@ -236,7 +160,7 @@ const add_auth_account_json_controller = async ({
 
   @doc "PUT /api/accounts/:id: renames the account."
   def update(conn, %{"id" => id} = params) do
-    with {:ok, account} <- authorize(conn, id, @admin),
+    with {:ok, account} <- authorize(conn, id, :admin),
          {:ok, account} <- Accounts.rename_account(account, params["name"]) do
       show(conn, account)
     else
@@ -246,7 +170,7 @@ const add_auth_account_json_controller = async ({
 
   @doc "DELETE /api/accounts/:id: deletes an account with no sub-accounts."
   def delete(%{assigns: %{current_user: user}} = conn, %{"id" => id}) do
-    with {:ok, account} <- authorize(conn, id, @owner),
+    with {:ok, account} <- authorize(conn, id, :owner),
          false <- Accounts.last_account?(user, account) && {:error, :last_account},
          {:ok, _account} <- Accounts.delete_account(account) do
       send_resp(conn, :no_content, "")
@@ -257,7 +181,7 @@ const add_auth_account_json_controller = async ({
 
   @doc "PUT /api/accounts/:id/parent: moves the account; null makes it top-level."
   def move(conn, %{"id" => id, "parent_account_id" => parent_id}) do
-    with {:ok, account} <- authorize(conn, id, @admin),
+    with {:ok, account} <- authorize(conn, id, :admin),
          {:ok, parent_id} <- authorize_parent(conn, parent_id),
          {:ok, account} <- Accounts.move_account(account, parent_id) do
       show(conn, account)
@@ -268,8 +192,8 @@ const add_auth_account_json_controller = async ({
 
   @doc "PUT /api/accounts/:id/owner: makes a member the owner."
   def transfer(conn, %{"id" => id, "user_id" => user_id}) do
-    with {:ok, account} <- authorize(conn, id, @owner),
-         %User{} = new_owner <- get_user(user_id) || {:error, :not_a_member},
+    with {:ok, account} <- authorize(conn, id, :owner),
+         %User{} = new_owner <- Accounts.find_user(user_id) || {:error, :not_a_member},
          {:ok, account} <- Accounts.transfer_account_ownership(account, new_owner) do
       show(conn, account)
     else
@@ -287,12 +211,9 @@ const add_auth_account_json_controller = async ({
 
   @doc "POST /api/accounts/:id/members: adds an existing user."
   def add_member(conn, %{"id" => id} = params) do
-    role = params["role"] || "member"
-
-    with {:ok, account} <- authorize(conn, id, @admin),
-         true <- role in @grantable_roles || {:error, :invalid_role},
+    with {:ok, account} <- authorize(conn, id, :admin),
          %User{} = user <- get_user_by_email(params["email"]) || {:error, :user_not_found},
-         {:ok, member} <- Accounts.add_account_member(account, user, role) do
+         {:ok, member} <- Accounts.add_account_member(account, user) do
       conn |> put_status(:created) |> json(%{data: show_member(member, user)})
     else
       error -> fail(conn, error)
@@ -301,8 +222,8 @@ const add_auth_account_json_controller = async ({
 
   @doc "DELETE /api/accounts/:id/members/:user_id: removes a direct member."
   def remove_member(conn, %{"id" => id, "user_id" => user_id}) do
-    with {:ok, account} <- authorize(conn, id, @admin),
-         %User{} = user <- get_user(user_id) || {:error, :inherited},
+    with {:ok, account} <- authorize(conn, id, :admin),
+         %User{} = user <- Accounts.find_user(user_id) || {:error, :inherited},
          {:ok, count} when count > 0 <- Accounts.remove_account_member(account, user) do
       send_resp(conn, :no_content, "")
     else
@@ -311,28 +232,25 @@ const add_auth_account_json_controller = async ({
     end
   end
 
-  defp authorize(%{assigns: %{current_user: user}}, id, roles) do
+  defp authorize(%{assigns: %{current_user: user}}, id, needed) do
     case Accounts.get_account(user, id) do
       nil -> {:error, :not_found}
-      account -> check_role(account, Accounts.effective_role(user, account.id) in roles)
+      account -> permit(account, allowed?(needed, user, account))
     end
   end
 
-  defp check_role(account, true), do: {:ok, account}
-  defp check_role(_account, false), do: {:error, :forbidden}
+  defp allowed?(:admin, user, account), do: Offers.admin?(user, account.id)
+  defp allowed?(:owner, user, account), do: Accounts.effective_role(user, account.id) == "owner"
+
+  defp permit(account, true), do: {:ok, account}
+  defp permit(_account, false), do: {:error, :forbidden}
 
   defp authorize_parent(_conn, nil), do: {:ok, nil}
 
   defp authorize_parent(%{assigns: %{current_user: user}}, parent_id) do
-    if Accounts.account_admin?(user, parent_id),
-      do: Ecto.UUID.cast(parent_id),
-      else: {:error, :forbidden}
-  end
-
-  defp get_user(id) do
-    case Ecto.UUID.cast(id) do
-      {:ok, id} -> Repo.get(User, id)
-      :error -> nil
+    case Offers.admin?(user, parent_id) do
+      true -> Ecto.UUID.cast(parent_id)
+      false -> {:error, :forbidden}
     end
   end
 
@@ -347,25 +265,11 @@ const add_auth_account_json_controller = async ({
       user_id: user.id,
       email: user.email,
       role: member.role,
+      admin: false,
       inherited: false,
-      from_account_id: nil
+      from_account_id: nil,
+      from_account_name: nil
     }
-
-  defp fail(_conn, {:error, %Ecto.Changeset{}} = error), do: error
-
-  defp fail(conn, {:error, reason}) do
-    {status, message} = describe(reason)
-    conn |> put_status(status) |> json(%{error: message})
-  end
-
-  defp describe(:not_found), do: {:not_found, "Not found"}
-  defp describe(:user_not_found), do: {:not_found, "User not found"}
-  defp describe(:forbidden), do: {:forbidden, "Forbidden"}
-
-  defp describe(reason) when reason in [:cycle, :too_deep, :not_a_member, :invalid_role],
-    do: {:unprocessable_entity, reason}
-
-  defp describe(reason), do: {:conflict, reason}
 end
 `;
 
@@ -403,8 +307,8 @@ const add_auth_current_account_plug = async ({
   """
   @behaviour Plug
 
+  import ${ApiNameCamel}.Plugs.Deny, only: [deny: 3]
   import Plug.Conn
-  import Phoenix.Controller, only: [json: 2]
 
   alias ${ApiNameCamel}.Accounts
 
@@ -453,9 +357,6 @@ const add_auth_current_account_plug = async ({
       _other -> :invalid
     end
   end
-
-  defp deny(conn, status, message),
-    do: conn |> put_status(status) |> json(%{error: message}) |> halt()
 end
 `;
 
@@ -465,9 +366,4 @@ end
   );
 };
 
-export {
-  add_auth_account_member,
-  add_auth_account_access_group,
-  add_auth_account_json_controller,
-  add_auth_current_account_plug,
-};
+export { add_auth_account_member, add_auth_account_json_controller, add_auth_current_account_plug };

@@ -93,6 +93,7 @@ defmodule ${ApiNameCamel}.Router do
     post("/users/register", UserRegistrationJSONController, :create)
     post("/users/log_in/two_factor", TwoFactorJSONController, :create)
     post("/users/log_in/two_factor/email", TwoFactorJSONController, :send_code)
+    post("/users/log_in/two_factor/totp", TwoFactorJSONController, :new_totp)
     post("/users/reset_password", PasswordJSONController, :request_reset)
     put("/users/reset_password/:token", PasswordJSONController, :reset)
     post("/users/confirm/:token", UserConfirmationJSONController, :update)
@@ -125,6 +126,8 @@ defmodule ${ApiNameCamel}.Router do
     put("/users/security/email", SecurityJSONController, :enable_email)
     delete("/users/security/email", SecurityJSONController, :disable_email)
     put("/accounts/:id/require_2fa", SecurityJSONController, :update_account)
+    get("/accounts/:id/security", SecurityJSONController, :show_account_security)
+    put("/accounts/:id/security", SecurityJSONController, :update_account_security)
     post("/users/email", AccountEmailJSONController, :create)
     put("/users/email", AccountEmailJSONController, :update)
     get("/users/oauth", OAuthAccountJSONController, :index)
@@ -139,6 +142,15 @@ defmodule ${ApiNameCamel}.Router do
     get("/accounts/:id/members", AccountJSONController, :members)
     post("/accounts/:id/members", AccountJSONController, :add_member)
     delete("/accounts/:id/members/:user_id", AccountJSONController, :remove_member)
+    get("/accounts/:id/access", AccountAccessController, :index)
+    post("/accounts/:id/access", AccountAccessController, :create)
+    patch("/account_access/:id", AccountAccessController, :update)
+    delete("/account_access/:id", AccountAccessController, :delete)
+    put("/account_access/:id/users/:user_id", AccountAccessController, :give)
+    delete("/account_access/:id/users/:user_id", AccountAccessController, :take)
+    post("/accounts/:id/access_groups", AccountAccessController, :create_group)
+    put("/account_access_groups/:id", AccountAccessController, :update_group)
+    delete("/account_access_groups/:id", AccountAccessController, :delete_group)
   end
 
   pipeline :invitations do

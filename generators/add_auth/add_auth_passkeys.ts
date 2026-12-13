@@ -1088,7 +1088,7 @@ const add_auth_browser_test = async ({ WebDir, AppNameCamel, ApiNameCamel }: Api
       filename: "passkeys_test.exs",
       content: `defmodule ${AppNameCamel}Web.Browser.PasskeysTest do
   @moduledoc """
-  Account sections live in the account modal's left navigation; groups expand first.
+  Profile sections live in the profile modal's left navigation; groups expand first.
 
   evaluate/3 hands the page's value to a callback in this process.
 
@@ -1120,7 +1120,7 @@ const add_auth_browser_test = async ({ WebDir, AppNameCamel, ApiNameCamel }: Api
     do: conn |> click(".ant-avatar") |> click(".ant-dropdown-menu-item", item)
 
   defp account(conn, section, group \\\\ nil) do
-    conn = menu(conn, "Account")
+    conn = menu(conn, "Profile")
     conn = if group, do: click(conn, ".account-nav .ant-menu-submenu-title", group), else: conn
     click(conn, ".account-nav .ant-menu-item", section)
   end

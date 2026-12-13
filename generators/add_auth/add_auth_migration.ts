@@ -36,6 +36,10 @@ const MIGRATION_ORDER = [
   "rebuild_user_access.exs",
   "create_account_members.exs",
   "create_account_access_groups.exs",
+  "scope_access_to_app_or_account.exs",
+  "encrypt_oauth_tokens.exs",
+  "create_sign_in_locks.exs",
+  "add_allow_email_codes_to_accounts.exs",
 ];
 
 /** Ecto requires unique versions, and users must migrate before tables that reference it */

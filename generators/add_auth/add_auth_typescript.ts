@@ -412,7 +412,9 @@ type Account = {
   owner_id: string | null;
   depth: number;
   /** The signed-in user's role: their own, or the nearest one inherited from above */
-  role: "owner" | "admin" | "member";
+  role: "owner" | "member";
+  /** The signed-in user holds account_admin here */
+  admin: boolean;
   inherited: boolean;
   master_account: Account | null;
   parent_accounts: Account[] | null;
@@ -457,12 +459,16 @@ const switchAccount = (state: UserStoreState, id: string | null) => {
   storeIncludeSubAccounts(false);
 };
 
-/** Keeps the current account while it is listed, else the stored one, else the first */
+/** Keeps the current account while it is listed, else the stored one, else the first one shared with the user, else the first */
 const pickAccount = (state: UserStoreState, accounts: Account[]) => {
   const listed = (id: string | null) => accounts.some((account) => account.id === id),
     stored = readAccountId();
   if (listed(state.currentAccountId)) return;
-  if (!listed(stored)) return switchAccount(state, accounts[0]?.id || null);
+  if (!listed(stored))
+    return switchAccount(
+      state,
+      (accounts.find(({ role }) => role !== "owner") || accounts[0])?.id || null,
+    );
 
   state.currentAccountId = stored;
   state.includeSubAccounts = readIncludeSubAccounts();

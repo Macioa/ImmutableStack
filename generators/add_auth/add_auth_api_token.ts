@@ -248,6 +248,8 @@ const api_token_test = ({
   """
   use ${ApiNameCamel}.ConnCase, async: false
 
+  import Ecto.Query
+
   alias Ithibati.Identity.Sessions
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.ApiToken
@@ -400,6 +402,30 @@ const api_token_test = ({
       assert signed_in_response(conn, 200)
       assert Accounts.get_user_by_session_token(conn.resp_cookies[@cookie].value).id == user.id
       assert Accounts.get_user_by_session_token(legacy) == nil
+    end
+
+    test "a family older than SESSION_MAX_HOURS is revoked on refresh", %{user: user} do
+      token = signed_in(user)
+
+      Repo.update_all(
+        from(r in Accounts.SessionRotation, where: r.family_id == ^rotation(token).family_id),
+        set: [inserted_at: DateTime.add(DateTime.utc_now(), -13 * 3600)]
+      )
+
+      assert refresh(token) |> json_response(401)
+      assert Accounts.get_user_by_session_token(token) == nil
+    end
+
+    test "a session idle past SESSION_IDLE_MINUTES is refused", %{user: user} do
+      token = signed_in(user)
+
+      Repo.update_all(
+        from(s in Ithibati.Session, where: s.token_hash == ^Accounts.SessionRotation.digest(token)),
+        set: [inserted_at: DateTime.add(DateTime.utc_now(), -31 * 60)]
+      )
+
+      assert Accounts.get_user_by_session_token(token) == nil
+      assert refresh(token) |> json_response(401)
     end
 
     test "with no cookie and no bearer the endpoint answers 401" do

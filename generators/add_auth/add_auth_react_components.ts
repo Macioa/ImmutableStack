@@ -46,13 +46,7 @@ import { confirmAccount } from "../requests/Account";
 import { OAuthSignupModal, type OAuthSignup } from "./auth/OAuthSignupModal";
 import { selectUserdata, setUserdata } from "../state/User";
 import { AUTH_URL, logoutUser, requestCurrentUser } from "../requests/User";
-import {
-  LoginModal,
-  RegisterModal,
-  AccountModal,
-  ResetPasswordModal,
-} from "./auth";
-import { AccountSwitcher } from "./auth/account/AccountSwitcher";
+import { LoginModal, RegisterModal, AccountModal, ResetPasswordModal } from "./auth";
 import { authTheme } from "./auth/AuthModal";
 import "./styles.css";
 
@@ -100,7 +94,9 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
     userdata = useSelector(selectUserdata),
     [loginModalVisible, setLoginModalVisible] = useState(false),
     [registerModalVisible, setRegisterModalVisible] = useState(false),
-    [accountModalVisible, setAccountModalVisible] = useState(false),
+    [accountModalVisible, setAccountModalVisible] = useState(
+      () => !!sessionStorage.getItem("immutable_profile_section"),
+    ),
     /** A reset link from the password email carries ?reset=<token>. */
     [resetToken, setResetToken] = useState<string | null>(() =>
       new URLSearchParams(window.location.search).get("reset"),
@@ -161,7 +157,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
         ? [
             {
               key: "account",
-              label: "Account",
+              label: "Profile",
               onClick: () => setAccountModalVisible(true),
             },
             {
@@ -313,7 +309,6 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
     <>
       <div className="user-menu" style={style}>
         <ConfigProvider theme={authTheme}>
-          {isSignedIn && <AccountSwitcher />}
           <Dropdown
             menu={{ items: menuItems }}
             trigger={["click"]}
@@ -326,7 +321,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
             <button
               type="button"
               className="user-menu-trigger"
-              aria-label={isSignedIn ? "Account menu" : "Sign in or register"}
+              aria-label={isSignedIn ? "Profile menu" : "Sign in or register"}
             >
               <Avatar
                 icon={<NeonUserIcon />}

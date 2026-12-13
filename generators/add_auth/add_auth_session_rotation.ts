@@ -29,6 +29,10 @@ const add_auth_session_rotation = async ({
   family and deletes the old one. A consumed token that comes back after the grace window
   revokes every session in its family.
 
+  Sessions end two ways: idle, when no refresh comes within Ithibati's \`session_validity\`
+  (env SESSION_IDLE_MINUTES), and absolute, when the family's first sign-in is older than
+  \`max_hours\` (env SESSION_MAX_HOURS); then the whole family is revoked.
+
   ## Examples
 
       token = ${ApiNameCamel}.Accounts.SessionRotation.start(user)
@@ -62,8 +66,22 @@ const add_auth_session_rotation = async ({
   @doc "Seconds a consumed token may be replayed without revoking its family (config :grace, default 30)."
   def grace, do: Application.get_env(:${AppNameSnake}, __MODULE__, [])[:grace] || 30
 
+  @doc "Hours a sign-in lasts however active it is (config :max_hours, default 12)."
+  def max_hours, do: Application.get_env(:${AppNameSnake}, __MODULE__, [])[:max_hours] || 12
+
+  @doc "Whether a family's first sign-in is older than max_hours/0."
+  def expired_family?(family_id),
+    do:
+      from(r in __MODULE__, where: r.family_id == ^family_id, select: min(r.inserted_at))
+      |> Repo.one()
+      |> started_before?(DateTime.add(DateTime.utc_now(), -max_hours(), :hour))
+
+  defp started_before?(nil, _cutoff), do: false
+  defp started_before?(started, cutoff), do: DateTime.compare(started, cutoff) == :lt
+
   @doc "Issues a session token that opens a new family and returns it."
-  def start(user), do: user |> Sessions.generate_session_token() |> track(user, Ecto.UUID.generate())
+  def start(user),
+    do: user |> Sessions.generate_session_token() |> track(user, Ecto.UUID.generate())
 
   @doc """
   Trades a session token for a new one in the same family.
@@ -79,7 +97,9 @@ const add_auth_session_rotation = async ({
 
   @doc "Revokes every session in the family of a token and returns their digests."
   def revoke_family(family_id) do
-    digests = Repo.all(from(r in __MODULE__, where: r.family_id == ^family_id, select: r.token_hash))
+    digests =
+      Repo.all(from(r in __MODULE__, where: r.family_id == ^family_id, select: r.token_hash))
+
     Repo.delete_all(from(s in Ithibati.Session, where: s.token_hash in ^digests))
     Repo.delete_all(from(r in __MODULE__, where: r.family_id == ^family_id))
     digests
@@ -88,13 +108,31 @@ const add_auth_session_rotation = async ({
   defp find(hash), do: Repo.one(from(r in __MODULE__, where: r.token_hash == ^hash))
 
   defp trade(nil, token), do: token |> Sessions.get_user_by_session_token() |> adopt(token)
-  defp trade(%__MODULE__{consumed_at: nil} = row, token), do: token |> Sessions.get_user_by_session_token() |> swap(row, token)
-  defp trade(%__MODULE__{} = row, _token), do: if(within_grace?(row), do: {:error, :rotated}, else: reused(row))
+
+  defp trade(%__MODULE__{consumed_at: nil} = row, token) do
+    case expired_family?(row.family_id) do
+      true ->
+        revoke_family(row.family_id)
+        :error
+
+      false ->
+        token |> Sessions.get_user_by_session_token() |> swap(row, token)
+    end
+  end
+
+  defp trade(%__MODULE__{} = row, _token),
+    do: if(within_grace?(row), do: {:error, :rotated}, else: reused(row))
 
   defp adopt(nil, _token), do: :error
 
   defp adopt(user, token) do
-    row = Repo.insert!(%__MODULE__{token_hash: digest(token), family_id: Ecto.UUID.generate(), user_id: user.id})
+    row =
+      Repo.insert!(%__MODULE__{
+        token_hash: digest(token),
+        family_id: Ecto.UUID.generate(),
+        user_id: user.id
+      })
+
     swap(user, row, token)
   end
 
