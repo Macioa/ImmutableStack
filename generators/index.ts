@@ -1,5 +1,5 @@
 /**
- * Shared file writers for every generator: generateFile creates the directory, formats and writes a file and logs it to the history cache; generateFileOnce skips files that already exist.
+ * Shared file writers for every generator: generateFile creates the directory, formats and writes a file and logs it to the history cache; generateFiles writes a table of files under one caller; generateFileOnce skips files that already exist.
  *
  * @module generators/index
  * @example
@@ -44,9 +44,18 @@ const generateFile = async (
   }
 };
 
+/** One [dir, filename, content] row per file */
+type FileTable = [dir: string, filename: string, content: string][];
+
+/** Writes every file of the table, logged under one caller */
+const generateFiles = (files: FileTable, caller: string) =>
+  Promise.all(
+    files.map(([dir, filename, content]) => generateFile({ dir, filename, content }, caller)),
+  );
+
 /** Writes the file only when it is not there yet, so a rerun keeps what the user changed */
 const generateFileOnce = async (file: FileGeneration, caller: string | null = null) =>
   existsSync(join(file.dir, file.filename)) ? [] : generateFile(file, caller);
 
-export { generateFile, generateFileOnce };
-export type { FileGeneration };
+export { generateFile, generateFiles, generateFileOnce };
+export type { FileGeneration, FileTable };

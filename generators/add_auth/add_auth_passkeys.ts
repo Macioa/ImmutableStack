@@ -105,6 +105,7 @@ const add_auth_passkey_handler = async ({
     |> Multi.insert(:account, User.identifier_changeset(%User{}, %{"email" => email}))
     |> accept_invitation(params)
     |> Accounts.claim_first_account(get_session(conn, :initial_claim_authorization))
+    |> Accounts.create_personal_account()
     |> Grant.with_key_and_codes(key_attrs, count: ${ApiNameCamel}.Accounts.Recovery.count())
     |> Repo.transaction()
     |> case do
@@ -150,7 +151,7 @@ const add_auth_passkey_handler = async ({
 
   defp signed_in(conn, user, extra \\\\ %{}) do
     conn = UserAuth.log_in_user_json(conn, user)
-    json(conn, Map.merge(${ApiNameCamel}.UserJSON.show(%{user: user}), extra))
+    json(conn, Map.merge(${ApiNameCamel}.UserJSON.show(%{user: Accounts.put_accounts(user)}), extra))
   end
 
   defp taken_or_invalid(changeset),
@@ -1087,7 +1088,7 @@ const add_auth_browser_test = async ({ WebDir, AppNameCamel, ApiNameCamel }: Api
       filename: "passkeys_test.exs",
       content: `defmodule ${AppNameCamel}Web.Browser.PasskeysTest do
   @moduledoc """
-  Account sections live in the account modal's left navigation; groups expand first.
+  Profile sections live in the profile modal's left navigation; groups expand first.
 
   evaluate/3 hands the page's value to a callback in this process.
 
@@ -1119,7 +1120,7 @@ const add_auth_browser_test = async ({ WebDir, AppNameCamel, ApiNameCamel }: Api
     do: conn |> click(".ant-avatar") |> click(".ant-dropdown-menu-item", item)
 
   defp account(conn, section, group \\\\ nil) do
-    conn = menu(conn, "Account")
+    conn = menu(conn, "Profile")
     conn = if group, do: click(conn, ".account-nav .ant-menu-submenu-title", group), else: conn
     click(conn, ".account-nav .ant-menu-item", section)
   end

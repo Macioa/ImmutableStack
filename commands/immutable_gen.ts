@@ -29,6 +29,7 @@ type ImmutableGenerator = {
   AppData: AppData;
   api?: string;
   db?: string;
+  tenant?: boolean;
   ui?: string[] | string;
   ui_path?: string; // legacy: one UI dir
   target: GenTarget;

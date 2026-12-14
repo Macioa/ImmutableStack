@@ -1,5 +1,12 @@
 export { add_auth_api_token } from "./add_auth_api_token";
 export { add_auth_session_rotation } from "./add_auth_session_rotation";
+export { add_auth_access_scoping } from "./add_auth_access_scoping";
+export { add_auth_account_access_tests } from "./add_auth_account_access_tests";
+export { add_auth_account_access_ui } from "./add_auth_account_access_ui";
+export { add_auth_account_security } from "./add_auth_account_security";
+export { add_auth_sign_in_lockout } from "./add_auth_sign_in_lockout";
+export { add_auth_security_env } from "./add_auth_security_env";
+export { add_auth_utils } from "./add_auth_utils";
 
 export {
   add_auth_accounts_context,
@@ -98,3 +105,25 @@ export {
   add_auth_recovery_codes,
 } from "./add_auth_passkeys";
 export * from "./add_auth_account";
+export {
+  add_auth_account_member,
+  add_auth_account_json_controller,
+  add_auth_current_account_plug,
+} from "./add_auth_account_members";
+export {
+  add_auth_user_access_rebuild_migration,
+  add_auth_account_members_migration,
+  add_auth_account_access_groups_migration,
+} from "./add_auth_tenancy_migrations";
+export {
+  add_auth_team_panel,
+  add_auth_new_account_modal,
+  add_auth_account_errors,
+  add_auth_team_panel_test,
+  add_auth_reload,
+} from "./add_auth_account_team";
+export {
+  add_auth_accounts_api_test,
+  add_auth_accounts_tenancy_test,
+  add_auth_tenancy_migrations_test,
+} from "./add_auth_tenancy_tests";

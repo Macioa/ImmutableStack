@@ -16,6 +16,8 @@ import { GenTypes, ImmutableGenerator } from "@/commands/immutable_gen";
 import { inject_router } from "@/injectors/gen_phoenix/inject_router";
 import { mark_schema } from "@/injectors/gen_phoenix/mark_schema";
 import { inject_gen_db } from "@/injectors/gen_phoenix/inject_gen_db";
+import { gen_tenant_runtime } from "@/generators/gen_phoenix/gen_tenant_runtime";
+import { inject_tenant } from "@/injectors/gen_phoenix/inject_tenant";
 import { gen_phx_live } from "@/generators/gen_phoenix/gen_phx_live";
 import { gen_phx_live_access_tests } from "@/generators/gen_phoenix/gen_phx_live/access_tests";
 import { inject_live_router } from "@/injectors/gen_phoenix/inject_live_router";
@@ -35,6 +37,9 @@ const gen_live_after_router = (generator: ImmutableGenerator, genTypes: GenTypes
 const gen_phx = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
   const gen = generator.generate;
   let res: any = [await inject_gen_db(generator)];
+
+  if (generator.tenant)
+    res.push(await gen_tenant_runtime(generator), await inject_tenant(generator));
 
   if (gen.schema) {
     const keptSchemaMarkedWhenFirstGenerated = schema_exists(generator),

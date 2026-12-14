@@ -8,7 +8,7 @@
  * const eventsDb = dbAppData(appData, "events", ["time_series"]);
  * ```
  */
-import { existsSync } from "fs";
+import { existsSync, readFileSync } from "fs";
 import { join } from "@/utils/path";
 import type { AppData } from "@/readers/get_app_data";
 
@@ -102,5 +102,26 @@ const mainMigrationDir = (appData: AppData) => {
     : join(appData.LibDir, "priv/repo/migrations");
 };
 
-export { dbNames, dbAppData, mainMigrationDirFlag, mainMigrationDir, DB_ASPECTS };
+/** The main repo: in the main database's app, or the core app's in older projects */
+const mainRepoFile = (appData: AppData) => {
+  const { AppNameSnake, LibDir } = appData,
+    { DbDir } = dbNames(appData, AppNameSnake);
+  return join(existsSync(DbDir) ? DbDir : LibDir, `lib/${AppNameSnake}/repo.ex`);
+};
+
+/** True once the first tenant entity has limited the main repo's queries to an account */
+const hasTenantRepo = (appData: AppData) => {
+  const file = mainRepoFile(appData);
+  return existsSync(file) && readFileSync(file, "utf8").includes("def put_account_id");
+};
+
+export {
+  mainRepoFile,
+  hasTenantRepo,
+  dbNames,
+  dbAppData,
+  mainMigrationDirFlag,
+  mainMigrationDir,
+  DB_ASPECTS,
+};
 export type { DbNames, DbAppData, DbAspect };

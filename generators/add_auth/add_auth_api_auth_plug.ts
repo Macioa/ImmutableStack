@@ -161,21 +161,33 @@ const socket_auth = ({
 
   @doc """
   Assigns the signed-in user and token, or refuses the socket. With tags: or groups:, the user
-  must also hold one of them, as ${ApiNameCamel}.Plugs.RequireAccess checks for routes.
+  must also hold one of them, as ${ApiNameCamel}.Plugs.RequireAccess checks for routes. An account_id
+  param must name an account the user is a member of; it is assigned for the channels.
   """
   def connect(params, socket, connect_info, opts \\\\ []) do
     token = token(connect_info, params)
     user = ApiAuth.user_from_token(token)
 
-    case user && allowed?(user, opts) do
-      true -> {:ok, socket |> Phoenix.Socket.assign(:current_user, user) |> Phoenix.Socket.assign(:token, token)}
-      _none -> :error
+    with %{} <- user,
+         true <- allowed?(user, opts),
+         {:ok, socket} <- assign_account(socket, params["account_id"], user) do
+      {:ok, socket |> Phoenix.Socket.assign(:current_user, user) |> Phoenix.Socket.assign(:token, token)}
+    else
+      _refused -> :error
     end
   end
 
   @doc "Ithibati broadcasts \\"disconnect\\" to this id when the session is revoked or expires."
   def id(%{assigns: %{token: token}}), do: ApiAuth.socket_id(token)
   def id(_socket), do: nil
+
+  defp assign_account(socket, nil, _user), do: {:ok, socket}
+
+  defp assign_account(socket, account_id, user) do
+    with {:ok, id} <- Ecto.UUID.cast(account_id),
+         true <- ${ApiNameCamel}.Accounts.account_member?(id, user),
+         do: {:ok, Phoenix.Socket.assign(socket, :account_id, id)}
+  end
 
   defp allowed?(_user, []), do: true
 

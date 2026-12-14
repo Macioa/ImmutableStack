@@ -36,8 +36,38 @@ const gen_api_tests = (requested_apis: string[], gen_ref_data: StringOnlyMap) =>
     gen_ref_data,
   );
 
+/** A tenant entity's tests run in an account */
+const tenant_setup = (AppNameCamel: string) => `
+  setup do
+    ${AppNameCamel}.Repo.put_account_id(Ecto.UUID.generate())
+    :ok
+  end
+`;
+
+type TenantTestNames = { AppNameCamel: string; schema: string; one: string; many: string };
+
+/** Uses the repo directly, so the tests hold whichever context functions the genfile asks for */
+const tenant_tests = ({ AppNameCamel, schema, one, many }: TenantTestNames) => `
+  test "another account sees no ${many}" do
+    account_id = ${AppNameCamel}.Repo.get_account_id()
+    ${one} = %${schema}{} |> ${schema}.changeset(@valid_attrs) |> ${AppNameCamel}.Repo.insert!()
+    assert ${one}.account_id == account_id
+    assert [_] = ${AppNameCamel}.Repo.all(${schema})
+
+    ${AppNameCamel}.Repo.put_account_id(Ecto.UUID.generate())
+    assert ${AppNameCamel}.Repo.all(${schema}) == []
+    assert ${AppNameCamel}.Repo.get(${schema}, ${one}.id) == nil
+  end
+
+  test "${many} need an account" do
+    ${AppNameCamel}.Repo.put_account_id(nil)
+    refute ${schema}.changeset(%${schema}{}, @valid_attrs).valid?
+    assert_raise ${AppNameCamel}.TenantRequiredError, fn -> ${AppNameCamel}.Repo.all(${schema}) end
+  end
+`;
+
 const gen_phx_context_test = async (generator: ImmutableGenerator, typeDict: any) => {
-  const { AppData, generate, name } = generator,
+  const { AppData, generate, name, tenant } = generator,
     { AppNameCamel, LibDir } = AppData,
     {
       singleSnake: genName,
@@ -62,6 +92,12 @@ const gen_phx_context_test = async (generator: ImmutableGenerator, typeDict: any
       genUpperCamel: genCamelName || "",
       genLowerSnakePlural: genPluralSnake || "",
     },
+    tenantNames = {
+      AppNameCamel,
+      schema: genCamelName || "",
+      one: genName || "",
+      many: genPluralSnake || "",
+    },
     content = `
   defmodule ${AppNameCamel}.${camelName}Test do
   use ${AppNameCamel}.DataCase
@@ -72,9 +108,9 @@ const gen_phx_context_test = async (generator: ImmutableGenerator, typeDict: any
 ${module_attrs(fields)}
   @fake_id "601d74e4-a8d3-4b6e-8365-eddb4c893327"
   @fake_attrs Map.put(@valid_attrs, :id, @fake_id)
-
+${tenant ? tenant_setup(AppNameCamel) : ""}
 ${gen_api_tests(apiFunctions, dict)}
-
+${tenant ? tenant_tests(tenantNames) : ""}
 end
 `;
 

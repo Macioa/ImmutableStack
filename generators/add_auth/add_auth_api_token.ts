@@ -11,7 +11,7 @@
 
 import { edit_once } from "../../utils/edit_once";
 import { join } from "../../utils/path";
-import { generateFile } from "..";
+import { generateFiles, type FileTable } from "..";
 import { ApiAppData } from "../add_api";
 
 // Short-lived PASETO v4.public access tokens for API nodes. The session token stays the
@@ -248,6 +248,8 @@ const api_token_test = ({
   """
   use ${ApiNameCamel}.ConnCase, async: false
 
+  import Ecto.Query
+
   alias Ithibati.Identity.Sessions
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.ApiToken
@@ -400,6 +402,30 @@ const api_token_test = ({
       assert signed_in_response(conn, 200)
       assert Accounts.get_user_by_session_token(conn.resp_cookies[@cookie].value).id == user.id
       assert Accounts.get_user_by_session_token(legacy) == nil
+    end
+
+    test "a family older than SESSION_MAX_HOURS is revoked on refresh", %{user: user} do
+      token = signed_in(user)
+
+      Repo.update_all(
+        from(r in Accounts.SessionRotation, where: r.family_id == ^rotation(token).family_id),
+        set: [inserted_at: DateTime.add(DateTime.utc_now(), -13 * 3600)]
+      )
+
+      assert refresh(token) |> json_response(401)
+      assert Accounts.get_user_by_session_token(token) == nil
+    end
+
+    test "a session idle past SESSION_IDLE_MINUTES is refused", %{user: user} do
+      token = signed_in(user)
+
+      Repo.update_all(
+        from(s in Ithibati.Session, where: s.token_hash == ^Accounts.SessionRotation.digest(token)),
+        set: [inserted_at: DateTime.add(DateTime.utc_now(), -31 * 60)]
+      )
+
+      assert Accounts.get_user_by_session_token(token) == nil
+      assert refresh(token) |> json_response(401)
     end
 
     test "with no cookie and no bearer the endpoint answers 401" do
@@ -605,7 +631,7 @@ end
 const add_auth_api_token = (apiAppData: ApiAppData) => {
   const { AuthLibDir, AuthTestDir, AuthAppDir, ApiNameCamel } = apiAppData,
     support = join(AuthAppDir, "test/support"),
-    files: [string, string, string][] = [
+    files: FileTable = [
       [join(AuthLibDir, "accounts"), "api_token.ex", api_token_module(apiAppData)],
       [
         join(AuthLibDir, "controllers"),
@@ -619,9 +645,7 @@ const add_auth_api_token = (apiAppData: ApiAppData) => {
     ];
 
   return Promise.all([
-    ...files.map(([dir, filename, content]) =>
-      generateFile({ dir, filename, content }, "add_auth_api_token"),
-    ),
+    generateFiles(files, "add_auth_api_token"),
     edit_once(
       join(support, "conn_case.ex"),
       "AuthCookieHelpers",
@@ -629,7 +653,7 @@ const add_auth_api_token = (apiAppData: ApiAppData) => {
       (m) => `${m}      import ${ApiNameCamel}.AuthCookieHelpers\n`,
       "add_auth_api_token",
     ),
-  ]);
+  ]).then(([written, edited]) => [...written, edited]);
 };
 
 export { add_auth_api_token };

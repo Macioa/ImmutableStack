@@ -34,7 +34,7 @@ type AppDirs = {
   ComponentsDir: string;
   BuildDir: string;
 };
-/** The auth API app (<app>_auth, AuthWeb): its folder, lib and test dirs, its OTP app atom and its repo (<App>.AuthRepo) */
+/** The auth API app (<app>_auth, AuthWeb): its folder, lib, test and migration dirs, the shared account UI dir, its OTP app atom and its repo (<App>.AuthRepo) */
 type AppAuth = {
   AuthApp: string;
   AuthAppAtom: string;
@@ -42,6 +42,10 @@ type AppAuth = {
   AuthAppDir: string;
   AuthLibDir: string;
   AuthTestDir: string;
+  /** The shared account UI components: <LibDir>/lib/typescript/components/auth/account */
+  AuthAccountUiDir: string;
+  /** The auth repo's migrations: <app>_auth_db/priv/auth_repo/migrations */
+  AuthMigrationsDir: string;
 };
 type AppDb = {
   Database: Database;
@@ -133,7 +137,7 @@ async function findPhoenixWebApis(appsDir: string): Promise<string[]> {
   return sortByBirthtime(results);
 }
 
-const getAuth = ({ AppDir }: AppDirs, { AppNameSnake, AppNameCamel }: AppNames): AppAuth => {
+const getAuth = ({ AppDir, LibDir }: AppDirs, { AppNameSnake, AppNameCamel }: AppNames): AppAuth => {
   const AuthApp = `${AppNameSnake}_auth`,
     AuthAppDir = path.join(AppDir, AuthApp);
   return {
@@ -143,6 +147,8 @@ const getAuth = ({ AppDir }: AppDirs, { AppNameSnake, AppNameCamel }: AppNames):
     AuthAppDir,
     AuthLibDir: path.join(AuthAppDir, "lib", AuthApp),
     AuthTestDir: path.join(AuthAppDir, "test", AuthApp),
+    AuthAccountUiDir: path.join(LibDir, "lib/typescript/components/auth/account"),
+    AuthMigrationsDir: path.join(AppDir, `${AppNameSnake}_auth_db`, "priv/auth_repo/migrations"),
   };
 };
 
