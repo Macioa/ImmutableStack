@@ -9,6 +9,7 @@
  * ```
  */
 import { gen_demo_component_styles } from "../../generators/gen_react/demo_components/gen_demo_component_styles";
+import { gen_theme } from "../../generators/gen_react/theme/gen_theme";
 import { gen_index_html } from "../../generators/init_react/gen_index.html";
 import {
   gen_vitest_config,
@@ -60,6 +61,7 @@ const build_tool_agnostic_init_tasks_for_add_ui = async (appdata: AppData, uiNam
     gen_stored_account(appdata),
     gen_index_html(appdata, uiName),
     gen_demo_component_styles(appdata),
+    gen_theme(appdata),
   ]).catch(console.error);
 
   return [tasks].flat();

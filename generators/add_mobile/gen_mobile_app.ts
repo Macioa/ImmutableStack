@@ -212,6 +212,7 @@ const panelTsx = () => `/**
  */
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { themeColors } from "@theme/themes";
 
 // A feature panel: React Native primitives, so it renders on Android, iOS and (react-native-web) the web
 const Panel = ({ title, children }: { title: string; children?: ReactNode }) => (
@@ -221,9 +222,20 @@ const Panel = ({ title, children }: { title: string; children?: ReactNode }) => 
   </View>
 );
 
+// Colors from the shared theme (DEFAULT_THEME in @theme/themes), the same values as the web tokens
+const colors = themeColors();
+
 const styles = StyleSheet.create({
-  panel: { width: "100%", padding: 16, borderRadius: 12, backgroundColor: "#ffffff", gap: 8 },
-  title: { fontSize: 18, fontWeight: "700", color: "#1b1b1f" },
+  panel: {
+    width: "100%",
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
+    gap: 8,
+  },
+  title: { fontSize: 18, fontWeight: "700", color: colors.strong },
 });
 
 export { Panel };
@@ -242,11 +254,15 @@ const appTsx = ({ AppNameSnake, AppNameCamel }: AppData, { app }: MobileNames) =
  */
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaView, ScrollView, StyleSheet, Text } from "react-native";
+import { themeColors } from "@theme/themes";
 import { Provider } from "react-redux";
 // Shared with every UI: the socket and the request store live in apps/${AppNameSnake}/lib/typescript
 import { PhoenixSocketProvider, usePhoenixSocket } from "@utils/PhoenixSocketContext";
 import { ${AppNameCamel}Store } from "./store";
 import { Panel } from "./components/Panel";
+
+// Colors from the shared theme (DEFAULT_THEME in @theme/themes), the same values as the web tokens
+const colors = themeColors();
 
 const Connection = () => {
   const { connected } = usePhoenixSocket();
@@ -264,17 +280,17 @@ const App = () => (
             <Connection />
           </Panel>
         </ScrollView>
-        <StatusBar style="auto" />
+        <StatusBar style={colors.dark ? "light" : "dark"} />
       </SafeAreaView>
     </Provider>
   </PhoenixSocketProvider>
 );
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "#f2f1ee" },
+  screen: { flex: 1, backgroundColor: colors.bg },
   content: { padding: 24, gap: 16, alignItems: "center" },
-  heading: { fontSize: 28, fontWeight: "800", color: "#1b1b1f" },
-  text: { fontSize: 16, color: "#3a3a40" },
+  heading: { fontSize: 28, fontWeight: "800", color: colors.accent },
+  text: { fontSize: 16, color: colors.text },
 });
 
 export default App;

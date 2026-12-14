@@ -14,6 +14,7 @@ import { gen_index_css } from "../../generators/init_react/gen_index_css";
 import { remove_vite_template_assets } from "../../generators/init_react/remove_vite_template_assets";
 import { inject_main_tsx_doc } from "../../injectors/init_react/inject_main_tsx_doc";
 import { inject_display_font } from "../../injectors/init_react/inject_display_font";
+import { inject_theme } from "../../injectors/init_react/inject_theme";
 import { gen_ssr_lib } from "../../generators/init_react/gen_ssr_lib";
 import { gen_app_tsx } from "../../generators/init_react/gen_app_tsx";
 import { inject_vite_supervisor_to_application_ex } from "../../injectors/init_phoenix/inject_vite_supervisor_to_application_ex";
@@ -64,6 +65,7 @@ const init_react_app_with_vite = async (
       await gen_index_css(appdata, uiName),
       await remove_vite_template_assets(appdata, uiName),
       await inject_display_font(appdata, uiName),
+      await inject_theme(appdata, uiName),
       await inject_main_tsx_doc(appdata, uiName),
       await gen_ssr_lib(appdata),
       await init_evolution(appdata, uiName),

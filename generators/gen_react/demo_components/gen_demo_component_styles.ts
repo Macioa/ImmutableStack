@@ -15,79 +15,31 @@ import { AppData } from "@/readers/get_app_data";
 const gen_demo_component_styles = ({ LibDir }: AppData) => {
   const filename = "styles.css",
     dir = join(LibDir, "lib/typescript/components"),
-    content = `/* Shared design tokens and primitives for every Immutable UI.
-   Components import this file, so any UI that renders them gets the tokens. */
-:root {
-  --imm-cyan: #61dafb;
-  --imm-orange: #ff4500;
-  --imm-purple: #b300ff;
-  --imm-ink: #0d0d1a;
-  --imm-navy: #1a1a2e;
-  --imm-navy-2: #16213e;
-
-  --imm-text: rgba(255, 255, 255, 0.87);
-  --imm-text-strong: #e6fbff;
-  --imm-muted: rgba(230, 251, 255, 0.55);
-  --imm-danger: #ff6b81;
-  --imm-success: #3ef0a0;
-
-  --imm-line: rgba(97, 218, 251, 0.25);
-  --imm-line-strong: rgba(97, 218, 251, 0.5);
-
-  --imm-surface: linear-gradient(
-    135deg,
-    var(--imm-navy) 0%,
-    var(--imm-navy-2) 100%
-  );
-  --imm-surface-sunken: rgba(13, 13, 26, 0.55);
-  --imm-brand: linear-gradient(
-    135deg,
-    var(--imm-cyan),
-    var(--imm-orange),
-    var(--imm-purple)
-  );
-  --imm-accent: linear-gradient(90deg, var(--imm-cyan), var(--imm-purple));
-  --imm-accent-hot: linear-gradient(
-    90deg,
-    var(--imm-purple),
-    var(--imm-orange)
-  );
-  --imm-rule: linear-gradient(
-    90deg,
-    transparent,
-    var(--imm-cyan),
-    var(--imm-purple),
-    transparent
-  );
-
-  --imm-glow-sm: 0 0 10px rgba(97, 218, 251, 0.35);
-  --imm-glow: 0 0 18px rgba(97, 218, 251, 0.3), 0 0 36px rgba(255, 69, 0, 0.15);
-  --imm-glow-hot: 0 0 16px rgba(255, 69, 0, 0.45);
-
-  --imm-radius-sm: 8px;
-  --imm-radius: 12px;
-  --imm-radius-lg: 16px;
-  --imm-ease: 0.2s ease;
-
-  --imm-font-display:
-    Copperplate, "Copperplate Gothic Bold", "Copperplate Gothic", Cinzel,
-    "Arial Black", serif;
-  --imm-font-body:
-    system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
-    sans-serif;
-  --imm-font-mono: ui-monospace, Consolas, Menlo, monospace;
-}
+    content = `/* Shared primitives for every Immutable UI. Tokens (--imm-*) come from the active theme in ../theme. */
+@import "../theme/index.css";
 
 /* Gradient-bordered navy surface, shared by panels, forms, modals and menus */
 .surface,
 .form-container {
-  border: 1.5px solid transparent;
+  border: var(--imm-border-width) var(--imm-border-style) transparent;
   border-radius: var(--imm-radius-lg);
   background:
     var(--imm-surface) padding-box,
     var(--imm-brand) border-box;
   box-shadow: var(--imm-glow);
+  backdrop-filter: var(--imm-blur);
 }
+
+/* Inline SVG colors from the theme: 1 = cyan, 2 = purple, 3 = orange slots */
+.imm-stop-1 { stop-color: var(--imm-cyan); }
+.imm-stop-2 { stop-color: var(--imm-purple); }
+.imm-stop-3 { stop-color: var(--imm-orange); }
+.imm-fill-1 { fill: var(--imm-cyan); }
+.imm-fill-2 { fill: var(--imm-purple); }
+.imm-fill-3 { fill: var(--imm-orange); }
+.imm-stroke-1 { stroke: var(--imm-cyan); }
+.imm-stroke-2 { stroke: var(--imm-purple); }
+.imm-stroke-3 { stroke: var(--imm-orange); }
 
 .muted {
   color: var(--imm-muted);
@@ -153,7 +105,7 @@ const gen_demo_component_styles = ({ LibDir }: AppData) => {
 .inline-form input {
   min-width: 0;
   padding: 0.65rem 0.8rem;
-  border: 1px solid var(--imm-line);
+  border: var(--imm-line-width) var(--imm-border-style) var(--imm-line);
   border-radius: var(--imm-radius-sm);
   background: var(--imm-surface-sunken);
   color: var(--imm-text);
@@ -181,7 +133,7 @@ const gen_demo_component_styles = ({ LibDir }: AppData) => {
   border: none;
   border-radius: var(--imm-radius-sm);
   background: var(--imm-accent);
-  color: var(--imm-ink);
+  color: var(--imm-on-accent);
   font: 600 1rem var(--imm-font-body);
   box-shadow: var(--imm-glow-sm);
   cursor: pointer;
@@ -207,7 +159,7 @@ const gen_demo_component_styles = ({ LibDir }: AppData) => {
   flex-shrink: 0;
   width: 2rem;
   height: 2rem;
-  border: 1px solid var(--imm-line);
+  border: var(--imm-line-width) var(--imm-border-style) var(--imm-line);
   border-radius: 50%;
   background: transparent;
   color: var(--imm-muted);
@@ -247,7 +199,7 @@ const gen_demo_component_styles = ({ LibDir }: AppData) => {
   align-items: center;
   gap: 0.5rem;
   padding: 0.25rem 0.5rem 0.25rem 0;
-  border: 1px solid var(--imm-line);
+  border: var(--imm-line-width) var(--imm-border-style) var(--imm-line);
   border-radius: var(--imm-radius-sm);
   background: var(--imm-surface-sunken);
   transition:
@@ -345,7 +297,7 @@ const gen_demo_component_styles = ({ LibDir }: AppData) => {
   align-self: flex-start;
   gap: 0.5rem;
   padding: 0.35rem 0.9rem;
-  border: 1px solid currentColor;
+  border: var(--imm-line-width) var(--imm-border-style) currentColor;
   border-radius: 999px;
   font-size: 0.85rem;
   font-weight: 600;
@@ -393,7 +345,7 @@ const gen_demo_component_styles = ({ LibDir }: AppData) => {
   padding: 0.75rem;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border: 1px solid var(--imm-line);
+  border: var(--imm-line-width) var(--imm-border-style) var(--imm-line);
   border-radius: var(--imm-radius-sm);
   background: var(--imm-surface-sunken);
   list-style: none;
@@ -438,13 +390,13 @@ const gen_demo_component_styles = ({ LibDir }: AppData) => {
 }
 
 .user-menu-avatar.ant-avatar {
-  border: 2px solid transparent;
+  border: calc(var(--imm-line-width) * 2) var(--imm-border-style) transparent;
   background:
     var(--imm-surface) padding-box,
     var(--imm-brand) border-box;
   box-shadow:
     var(--imm-glow),
-    inset 0 0 10px rgba(179, 0, 255, 0.2);
+    inset 0 0 10px color-mix(in srgb, var(--imm-purple) 20%, transparent);
   transition:
     transform 0.3s ease,
     box-shadow 0.3s ease,
@@ -455,9 +407,9 @@ const gen_demo_component_styles = ({ LibDir }: AppData) => {
 .user-menu-trigger:focus-visible .user-menu-avatar.ant-avatar {
   transform: scale(1.05);
   box-shadow:
-    0 0 15px rgba(97, 218, 251, 0.8),
-    0 0 30px rgba(255, 69, 0, 0.5),
-    inset 0 0 15px rgba(179, 0, 255, 0.4);
+    0 0 15px color-mix(in srgb, var(--imm-cyan) 80%, transparent),
+    0 0 30px color-mix(in srgb, var(--imm-orange) 50%, transparent),
+    inset 0 0 15px color-mix(in srgb, var(--imm-purple) 40%, transparent);
 }
 
 .user-menu-avatar.signed-out.ant-avatar {
@@ -474,7 +426,7 @@ const gen_demo_component_styles = ({ LibDir }: AppData) => {
 .user-menu-placeholder {
   width: 40px;
   height: 40px;
-  border: 2px solid var(--imm-line);
+  border: calc(var(--imm-line-width) * 2) var(--imm-border-style) var(--imm-line);
   border-radius: 50%;
 }
 `;

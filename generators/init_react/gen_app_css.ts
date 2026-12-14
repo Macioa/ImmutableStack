@@ -73,6 +73,7 @@ const gen_app_css = async ({ AppNameSnake, AppDir }: AppData, uiName: string = "
   display: block;
   width: clamp(40px, min(11vw, 12vh), 96px);
   aspect-ratio: 1;
+  filter: var(--imm-rive-filter); /* recolors the logo images like the Rive art */
 }
 
 .logo {
@@ -100,7 +101,7 @@ const gen_app_css = async ({ AppNameSnake, AppDir }: AppData, uiName: string = "
 
 .banner:hover .logo.phoenix,
 .banner:focus-visible .logo.phoenix {
-  filter: drop-shadow(0 0 3em rgba(179, 0, 255, 0.55));
+  filter: drop-shadow(0 0 3em color-mix(in srgb, var(--imm-purple) 55%, transparent));
   transform: scale(1.12);
 }
 
@@ -121,7 +122,7 @@ const gen_app_css = async ({ AppNameSnake, AppDir }: AppData, uiName: string = "
     border-radius: 50%;
     background: radial-gradient(
       circle,
-      rgba(97, 218, 251, 0.45),
+      color-mix(in srgb, var(--imm-cyan) 45%, transparent),
       transparent 70%
     );
     animation: glow-pulse 5s ease-in-out infinite;
@@ -168,9 +169,11 @@ const gen_app_css = async ({ AppNameSnake, AppDir }: AppData, uiName: string = "
   flex-direction: column;
   gap: 1.25rem;
   padding: clamp(1rem, 3vw, 2rem);
-  border: 1px solid var(--imm-line);
+  border: var(--imm-line-width) var(--imm-border-style) var(--imm-line);
   border-radius: var(--imm-radius-lg);
-  background: rgba(22, 33, 62, 0.45);
+  background: color-mix(in srgb, var(--imm-navy-2) 45%, transparent);
+  box-shadow: var(--imm-glow-sm);
+  backdrop-filter: var(--imm-blur);
 }
 
 .panel-title {

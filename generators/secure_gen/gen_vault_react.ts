@@ -257,35 +257,23 @@ export type { VaultFieldHandle, VaultFieldProps };
 `;
 
 const vault_css = `/* The vault iframe reads these from <secure-vault-field> when it boots (INIT_THEME).
-   Override on :root or any theme container (.dark, [data-theme="dark"]). */
+   They follow the active theme's --imm-* tokens; override any of them on :root. */
 :root {
-  --v-font-family: inherit;
-  --v-mono-font: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --v-font-family: var(--imm-font-body);
+  --v-mono-font: var(--imm-font-mono);
   --v-font-size: 14px;
-  --v-color: #0f172a;
-  --v-bg: #ffffff;
-  --v-border: 1px solid #cbd5e1;
-  --v-radius: 8px;
+  --v-color: var(--imm-text-strong);
+  --v-bg: var(--imm-surface-sunken);
+  --v-border: var(--imm-line-width) var(--imm-border-style) var(--imm-line-strong);
+  --v-radius: var(--imm-radius-sm);
   --v-padding: 8px 12px;
-  --v-focus-border: #3b82f6;
-  --v-focus-ring: 0 0 0 3px rgba(59, 130, 246, 0.25);
-  --v-error-color: #dc2626;
-  --v-btn-bg: #f1f5f9;
-  --v-btn-color: #334155;
-  --v-btn-border: 1px solid #cbd5e1;
-  --v-btn-radius: 6px;
-}
-
-.dark,
-[data-theme="dark"] {
-  --v-color: #f8fafc;
-  --v-bg: #1e293b;
-  --v-border: 1px solid #334155;
-  --v-focus-border: #60a5fa;
-  --v-error-color: #f87171;
-  --v-btn-bg: #334155;
-  --v-btn-color: #f8fafc;
-  --v-btn-border: 1px solid #475569;
+  --v-focus-border: var(--imm-cyan);
+  --v-focus-ring: 0 0 0 3px color-mix(in srgb, var(--imm-cyan) 25%, transparent);
+  --v-error-color: var(--imm-danger);
+  --v-btn-bg: var(--imm-navy);
+  --v-btn-color: var(--imm-text-strong);
+  --v-btn-border: var(--imm-line-width) var(--imm-border-style) var(--imm-line-strong);
+  --v-btn-radius: var(--imm-radius-sm);
 }
 
 secure-vault-field { display: block; width: 100%; }
@@ -597,15 +585,15 @@ export { ${component} };
 `;
 };
 
-const panel_css = `.vault-panel .vault-record { display: grid; gap: 8px; padding: 12px 0; border-bottom: 1px solid #e2e8f0; }
+const panel_css = `.vault-panel .vault-record { display: grid; gap: 8px; padding: 12px 0; border-bottom: var(--imm-line-width) var(--imm-border-style) var(--imm-line); }
 .vault-panel .vault-row { display: grid; grid-template-columns: 9rem 1fr auto; align-items: center; gap: 8px; }
 .vault-panel .vault-label { text-transform: capitalize; }
-.vault-panel .vault-state { color: #64748b; font-family: var(--v-mono-font); }
+.vault-panel .vault-state { color: var(--imm-muted); font-family: var(--v-mono-font); }
 .vault-panel .vault-actions { display: flex; gap: 6px; }
 .vault-panel .vault-error { grid-column: 2 / -1; color: var(--v-error-color); font-size: 12px; }
 .vault-panel .vault-delete { justify-self: start; }
 .vault-panel .vault-step-up { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.vault-panel .vault-step-up-title { color: #64748b; font-size: 12px; }
+.vault-panel .vault-step-up-title { color: var(--imm-muted); font-size: 12px; }
 `;
 
 const gen_vault_react = async (generator: SecureGenerator) => {
