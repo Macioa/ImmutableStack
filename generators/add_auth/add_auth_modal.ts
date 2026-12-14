@@ -28,35 +28,32 @@ const add_auth_modal = async ({ LibDir }: ApiAppData) => {
  */
 import React from "react";
 import { ConfigProvider, Modal, theme } from "antd";
-import { themeColors } from "@theme/themes";
+import { colors } from "@theme/active";
 import "./auth.css";
 
-/** The antd theme for the active UI theme: its colors come from @theme/themes, so switching themes re-skins antd too */
-export const authTheme = () => {
-  const colors = themeColors();
-  return {
-    algorithm: colors.dark ? theme.darkAlgorithm : theme.defaultAlgorithm,
-    token: {
-      colorPrimary: colors.accent,
-      colorLink: colors.accent,
-      colorInfo: colors.info,
-      colorSuccess: colors.success,
-      colorError: colors.danger,
-      colorWarning: colors.warn,
-      colorText: colors.text,
-      colorBgElevated: colors.surface,
-      colorBgContainer: colors.surface2,
-      colorBorder: colors.lineStrong,
-      fontFamily: "var(--imm-font-body)",
-      borderRadius: 10,
-    },
-  };
+/** antd in the app's theme: the colors of @theme/active, the one theme THEME names */
+export const authTheme = {
+  algorithm: colors.dark ? theme.darkAlgorithm : theme.defaultAlgorithm,
+  token: {
+    colorPrimary: colors.accent,
+    colorLink: colors.accent,
+    colorInfo: colors.info,
+    colorSuccess: colors.success,
+    colorError: colors.danger,
+    colorWarning: colors.warn,
+    colorText: colors.text,
+    colorBgElevated: colors.surface,
+    colorBgContainer: colors.surface2,
+    colorBorder: colors.lineStrong,
+    fontFamily: "var(--imm-font-body)",
+    borderRadius: 10,
+  },
 };
 
 /** Static message / notification toasts render outside any ConfigProvider; theme them too */
 ConfigProvider.config({
   holderRender: (children) => (
-    <ConfigProvider theme={authTheme()}>{children}</ConfigProvider>
+    <ConfigProvider theme={authTheme}>{children}</ConfigProvider>
   ),
 });
 
@@ -74,7 +71,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onCancel,
   children,
 }) => (
-  <ConfigProvider theme={authTheme()}>
+  <ConfigProvider theme={authTheme}>
     <Modal
       title={<span className="auth-modal-title">{title}</span>}
       open={visible}
@@ -136,7 +133,7 @@ const add_auth_styles = async ({ LibDir }: ApiAppData) => {
     0 0 24px color-mix(in srgb, var(--imm-purple) 60%, transparent);
 }
 
-/* Inputs follow the live theme tokens (antd's JS tokens only refresh on the next render) */
+/* Inputs use the theme tokens directly, so they match the rest of the modal */
 .auth-modal .ant-input-affix-wrapper,
 .auth-modal .ant-input,
 .auth-modal .ant-input-password {

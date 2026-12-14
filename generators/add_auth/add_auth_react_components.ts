@@ -308,7 +308,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
   return (
     <>
       <div className="user-menu" style={style}>
-        <ConfigProvider theme={authTheme()}>
+        <ConfigProvider theme={authTheme}>
           <Dropdown
             menu={{ items: menuItems }}
             trigger={["click"]}

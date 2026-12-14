@@ -15,8 +15,8 @@ import { AppData } from "@/readers/get_app_data";
 const gen_demo_component_styles = ({ LibDir }: AppData) => {
   const filename = "styles.css",
     dir = join(LibDir, "lib/typescript/components"),
-    content = `/* Shared primitives for every Immutable UI. Tokens (--imm-*) come from the active theme in ../theme. */
-@import "../theme/index.css";
+    content = `/* Shared primitives for every Immutable UI. Tokens (--imm-*) come from the one theme THEME names (@theme/active.css). */
+@import "@theme/active.css";
 
 /* Gradient-bordered navy surface, shared by panels, forms, modals and menus */
 .surface,

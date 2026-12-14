@@ -690,7 +690,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   }, [visible]);
 
   return (
-    <ConfigProvider theme={authTheme()}>
+    <ConfigProvider theme={authTheme}>
       <Modal
         title={<span className="auth-modal-title">Profile</span>}
         open={visible}

@@ -34,7 +34,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { loginUser, logoutUser, registerUser } from "@requests/User";
 import { selectUserdata } from "@state/User";
 import type { GenericAppState } from "@state/User";
-import { themeColors } from "@theme/themes";
+import { colors } from "@theme/active";
 
 const Button = ({ label, onPress }: { label: string; onPress: () => void }) => (
   <Pressable style={styles.button} onPress={onPress}>
@@ -70,9 +70,6 @@ const SignIn = () => {
     </View>
   );
 };
-
-// Colors from the shared theme, the same values as the web tokens
-const colors = themeColors();
 
 const styles = StyleSheet.create({
   form: { width: "100%", gap: 8 },

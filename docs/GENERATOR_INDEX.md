@@ -837,8 +837,8 @@ dep or route.
 
 ## generators/gen_react/theme/gen_theme.ts
 
-- **Exports:** `gen_theme`, `DEFAULT_THEME`
-- **Writes:** `base.css`, `index.css`, `themes.ts`, `${name}.css`
+- **Exports:** `gen_theme`, `DEFAULT_THEME`, `THEME_NAMES`
+- **Writes:** `base.css`, `${name}.css`, `${name}.ts`
 
 ## generators/gen_react/theme/theme_data.ts
 
@@ -1731,6 +1731,12 @@ dep or route.
 
 - **Exports:** `inject_test_helper_exclusions`
 - **Edits:** `apps`
+
+## injectors/init_phoenix/inject_theme_config.ts
+
+- **Exports:** `inject_theme_config`
+- **Edits:** `config/config.exs`
+- **Config:** `:${app}, :ui`
 
 ## injectors/init_phoenix/inject_vite_supervisor_to_application_ex.ts
 

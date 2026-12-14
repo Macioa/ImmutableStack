@@ -13,6 +13,7 @@ import { inject_file, Injection, InjectType } from "../index";
 import { AppData } from "../../readers/get_app_data";
 import { SHARED_TS_ALIASES } from "../../utils/shared_typescript";
 import { ui_dir } from "../shared/app_dirs";
+import { DEFAULT_THEME } from "../../generators/gen_react/theme/gen_theme";
 
 const viteAliases = (AppNameSnake: string) =>
   SHARED_TS_ALIASES.map(
@@ -21,9 +22,27 @@ const viteAliases = (AppNameSnake: string) =>
   ).join("\n");
 
 const tsconfigPaths = (AppNameSnake: string) =>
-  SHARED_TS_ALIASES.map(
-    (dir) => `    "@${dir}/*": ["../${AppNameSnake}/lib/typescript/${dir}/*"]`,
-  ).join(",\n");
+  [
+    `    "@theme/active": ["../${AppNameSnake}/lib/typescript/theme/${DEFAULT_THEME}.ts"]`,
+    ...SHARED_TS_ALIASES.map(
+      (dir) => `    "@${dir}/*": ["../${AppNameSnake}/lib/typescript/${dir}/*"]`,
+    ),
+  ].join(",\n");
+
+/** @theme/active(.css) -> the one theme THEME names; listed before @theme so it matches first */
+const themeAliases = (AppNameSnake: string) =>
+  [".css", ""]
+    .map(
+      (ext) =>
+        `      '@theme/active${ext}': path.resolve(import.meta.dirname, \`../${AppNameSnake}/lib/typescript/theme/\${THEME}${ext || ".ts"}\`),`,
+    )
+    .join("\n");
+
+/** THEME in config/config.exs reaches the UI's .env as VITE_UI_THEME; a build's own env var wins */
+const THEME_CONST = `// The app's theme (THEME in config/config.exs, VITE_UI_THEME). Only this theme is bundled.
+const THEME = loadEnv("", import.meta.dirname, "VITE_UI_").VITE_UI_THEME || "${DEFAULT_THEME}";
+
+`;
 
 /**
  * One copy of every package for the app and the shared lib/typescript code. Windows can reach
@@ -50,6 +69,7 @@ const inject_viteconfig = async (AppNameSnake: string, UiDir: string) => {
   resolve: {
     ${DEDUPE_WORKSPACE_PACKAGES}
     alias: {
+${themeAliases(AppNameSnake)}
 ${viteAliases(AppNameSnake)}
       '@test': path.resolve(import.meta.dirname, 'src/test')
     }
@@ -59,8 +79,9 @@ ${viteAliases(AppNameSnake)}
       [
         InjectType.BEFORE,
         /import\s+react/,
-        `import path from 'path';\nimport workspace from '../package.json' with { type: 'json' };\n`,
+        `import path from 'path';\nimport { loadEnv } from 'vite';\nimport workspace from '../package.json' with { type: 'json' };\n`,
       ],
+      [InjectType.BEFORE, /export\s+default\s+defineConfig/, THEME_CONST],
     ];
 
   return inject_file({ file, injections }, "inject_viteconfig");

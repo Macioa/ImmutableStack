@@ -1,5 +1,5 @@
 /**
- * Loads the shared themes in a UI's main.tsx and applies the remembered one before the first render.
+ * Loads the UI's theme in main.tsx: @theme/active.css, the one theme the THEME setting names.
  *
  * @module injectors/init_react/inject_theme
  * @example
@@ -19,9 +19,8 @@ const inject_theme = async ({ AppNameSnake, AppDir }: AppData, uiName: string = 
       [
         InjectType.BEFORE,
         /import\s+['"]\.\/index\.css['"]/,
-        `// Every theme's tokens; setTheme("<name>") from @theme/themes switches between them.\nimport "@theme/index.css";\nimport { initTheme } from "@theme/themes";\n`,
+        `// The theme named by THEME in config/config.exs (VITE_UI_THEME); only this one is bundled.\nimport "@theme/active.css";\n`,
       ],
-      [InjectType.AFTER, /import\s+App\s+from\s+['"]\.\/App(\.tsx)?['"];?/, `\n\ninitTheme();`],
     ];
 
   return inject_file({ file, injections }, "inject_theme");

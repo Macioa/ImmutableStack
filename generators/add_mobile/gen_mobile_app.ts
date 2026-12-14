@@ -13,6 +13,7 @@ import { AppData } from "@/readers/get_app_data";
 import { join } from "@/utils/path";
 import type { MobileNames } from "@/utils/mobile_names";
 import { SHARED_TS_ALIASES, sharedTsPath, sharedTsSegments } from "@/utils/shared_typescript";
+import { DEFAULT_THEME, THEME_NAMES } from "@/generators/gen_react/theme/gen_theme";
 
 type MobileFile = [dir: string, filename: string, content: string];
 
@@ -101,6 +102,12 @@ config.resolver.nodeModulesPaths = [path.join(__dirname, "node_modules"), path.j
 // One React for the app and the shared code, wherever a file sits
 config.resolver.disableHierarchicalLookup = true;
 
+// @theme/active -> the one theme EXPO_PUBLIC_UI_THEME names (THEME in config/config.exs); only it is bundled
+const theme = process.env.EXPO_PUBLIC_UI_THEME || "${DEFAULT_THEME}";
+const themeFile = path.join(appsDir, ${quotedTsSegments(appData)}, "theme", \`\${theme}.ts\`);
+config.resolver.resolveRequest = (context, moduleName, platform) =>
+  context.resolveRequest(context, moduleName === "@theme/active" ? themeFile : moduleName, platform);
+
 module.exports = config;
 `;
 
@@ -154,6 +161,8 @@ const dotEnv =
   () => `# Read at bundle time. An Android emulator reaches the host at 10.0.2.2, a device at the host's LAN address.
 EXPO_PUBLIC_API_URL=http://10.0.2.2:4000/api/
 EXPO_PUBLIC_SOCKET_URL=ws://10.0.2.2:4000/socket
+# Keep in step with THEME in config/config.exs: ${THEME_NAMES.join(", ")}
+EXPO_PUBLIC_UI_THEME=${DEFAULT_THEME}
 `;
 
 // The same aliases as a UI's tsconfig.app.json, to the same shared lib/typescript folders
@@ -164,9 +173,13 @@ const tsconfig = (appData: AppData) =>
       compilerOptions: {
         strict: true,
         skipLibCheck: true,
-        paths: Object.fromEntries(
-          SHARED_TS_ALIASES.map((dir) => [`@${dir}/*`, [`../${sharedTsPath(appData)}/${dir}/*`]]),
-        ),
+        paths: Object.fromEntries([
+          ["@theme/active", [`../${sharedTsPath(appData)}/theme/${DEFAULT_THEME}.ts`]],
+          ...SHARED_TS_ALIASES.map((dir) => [
+            `@${dir}/*`,
+            [`../${sharedTsPath(appData)}/${dir}/*`],
+          ]),
+        ]),
       },
       include: ["**/*.ts", "**/*.tsx", "expo-env.d.ts"],
     },
@@ -212,7 +225,7 @@ const panelTsx = () => `/**
  */
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { themeColors } from "@theme/themes";
+import { colors } from "@theme/active";
 
 // A feature panel: React Native primitives, so it renders on Android, iOS and (react-native-web) the web
 const Panel = ({ title, children }: { title: string; children?: ReactNode }) => (
@@ -221,9 +234,6 @@ const Panel = ({ title, children }: { title: string; children?: ReactNode }) => 
     {children}
   </View>
 );
-
-// Colors from the shared theme (DEFAULT_THEME in @theme/themes), the same values as the web tokens
-const colors = themeColors();
 
 const styles = StyleSheet.create({
   panel: {
@@ -254,15 +264,12 @@ const appTsx = ({ AppNameSnake, AppNameCamel }: AppData, { app }: MobileNames) =
  */
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaView, ScrollView, StyleSheet, Text } from "react-native";
-import { themeColors } from "@theme/themes";
+import { colors } from "@theme/active";
 import { Provider } from "react-redux";
 // Shared with every UI: the socket and the request store live in apps/${AppNameSnake}/lib/typescript
 import { PhoenixSocketProvider, usePhoenixSocket } from "@utils/PhoenixSocketContext";
 import { ${AppNameCamel}Store } from "./store";
 import { Panel } from "./components/Panel";
-
-// Colors from the shared theme (DEFAULT_THEME in @theme/themes), the same values as the web tokens
-const colors = themeColors();
 
 const Connection = () => {
   const { connected } = usePhoenixSocket();
