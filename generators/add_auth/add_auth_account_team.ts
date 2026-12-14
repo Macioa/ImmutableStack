@@ -60,6 +60,18 @@ type Action = "rename" | "move" | "transfer" | null;
 const TOP_LEVEL = "top-level";
 
 /** Members of the current account, and the changes the user may make. Access makes admins. */
+/** How the panel names the signed-in user's role in the account */
+const roleLabel = (isOwner: boolean, isAdmin: boolean) => {
+  switch (true) {
+    case isOwner:
+      return "the owner";
+    case isAdmin:
+      return "an admin";
+    default:
+      return "a member";
+  }
+};
+
 export const TeamPanel: React.FC<PanelProps> = () => {
   const dispatch = useDispatch<Dispatch>(),
     me = useSelector(selectUserdata)?.id,
@@ -166,9 +178,7 @@ export const TeamPanel: React.FC<PanelProps> = () => {
         <div>
           <div className="team-group-name">
             {account.name}
-            <span className="team-group-note">
-              you are {isOwner ? "the owner" : isAdmin ? "an admin" : "a member"}
-            </span>
+            <span className="team-group-note">you are {roleLabel(isOwner, isAdmin)}</span>
           </div>
           <List
             className="team-members"

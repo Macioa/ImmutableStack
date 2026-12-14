@@ -9,21 +9,17 @@
  * ```
  */
 import { join } from "@/utils/path";
-import { generateFile } from "..";
+import { generateFiles } from "..";
 import { ApiAppData } from "../add_api";
 
-const add_auth_account_access_test = async ({
-  AuthAppDir,
+const account_access_test = ({
   AppNameCamel,
   ApiNameCamel,
-  AuthApp,
-}: ApiAppData) => {
-  const dir = join(AuthAppDir, `test/${AuthApp}`),
-    content = `defmodule ${ApiNameCamel}.AccountAccessTest do
+}: ApiAppData) => `defmodule ${ApiNameCamel}.AccountAccessTest do
   @moduledoc "What the database refuses, how far account access reaches, and who holds it."
   use ${ApiNameCamel}.ConnCase, async: false
 
-  import ${ApiNameCamel}.AccessHelpers
+  import ${ApiNameCamel}.AuthTestHelpers
   import Ecto.Query
 
   alias ${AppNameCamel}.AuthRepo, as: Repo
@@ -351,30 +347,19 @@ const add_auth_account_access_test = async ({
 end
 `;
 
-  return generateFile(
-    { dir, filename: "account_access_test.exs", content },
-    "add_auth_account_access_test",
-  );
-};
-
-const add_auth_account_access_api_test = async ({
-  AuthAppDir,
+const account_access_api_test = ({
   AppNameCamel,
   ApiNameCamel,
-  AuthApp,
-}: ApiAppData) => {
-  const dir = join(AuthAppDir, `test/${AuthApp}`),
-    content = `defmodule ${ApiNameCamel}.AccountAccessApiTest do
+}: ApiAppData) => `defmodule ${ApiNameCamel}.AccountAccessApiTest do
   @moduledoc "Every account access route, for every kind of caller."
   use ${ApiNameCamel}.ConnCase, async: false
 
-  import ${ApiNameCamel}.AccessHelpers
+  import ${ApiNameCamel}.AuthTestHelpers
   import Ecto.Query
 
   alias ${AppNameCamel}.AuthRepo, as: Repo
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.{AccountAccess, AccountGroups, Offers}
-  alias Ithibati.Identity.Sessions
 
   setup do
     :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
@@ -388,29 +373,14 @@ const add_auth_account_access_api_test = async ({
     {:ok, owner: owner, top: top, account: account, child: account(owner, "Child", account)}
   end
 
-  defp admin(account) do
-    user = member(account)
 
-    {:ok, _} =
-      AccountAccess
-      |> Repo.get_by!(account_id: account.id, tag_id: "account_admin")
-      |> Offers.give(user)
-
-    user
-  end
-
-  defp api(nil), do: build_conn()
-
-  defp api(user) do
-    token = user |> Sessions.generate_session_token() |> Base.url_encode64()
-    put_req_header(build_conn(), "authorization", "Bearer " <> token)
-  end
+  defp conn_for(nil), do: build_conn()
+  defp conn_for(user), do: api(user)
 
   defp call(user, method, path, body \\\\ %{}),
-    do: user |> api() |> dispatch(${ApiNameCamel}.Endpoint, method, "/api#{path}", body)
+    do: user |> conn_for() |> dispatch(${ApiNameCamel}.Endpoint, method, "/api#{path}", body)
 
   defp data(conn, status \\\\ 200), do: json_response(conn, status)["data"]
-  defp error(conn, status), do: json_response(conn, status)["error"]
 
   defp routes(account, person) do
     offer = offer(account, tag: "billing")
@@ -542,24 +512,14 @@ const add_auth_account_access_api_test = async ({
 end
 `;
 
-  return generateFile(
-    { dir, filename: "account_access_api_test.exs", content },
-    "add_auth_account_access_api_test",
-  );
-};
-
-const add_auth_require_access_through_test = async ({
-  AuthAppDir,
+const require_access_through_test = ({
   AppNameCamel,
   ApiNameCamel,
-  AuthApp,
-}: ApiAppData) => {
-  const dir = join(AuthAppDir, `test/${AuthApp}/plugs`),
-    content = `defmodule ${ApiNameCamel}.Plugs.RequireAccessThroughTest do
+}: ApiAppData) => `defmodule ${ApiNameCamel}.Plugs.RequireAccessThroughTest do
   @moduledoc "Every form of the plug's declaration, and every place an owner can be read from."
   use ${ApiNameCamel}.ConnCase, async: false
 
-  import ${ApiNameCamel}.AccessHelpers
+  import ${ApiNameCamel}.AuthTestHelpers
 
   alias ${AppNameCamel}.AuthRepo, as: Repo
   alias ${ApiNameCamel}.Accounts
@@ -887,22 +847,12 @@ const add_auth_require_access_through_test = async ({
 end
 `;
 
-  return generateFile(
-    { dir, filename: "require_access_through_test.exs", content },
-    "add_auth_require_access_through_test",
-  );
-};
-
-const add_auth_api_spec_test = async ({
-  AuthAppDir,
+const api_spec_test = ({
   AppNameCamel,
   AppNameSnake,
   ApiNameCamel,
   ApiNameSnake,
-  AuthApp,
-}: ApiAppData) => {
-  const dir = join(AuthAppDir, `test/${AuthApp}`),
-    content = `defmodule ${ApiNameCamel}.ApiSpecTest do
+}: ApiAppData) => `defmodule ${ApiNameCamel}.ApiSpecTest do
   @moduledoc "The committed openapi.json is current: run mix swagger.update after a route change."
   use ExUnit.Case, async: true
 
@@ -937,110 +887,45 @@ const add_auth_api_spec_test = async ({
 end
 `;
 
-  return generateFile({ dir, filename: "api_spec_test.exs", content }, "add_auth_api_spec_test");
-};
-
-const add_auth_access_helpers = async ({ AuthAppDir, AppNameCamel, ApiNameCamel }: ApiAppData) => {
-  const dir = join(AuthAppDir, "test/support"),
-    content = `defmodule ${ApiNameCamel}.AccessHelpers do
-  @moduledoc """
-  Users, accounts, tags and offers for access tests.
-
-  ## Examples
-
-      offer = AccessHelpers.offer(account, tag: "reports", applies_to: :subaccounts)
-      AccessHelpers.hold(offer, user)
-  """
-  alias ${AppNameCamel}.AuthRepo, as: Repo
-  alias ${ApiNameCamel}.Accounts
-  alias ${ApiNameCamel}.Accounts.{AccessGroup, AccessTag, AccountAccess, GroupTag, UserAccountAccess}
-
-  def user do
-    {:ok, user} =
-      Accounts.register_user(%{
-        email: "user#{System.unique_integer([:positive])}@example.com",
-        password: "a valid long password"
-      })
-
-    user
-  end
-
-  def account(owner, name, parent \\\\ nil) do
-    {:ok, account} =
-      Accounts.create_account(owner, %{name: name, parent_account_id: parent && parent.id})
-
-    account
-  end
-
-  def member(account), do: member(account, user())
-
-  def member(account, user) do
-    {:ok, _} = Accounts.add_account_member(account, user)
-    user
-  end
-
-  def tag(name, scope), do: Repo.insert!(%AccessTag{name: name, scope: scope})
-
-  def group(name, scope, tags) do
-    group = Repo.insert!(%AccessGroup{name: name, scope: scope})
-    Enum.each(tags, &Repo.insert!(%GroupTag{group_id: name, tag_id: &1, scope: scope}))
-    group
-  end
-
-  def offer(account, opts) do
-    Repo.insert!(%AccountAccess{
-      account_id: account.id,
-      tag_id: opts[:tag],
-      group_id: opts[:group],
-      applies_to: opts[:applies_to] || :account,
-      members: opts[:members] || false
-    })
-  end
-
-  def hold(offer, user, opts \\\\ []),
-    do:
-      Repo.insert!(%UserAccountAccess{
-        user_id: user.id,
-        account_access_id: offer.id,
-        expires_at: opts[:expires_at]
-      })
-
-  def past, do: DateTime.utc_now() |> DateTime.add(-60, :second) |> DateTime.truncate(:second)
-end
-`;
-
-  return generateFile({ dir, filename: "access_helpers.ex", content }, "add_auth_access_helpers");
-};
-
-const add_auth_auth_test_helpers = async ({
-  AuthAppDir,
+const auth_test_helpers = ({
   AppNameCamel,
   ApiNameCamel,
-}: ApiAppData) => {
-  const dir = join(AuthAppDir, "test/support"),
-    content = `defmodule ${ApiNameCamel}.AuthTestHelpers do
+}: ApiAppData) => `defmodule ${ApiNameCamel}.AuthTestHelpers do
   @moduledoc """
-  Users, accounts, signed-in API conns and password sign-ins for auth tests.
+  Users, accounts, access offers, signed-in API conns and password sign-ins for auth tests.
 
   ## Examples
 
       import ${ApiNameCamel}.AuthTestHelpers
-      user = register()
-      user |> api() |> get("/api/users/security")
-      log_in(user.email, password(), {10, 0, 0, 1})
+      owner = user()
+      account = account(owner, "Acme")
+      offer = offer(account, tag: "reports", applies_to: :subaccounts)
+      hold(offer, member(account))
+      owner |> api() |> get("/api/users/security")
+      log_in(owner.email, password(), {10, 0, 0, 1})
   """
   import Phoenix.ConnTest
   import Plug.Conn
 
   alias ${AppNameCamel}.AuthRepo, as: Repo
   alias ${ApiNameCamel}.Accounts
-  alias ${ApiNameCamel}.Accounts.Account
+
+  alias ${ApiNameCamel}.Accounts.{
+    AccessGroup,
+    AccessTag,
+    Account,
+    AccountAccess,
+    GroupTag,
+    Offers,
+    UserAccountAccess
+  }
+
   alias Ithibati.Identity.Sessions
 
   @endpoint ${ApiNameCamel}.Endpoint
   @password "correct horse battery"
 
-  @doc "The password every registered test user has."
+  @doc "The password every test user has."
   def password, do: @password
 
   @doc "An email no other test uses."
@@ -1048,7 +933,7 @@ const add_auth_auth_test_helpers = async ({
     do: "#{prefix}#{System.unique_integer([:positive])}@example.com"
 
   @doc "Registers a user with password/0."
-  def register(prefix \\\\ "user") do
+  def user(prefix \\\\ "user") do
     {:ok, user} = Accounts.register_user(%{email: unique_email(prefix), password: @password})
     user
   end
@@ -1063,12 +948,23 @@ const add_auth_auth_test_helpers = async ({
     put_req_header(build_conn(), "authorization", "Bearer " <> token)
   end
 
+  @doc "The error message of a JSON response with the given status."
+  def error(conn, status), do: json_response(conn, status)["error"]
+
   @doc "A password sign-in from the given IP."
   def log_in(email, password \\\\ @password, ip \\\\ {127, 0, 0, 1}),
     do: %{build_conn() | remote_ip: ip} |> post("/api/users/log_in", %{email: email, password: password})
 
-  @doc "An account the owner owns, below parent when given."
-  def account(owner, parent \\\\ nil, attrs \\\\ %{}),
+  @doc "An account created by the owner through Accounts, below parent when given."
+  def account(owner, name, parent \\\\ nil) do
+    {:ok, account} =
+      Accounts.create_account(owner, %{name: name, parent_account_id: parent && parent.id})
+
+    account
+  end
+
+  @doc "An account row inserted directly, skipping Accounts' checks; attrs override the defaults."
+  def insert_account(owner, parent \\\\ nil, attrs \\\\ %{}),
     do:
       %Account{}
       |> Account.changeset(
@@ -1082,32 +978,80 @@ const add_auth_auth_test_helpers = async ({
         )
       )
       |> Repo.insert!()
+
+  @doc "Adds a new user, or the given one, as a member of the account."
+  def member(account), do: member(account, user())
+
+  def member(account, user) do
+    {:ok, _} = Accounts.add_account_member(account, user)
+    user
+  end
+
+  @doc "A new member who holds the account's account_admin offer."
+  def admin(account) do
+    user = member(account)
+
+    {:ok, _} =
+      AccountAccess
+      |> Repo.get_by!(account_id: account.id, tag_id: "account_admin")
+      |> Offers.give(user)
+
+    user
+  end
+
+  @doc "An access tag of the given scope."
+  def tag(name, scope), do: Repo.insert!(%AccessTag{name: name, scope: scope})
+
+  @doc "An access group of the given scope holding the tags."
+  def group(name, scope, tags) do
+    group = Repo.insert!(%AccessGroup{name: name, scope: scope})
+    Enum.each(tags, &Repo.insert!(%GroupTag{group_id: name, tag_id: &1, scope: scope}))
+    group
+  end
+
+  @doc "An offer of a tag or a group on the account."
+  def offer(account, opts) do
+    Repo.insert!(%AccountAccess{
+      account_id: account.id,
+      tag_id: opts[:tag],
+      group_id: opts[:group],
+      applies_to: opts[:applies_to] || :account,
+      members: opts[:members] || false
+    })
+  end
+
+  @doc "Gives the user the offer, until expires_at when given."
+  def hold(offer, user, opts \\\\ []),
+    do:
+      Repo.insert!(%UserAccountAccess{
+        user_id: user.id,
+        account_access_id: offer.id,
+        expires_at: opts[:expires_at]
+      })
+
+  @doc "A minute ago, to the second."
+  def past, do: DateTime.utc_now() |> DateTime.add(-60, :second) |> DateTime.truncate(:second)
 end
 `;
 
-  return generateFile(
-    { dir, filename: "auth_test_helpers.ex", content },
-    "add_auth_auth_test_helpers",
+/** Writes every file of this part of auth */
+const add_auth_account_access_tests = (appData: ApiAppData) => {
+  const { AuthTestDir, AuthAppDir } = appData;
+
+  return generateFiles(
+    [
+      [AuthTestDir, "account_access_test.exs", account_access_test(appData)],
+      [AuthTestDir, "account_access_api_test.exs", account_access_api_test(appData)],
+      [
+        join(AuthTestDir, "plugs"),
+        "require_access_through_test.exs",
+        require_access_through_test(appData),
+      ],
+      [AuthTestDir, "api_spec_test.exs", api_spec_test(appData)],
+      [join(AuthAppDir, "test/support"), "auth_test_helpers.ex", auth_test_helpers(appData)],
+    ],
+    "add_auth_account_access_tests",
   );
 };
 
-/** Writes every file of this part of auth */
-const add_auth_account_access_tests = (appData: ApiAppData) =>
-  Promise.all([
-    add_auth_account_access_test(appData),
-    add_auth_account_access_api_test(appData),
-    add_auth_require_access_through_test(appData),
-    add_auth_api_spec_test(appData),
-    add_auth_access_helpers(appData),
-    add_auth_auth_test_helpers(appData),
-  ]);
-
-export {
-  add_auth_account_access_tests,
-  add_auth_account_access_test,
-  add_auth_account_access_api_test,
-  add_auth_require_access_through_test,
-  add_auth_api_spec_test,
-  add_auth_access_helpers,
-  add_auth_auth_test_helpers,
-};
+export { add_auth_account_access_tests };

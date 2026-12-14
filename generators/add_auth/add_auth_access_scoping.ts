@@ -9,13 +9,14 @@
  * ```
  */
 import { join } from "@/utils/path";
-import { generateFile } from "..";
+import { generateFiles } from "..";
 import { ApiAppData } from "../add_api";
 import { migrationFilename } from "./add_auth_migration";
 
-const add_auth_offers = async ({ AuthLibDir, AppNameCamel, ApiNameCamel }: ApiAppData) => {
-  const dir = join(AuthLibDir, "accounts"),
-    content = `defmodule ${ApiNameCamel}.Accounts.Offers do
+const offers = ({
+  AppNameCamel,
+  ApiNameCamel,
+}: ApiAppData) => `defmodule ${ApiNameCamel}.Accounts.Offers do
   @moduledoc """
   The tags and groups an account offers (\`${ApiNameCamel}.Accounts.AccountAccess\`) and the users who hold
   them (\`${ApiNameCamel}.Accounts.UserAccountAccess\`).
@@ -232,12 +233,10 @@ const add_auth_offers = async ({ AuthLibDir, AppNameCamel, ApiNameCamel }: ApiAp
 end
 `;
 
-  return generateFile({ dir, filename: "offers.ex", content }, "add_auth_offers");
-};
-
-const add_auth_reach = async ({ AuthLibDir, AppNameCamel, ApiNameCamel }: ApiAppData) => {
-  const dir = join(AuthLibDir, "accounts"),
-    content = `defmodule ${ApiNameCamel}.Accounts.Reach do
+const reach = ({
+  AppNameCamel,
+  ApiNameCamel,
+}: ApiAppData) => `defmodule ${ApiNameCamel}.Accounts.Reach do
   @moduledoc """
   Which accounts, and whose data in them, a user's account access covers.
 
@@ -334,12 +333,9 @@ const add_auth_reach = async ({ AuthLibDir, AppNameCamel, ApiNameCamel }: ApiApp
 end
 `;
 
-  return generateFile({ dir, filename: "reach.ex", content }, "add_auth_reach");
-};
-
-const add_auth_user_account_access = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
-  const dir = join(AuthLibDir, "accounts"),
-    content = `defmodule ${ApiNameCamel}.Accounts.UserAccountAccess do
+const user_account_access = ({
+  ApiNameCamel,
+}: ApiAppData) => `defmodule ${ApiNameCamel}.Accounts.UserAccountAccess do
   @moduledoc """
   Ecto schema linking a user to a tag or group an account offers: the only way to hold access in
   an account. It counts while the user belongs to that account and until expires_at.
@@ -392,15 +388,10 @@ const add_auth_user_account_access = async ({ AuthLibDir, ApiNameCamel }: ApiApp
 end
 `;
 
-  return generateFile(
-    { dir, filename: "user_account_access.ex", content },
-    "add_auth_user_account_access",
-  );
-};
-
-const add_auth_account_groups = async ({ AuthLibDir, AppNameCamel, ApiNameCamel }: ApiAppData) => {
-  const dir = join(AuthLibDir, "accounts"),
-    content = `defmodule ${ApiNameCamel}.Accounts.AccountGroups do
+const account_groups = ({
+  AppNameCamel,
+  ApiNameCamel,
+}: ApiAppData) => `defmodule ${ApiNameCamel}.Accounts.AccountGroups do
   @moduledoc """
   The account-scoped tags and groups an account can use, and the groups it makes for itself.
 
@@ -505,16 +496,10 @@ const add_auth_account_groups = async ({ AuthLibDir, AppNameCamel, ApiNameCamel 
 end
 `;
 
-  return generateFile({ dir, filename: "account_groups.ex", content }, "add_auth_account_groups");
-};
-
-const add_auth_account_access_controller = async ({
-  AuthLibDir,
+const account_access_controller = ({
   AppNameCamel,
   ApiNameCamel,
-}: ApiAppData) => {
-  const dir = join(AuthLibDir, "controllers"),
-    content = `defmodule ${ApiNameCamel}.AccountAccessController do
+}: ApiAppData) => `defmodule ${ApiNameCamel}.AccountAccessController do
   @moduledoc """
   What an account offers its people: access tags and groups, how far each reaches, who holds it,
   and the account's own groups. Every action needs account_admin for the account concerned.
@@ -680,15 +665,9 @@ const add_auth_account_access_controller = async ({
 end
 `;
 
-  return generateFile(
-    { dir, filename: "account_access_controller.ex", content },
-    "add_auth_account_access_controller",
-  );
-};
-
-const add_auth_account_errors_json = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
-  const dir = join(AuthLibDir, "controllers"),
-    content = `defmodule ${ApiNameCamel}.AccountErrors do
+const account_errors_json = ({
+  ApiNameCamel,
+}: ApiAppData) => `defmodule ${ApiNameCamel}.AccountErrors do
   @moduledoc """
   Answers the error results of the account contexts with a status and a message the UI can turn
   into a sentence. A changeset is passed on for the controller's fallback.
@@ -726,15 +705,7 @@ const add_auth_account_errors_json = async ({ AuthLibDir, ApiNameCamel }: ApiApp
 end
 `;
 
-  return generateFile(
-    { dir, filename: "account_errors.ex", content },
-    "add_auth_account_errors_json",
-  );
-};
-
-const add_auth_deny = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
-  const dir = join(AuthLibDir, "plugs"),
-    content = `defmodule ${ApiNameCamel}.Plugs.Deny do
+const deny = ({ ApiNameCamel }: ApiAppData) => `defmodule ${ApiNameCamel}.Plugs.Deny do
   @moduledoc """
   Ends a request a plug refuses: JSON for API requests, plain text for pages.
 
@@ -756,12 +727,10 @@ const add_auth_deny = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
 end
 `;
 
-  return generateFile({ dir, filename: "deny.ex", content }, "add_auth_deny");
-};
-
-const add_auth_through = async ({ AuthLibDir, AppNameCamel, ApiNameCamel }: ApiAppData) => {
-  const dir = join(AuthLibDir, "plugs/require_access"),
-    content = `defmodule ${ApiNameCamel}.Plugs.RequireAccess.Through do
+const through = ({
+  AppNameCamel,
+  ApiNameCamel,
+}: ApiAppData) => `defmodule ${ApiNameCamel}.Plugs.RequireAccess.Through do
   @moduledoc """
   Finds who owns the data a request is about, from the \`through:\` option of
   \`${ApiNameCamel}.Plugs.RequireAccess\`, which lists the forms it takes.
@@ -914,16 +883,9 @@ const add_auth_through = async ({ AuthLibDir, AppNameCamel, ApiNameCamel }: ApiA
 end
 `;
 
-  return generateFile({ dir, filename: "through.ex", content }, "add_auth_through");
-};
-
-const add_auth_scope_access_to_app_or_account = async ({
-  AppDir,
-  AppNameSnake,
+const scope_access_to_app_or_account = ({
   AppNameCamel,
-}: ApiAppData) => {
-  const dir = join(AppDir, `${AppNameSnake}_auth_db/priv/auth_repo/migrations`),
-    content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.ScopeAccessToAppOrAccount do
+}: ApiAppData) => `defmodule ${AppNameCamel}.AuthRepo.Migrations.ScopeAccessToAppOrAccount do
   @moduledoc """
   Splits access into app and account scope.
 
@@ -1259,35 +1221,33 @@ const add_auth_scope_access_to_app_or_account = async ({
 end
 `;
 
-  return generateFile(
-    { dir, filename: migrationFilename(dir, "scope_access_to_app_or_account.exs"), content },
-    "add_auth_scope_access_to_app_or_account",
+/** Writes every file of this part of auth */
+const add_auth_access_scoping = (appData: ApiAppData) => {
+  const { AuthLibDir, AuthMigrationsDir } = appData,
+    accountsDir = join(AuthLibDir, "accounts");
+
+  return generateFiles(
+    [
+      [accountsDir, "offers.ex", offers(appData)],
+      [accountsDir, "reach.ex", reach(appData)],
+      [accountsDir, "user_account_access.ex", user_account_access(appData)],
+      [accountsDir, "account_groups.ex", account_groups(appData)],
+      [
+        join(AuthLibDir, "controllers"),
+        "account_access_controller.ex",
+        account_access_controller(appData),
+      ],
+      [join(AuthLibDir, "controllers"), "account_errors.ex", account_errors_json(appData)],
+      [join(AuthLibDir, "plugs"), "deny.ex", deny(appData)],
+      [join(AuthLibDir, "plugs/require_access"), "through.ex", through(appData)],
+      [
+        AuthMigrationsDir,
+        migrationFilename(AuthMigrationsDir, "scope_access_to_app_or_account.exs"),
+        scope_access_to_app_or_account(appData),
+      ],
+    ],
+    "add_auth_access_scoping",
   );
 };
 
-/** Writes every file of this part of auth */
-const add_auth_access_scoping = (appData: ApiAppData) =>
-  Promise.all([
-    add_auth_offers(appData),
-    add_auth_reach(appData),
-    add_auth_user_account_access(appData),
-    add_auth_account_groups(appData),
-    add_auth_account_access_controller(appData),
-    add_auth_account_errors_json(appData),
-    add_auth_deny(appData),
-    add_auth_through(appData),
-    add_auth_scope_access_to_app_or_account(appData),
-  ]);
-
-export {
-  add_auth_access_scoping,
-  add_auth_offers,
-  add_auth_reach,
-  add_auth_user_account_access,
-  add_auth_account_groups,
-  add_auth_account_access_controller,
-  add_auth_account_errors_json,
-  add_auth_deny,
-  add_auth_through,
-  add_auth_scope_access_to_app_or_account,
-};
+export { add_auth_access_scoping };

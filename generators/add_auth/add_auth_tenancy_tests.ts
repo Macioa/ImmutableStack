@@ -24,14 +24,11 @@ const add_auth_accounts_api_test = async ({
     content = `defmodule ${ApiNameCamel}.AccountsApiTest do
   use ${ApiNameCamel}.ConnCase, async: false
 
-  alias Ithibati.Identity.Sessions
-  import ${ApiNameCamel}.AccessHelpers
+  import ${ApiNameCamel}.AuthTestHelpers
 
   alias ${ApiNameCamel}.Accounts
-  alias ${ApiNameCamel}.Accounts.{AccountAccess, Offers}
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
-  @password "a valid long password"
   @account_keys ~w(admin depth id inherited inserted_at name owner_id parent_account_id role updated_at)
 
   setup do
@@ -43,26 +40,11 @@ const add_auth_accounts_api_test = async ({
     {:ok, owner: owner, a: a, b: b, c: account(owner, "C", b)}
   end
 
-  defp admin(account) do
-    user = member(account)
 
-    {:ok, _} =
-      AccountAccess
-      |> Repo.get_by!(account_id: account.id, tag_id: "account_admin")
-      |> Offers.give(user)
-
-    user
-  end
-
-  defp api(user) do
-    token = user |> Sessions.generate_session_token() |> Base.url_encode64()
-    put_req_header(build_conn(), "authorization", "Bearer " <> token)
-  end
 
   defp call(user, method, path, body \\\\ %{}),
     do: user |> api() |> dispatch(${ApiNameCamel}.Endpoint, method, "/api/accounts#{path}", body)
 
-  defp error(conn, status), do: json_response(conn, status)["error"]
 
   test "a signed-out request gets 401" do
     assert build_conn() |> get("/api/accounts") |> json_response(401)
@@ -244,7 +226,7 @@ const add_auth_accounts_api_test = async ({
   test "sign-in and settings carry the accounts", %{owner: owner} do
     signed_in =
       build_conn()
-      |> post("/api/users/log_in", %{email: owner.email, password: @password})
+      |> post("/api/users/log_in", %{email: owner.email, password: password()})
       |> json_response(200)
 
     settings = owner |> api() |> get("/api/users/settings") |> json_response(200)
@@ -276,6 +258,8 @@ const add_auth_accounts_tenancy_test = async ({
     content = `defmodule ${ApiNameCamel}.AccountsTenancyTest do
   use ${ApiNameCamel}.ConnCase, async: false
 
+  import ${ApiNameCamel}.AuthTestHelpers
+
   import Ecto.Query
 
   alias ${ApiNameCamel}.Accounts
@@ -296,22 +280,7 @@ const add_auth_accounts_tenancy_test = async ({
     {:ok, user: user, a: a, b: b, c: account(user, "C", b)}
   end
 
-  defp user(name \\\\ "user") do
-    {:ok, user} =
-      Accounts.register_user(%{
-        email: "#{name}#{System.unique_integer([:positive])}@example.com",
-        password: "a valid long password"
-      })
 
-    user
-  end
-
-  defp account(owner, name, parent \\\\ nil) do
-    {:ok, account} =
-      Accounts.create_account(owner, %{name: name, parent_account_id: parent && parent.id})
-
-    account
-  end
 
   defp grants(user),
     do: Repo.aggregate(from(ua in UserAccess, where: ua.user_id == ^user.id), :count)
@@ -323,7 +292,6 @@ const add_auth_accounts_tenancy_test = async ({
     on_exit(fn -> Application.put_env(:${AppNameSnake}, key, previous) end)
   end
 
-  defp past, do: DateTime.utc_now() |> DateTime.add(-60, :second) |> DateTime.truncate(:second)
 
   describe "grants" do
     test "the same grant is stored once and revoked once", %{user: user} do

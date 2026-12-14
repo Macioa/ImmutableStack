@@ -9,12 +9,10 @@
  * ```
  */
 import { join } from "@/utils/path";
-import { generateFile } from "..";
+import { generateFiles } from "..";
 import { ApiAppData } from "../add_api";
 
-const add_auth_env = async ({ LibDir, AppNameCamel }: ApiAppData) => {
-  const dir = join(LibDir, "lib/utils"),
-    content = `defmodule ${AppNameCamel}.Utils.Env do
+const env = ({ AppNameCamel }: ApiAppData) => `defmodule ${AppNameCamel}.Utils.Env do
   @moduledoc """
   Reads typed values from an env map (System.get_env/0 or a test map), falling back to a
   default when the name is unset or blank.
@@ -55,12 +53,7 @@ const add_auth_env = async ({ LibDir, AppNameCamel }: ApiAppData) => {
 end
 `;
 
-  return generateFile({ dir, filename: "env.ex", content }, "add_auth_env");
-};
-
-const add_auth_remote_ip = async ({ LibDir, AppNameCamel }: ApiAppData) => {
-  const dir = join(LibDir, "lib/utils"),
-    content = `defmodule ${AppNameCamel}.Utils.RemoteIp do
+const remote_ip = ({ AppNameCamel }: ApiAppData) => `defmodule ${AppNameCamel}.Utils.RemoteIp do
   @moduledoc """
   Turns a connection's remote IP (an \`:inet\` tuple, a string or nil) into a plain string.
 
@@ -80,12 +73,7 @@ const add_auth_remote_ip = async ({ LibDir, AppNameCamel }: ApiAppData) => {
 end
 `;
 
-  return generateFile({ dir, filename: "remote_ip.ex", content }, "add_auth_remote_ip");
-};
-
-const add_auth_expiry = async ({ LibDir, AppNameCamel }: ApiAppData) => {
-  const dir = join(LibDir, "lib/utils"),
-    content = `defmodule ${AppNameCamel}.Utils.Expiry do
+const expiry = ({ AppNameCamel }: ApiAppData) => `defmodule ${AppNameCamel}.Utils.Expiry do
   @moduledoc """
   Limits a query to rows whose optional expires_at has not passed. A row without one never expires.
 
@@ -103,11 +91,19 @@ const add_auth_expiry = async ({ LibDir, AppNameCamel }: ApiAppData) => {
 end
 `;
 
-  return generateFile({ dir, filename: "expiry.ex", content }, "add_auth_expiry");
+/** Writes every file of this part of auth */
+const add_auth_utils = (appData: ApiAppData) => {
+  const { LibDir } = appData,
+    utilsDir = join(LibDir, "lib/utils");
+
+  return generateFiles(
+    [
+      [utilsDir, "env.ex", env(appData)],
+      [utilsDir, "remote_ip.ex", remote_ip(appData)],
+      [utilsDir, "expiry.ex", expiry(appData)],
+    ],
+    "add_auth_utils",
+  );
 };
 
-/** Writes every file of this part of auth */
-const add_auth_utils = (appData: ApiAppData) =>
-  Promise.all([add_auth_env(appData), add_auth_remote_ip(appData), add_auth_expiry(appData)]);
-
-export { add_auth_utils, add_auth_env, add_auth_remote_ip, add_auth_expiry };
+export { add_auth_utils };

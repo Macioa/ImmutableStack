@@ -9,13 +9,11 @@
  * ```
  */
 import { join } from "@/utils/path";
-import { generateFile } from "..";
+import { generateFiles } from "..";
 import { ApiAppData } from "../add_api";
 import { migrationFilename } from "./add_auth_migration";
 
-const add_auth_account_security_panel = async ({ LibDir }: ApiAppData) => {
-  const dir = join(LibDir, "lib/typescript/components/auth/account"),
-    content = `/**
+const account_security_panel = (_appData: ApiAppData) => `/**
  * Account modal panel, for admins and owners: the current account's security settings,
  * requiring two-factor and allowing emailed codes. Each covers the account and its
  * sub-accounts; one is locked when the server or an account above already decides it.
@@ -118,15 +116,9 @@ export const AccountSecurityPanel: React.FC<PanelProps> = ({ refresh }) => {
 };
 `;
 
-  return generateFile(
-    { dir, filename: "AccountSecurityPanel.tsx", content },
-    "add_auth_account_security_panel",
-  );
-};
-
-const add_auth_account_security_panel_test = async ({ LibDir }: ApiAppData) => {
-  const dir = join(LibDir, "lib/typescript/components/auth/account"),
-    content = `import React, { useEffect } from "react";
+const account_security_panel_test = (
+  _appData: ApiAppData,
+) => `import React, { useEffect } from "react";
 import { useDispatch } from "react-redux";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -227,15 +219,7 @@ test("a member who is not an admin has no Security settings", async () => {
 });
 `;
 
-  return generateFile(
-    { dir, filename: "AccountSecurityPanel.test.tsx", content },
-    "add_auth_account_security_panel_test",
-  );
-};
-
-const add_auth_totp_setup_form = async ({ LibDir }: ApiAppData) => {
-  const dir = join(LibDir, "lib/typescript/components/auth/login"),
-    content = `/**
+const totp_setup_form = (_appData: ApiAppData) => `/**
  * Sign-in modal view for an account that must use two-factor but has no method the app accepts
  * (emailed codes are off): scan a new authenticator secret and sign in with its first code.
  *
@@ -309,17 +293,11 @@ export const TotpSetupForm: React.FC<TotpSetupFormProps> = ({ challenge, onSigne
 };
 `;
 
-  return generateFile({ dir, filename: "TotpSetupForm.tsx", content }, "add_auth_totp_setup_form");
-};
-
-const add_auth_encrypted = async ({
-  AppDir,
-  AppNameSnake,
+const encrypted = ({
   AppNameCamel,
+  AppNameSnake,
   ApiNameSnake,
-}: ApiAppData) => {
-  const dir = join(AppDir, `${AppNameSnake}_auth_db/lib/${AppNameSnake}/auth_repo`),
-    content = `defmodule ${AppNameCamel}.AuthRepo.Encrypted do
+}: ApiAppData) => `defmodule ${AppNameCamel}.AuthRepo.Encrypted do
   @moduledoc """
   Ecto type that stores a string encrypted with AES-256-GCM. Each value gets its own
   random IV; the stored bytes are \`"v1" <> iv <> tag <> ciphertext\`.
@@ -381,16 +359,9 @@ const add_auth_encrypted = async ({
 end
 `;
 
-  return generateFile({ dir, filename: "encrypted.ex", content }, "add_auth_encrypted");
-};
-
-const add_auth_encrypt_oauth_tokens = async ({
-  AppDir,
-  AppNameSnake,
+const encrypt_oauth_tokens = ({
   AppNameCamel,
-}: ApiAppData) => {
-  const dir = join(AppDir, `${AppNameSnake}_auth_db/priv/auth_repo/migrations`),
-    content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.EncryptOAuthTokens do
+}: ApiAppData) => `defmodule ${AppNameCamel}.AuthRepo.Migrations.EncryptOAuthTokens do
   @moduledoc """
   Stores oauth_tokens.access_token and refresh_token encrypted (${AppNameCamel}.AuthRepo.Encrypted):
   the columns become binary and rows already there are encrypted in place. SQLite cannot add
@@ -443,19 +414,9 @@ const add_auth_encrypt_oauth_tokens = async ({
 end
 `;
 
-  return generateFile(
-    { dir, filename: migrationFilename(dir, "encrypt_oauth_tokens.exs"), content },
-    "add_auth_encrypt_oauth_tokens",
-  );
-};
-
-const add_auth_add_allow_email_codes_to_accounts = async ({
-  AppDir,
-  AppNameSnake,
+const add_allow_email_codes_to_accounts = ({
   AppNameCamel,
-}: ApiAppData) => {
-  const dir = join(AppDir, `${AppNameSnake}_auth_db/priv/auth_repo/migrations`),
-    content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.AddAllowEmailCodesToAccounts do
+}: ApiAppData) => `defmodule ${AppNameCamel}.AuthRepo.Migrations.AddAllowEmailCodesToAccounts do
   @moduledoc """
   Adds accounts.allow_email_codes: false turns emailed sign-in codes off for the account
   and every account below it.
@@ -470,20 +431,10 @@ const add_auth_add_allow_email_codes_to_accounts = async ({
 end
 `;
 
-  return generateFile(
-    { dir, filename: migrationFilename(dir, "add_allow_email_codes_to_accounts.exs"), content },
-    "add_auth_add_allow_email_codes_to_accounts",
-  );
-};
-
-const add_auth_oauth_token_encryption_test = async ({
-  AuthAppDir,
+const oauth_token_encryption_test = ({
   AppNameCamel,
   ApiNameCamel,
-  AuthApp,
-}: ApiAppData) => {
-  const dir = join(AuthAppDir, `test/${AuthApp}`),
-    content = `defmodule ${ApiNameCamel}.OAuthTokenEncryptionTest do
+}: ApiAppData) => `defmodule ${ApiNameCamel}.OAuthTokenEncryptionTest do
   use ${ApiNameCamel}.ConnCase, async: false
 
   import ${ApiNameCamel}.AuthTestHelpers
@@ -496,7 +447,7 @@ const add_auth_oauth_token_encryption_test = async ({
   setup do
     :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
     ${ApiNameCamel}.IthibatiHelpers.claim_instance!()
-    {:ok, user: register("oauth")}
+    {:ok, user: user("oauth")}
   end
 
   test "round trip uses a fresh IV and rejects tampering" do
@@ -535,21 +486,11 @@ const add_auth_oauth_token_encryption_test = async ({
 end
 `;
 
-  return generateFile(
-    { dir, filename: "oauth_token_encryption_test.exs", content },
-    "add_auth_oauth_token_encryption_test",
-  );
-};
-
-const add_auth_email_codes_setting_test = async ({
-  AuthAppDir,
+const email_codes_setting_test = ({
   AppNameCamel,
   AppNameSnake,
   ApiNameCamel,
-  AuthApp,
-}: ApiAppData) => {
-  const dir = join(AuthAppDir, `test/${AuthApp}`),
-    content = `defmodule ${ApiNameCamel}.EmailCodesSettingTest do
+}: ApiAppData) => `defmodule ${ApiNameCamel}.EmailCodesSettingTest do
   @moduledoc "ALLOW_EMAIL_CODES, accounts.allow_email_codes, and authenticator setup when nothing else is accepted."
   use ${ApiNameCamel}.ConnCase, async: false
 
@@ -568,7 +509,7 @@ const add_auth_email_codes_setting_test = async ({
       Application.put_env(:${AppNameSnake}, :allow_email_codes, true)
     end)
 
-    {:ok, user: "codes" |> register() |> confirmed()}
+    {:ok, user: "codes" |> user() |> confirmed()}
   end
 
   defp with_email_codes(user),
@@ -586,8 +527,8 @@ const add_auth_email_codes_setting_test = async ({
   test "an account above turns email codes off for the accounts below", %{user: user} do
     user = with_email_codes(user)
     boss = Repo.get!(User, user.id)
-    top = account(boss, nil, %{allow_email_codes: false})
-    _mine = account(user, top)
+    top = insert_account(boss, nil, %{allow_email_codes: false})
+    _mine = insert_account(user, top)
     assert TwoFactor.methods(user) == []
     refute TwoFactor.email_codes_allowed?(user)
   end
@@ -624,8 +565,8 @@ const add_auth_email_codes_setting_test = async ({
   end
 
   test "GET and PUT /api/accounts/:id/security", %{user: user} do
-    top = account(user)
-    sub = account(user, top)
+    top = insert_account(user)
+    sub = insert_account(user, top)
 
     assert %{"data" => %{"allow_email_codes" => false, "require_2fa" => true}} =
              user |> api() |> put("/api/accounts/#{top.id}/security", %{allow_email_codes: false, require_2fa: true}) |> json_response(200)
@@ -633,14 +574,20 @@ const add_auth_email_codes_setting_test = async ({
     assert %{"data" => %{"allow_email_codes" => true, "inherited" => %{"allow_email_codes" => false, "require_2fa" => true}, "can_edit" => true}} =
              user |> api() |> get("/api/accounts/#{sub.id}/security") |> json_response(200)
 
-    other = register()
-    assert other |> api() |> put("/api/accounts/#{top.id}/security", %{require_2fa: false}) |> json_response(403)
+    other = user()
+
+    assert other
+           |> api()
+           |> put("/api/accounts/#{top.id}/security", %{require_2fa: false})
+           |> json_response(403)
   end
 
-  test "an admin who does not own the account can change its settings, a plain member cannot", %{user: user} do
-    admin = register()
-    member = register()
-    top = account(user)
+  test "an admin who does not own the account can change its settings, a plain member cannot", %{
+    user: user
+  } do
+    admin = user()
+    member = user()
+    top = insert_account(user)
     {:ok, _} = Accounts.add_account_member(top, admin)
     {:ok, _} = Accounts.add_account_member(top, member)
     {:ok, _} = ${ApiNameCamel}.Accounts.Offers.make_admin(top, admin)
@@ -660,33 +607,40 @@ const add_auth_email_codes_setting_test = async ({
 end
 `;
 
-  return generateFile(
-    { dir, filename: "email_codes_setting_test.exs", content },
-    "add_auth_email_codes_setting_test",
+/** Writes every file of this part of auth */
+const add_auth_account_security = (appData: ApiAppData) => {
+  const { AuthTestDir, LibDir, AppDir, AppNameSnake, AuthAccountUiDir, AuthMigrationsDir } =
+    appData;
+
+  return generateFiles(
+    [
+      [AuthAccountUiDir, "AccountSecurityPanel.tsx", account_security_panel(appData)],
+      [AuthAccountUiDir, "AccountSecurityPanel.test.tsx", account_security_panel_test(appData)],
+      [
+        join(LibDir, "lib/typescript/components/auth/login"),
+        "TotpSetupForm.tsx",
+        totp_setup_form(appData),
+      ],
+      [
+        join(AppDir, `${AppNameSnake}_auth_db/lib/${AppNameSnake}/auth_repo`),
+        "encrypted.ex",
+        encrypted(appData),
+      ],
+      [
+        AuthMigrationsDir,
+        migrationFilename(AuthMigrationsDir, "encrypt_oauth_tokens.exs"),
+        encrypt_oauth_tokens(appData),
+      ],
+      [
+        AuthMigrationsDir,
+        migrationFilename(AuthMigrationsDir, "add_allow_email_codes_to_accounts.exs"),
+        add_allow_email_codes_to_accounts(appData),
+      ],
+      [AuthTestDir, "oauth_token_encryption_test.exs", oauth_token_encryption_test(appData)],
+      [AuthTestDir, "email_codes_setting_test.exs", email_codes_setting_test(appData)],
+    ],
+    "add_auth_account_security",
   );
 };
 
-/** Writes every file of this part of auth */
-const add_auth_account_security = (appData: ApiAppData) =>
-  Promise.all([
-    add_auth_account_security_panel(appData),
-    add_auth_account_security_panel_test(appData),
-    add_auth_totp_setup_form(appData),
-    add_auth_encrypted(appData),
-    add_auth_encrypt_oauth_tokens(appData),
-    add_auth_add_allow_email_codes_to_accounts(appData),
-    add_auth_oauth_token_encryption_test(appData),
-    add_auth_email_codes_setting_test(appData),
-  ]);
-
-export {
-  add_auth_account_security,
-  add_auth_account_security_panel,
-  add_auth_account_security_panel_test,
-  add_auth_totp_setup_form,
-  add_auth_encrypted,
-  add_auth_encrypt_oauth_tokens,
-  add_auth_add_allow_email_codes_to_accounts,
-  add_auth_oauth_token_encryption_test,
-  add_auth_email_codes_setting_test,
-};
+export { add_auth_account_security };

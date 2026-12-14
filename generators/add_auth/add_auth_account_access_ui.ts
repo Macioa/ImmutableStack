@@ -9,12 +9,10 @@
  * ```
  */
 import { join } from "@/utils/path";
-import { generateFile } from "..";
+import { generateFiles } from "..";
 import { ApiAppData } from "../add_api";
 
-const add_auth_access_panel = async ({ LibDir }: ApiAppData) => {
-  const dir = join(LibDir, "lib/typescript/components/auth/account"),
-    content = `/**
+const access_panel = (_appData: ApiAppData) => `/**
  * Profile panel for account admins, as three list boxes: the tags and the groups the current
  * account offers, each with Add and Remove, and its members, each with the access
  * they hold, edited in a modal with Add and Remove. The selected tag or group shows how far it reaches.
@@ -253,12 +251,7 @@ export const AccessPanel: React.FC<PanelProps> = () => {
 };
 `;
 
-  return generateFile({ dir, filename: "AccessPanel.tsx", content }, "add_auth_access_panel");
-};
-
-const add_auth_access_panel_test = async ({ LibDir }: ApiAppData) => {
-  const dir = join(LibDir, "lib/typescript/components/auth/account"),
-    content = `import React, { useEffect } from "react";
+const access_panel_test = (_appData: ApiAppData) => `import React, { useEffect } from "react";
 import { useDispatch } from "react-redux";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -506,15 +499,7 @@ test("expired access says so and can be added again", async () => {
 });
 `;
 
-  return generateFile(
-    { dir, filename: "AccessPanel.test.tsx", content },
-    "add_auth_access_panel_test",
-  );
-};
-
-const add_auth_tag_select = async ({ LibDir }: ApiAppData) => {
-  const dir = join(LibDir, "lib/typescript/components/auth/account"),
-    content = `/**
+const tag_select = (_appData: ApiAppData) => `/**
  * Listbox for choosing several account access tags. Form.Item supplies the value and onChange.
  *
  * @module components/auth/account/TagSelect
@@ -542,12 +527,7 @@ export const TagSelect: React.FC<Props> = ({ tags, ...props }) => (
 );
 `;
 
-  return generateFile({ dir, filename: "TagSelect.tsx", content }, "add_auth_tag_select");
-};
-
-const add_auth_accounts_panel = async ({ LibDir }: ApiAppData) => {
-  const dir = join(LibDir, "lib/typescript/components/auth/account"),
-    content = `/**
+const accounts_panel = (_appData: ApiAppData) => `/**
  * Profile panel listing the accounts the user can act in as a searchable table, each account right
  * above its own sub-accounts. Work here switches the account the app acts in; Edit, only on accounts
  * the user is an admin of, switches to the account and opens Team, where it is renamed, moved, transferred or deleted.
@@ -707,12 +687,7 @@ export const AccountsPanel: React.FC<PanelProps> = ({ go }) => {
 };
 `;
 
-  return generateFile({ dir, filename: "AccountsPanel.tsx", content }, "add_auth_accounts_panel");
-};
-
-const add_auth_add_picker = async ({ LibDir }: ApiAppData) => {
-  const dir = join(LibDir, "lib/typescript/components/auth/account"),
-    content = `/**
+const add_picker = (_appData: ApiAppData) => `/**
  * An Add button whose dropdown lists what can be added, with its own Add button.
  *
  * @module components/auth/account/AddPicker
@@ -776,12 +751,7 @@ export const AddPicker: React.FC<Props> = ({ label, options, onAdd }) => {
 };
 `;
 
-  return generateFile({ dir, filename: "AddPicker.tsx", content }, "add_auth_add_picker");
-};
-
-const add_auth_group_modal = async ({ LibDir }: ApiAppData) => {
-  const dir = join(LibDir, "lib/typescript/components/auth/account"),
-    content = `/**
+const group_modal = (_appData: ApiAppData) => `/**
  * Modal that names an account group and picks its tags, for a new group or an edit.
  *
  * @module components/auth/account/GroupModal
@@ -834,12 +804,7 @@ export const GroupModal: React.FC<Props> = ({ group, editing, tags, onSave, onCa
 };
 `;
 
-  return generateFile({ dir, filename: "GroupModal.tsx", content }, "add_auth_group_modal");
-};
-
-const add_auth_list_box = async ({ LibDir }: ApiAppData) => {
-  const dir = join(LibDir, "lib/typescript/components/auth/account"),
-    content = `/**
+const list_box = (_appData: ApiAppData) => `/**
  * A bordered, always-open, scrolling list with one row per item: click a row to select it, and
  * the buttons under the box act on the selection.
  *
@@ -898,12 +863,7 @@ export const ListBox: React.FC<Props> = ({
 );
 `;
 
-  return generateFile({ dir, filename: "ListBox.tsx", content }, "add_auth_list_box");
-};
-
-const add_auth_member_access = async ({ LibDir }: ApiAppData) => {
-  const dir = join(LibDir, "lib/typescript/components/auth/account"),
-    content = `/**
+const member_access = (_appData: ApiAppData) => `/**
  * The members list box of the Access panel: select a member and press Edit access to open a modal
  * listing the access they hold, each with Remove, and an Add for the access the account offers.
  *
@@ -1009,12 +969,7 @@ export const MemberAccess: React.FC<Props> = ({ access, people, onGive, onTake }
 };
 `;
 
-  return generateFile({ dir, filename: "MemberAccess.tsx", content }, "add_auth_member_access");
-};
-
-const add_auth_account_access_requests = async ({ LibDir }: ApiAppData) => {
-  const dir = join(LibDir, "lib/typescript/requests"),
-    content = `/**
+const account_access_requests = (_appData: ApiAppData) => `/**
  * Requests for what an account offers its people: access tags and groups, how far each reaches,
  * who holds it, and the account's own groups. The server needs account_admin for all of them, and
  * answers each change with the account's whole access.
@@ -1095,35 +1050,28 @@ export type {
 };
 `;
 
-  return generateFile(
-    { dir, filename: "AccountAccess.tsx", content },
-    "add_auth_account_access_requests",
+/** Writes every file of this part of auth */
+const add_auth_account_access_ui = (appData: ApiAppData) => {
+  const { LibDir, AuthAccountUiDir } = appData;
+
+  return generateFiles(
+    [
+      [AuthAccountUiDir, "AccessPanel.tsx", access_panel(appData)],
+      [AuthAccountUiDir, "AccessPanel.test.tsx", access_panel_test(appData)],
+      [AuthAccountUiDir, "TagSelect.tsx", tag_select(appData)],
+      [AuthAccountUiDir, "AccountsPanel.tsx", accounts_panel(appData)],
+      [AuthAccountUiDir, "AddPicker.tsx", add_picker(appData)],
+      [AuthAccountUiDir, "GroupModal.tsx", group_modal(appData)],
+      [AuthAccountUiDir, "ListBox.tsx", list_box(appData)],
+      [AuthAccountUiDir, "MemberAccess.tsx", member_access(appData)],
+      [
+        join(LibDir, "lib/typescript/requests"),
+        "AccountAccess.tsx",
+        account_access_requests(appData),
+      ],
+    ],
+    "add_auth_account_access_ui",
   );
 };
 
-/** Writes every file of this part of auth */
-const add_auth_account_access_ui = (appData: ApiAppData) =>
-  Promise.all([
-    add_auth_access_panel(appData),
-    add_auth_access_panel_test(appData),
-    add_auth_tag_select(appData),
-    add_auth_accounts_panel(appData),
-    add_auth_add_picker(appData),
-    add_auth_group_modal(appData),
-    add_auth_list_box(appData),
-    add_auth_member_access(appData),
-    add_auth_account_access_requests(appData),
-  ]);
-
-export {
-  add_auth_account_access_ui,
-  add_auth_access_panel,
-  add_auth_access_panel_test,
-  add_auth_tag_select,
-  add_auth_accounts_panel,
-  add_auth_add_picker,
-  add_auth_group_modal,
-  add_auth_list_box,
-  add_auth_member_access,
-  add_auth_account_access_requests,
-};
+export { add_auth_account_access_ui };

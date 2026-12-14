@@ -9,19 +9,16 @@
  * ```
  */
 import { join } from "@/utils/path";
-import { generateFile } from "..";
+import { generateFiles } from "..";
 import { ApiAppData } from "../add_api";
 import { migrationFilename } from "./add_auth_migration";
 
-const add_auth_sign_in_lockout_context = async ({
-  AuthLibDir,
+const sign_in_lockout_context = ({
   AppNameCamel,
   AppNameSnake,
   ApiNameCamel,
   ApiNameSnake,
-}: ApiAppData) => {
-  const dir = join(AuthLibDir, "accounts"),
-    content = `defmodule ${ApiNameCamel}.Accounts.SignInLockout do
+}: ApiAppData) => `defmodule ${ApiNameCamel}.Accounts.SignInLockout do
   @moduledoc """
   Locks out repeated failed sign-ins, per email and per IP. Password and second-factor
   failures both count. Settings come from \`config :${AppNameSnake}_${ApiNameSnake}, :sign_in_lockout\`
@@ -162,22 +159,12 @@ const add_auth_sign_in_lockout_context = async ({
 end
 `;
 
-  return generateFile(
-    { dir, filename: "sign_in_lockout.ex", content },
-    "add_auth_sign_in_lockout_context",
-  );
-};
-
-const add_auth_sign_in_lockout_test = async ({
-  AuthAppDir,
+const sign_in_lockout_test = ({
   AppNameCamel,
   AppNameSnake,
   ApiNameCamel,
   ApiNameSnake,
-  AuthApp,
-}: ApiAppData) => {
-  const dir = join(AuthAppDir, `test/${AuthApp}`),
-    content = `defmodule ${ApiNameCamel}.SignInLockoutTest do
+}: ApiAppData) => `defmodule ${ApiNameCamel}.SignInLockoutTest do
   use ${ApiNameCamel}.ConnCase, async: false
 
   import ${ApiNameCamel}.AuthTestHelpers
@@ -197,7 +184,7 @@ const add_auth_sign_in_lockout_test = async ({
     )
 
     on_exit(fn -> Application.put_env(:${AppNameSnake}_${ApiNameSnake}, :sign_in_lockout, previous || []) end)
-    {:ok, user: register("lock")}
+    {:ok, user: user("lock")}
   end
 
   test "locks the email after the limit, even with the right password", %{user: user} do
@@ -256,19 +243,9 @@ const add_auth_sign_in_lockout_test = async ({
 end
 `;
 
-  return generateFile(
-    { dir, filename: "sign_in_lockout_test.exs", content },
-    "add_auth_sign_in_lockout_test",
-  );
-};
-
-const add_auth_create_sign_in_locks = async ({
-  AppDir,
-  AppNameSnake,
+const create_sign_in_locks = ({
   AppNameCamel,
-}: ApiAppData) => {
-  const dir = join(AppDir, `${AppNameSnake}_auth_db/priv/auth_repo/migrations`),
-    content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.CreateSignInLocks do
+}: ApiAppData) => `defmodule ${AppNameCamel}.AuthRepo.Migrations.CreateSignInLocks do
   @moduledoc """
   Creates sign_in_locks: failed sign-in counts per key ("email:..." or "ip:..."), the
   window they count in, and when a lock ends.
@@ -286,23 +263,22 @@ const add_auth_create_sign_in_locks = async ({
 end
 `;
 
-  return generateFile(
-    { dir, filename: migrationFilename(dir, "create_sign_in_locks.exs"), content },
-    "add_auth_create_sign_in_locks",
+/** Writes every file of this part of auth */
+const add_auth_sign_in_lockout = (appData: ApiAppData) => {
+  const { AuthLibDir, AuthTestDir, AuthMigrationsDir } = appData;
+
+  return generateFiles(
+    [
+      [join(AuthLibDir, "accounts"), "sign_in_lockout.ex", sign_in_lockout_context(appData)],
+      [AuthTestDir, "sign_in_lockout_test.exs", sign_in_lockout_test(appData)],
+      [
+        AuthMigrationsDir,
+        migrationFilename(AuthMigrationsDir, "create_sign_in_locks.exs"),
+        create_sign_in_locks(appData),
+      ],
+    ],
+    "add_auth_sign_in_lockout",
   );
 };
 
-/** Writes every file of this part of auth */
-const add_auth_sign_in_lockout = (appData: ApiAppData) =>
-  Promise.all([
-    add_auth_sign_in_lockout_context(appData),
-    add_auth_sign_in_lockout_test(appData),
-    add_auth_create_sign_in_locks(appData),
-  ]);
-
-export {
-  add_auth_sign_in_lockout,
-  add_auth_sign_in_lockout_context,
-  add_auth_sign_in_lockout_test,
-  add_auth_create_sign_in_locks,
-};
+export { add_auth_sign_in_lockout };

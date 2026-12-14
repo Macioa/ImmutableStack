@@ -31,12 +31,14 @@ const add_auth_require_access_plug = async ({
   and group names apart. Use \`tag:\` or \`group:\` to require only one kind. Run it after
   \`:fetch_current_user\`, inside a pipeline or a controller:
 
-      plug ${ApiNameCamel}.Plugs.RequireAccess, ["invitations"]                      # tag or group
-      plug ${ApiNameCamel}.Plugs.RequireAccess, [:finance, :admins, "billing:read"]  # any of these
-      plug ${ApiNameCamel}.Plugs.RequireAccess, tag: :admin                          # tag only
-      plug ${ApiNameCamel}.Plugs.RequireAccess, group: "admins"                      # group only
-      plug ${ApiNameCamel}.Plugs.RequireAccess, tag: "reports", group: "admins"      # either
-      plug ${ApiNameCamel}.Plugs.RequireAccess, tags: ["reports", "billing"], groups: ["admins"]
+  | Plug | Passes with |
+  | --- | --- |
+  | \`plug ${ApiNameCamel}.Plugs.RequireAccess, ["invitations"]\` | a tag or a group named invitations |
+  | \`plug ${ApiNameCamel}.Plugs.RequireAccess, [:finance, :admins, "billing:read"]\` | any of these, as a tag or a group |
+  | \`plug ${ApiNameCamel}.Plugs.RequireAccess, tag: :admin\` | the admin tag only |
+  | \`plug ${ApiNameCamel}.Plugs.RequireAccess, group: "admins"\` | the admins group only |
+  | \`plug ${ApiNameCamel}.Plugs.RequireAccess, tag: "reports", group: "admins"\` | either |
+  | \`plug ${ApiNameCamel}.Plugs.RequireAccess, tags: ["reports", "billing"], groups: ["admins"]\` | any of the tags or the group |
 
   Without \`through:\` only access given app-wide counts. To require two tags together, use the
   plug twice.
@@ -70,35 +72,40 @@ const add_auth_require_access_plug = async ({
 
   ## Examples
 
+  In a controller over account-owned rows, \`show\` reads the account from the row itself, never
+  from the request. \`create\` has no row yet, so it uses the selected account. \`index\` lists across
+  every account the user can reach:
+
       defmodule MyAppWeb.NoteController do
-        alias MyApp.{Comment, Document, Note}
+        alias MyApp.Note
         alias ${ApiNameCamel}.Plugs.RequireAccess
 
-        # Account-owned row: the account is read from the note, never from the request
         plug RequireAccess, [tag: "notes:read", through: [account: {Note, :account_id}]]
              when action in [:show]
 
-        # Create: no row exists yet, so use the selected account
         plug RequireAccess, [tag: "notes:write", through: [account: :current]]
              when action in [:create]
 
-        # List across every account the user can reach
         plug RequireAccess, [tag: "notes:read", through: [account: :list]]
              when action in [:index]
       end
 
-      # Member-owned row
+  A row owned by a member:
+
       plug RequireAccess, tag: "documents:read", through: [member: {Document, :user_id}]
 
-      # Member-owned, and it must be in the row's own account
+  A row owned by a member, who must belong to the row's own account:
+
       plug RequireAccess,
         tag: "timesheets:read",
         through: [account: {Timesheet, :account_id}, member: {Timesheet, :user_id}]
 
-      # Owner is on a related row
+  An owner found on a related row:
+
       plug RequireAccess, tag: "notes:read", through: [account: {Comment, [:note, :account_id]}]
 
-      # The id has another name in the route, or the table is in another database
+  An id with another name in the route, on a table in another database:
+
       plug RequireAccess,
         tag: "reports:read",
         through: [account: {Report, :account_id}, id: "report_id", repo: MyApp.ReportsRepo]

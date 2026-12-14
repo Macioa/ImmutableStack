@@ -9,18 +9,15 @@
  * ```
  */
 import { join } from "@/utils/path";
-import { generateFile } from "..";
+import { generateFiles } from "..";
 import { ApiAppData } from "../add_api";
 
-const add_auth_security_env_module = async ({
-  LibDir,
+const security_env_module = ({
   AppNameCamel,
   AppNameSnake,
   ApiNameCamel,
   ApiNameSnake,
-}: ApiAppData) => {
-  const dir = join(LibDir, `lib/${AppNameSnake}`),
-    content = `defmodule ${AppNameCamel}.SecurityEnv do
+}: ApiAppData) => `defmodule ${AppNameCamel}.SecurityEnv do
   @moduledoc """
   Builds the security settings from env, for config/runtime.exs, as \`{app, settings}\` pairs.
 
@@ -86,21 +83,12 @@ const add_auth_security_env_module = async ({
 end
 `;
 
-  return generateFile(
-    { dir, filename: "security_env.ex", content },
-    "add_auth_security_env_module",
-  );
-};
-
-const add_auth_security_env_test = async ({
-  LibDir,
+const security_env_test = ({
   AppNameCamel,
   AppNameSnake,
   ApiNameCamel,
   ApiNameSnake,
-}: ApiAppData) => {
-  const dir = join(LibDir, "test/utils"),
-    content = `defmodule ${AppNameCamel}.SecurityEnvTest do
+}: ApiAppData) => `defmodule ${AppNameCamel}.SecurityEnvTest do
   use ExUnit.Case, async: true
 
   alias ${AppNameCamel}.SecurityEnv
@@ -153,14 +141,17 @@ const add_auth_security_env_test = async ({
 end
 `;
 
-  return generateFile(
-    { dir, filename: "security_env_test.exs", content },
-    "add_auth_security_env_test",
+/** Writes every file of this part of auth */
+const add_auth_security_env = (appData: ApiAppData) => {
+  const { LibDir, AppNameSnake } = appData;
+
+  return generateFiles(
+    [
+      [join(LibDir, `lib/${AppNameSnake}`), "security_env.ex", security_env_module(appData)],
+      [join(LibDir, "test/utils"), "security_env_test.exs", security_env_test(appData)],
+    ],
+    "add_auth_security_env",
   );
 };
 
-/** Writes every file of this part of auth */
-const add_auth_security_env = (appData: ApiAppData) =>
-  Promise.all([add_auth_security_env_module(appData), add_auth_security_env_test(appData)]);
-
-export { add_auth_security_env, add_auth_security_env_module, add_auth_security_env_test };
+export { add_auth_security_env };

@@ -462,16 +462,18 @@ const switchAccount = (state: UserStoreState, id: string | null) => {
 /** Keeps the current account while it is listed, else the stored one, else the first one shared with the user, else the first */
 const pickAccount = (state: UserStoreState, accounts: Account[]) => {
   const listed = (id: string | null) => accounts.some((account) => account.id === id),
-    stored = readAccountId();
-  if (listed(state.currentAccountId)) return;
-  if (!listed(stored))
-    return switchAccount(
-      state,
-      (accounts.find(({ role }) => role !== "owner") || accounts[0])?.id || null,
-    );
+    stored = readAccountId(),
+    sharedOrFirst = accounts.find(({ role }) => role !== "owner") || accounts[0];
 
-  state.currentAccountId = stored;
-  state.includeSubAccounts = readIncludeSubAccounts();
+  switch (true) {
+    case listed(state.currentAccountId):
+      return;
+    case !listed(stored):
+      return switchAccount(state, sharedOrFirst?.id || null);
+    default:
+      state.currentAccountId = stored;
+      state.includeSubAccounts = readIncludeSubAccounts();
+  }
 };
 // ** IMMUTABLE User INITIAL_APPSTATE e3c55e4a-8283-4d3a-a29e-8510132f832a **
 

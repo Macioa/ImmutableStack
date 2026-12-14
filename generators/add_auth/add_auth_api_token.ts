@@ -11,7 +11,7 @@
 
 import { edit_once } from "../../utils/edit_once";
 import { join } from "../../utils/path";
-import { generateFile } from "..";
+import { generateFiles, type FileTable } from "..";
 import { ApiAppData } from "../add_api";
 
 // Short-lived PASETO v4.public access tokens for API nodes. The session token stays the
@@ -631,7 +631,7 @@ end
 const add_auth_api_token = (apiAppData: ApiAppData) => {
   const { AuthLibDir, AuthTestDir, AuthAppDir, ApiNameCamel } = apiAppData,
     support = join(AuthAppDir, "test/support"),
-    files: [string, string, string][] = [
+    files: FileTable = [
       [join(AuthLibDir, "accounts"), "api_token.ex", api_token_module(apiAppData)],
       [
         join(AuthLibDir, "controllers"),
@@ -645,9 +645,7 @@ const add_auth_api_token = (apiAppData: ApiAppData) => {
     ];
 
   return Promise.all([
-    ...files.map(([dir, filename, content]) =>
-      generateFile({ dir, filename, content }, "add_auth_api_token"),
-    ),
+    generateFiles(files, "add_auth_api_token"),
     edit_once(
       join(support, "conn_case.ex"),
       "AuthCookieHelpers",
@@ -655,7 +653,7 @@ const add_auth_api_token = (apiAppData: ApiAppData) => {
       (m) => `${m}      import ${ApiNameCamel}.AuthCookieHelpers\n`,
       "add_auth_api_token",
     ),
-  ]);
+  ]).then(([written, edited]) => [...written, edited]);
 };
 
 export { add_auth_api_token };

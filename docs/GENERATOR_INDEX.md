@@ -270,8 +270,7 @@ dep or route.
 
 ## generators/add_auth/add_auth_access_scoping.ts
 
-- **Exports:** `add_auth_access_scoping`, `add_auth_offers`, `add_auth_reach`, `add_auth_user_account_access`, `add_auth_account_groups`, `add_auth_account_access_controller`, `add_auth_account_errors_json`, `add_auth_deny`, `add_auth_through`, `add_auth_scope_access_to_app_or_account`
-- **Writes:** `account_access_controller.ex`, `account_errors.ex`, `account_groups.ex`, `deny.ex`, `offers.ex`, `reach.ex`, `through.ex`, `user_account_access.ex`
+- **Exports:** `add_auth_access_scoping`
 - **Elixir modules:** `Accounts.AccountGroups`, `Accounts.Offers`, `Accounts.Reach`, `Accounts.UserAccountAccess`, `AuthRepo.Migrations.ScopeAccessToAppOrAccount`, `Ecto.Adapters.Postgres`, `Ecto.Changeset`, `Ecto.Migration`, `Ecto.Multi`, `Ecto.Query`, `Ecto.Schema`, `Ecto.Type`, `Ecto.UUID`, `Phoenix.Controller`, `Plug.Conn`, `Plugs.Deny`, `Plugs.RequireAccess`, `Plugs.RequireAccess.Through`, `Utils.Expiry`
 - **Deps:** `forbidden`, `not_found`
 - **Routes:** `/account_access/:id/users/:user_id`, `/accounts/:id/access`, `/accounts/:id/access_groups`
@@ -286,16 +285,14 @@ dep or route.
 
 ## generators/add_auth/add_auth_account_access_tests.ts
 
-- **Exports:** `add_auth_account_access_tests`, `add_auth_account_access_test`, `add_auth_account_access_api_test`, `add_auth_require_access_through_test`, `add_auth_api_spec_test`, `add_auth_access_helpers`, `add_auth_auth_test_helpers`
-- **Writes:** `access_helpers.ex`, `account_access_api_test.exs`, `account_access_test.exs`, `api_spec_test.exs`, `auth_test_helpers.ex`, `require_access_through_test.exs`
-- **Elixir modules:** `Accounts.Account`, `Accounts.AccountGroups`, `Accounts.AccountMember`, `Accounts.Reach`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Changeset`, `Ecto.Query`, `ExUnit.Case`, `Ithibati.Identity.Sessions`, `Phoenix.ConnTest`, `Phoenix.Controller`, `Plug.Conn`, `Plugs.RequireAccess`, `Plugs.RequireAccessThroughTest`
+- **Exports:** `add_auth_account_access_tests`
+- **Elixir modules:** `Accounts.AccountGroups`, `Accounts.AccountMember`, `Accounts.Reach`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Changeset`, `Ecto.Query`, `ExUnit.Case`, `Ithibati.Identity.Sessions`, `Phoenix.ConnTest`, `Phoenix.Controller`, `Plug.Conn`, `Plugs.RequireAccess`, `Plugs.RequireAccessThroughTest`
 - **Deps:** `delete`, `get`, `patch`, `post`, `put`
 - **Routes:** `/api/users/log_in`, `/api/users/security`
 
 ## generators/add_auth/add_auth_account_access_ui.ts
 
-- **Exports:** `add_auth_account_access_ui`, `add_auth_access_panel`, `add_auth_access_panel_test`, `add_auth_tag_select`, `add_auth_accounts_panel`, `add_auth_add_picker`, `add_auth_group_modal`, `add_auth_list_box`, `add_auth_member_access`, `add_auth_account_access_requests`, `getAccountAccess`, `addAccess`, `updateAccess`, `removeAccess`, `giveAccess`, `takeAccess`, `createAccessGroup`, `updateAccessGroup`, `deleteAccessGroup`
-- **Writes:** `AccessPanel.test.tsx`, `AccessPanel.tsx`, `AccountAccess.tsx`, `AccountsPanel.tsx`, `AddPicker.tsx`, `GroupModal.tsx`, `ListBox.tsx`, `MemberAccess.tsx`, `TagSelect.tsx`
+- **Exports:** `getAccountAccess`, `addAccess`, `updateAccess`, `removeAccess`, `giveAccess`, `takeAccess`, `createAccessGroup`, `updateAccessGroup`, `deleteAccessGroup`, `add_auth_account_access_ui`
 - **Elixir modules:** `Form.Item`, `React.CSSProperties`, `React.FC`, `React.PropsWithChildren`, `React.ReactNode`, `Typography.Title`
 
 ## generators/add_auth/add_auth_account_members.ts
@@ -307,8 +304,7 @@ dep or route.
 
 ## generators/add_auth/add_auth_account_security.ts
 
-- **Exports:** `add_auth_account_security`, `add_auth_account_security_panel`, `add_auth_account_security_panel_test`, `add_auth_totp_setup_form`, `add_auth_encrypted`, `add_auth_encrypt_oauth_tokens`, `add_auth_add_allow_email_codes_to_accounts`, `add_auth_oauth_token_encryption_test`, `add_auth_email_codes_setting_test`
-- **Writes:** `AccountSecurityPanel.test.tsx`, `AccountSecurityPanel.tsx`, `TotpSetupForm.tsx`, `email_codes_setting_test.exs`, `encrypted.ex`, `oauth_token_encryption_test.exs`
+- **Exports:** `add_auth_account_security`
 - **Elixir modules:** `Accounts.OAuthToken`, `Accounts.Offers`, `AuthRepo.Encrypted`, `AuthRepo.Migrations.AddAllowEmailCodesToAccounts`, `AuthRepo.Migrations.EncryptOAuthTokens`, `Config.Reader`, `Ecto.Adapters.Postgres`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Changeset`, `Ecto.Migration`, `Ecto.MigrationError`, `Ecto.Query`, `Ecto.Type`, `Form.Item`, `React.FC`, `React.PropsWithChildren`, `Typography.Paragraph`, `Typography.Text`
 - **Deps:** `ok`
 - **Routes:** `/api/accounts/#{sub.id}/security`, `/api/accounts/#{top.id}/security`, `/api/users/log_in/two_factor/totp`, `/api/users/security/email`
@@ -402,7 +398,7 @@ dep or route.
 
 - **Exports:** `add_auth_plug`
 - **Writes:** `require_access.ex`, `require_access_test.exs`
-- **Elixir modules:** `Accounts.Reach`, `Ecto.Adapters.SQL.Sandbox`, `ExUnit.Case`, `MyApp.ReportsRepo`, `MyAppWeb.NoteController`, `Phoenix.ConnTest`, `Phoenix.Controller`, `Plug.Conn`, `Plugs.Deny`, `Plugs.RequireAccess`, `Plugs.RequireAccess.Through`, `Plugs.RequireAccessTest`
+- **Elixir modules:** `Accounts.Reach`, `Ecto.Adapters.SQL.Sandbox`, `ExUnit.Case`, `MyApp.Note`, `MyApp.ReportsRepo`, `MyAppWeb.NoteController`, `Phoenix.ConnTest`, `Phoenix.Controller`, `Plug.Conn`, `Plugs.Deny`, `Plugs.RequireAccess`, `Plugs.RequireAccess.Through`, `Plugs.RequireAccessTest`
 
 ## generators/add_auth/add_auth_react_components.ts
 
@@ -419,8 +415,7 @@ dep or route.
 
 ## generators/add_auth/add_auth_security_env.ts
 
-- **Exports:** `add_auth_security_env`, `add_auth_security_env_module`, `add_auth_security_env_test`
-- **Writes:** `security_env.ex`, `security_env_test.exs`
+- **Exports:** `add_auth_security_env`
 - **Elixir modules:** `Accounts.SessionRotation`, `ExUnit.Case`, `Utils.Env`
 
 ## generators/add_auth/add_auth_session_rotation.ts
@@ -432,8 +427,7 @@ dep or route.
 
 ## generators/add_auth/add_auth_sign_in_lockout.ts
 
-- **Exports:** `add_auth_sign_in_lockout`, `add_auth_sign_in_lockout_context`, `add_auth_sign_in_lockout_test`, `add_auth_create_sign_in_locks`
-- **Writes:** `sign_in_lockout.ex`, `sign_in_lockout_test.exs`
+- **Exports:** `add_auth_sign_in_lockout`
 - **Elixir modules:** `Accounts.SignInLockout`, `Accounts.TwoFactor`, `AuthRepo.Migrations.CreateSignInLocks`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Migration`, `Ecto.Query`, `Ecto.Schema`, `Utils.RemoteIp`
 - **Routes:** `/api/users/log_in/two_factor`
 
@@ -472,8 +466,7 @@ dep or route.
 
 ## generators/add_auth/add_auth_utils.ts
 
-- **Exports:** `add_auth_utils`, `add_auth_env`, `add_auth_remote_ip`, `add_auth_expiry`
-- **Writes:** `env.ex`, `expiry.ex`, `remote_ip.ex`
+- **Exports:** `add_auth_utils`
 - **Elixir modules:** `Ecto.Query`, `Utils.Env`, `Utils.Expiry`, `Utils.RemoteIp`
 
 ## generators/add_auth/email_providers.ts
@@ -844,7 +837,7 @@ dep or route.
 
 ## generators/index.ts
 
-- **Exports:** `generateFile`, `generateFileOnce`
+- **Exports:** `generateFile`, `generateFiles`, `generateFileOnce`
 - **Writes:** `.gitignore`
 
 ## generators/init_configs/gen_agents_md.ts
