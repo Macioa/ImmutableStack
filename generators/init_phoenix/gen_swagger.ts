@@ -293,7 +293,6 @@ const swaggerTask = ({
     |> Map.new(fn {status, response} ->
       {status, error_body(status, response, Map.has_key?(declared, status))}
     end)
-    |> Map.new(fn {status, response} -> {status, error_body(status, response, Map.has_key?(declared, status))} end)
   end
 
   defp describe_status("2" <> _), do: "Success"
