@@ -60,7 +60,7 @@ const releaseFiles = async (appData: AppData, releaseData: ReleaseData, cloud?: 
   return [...dockerfile, ...terraform];
 };
 
-// No matching components: nothing is written. iOS gets the steps to run on a Mac; everything else gets its files
+/** No matching components: nothing is written. iOS gets the steps to run on a Mac; everything else gets its files */
 const releaseFor = async (
   appData: AppData,
   releaseData: ReleaseData,
