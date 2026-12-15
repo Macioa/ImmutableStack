@@ -14,6 +14,7 @@ import { join } from "@/utils/path";
 import { generateFile, generateFileOnce } from "@/generators/index";
 import type { SecureGenerator } from "@/readers/secure_genfile";
 import { kindPath, VAULT_DEV_ORIGIN } from "@/injectors/secure_gen/inject_vault";
+import { apiRequestBase } from "@/generators/gen_react/api_request_base";
 
 const tsDir = ({ AppData }: SecureGenerator) => join(AppData.LibDir, "lib", "typescript");
 
@@ -279,21 +280,10 @@ const vault_css = `/* The vault iframe reads these from <secure-vault-field> whe
 secure-vault-field { display: block; width: 100%; }
 `;
 
-/**
- * Request imports and base URL for the target API. An add_api target runs on its own port: the
- * server writes VITE_UI_<API>_URL to the UI .env at boot, and the emitted requests read it.
- */
+/** Request imports and base URL for the target API (see apiRequestBase) */
 const requestBase = ({ target }: SecureGenerator) => {
-  const envKey = `VITE_UI_${target.Api.toUpperCase()}_URL`;
-  return target.Api === "web"
-    ? { imports: `import { Request } from "../index";`, base: "" }
-    : {
-        imports: `import { Request, withSlash } from "../index";
-
-const apiUrl = (import.meta as any).env["${envKey}"];
-const baseUrl = apiUrl ? \`\${withSlash(apiUrl)}api/\` : undefined;`,
-        base: "baseUrl, ",
-      };
+  const { imports, constants, base } = apiRequestBase(target.Api, { indexPath: "../index" });
+  return { imports: `${imports}\n${constants}`.trimEnd(), base };
 };
 
 const requests = (generator: SecureGenerator) => {

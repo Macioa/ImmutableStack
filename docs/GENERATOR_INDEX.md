@@ -765,6 +765,10 @@ dep or route.
 - **Elixir modules:** `Ecto.Changeset`, `Ecto.Migration`, `Ecto.Schema`, `Migrations.Create`
 - **Config:** `:${webLib}`
 
+## generators/gen_react/api_request_base.ts
+
+- **Exports:** `apiRequestBase`
+
 ## generators/gen_react/demo_components/gen_create_demo_component.ts
 
 - **Exports:** `gen_create_demo_component`
