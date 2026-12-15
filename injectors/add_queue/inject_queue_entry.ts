@@ -17,9 +17,11 @@ import { QueueOpts } from "@/generators/add_queue";
 const MARKER = "config :imm_queue";
 const LIST = "queues_and_streams: [";
 
-const BLOCK = `
+/** Oban keeps its jobs in the main repo, not whichever repo is listed first (e.g. a billing db) */
+const block = (AppNameCamel: string) => `
 # Queues, pub-subs and logstreams: https://github.com/Macioa/imm_queue
 ${MARKER},
+  oban: [repo: ${AppNameCamel}.Repo],
   ${LIST}]
 `;
 
@@ -30,14 +32,14 @@ const endOfComponents = (content: string) => {
 };
 
 /** After the components list (imm_release_manager), so queues sit with the other components */
-const withBlock = (content: string) => {
+const withBlock = (AppNameCamel: string) => (content: string) => {
   const end = endOfComponents(content);
   if (content.includes(MARKER)) return content;
   if (!end)
     throw new Error(
       "No imm_release_manager components list in config/config.exs to add queues after",
     );
-  return `${content.slice(0, end)}\n${BLOCK}${content.slice(end).replace(/^\n/, "")}`;
+  return `${content.slice(0, end)}\n${block(AppNameCamel)}${content.slice(end).replace(/^\n/, "")}`;
 };
 
 /** A queue or logstream without a worker stops startup, so it waits commented until add_worker */
@@ -51,9 +53,9 @@ const withEntry = (opts: QueueOpts) => (content: string) =>
     ? content
     : content.replace(LIST, `${LIST}\n    ${entryLine(opts)}\n`);
 
-const inject_queue_entry = ({ UmbrellaDir }: AppData, opts: QueueOpts) => {
+const inject_queue_entry = ({ UmbrellaDir, AppNameCamel }: AppData, opts: QueueOpts) => {
   const injections: Injection[] = [
-    [T.REPLACE, /[\s\S]*/, (content: string) => withEntry(opts)(withBlock(content))],
+    [T.REPLACE, /[\s\S]*/, (content: string) => withEntry(opts)(withBlock(AppNameCamel)(content))],
   ];
   return inject_file(
     { file: join(UmbrellaDir || "", "config/config.exs"), injections },
