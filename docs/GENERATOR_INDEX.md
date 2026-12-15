@@ -1493,7 +1493,7 @@ dep or route.
 
 ## injectors/add_payments/index.ts
 
-- **Exports:** `add_payments_mix_dependency`, `add_payments_application`, `add_payments_endpoint`, `add_payments_router`, `add_payments_config`, `add_payments_test_config`, `add_payments_keys`, `add_payments_seeds`, `add_payments_gitignore`
+- **Exports:** `add_payments_mix_dependency`, `add_payments_application`, `add_payments_endpoint`, `add_payments_router`, `add_payments_config`, `add_payments_runtime_config`, `add_payments_test_config`, `add_payments_keys`, `add_payments_seeds`, `add_payments_gitignore`
 - **Writes:** `payments.exs`
 - **Edits:** `.gitignore`, `config`, `mix.exs`
 - **Elixir modules:** `Ash.Domain.Info`, `MishkaInstaller.Event.Event`, `MishkaInstaller.Installer.Installer`, `MishkaInstaller.MnesiaRepo`, `MishkaPay.Ash`, `MishkaPay.Ash.Resource.Info`, `MishkaPay.Client`, `MishkaPay.Providers.PayPal`, `MishkaPay.Providers.Stripe`, `MishkaPay.Registry`, `MishkaPay.Webhook`, `Payments.Gateway.Fake`, `Payments.Keys`, `Payments.Seeds`, `Payments.WebhookListener`, `Plugs.ApiAuth`, `Req.Test`

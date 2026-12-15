@@ -36,6 +36,7 @@ import {
   add_payments_endpoint,
   add_payments_router,
   add_payments_config,
+  add_payments_runtime_config,
   add_payments_test_config,
   add_payments_keys,
   add_payments_seeds,
@@ -109,6 +110,7 @@ const add_payments = async (appData: AppData) => {
     ),
     sharedConfigFilesInjectedSequentially = await timed("payments config", async () => [
       await add_payments_config(data),
+      await add_payments_runtime_config(data),
       await add_payments_test_config(data),
       await add_payments_keys(data),
       await add_payments_application(data),
