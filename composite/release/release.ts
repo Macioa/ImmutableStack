@@ -60,15 +60,21 @@ const releaseFiles = async (appData: AppData, releaseData: ReleaseData, cloud?: 
   return [...dockerfile, ...terraform];
 };
 
-// iOS gets the steps to run on a Mac; everything else gets its files
+// No matching components: nothing is written. iOS gets the steps to run on a Mac; everything else gets its files
 const releaseFor = async (
   appData: AppData,
   releaseData: ReleaseData,
   { cloud, platform }: { cloud?: Cloud; platform: Platform },
 ) => {
   const [first] = releaseData.components;
-  if (first?.kind === "mobile" && platform === "ios")
-    return { releaseData, files: [], error: "", notes: iosSteps(appData, first) };
+  if (!first) return { releaseData, files: [], error: "", notes: [] };
+  if (first.kind === "mobile" && platform === "ios")
+    return {
+      releaseData,
+      files: [],
+      error: "",
+      notes: iosSteps(appData, first),
+    };
   return {
     releaseData,
     files: await releaseFiles(appData, releaseData, cloud),
