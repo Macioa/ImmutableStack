@@ -23,11 +23,14 @@ import { resolve_api_port } from "@/injectors/add_api/inject_api_to_dev_config";
 /** Its <NAME>_URL key would overwrite the main web app's API_URL or WEB_URL */
 const RESERVED_API_NAMES = ["api", "web"];
 
+/** todo_api and todo name the same API: <app>_todo */
+const withoutApiSuffix = (name: string) => name.replace(/_api$/, "");
+
 type RunAddApiOptions = { port?: number; quick?: boolean };
 
-/** The API name and port from the args, exiting on a port outside 1024-65535 */
+/** The API name (without a trailing _api) and port from the args, exiting on a reserved name or a port outside 1024-65535 */
 const parse_api_args = (nameArg: string, portArg?: string) => {
-  const apiName = toSnakeName(nameArg),
+  const apiName = withoutApiSuffix(toSnakeName(nameArg)),
     port = requirePortInRange(portArg),
     _reserved = exit_if_name_reserved({
       label: "API",
