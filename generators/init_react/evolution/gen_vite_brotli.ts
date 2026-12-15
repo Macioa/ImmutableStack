@@ -21,7 +21,7 @@ const gen_vite_brotli = async ({ AppNameSnake, AppDir }: AppData, uiName: string
  * Vite plugin for ?brotli imports: serves the file in dev and emits a brotli-compressed asset in
  * builds, so large assets ship small.
  *
- * @module ${AppNameSnake}_${uiName}/vite_brotli
+ * @module vite_brotli
  * @example
  * \`\`\`ts
  * import { brotliAssets } from "./vite_brotli.ts";
