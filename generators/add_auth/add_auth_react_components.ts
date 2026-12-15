@@ -50,7 +50,7 @@ import { LoginModal, RegisterModal, AccountModal, ResetPasswordModal } from "./a
 import { authTheme } from "./auth/AuthModal";
 import "./styles.css";
 
-/** Gradient person glyph; the signed-in glow comes from .user-menu-avatar.signed-in */
+/** Gradient person glyph in the theme colors (imm-stop-* / imm-stroke-* in styles.css); the signed-in glow comes from .user-menu-avatar.signed-in */
 const NeonUserIcon: React.FC = () => (
   <svg
     width="24"
@@ -62,9 +62,9 @@ const NeonUserIcon: React.FC = () => (
   >
     <defs>
       <linearGradient id="neonGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#61dafb" />
-        <stop offset="50%" stopColor="#b300ff" />
-        <stop offset="100%" stopColor="#ff4500" />
+        <stop offset="0%" className="imm-stop-1" />
+        <stop offset="50%" className="imm-stop-2" />
+        <stop offset="100%" className="imm-stop-3" />
       </linearGradient>
     </defs>
     <circle
@@ -72,13 +72,13 @@ const NeonUserIcon: React.FC = () => (
       cy="8"
       r="4"
       fill="url(#neonGradient)"
-      stroke="#61dafb"
+      className="imm-stroke-1"
       strokeWidth="1.5"
     />
     <path
       d="M4 20c0-4 3.5-7 8-7s8 3 8 7"
       fill="url(#neonGradient)"
-      stroke="#ff4500"
+      className="imm-stroke-3"
       strokeWidth="1.5"
       strokeLinecap="round"
     />

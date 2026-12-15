@@ -43,6 +43,7 @@ const gen_evolution_css = async ({ AppNameSnake, AppDir }: AppData, uiName: stri
   width: 100%;
   height: 100%;
   opacity: 0;
+  filter: var(--imm-rive-filter); /* recolors the animation to the active theme */
   transition: opacity 0.4s;
   mask:
     linear-gradient(to right, transparent, #000 7% 93%, transparent),

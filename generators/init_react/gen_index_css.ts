@@ -13,17 +13,16 @@ import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { AppData } from "../../readers/get_app_data";
 
-/** Page base for a UI. The shared --imm-* tokens live in components/styles.css. */
+/** Page base for a UI. The --imm-* tokens come from the active theme in lib/typescript/theme. */
 const gen_index_css = async ({ AppNameSnake, AppDir }: AppData, uiName: string = "ui") => {
   const UiDir = path.join(AppDir, `${AppNameSnake}_${uiName}`),
     filename = "index.css",
     dir = join(UiDir, "/src/"),
-    content = `/* Page base. Shared tokens (--imm-*) live in components/styles.css. */
+    content = `/* Page base. Tokens (--imm-*) come from the active theme in lib/typescript/theme. */
 :root {
-  color-scheme: dark;
   font: 400 16px/1.5 var(--imm-font-body);
   color: var(--imm-text);
-  background: #242424;
+  background: var(--imm-page-bg);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -43,7 +42,7 @@ body {
   min-height: 100vh;
   min-height: 100dvh;
   margin: 0;
-  background: #242424;
+  background: var(--imm-page-bg);
 }
 
 /* Glow behind the content on its own fixed layer: the compositor scrolls past it
@@ -57,17 +56,17 @@ body::before {
   background:
     radial-gradient(
       ellipse 60% 40% at 15% 0%,
-      rgba(97, 218, 251, 0.12),
+      color-mix(in srgb, var(--imm-cyan) 12%, transparent),
       transparent 70%
     ),
     radial-gradient(
       ellipse 50% 40% at 90% 10%,
-      rgba(179, 0, 255, 0.12),
+      color-mix(in srgb, var(--imm-purple) 12%, transparent),
       transparent 70%
     ),
     radial-gradient(
       ellipse 70% 50% at 50% 100%,
-      rgba(255, 69, 0, 0.08),
+      color-mix(in srgb, var(--imm-orange) 8%, transparent),
       transparent 70%
     );
 }

@@ -126,15 +126,15 @@ const MicrosoftIcon = () => (
   </svg>
 );
 
-/** Icons are the only per-provider UI code; unknown providers still get a plain button */
+/** Icons are the only per-provider UI code; unknown providers still get a plain button. Colors live in oauth_privacy.css */
 const PROVIDER_ICONS: Record<string, React.ReactNode> = {
   google: <GoogleIcon />,
   microsoft: <MicrosoftIcon />,
-  github: <GithubOutlined style={{ color: "#fff" }} />,
-  discord: <DiscordOutlined style={{ color: "#5865F2" }} />,
-  linkedin: <LinkedinFilled style={{ color: "#0A66C2" }} />,
-  x: <XOutlined style={{ color: "#fff" }} />,
-  facebook: <FacebookFilled style={{ color: "#1877F2" }} />,
+  github: <GithubOutlined className="oauth-icon oauth-icon--github" />,
+  discord: <DiscordOutlined className="oauth-icon oauth-icon--discord" />,
+  linkedin: <LinkedinFilled className="oauth-icon oauth-icon--linkedin" />,
+  x: <XOutlined className="oauth-icon oauth-icon--x" />,
+  facebook: <FacebookFilled className="oauth-icon oauth-icon--facebook" />,
 };
 
 export interface OAuthButtonsProps {
@@ -211,29 +211,29 @@ export const OAuthButtons: React.FC<OAuthButtonsProps> = ({ onSelect, showPrivac
   ]);
 };
 
-/** Popover styles use the UI's --imm-* tokens when present, with matching fallbacks */
+/** Popover styles use the active theme's --imm-* tokens */
 const PRIVACY_CSS = `/* Provider privacy notes */
 .oauth-privacy-popover {
-  --oauth-privacy-good: var(--imm-success, #3ef0a0);
-  --oauth-privacy-warn: #faad14;
-  --oauth-privacy-bad: var(--imm-danger, #ff6b81);
+  --oauth-privacy-good: var(--imm-success);
+  --oauth-privacy-warn: var(--imm-warn);
+  --oauth-privacy-bad: var(--imm-danger);
   max-width: min(300px, calc(100vw - 24px));
 }
 
 .oauth-privacy-popover .ant-popover-inner {
-  background: var(--imm-navy, #1a1a2e);
-  border: 1px solid var(--imm-line-strong, rgba(97, 218, 251, 0.5));
-  border-radius: var(--imm-radius, 12px);
-  box-shadow: var(--imm-glow-sm, 0 0 10px rgba(97, 218, 251, 0.35));
+  background: var(--imm-navy);
+  border: var(--imm-line-width) var(--imm-border-style) var(--imm-line-strong);
+  border-radius: var(--imm-radius);
+  box-shadow: var(--imm-glow-sm);
 }
 
 .oauth-privacy-popover .ant-popover-arrow::before {
-  background: var(--imm-navy, #1a1a2e);
+  background: var(--imm-navy);
 }
 
 .oauth-privacy-popover .ant-popover-title {
   margin-bottom: 6px;
-  color: var(--imm-text-strong, #e6fbff);
+  color: var(--imm-text-strong);
 }
 
 .oauth-privacy {
@@ -241,7 +241,7 @@ const PRIVACY_CSS = `/* Provider privacy notes */
   gap: 6px;
   font-size: 0.8125rem;
   line-height: 1.4;
-  color: var(--imm-text, rgba(255, 255, 255, 0.87));
+  color: var(--imm-text);
 }
 
 .oauth-privacy__rating {
@@ -256,7 +256,7 @@ const PRIVACY_CSS = `/* Provider privacy notes */
 .oauth-privacy--bad .oauth-privacy__rating { color: var(--oauth-privacy-bad); }
 
 .oauth-privacy__shares {
-  color: var(--imm-muted, rgba(230, 251, 255, 0.55));
+  color: var(--imm-muted);
 }
 
 .oauth-privacy__concerns {
@@ -266,8 +266,15 @@ const PRIVACY_CSS = `/* Provider privacy notes */
 
 .oauth-privacy__hint {
   font-size: 0.75rem;
-  color: var(--imm-cyan, #61dafb);
+  color: var(--imm-cyan);
 }
+
+/* Provider icons: brand colors stay; monochrome marks follow the theme text */
+.oauth-icon--github,
+.oauth-icon--x { color: var(--imm-text-strong); }
+.oauth-icon--discord { color: #5865f2; }
+.oauth-icon--linkedin { color: #0a66c2; }
+.oauth-icon--facebook { color: #1877f2; }
 `;
 
 export { add_auth_oauth_buttons };

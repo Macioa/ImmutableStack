@@ -835,6 +835,15 @@ dep or route.
 - **Exports:** `generate_entity_state_tests`
 - **Writes:** `${singleUpperCamel}.test.tsx`
 
+## generators/gen_react/theme/gen_theme.ts
+
+- **Exports:** `gen_theme`, `DEFAULT_THEME`, `THEME_NAMES`
+- **Writes:** `base.css`, `${name}.css`, `${name}.ts`
+
+## generators/gen_react/theme/theme_data.ts
+
+- **Exports:** `THEMES`
+
 ## generators/index.ts
 
 - **Exports:** `generateFile`, `generateFiles`, `generateFileOnce`
@@ -1723,6 +1732,12 @@ dep or route.
 - **Exports:** `inject_test_helper_exclusions`
 - **Edits:** `apps`
 
+## injectors/init_phoenix/inject_theme_config.ts
+
+- **Exports:** `inject_theme_config`
+- **Edits:** `config/config.exs`
+- **Config:** `:${app}, :ui`
+
 ## injectors/init_phoenix/inject_vite_supervisor_to_application_ex.ts
 
 - **Exports:** `inject_vite_supervisor_to_application_ex`
@@ -1773,6 +1788,10 @@ dep or route.
 ## injectors/init_react/inject_socket_provider.ts
 
 - **Exports:** `inject_socket_provider`
+
+## injectors/init_react/inject_theme.ts
+
+- **Exports:** `inject_theme`
 
 ## injectors/init_react/inject_ui_package_minimal.ts
 

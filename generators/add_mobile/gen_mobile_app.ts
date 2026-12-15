@@ -13,6 +13,7 @@ import { AppData } from "@/readers/get_app_data";
 import { join } from "@/utils/path";
 import type { MobileNames } from "@/utils/mobile_names";
 import { SHARED_TS_ALIASES, sharedTsPath, sharedTsSegments } from "@/utils/shared_typescript";
+import { DEFAULT_THEME, THEME_NAMES } from "@/generators/gen_react/theme/gen_theme";
 
 type MobileFile = [dir: string, filename: string, content: string];
 
@@ -101,6 +102,12 @@ config.resolver.nodeModulesPaths = [path.join(__dirname, "node_modules"), path.j
 // One React for the app and the shared code, wherever a file sits
 config.resolver.disableHierarchicalLookup = true;
 
+// @theme/active -> the one theme EXPO_PUBLIC_UI_THEME names (THEME in config/config.exs); only it is bundled
+const theme = process.env.EXPO_PUBLIC_UI_THEME || "${DEFAULT_THEME}";
+const themeFile = path.join(appsDir, ${quotedTsSegments(appData)}, "theme", \`\${theme}.ts\`);
+config.resolver.resolveRequest = (context, moduleName, platform) =>
+  context.resolveRequest(context, moduleName === "@theme/active" ? themeFile : moduleName, platform);
+
 module.exports = config;
 `;
 
@@ -154,6 +161,8 @@ const dotEnv =
   () => `# Read at bundle time. An Android emulator reaches the host at 10.0.2.2, a device at the host's LAN address.
 EXPO_PUBLIC_API_URL=http://10.0.2.2:4000/api/
 EXPO_PUBLIC_SOCKET_URL=ws://10.0.2.2:4000/socket
+# Keep in step with THEME in config/config.exs: ${THEME_NAMES.join(", ")}
+EXPO_PUBLIC_UI_THEME=${DEFAULT_THEME}
 `;
 
 // The same aliases as a UI's tsconfig.app.json, to the same shared lib/typescript folders
@@ -164,9 +173,13 @@ const tsconfig = (appData: AppData) =>
       compilerOptions: {
         strict: true,
         skipLibCheck: true,
-        paths: Object.fromEntries(
-          SHARED_TS_ALIASES.map((dir) => [`@${dir}/*`, [`../${sharedTsPath(appData)}/${dir}/*`]]),
-        ),
+        paths: Object.fromEntries([
+          ["@theme/active", [`../${sharedTsPath(appData)}/theme/${DEFAULT_THEME}.ts`]],
+          ...SHARED_TS_ALIASES.map((dir) => [
+            `@${dir}/*`,
+            [`../${sharedTsPath(appData)}/${dir}/*`],
+          ]),
+        ]),
       },
       include: ["**/*.ts", "**/*.tsx", "expo-env.d.ts"],
     },
@@ -212,6 +225,7 @@ const panelTsx = () => `/**
  */
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { colors } from "@theme/active";
 
 // A feature panel: React Native primitives, so it renders on Android, iOS and (react-native-web) the web
 const Panel = ({ title, children }: { title: string; children?: ReactNode }) => (
@@ -222,8 +236,16 @@ const Panel = ({ title, children }: { title: string; children?: ReactNode }) => 
 );
 
 const styles = StyleSheet.create({
-  panel: { width: "100%", padding: 16, borderRadius: 12, backgroundColor: "#ffffff", gap: 8 },
-  title: { fontSize: 18, fontWeight: "700", color: "#1b1b1f" },
+  panel: {
+    width: "100%",
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
+    gap: 8,
+  },
+  title: { fontSize: 18, fontWeight: "700", color: colors.strong },
 });
 
 export { Panel };
@@ -242,6 +264,7 @@ const appTsx = ({ AppNameSnake, AppNameCamel }: AppData, { app }: MobileNames) =
  */
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaView, ScrollView, StyleSheet, Text } from "react-native";
+import { colors } from "@theme/active";
 import { Provider } from "react-redux";
 // Shared with every UI: the socket and the request store live in apps/${AppNameSnake}/lib/typescript
 import { PhoenixSocketProvider, usePhoenixSocket } from "@utils/PhoenixSocketContext";
@@ -264,17 +287,17 @@ const App = () => (
             <Connection />
           </Panel>
         </ScrollView>
-        <StatusBar style="auto" />
+        <StatusBar style={colors.dark ? "light" : "dark"} />
       </SafeAreaView>
     </Provider>
   </PhoenixSocketProvider>
 );
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "#f2f1ee" },
+  screen: { flex: 1, backgroundColor: colors.bg },
   content: { padding: 24, gap: 16, alignItems: "center" },
-  heading: { fontSize: 28, fontWeight: "800", color: "#1b1b1f" },
-  text: { fontSize: 16, color: "#3a3a40" },
+  heading: { fontSize: 28, fontWeight: "800", color: colors.accent },
+  text: { fontSize: 16, color: colors.text },
 });
 
 export default App;

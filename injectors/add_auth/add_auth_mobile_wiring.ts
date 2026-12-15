@@ -34,6 +34,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { loginUser, logoutUser, registerUser } from "@requests/User";
 import { selectUserdata } from "@state/User";
 import type { GenericAppState } from "@state/User";
+import { colors } from "@theme/active";
 
 const Button = ({ label, onPress }: { label: string; onPress: () => void }) => (
   <Pressable style={styles.button} onPress={onPress}>
@@ -72,11 +73,11 @@ const SignIn = () => {
 
 const styles = StyleSheet.create({
   form: { width: "100%", gap: 8 },
-  input: { borderWidth: 1, borderColor: "#c9c8c4", borderRadius: 8, padding: 10, fontSize: 16 },
-  button: { backgroundColor: "#1b1b1f", borderRadius: 8, padding: 12, alignItems: "center" },
-  buttonText: { color: "#ffffff", fontWeight: "600" },
-  text: { fontSize: 16, color: "#3a3a40" },
-  error: { color: "#b3261e" },
+  input: { borderWidth: 1, borderColor: colors.lineStrong, color: colors.strong, borderRadius: 8, padding: 10, fontSize: 16 },
+  button: { backgroundColor: colors.accent, borderRadius: 8, padding: 12, alignItems: "center" },
+  buttonText: { color: colors.onAccent, fontWeight: "600" },
+  text: { fontSize: 16, color: colors.text },
+  error: { color: colors.danger },
 });
 
 export { SignIn };

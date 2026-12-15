@@ -1508,7 +1508,7 @@ const add_auth_account_styles = async ({ LibDir }: ApiAppData) =>
 .account-codes {
   margin: 16px 0;
   padding: 16px 18px 4px;
-  border: 1px solid var(--imm-line);
+  border: var(--imm-line-width) var(--imm-border-style) var(--imm-line);
   border-radius: var(--imm-radius);
   background: var(--imm-surface-sunken);
 }
@@ -1532,7 +1532,7 @@ const add_auth_account_styles = async ({ LibDir }: ApiAppData) =>
   padding: 0;
   overflow-y: auto;
   list-style: none;
-  border: 1px solid var(--imm-line-strong);
+  border: var(--imm-line-width) var(--imm-border-style) var(--imm-line-strong);
   border-radius: var(--imm-radius);
   background: var(--imm-surface-sunken);
 }
@@ -1544,7 +1544,7 @@ const add_auth_account_styles = async ({ LibDir }: ApiAppData) =>
   justify-content: space-between;
   padding: 6px 10px;
   cursor: pointer;
-  border-bottom: 1px solid var(--imm-line);
+  border-bottom: var(--imm-line-width) var(--imm-border-style) var(--imm-line);
 }
 
 .list-box-row.selected {
@@ -1607,7 +1607,7 @@ const add_auth_account_styles = async ({ LibDir }: ApiAppData) =>
   .account-nav.ant-menu-inline {
     width: 100%;
     border-inline-end: none !important;
-    border-bottom: 1px solid var(--imm-line);
+    border-bottom: var(--imm-line-width) var(--imm-border-style) var(--imm-line);
   }
 
   .account-panel {
@@ -1652,7 +1652,7 @@ const add_auth_account_styles = async ({ LibDir }: ApiAppData) =>
   right: 0;
   bottom: 0;
   left: var(--indent);
-  border-bottom: 1px solid var(--imm-line);
+  border-bottom: var(--imm-line-width) var(--imm-border-style) var(--imm-line);
 }
 
 .account-tree-line {
@@ -1672,7 +1672,7 @@ const add_auth_account_styles = async ({ LibDir }: ApiAppData) =>
   top: 0;
   bottom: 0;
   left: 0;
-  border-left: 1px solid var(--imm-line-strong);
+  border-left: var(--imm-line-width) var(--imm-border-style) var(--imm-line-strong);
 }
 
 .account-tree-line.elbow::before {
@@ -1686,7 +1686,7 @@ const add_auth_account_styles = async ({ LibDir }: ApiAppData) =>
   top: 50%;
   left: 0;
   width: 12px;
-  border-top: 1px solid var(--imm-line-strong);
+  border-top: var(--imm-line-width) var(--imm-border-style) var(--imm-line-strong);
 }
 
 .account-current-tag {
@@ -1705,8 +1705,8 @@ const add_auth_account_styles = async ({ LibDir }: ApiAppData) =>
   margin: 18px 0 4px;
   padding: 6px 12px;
   border-radius: var(--imm-radius);
-  background: rgba(42, 109, 244, 0.28);
-  border-left: 3px solid #2a6df4;
+  background: color-mix(in srgb, var(--imm-info) 28%, transparent);
+  border-left: calc(var(--imm-line-width) * 2) var(--imm-border-style) var(--imm-info);
   font-weight: 600;
 }
 
@@ -1719,7 +1719,7 @@ const add_auth_account_styles = async ({ LibDir }: ApiAppData) =>
 .team-you {
   margin: 0 6px;
   font-size: 11px;
-  color: #ffd479;
+  color: var(--imm-highlight);
 }
 
 .access-editing {
@@ -1729,8 +1729,8 @@ const add_auth_account_styles = async ({ LibDir }: ApiAppData) =>
   margin-bottom: 14px;
   padding: 8px 12px;
   border-radius: var(--imm-radius);
-  background: rgba(42, 109, 244, 0.28);
-  border-left: 3px solid #2a6df4;
+  background: color-mix(in srgb, var(--imm-info) 28%, transparent);
+  border-left: calc(var(--imm-line-width) * 2) var(--imm-border-style) var(--imm-info);
   font-size: 16px;
   font-weight: 600;
 }

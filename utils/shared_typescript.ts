@@ -1,5 +1,5 @@
 /**
- * The shared lib/typescript folders a UI or a mobile app imports by alias (@utils/*, @state/*), and that folder's path from apps/.
+ * The shared lib/typescript folders a UI or a mobile app imports by alias (@utils/*, @state/*, @theme/*), and that folder's path from apps/.
  *
  * @module utils/shared_typescript
  * @example
@@ -12,7 +12,7 @@ import path from "path";
 import type { AppData } from "@/readers/get_app_data";
 
 /** The shared lib/typescript folders a UI or a mobile app imports by alias (@utils/*, @state/*) */
-const SHARED_TS_ALIASES = ["utils", "state", "requests", "components"];
+const SHARED_TS_ALIASES = ["utils", "state", "requests", "components", "theme"];
 
 /** The shared lib/typescript folder from apps/, as path segments: [my_app, lib, typescript] */
 const sharedTsSegments = ({ AppDir, TypescriptDir }: Pick<AppData, "AppDir" | "TypescriptDir">) =>

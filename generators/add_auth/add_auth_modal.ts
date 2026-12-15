@@ -28,18 +28,24 @@ const add_auth_modal = async ({ LibDir }: ApiAppData) => {
  */
 import React from "react";
 import { ConfigProvider, Modal, theme } from "antd";
+import { colors } from "@theme/active";
 import "./auth.css";
 
-/** Dark neon theme matching the user avatar: navy surfaces, cyan primary */
+/** antd in the app's theme: the colors of @theme/active, the one theme THEME names */
 export const authTheme = {
-  algorithm: theme.darkAlgorithm,
+  algorithm: colors.dark ? theme.darkAlgorithm : theme.defaultAlgorithm,
   token: {
-    colorPrimary: "#61dafb",
-    colorLink: "#61dafb",
-    colorInfo: "#61dafb",
-    colorBgElevated: "#1a1a2e",
-    colorBgContainer: "#16213e",
-    colorBorder: "rgba(97, 218, 251, 0.35)",
+    colorPrimary: colors.accent,
+    colorLink: colors.accent,
+    colorInfo: colors.info,
+    colorSuccess: colors.success,
+    colorError: colors.danger,
+    colorWarning: colors.warn,
+    colorText: colors.text,
+    colorBgElevated: colors.surface,
+    colorBgContainer: colors.surface2,
+    colorBorder: colors.lineStrong,
+    fontFamily: "var(--imm-font-body)",
     borderRadius: 10,
   },
 };
@@ -92,14 +98,14 @@ const add_auth_styles = async ({ LibDir }: ApiAppData) => {
   const content = `/* Modal and menu share the navy surface with the brand gradient border */
 .auth-modal .ant-modal-content,
 .user-menu-dropdown .ant-dropdown-menu {
-  border: 2px solid transparent;
+  border: calc(var(--imm-line-width) * 2) var(--imm-border-style) transparent;
   border-radius: var(--imm-radius-lg);
   background:
     var(--imm-surface) padding-box,
     var(--imm-brand) border-box;
   box-shadow:
     var(--imm-glow),
-    inset 0 0 14px rgba(179, 0, 255, 0.15);
+    inset 0 0 14px color-mix(in srgb, var(--imm-purple) 15%, transparent);
 }
 
 .auth-modal .ant-modal-content {
@@ -124,7 +130,26 @@ const add_auth_styles = async ({ LibDir }: ApiAppData) => {
   text-shadow:
     0 0 4px var(--imm-cyan),
     0 0 12px var(--imm-cyan),
-    0 0 24px rgba(179, 0, 255, 0.6);
+    0 0 24px color-mix(in srgb, var(--imm-purple) 60%, transparent);
+}
+
+/* Inputs use the theme tokens directly, so they match the rest of the modal */
+.auth-modal .ant-input-affix-wrapper,
+.auth-modal .ant-input,
+.auth-modal .ant-input-password {
+  background: var(--imm-surface-sunken);
+  border-color: var(--imm-line-strong);
+  color: var(--imm-text-strong);
+}
+
+.auth-modal .ant-input::placeholder {
+  color: var(--imm-muted);
+}
+
+.auth-modal .ant-btn-default {
+  background: var(--imm-surface-sunken);
+  border-color: var(--imm-line-strong);
+  color: var(--imm-text-strong);
 }
 
 /* A full-viewport blur is the costliest effect here; phones get the plain dim mask */
@@ -139,13 +164,13 @@ const add_auth_styles = async ({ LibDir }: ApiAppData) => {
 .auth-modal .ant-btn-primary {
   border: none;
   font-weight: 600;
-  color: var(--imm-ink);
+  color: var(--imm-on-accent);
   background: var(--imm-accent);
   box-shadow: var(--imm-glow-sm);
 }
 
 .auth-modal .ant-btn-primary:not(:disabled):hover {
-  color: var(--imm-ink);
+  color: var(--imm-on-accent);
   background: var(--imm-accent-hot);
   box-shadow: var(--imm-glow-hot);
 }
@@ -186,8 +211,8 @@ const add_auth_styles = async ({ LibDir }: ApiAppData) => {
   justify-content: center;
   font-size: 20px;
   border-radius: 50%;
-  border: 1.5px solid var(--imm-line-strong);
-  background: rgba(22, 33, 62, 0.85);
+  border: calc(var(--imm-line-width) * 1.5) var(--imm-border-style) var(--imm-line-strong);
+  background: color-mix(in srgb, var(--imm-navy-2) 85%, transparent);
   transition:
     transform var(--imm-ease),
     box-shadow var(--imm-ease),
@@ -199,8 +224,8 @@ const add_auth_styles = async ({ LibDir }: ApiAppData) => {
   transform: translateY(-2px) scale(1.06);
   border-color: var(--imm-cyan);
   box-shadow:
-    0 0 10px rgba(97, 218, 251, 0.6),
-    0 0 20px rgba(179, 0, 255, 0.35);
+    0 0 10px color-mix(in srgb, var(--imm-cyan) 60%, transparent),
+    0 0 20px color-mix(in srgb, var(--imm-purple) 35%, transparent);
   outline: none;
 }
 
@@ -227,10 +252,10 @@ const add_auth_styles = async ({ LibDir }: ApiAppData) => {
 
 .user-menu-dropdown
   .ant-dropdown-menu-item:not(.ant-dropdown-menu-item-disabled):hover {
-  background: rgba(97, 218, 251, 0.12);
+  background: color-mix(in srgb, var(--imm-cyan) 12%, transparent);
   text-shadow:
     0 0 6px var(--imm-cyan),
-    0 0 14px rgba(179, 0, 255, 0.6);
+    0 0 14px color-mix(in srgb, var(--imm-purple) 60%, transparent);
 }
 
 /* Signed-in email: muted, normal case */
@@ -288,7 +313,7 @@ const add_auth_styles = async ({ LibDir }: ApiAppData) => {
 
 .recovery-codes-grid li {
   padding: 8px 6px;
-  border: 1px solid var(--imm-line-strong);
+  border: var(--imm-line-width) var(--imm-border-style) var(--imm-line-strong);
   border-radius: var(--imm-radius-sm);
   background: var(--imm-surface-sunken);
   font-family: var(--imm-font-mono);

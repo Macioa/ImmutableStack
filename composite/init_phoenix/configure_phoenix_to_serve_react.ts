@@ -15,6 +15,7 @@ import { gen_live_layout } from "@/generators/init_phoenix/gen_live_layout";
 import { gen_live_sse } from "@/generators/init_phoenix/gen_live_sse";
 import { inject_live_view_to_web } from "@/injectors/init_phoenix/inject_live_view_to_web";
 import { inject_custom_compile_to_mix_exs } from "@/injectors/init_phoenix/inject_custom_compile_to_mix_exs";
+import { inject_theme_config } from "@/injectors/init_phoenix/inject_theme_config";
 import { inject_page_to_router } from "@/injectors/init_phoenix/inject_page_to_router";
 import { inject_static_output_to_endpoint } from "@/injectors/init_phoenix/inject_static_ouput_to_endpoint";
 import { AppData } from "@/readers/get_app_data";
@@ -32,6 +33,7 @@ const configure_phoenix_to_serve_react = async (
     live_sse = await gen_live_sse(appdata, webName),
     custom_compile = await gen_custom_compiler(appdata, uiName),
     export_config = await gen_config_export(appdata),
+    theme_config = await inject_theme_config(appdata),
     mix = await inject_custom_compile_to_mix_exs(appdata, webName);
 
   return [
@@ -43,6 +45,7 @@ const configure_phoenix_to_serve_react = async (
     live_sse,
     custom_compile,
     export_config,
+    theme_config,
     mix,
   ].flat();
 };
