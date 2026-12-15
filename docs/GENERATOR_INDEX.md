@@ -1097,9 +1097,14 @@ dep or route.
 ## generators/init_phoenix/gen_swagger.ts
 
 - **Exports:** `gen_swagger`, `gen_api_spec`, `webSwagger`, `apiSwagger`
-- **Writes:** `api_spec.ex`, `spec.ex`, `swagger.ex`, `swagger.update.ex`
-- **Elixir modules:** `Mix.Project`, `Mix.Task`, `Mix.Tasks.Swagger.Update`, `Phoenix.Router`, `PhoenixSpec.OpenAPI`, `Plug.Conn`, `Plug.Conn.Status`, `Swagger.Spec`, `Web.ApiSpec`
+- **Writes:** `api_spec.ex`, `params.ex`, `spec.ex`, `swagger.ex`, `swagger.update.ex`
+- **Elixir modules:** `Mix.Project`, `Mix.Task`, `Mix.Tasks.Swagger.Update`, `Phoenix.Router`, `PhoenixSpec.OpenAPI`, `Plug.Conn`, `Plug.Conn.Status`, `Swagger.Params`, `Swagger.Spec`, `Web.ApiSpec`
 - **Routes:** `/openapi.json`
+
+## generators/init_phoenix/gen_swagger_params.ts
+
+- **Exports:** `swaggerParams`
+- **Elixir modules:** `Mix.Project`, `Plug.Conn`, `Swagger.Params`
 
 ## generators/init_phoenix/gen_user_socket.ts
 

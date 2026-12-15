@@ -1,7 +1,8 @@
 /**
  * Writes Swagger for every Phoenix app: the core app's Swagger module (its flags), the plug that
  * serves an app's spec with its ApiSpec overrides merged in at runtime, the `mix swagger.update`
- * task (PhoenixSpec, which a release runs for the apps it holds) and an app's ApiSpec module.
+ * task (PhoenixSpec, which a release runs for the apps it holds), the params and headers it infers
+ * from compiled code, and an app's ApiSpec module.
  *
  * @module generators/init_phoenix/gen_swagger
  * @example
@@ -14,6 +15,7 @@
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { AppData } from "../../readers/get_app_data";
+import { swaggerParams } from "./gen_swagger_params";
 
 /**
  * A Phoenix app that serves Swagger: its OTP app, the lib dir its ApiSpec goes in, its router
@@ -27,16 +29,29 @@ const webSwagger = (
 ): SwaggerApp => {
   const app = `${AppNameSnake}_${webName}`,
     libDir = join(AppDir, app, "lib", `${AppNameSnake}_web`);
-  return { app, libDir, router: join(libDir, "router.ex"), spec: `${AppNameCamel}Web.ApiSpec` };
+  return {
+    app,
+    libDir,
+    router: join(libDir, "router.ex"),
+    spec: `${AppNameCamel}Web.ApiSpec`,
+  };
 };
 
 const apiSwagger = (
   { AppDir, AppNameSnake }: AppData,
-  { ApiNameSnake, ApiNameCamel }: { ApiNameSnake: string; ApiNameCamel: string },
+  {
+    ApiNameSnake,
+    ApiNameCamel,
+  }: { ApiNameSnake: string; ApiNameCamel: string },
 ): SwaggerApp => {
   const app = `${AppNameSnake}_${ApiNameSnake}`,
     libDir = join(AppDir || "", app, "lib", app);
-  return { app, libDir, router: join(libDir, "router.ex"), spec: `${ApiNameCamel}.ApiSpec` };
+  return {
+    app,
+    libDir,
+    router: join(libDir, "router.ex"),
+    spec: `${ApiNameCamel}.ApiSpec`,
+  };
 };
 
 const swaggerModule = ({
@@ -154,8 +169,9 @@ const swaggerTask = ({
   PhoenixSpec types what JSON views and changeset casts show. The rest is declared here: every
   4xx response is an Errors body, and a controller that builds bodies inline exports
   __openapi__/0, %{action => %{request: schema, parameters: [parameter], responses: %{status => schema}}},
-  looked up by {OpenAPI path, verb}. Query parameters (PhoenixSpec lists path parameters only) are
-  added after the path ones. A declared success replaces every inferred one (PhoenixSpec guesses 201
+  looked up by {OpenAPI path, verb}. The params and headers each route reads are listed from its
+  compiled code (\`${AppNameCamel}.Swagger.Params\`); a declared parameter replaces an inferred one of
+  the same name and place. A declared success replaces every inferred one (PhoenixSpec guesses 201
   for create, 204 for delete); a 4xx the controller did not declare sends the fallback's Errors body.
 
 
@@ -211,6 +227,7 @@ const swaggerTask = ({
     |> PhoenixSpec.OpenAPI.generate()
     |> Map.update!(:paths, &api_paths/1)
     |> Map.update!(:paths, &with_auth_tags(&1, router))
+    |> Map.update!(:paths, &${AppNameCamel}.Swagger.Params.infer(&1, router))
     |> declare_types(router)
   end
 
@@ -273,7 +290,11 @@ const swaggerTask = ({
   end
 
   defp declare_parameters(op, nil), do: op
-  defp declare_parameters(op, params), do: Map.update(op, :parameters, params, &(&1 ++ params))
+  defp declare_parameters(op, params),
+    do: Map.update(op, :parameters, params, &(Enum.reject(&1, fn param -> declared?(params, param) end) ++ params))
+
+  defp declared?(params, %{name: name, in: place}), do: Enum.any?(params, &(&1.name == name and &1.in == place))
+  defp declared?(_params, _param), do: false
 
   defp declare_request(op, nil), do: op
   defp declare_request(op, schema), do: Map.put(op, :requestBody, %{required: true, content: json_body(schema)})
@@ -358,7 +379,10 @@ const swaggerTask = ({
 end
 `;
 
-const apiSpec = ({ AppNameCamel }: AppData, { spec }: SwaggerApp) => `defmodule ${spec} do
+const apiSpec = (
+  { AppNameCamel }: AppData,
+  { spec }: SwaggerApp,
+) => `defmodule ${spec} do
   @moduledoc """
   What \`${AppNameCamel}.Swagger.Spec\` merges over this app's spec each time it serves /openapi.json:
   the server and, once auth is added, its security schemes, with URLs from the runtime config.
@@ -381,7 +405,11 @@ end
 /** An app's ApiSpec, next to its router */
 const gen_api_spec = (appData: AppData, swaggerApp: SwaggerApp) =>
   generateFile(
-    { dir: swaggerApp.libDir, filename: "api_spec.ex", content: apiSpec(appData, swaggerApp) },
+    {
+      dir: swaggerApp.libDir,
+      filename: "api_spec.ex",
+      content: apiSpec(appData, swaggerApp),
+    },
     "gen_api_spec",
   );
 
@@ -391,11 +419,27 @@ const gen_swagger = (appData: AppData) => {
     lib = join(LibDir, "lib");
   return Promise.all([
     generateFile(
-      { dir: join(lib, AppNameSnake), filename: "swagger.ex", content: swaggerModule(appData) },
+      {
+        dir: join(lib, AppNameSnake),
+        filename: "swagger.ex",
+        content: swaggerModule(appData),
+      },
       "gen_swagger",
     ),
     generateFile(
-      { dir: join(lib, AppNameSnake, "swagger"), filename: "spec.ex", content: specPlug(appData) },
+      {
+        dir: join(lib, AppNameSnake, "swagger"),
+        filename: "spec.ex",
+        content: specPlug(appData),
+      },
+      "gen_swagger",
+    ),
+    generateFile(
+      {
+        dir: join(lib, AppNameSnake, "swagger"),
+        filename: "params.ex",
+        content: swaggerParams(appData),
+      },
       "gen_swagger",
     ),
     generateFile(
