@@ -189,6 +189,8 @@ type requestAPIinterface = {
   skipRefresh?: boolean;
   /** Leaves out the current account's headers */
   skipAccount?: boolean;
+  /** Sends the current account's headers to another app's API (baseUrl), e.g. a tenant entity on an add_api app */
+  account?: boolean;
 };
 
 type RequestError = Error & { status?: number; data?: any };
@@ -251,9 +253,9 @@ const checked = (res: Response) =>
     return data;
   });
 
-/** Only the app API acts in an account; the auth app takes it from the route */
-const withAccount = ({ options = {}, baseUrl, skipAccount }: requestAPIinterface): RequestInit =>
-  baseUrl || skipAccount
+/** The app API acts in an account, and so does any API that opts in; the auth app takes it from the route */
+const withAccount = ({ options = {}, baseUrl, skipAccount, account }: requestAPIinterface): RequestInit =>
+  (baseUrl && !account) || skipAccount
     ? options
     : { ...options, headers: { ...accountHeaders(options.method), ...options.headers } };
 
