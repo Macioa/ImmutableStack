@@ -40,6 +40,9 @@ const add_auth_session_rotation = async ({
       {:error, :reused} = ${ApiNameCamel}.Accounts.SessionRotation.rotate(token)
 
   A session from before rotation existed has no row: it starts a family when first traded.
+
+  The family also holds the account its access tokens act in (Ithibati leaves scopes to the
+  app). \`select_account/4\` sets it for every token in the family, and rotation carries it on.
   """
   use Ecto.Schema
 
@@ -56,6 +59,8 @@ const add_auth_session_rotation = async ({
     field(:family_id, :binary_id)
     field(:user_id, :binary_id)
     field(:consumed_at, :utc_datetime_usec)
+    field(:account_id, :binary_id)
+    field(:account_scope, :string)
 
     timestamps(type: :utc_datetime_usec, updated_at: false)
   end
@@ -95,6 +100,30 @@ const add_auth_session_rotation = async ({
 
   def rotate(_token), do: :error
 
+  @doc """
+  Sets the account (nil clears it) and scope for the family of a session token, starting a
+  family for a session that has none. Check membership before calling.
+  """
+  def select_account(token, user, account_id, scope) when is_binary(token) do
+    row = token |> digest() |> find() || Repo.insert!(new_row(token, user, Ecto.UUID.generate(), %{}))
+
+    Repo.update_all(from(r in __MODULE__, where: r.family_id == ^row.family_id),
+      set: [account_id: account_id, account_scope: account_id && scope]
+    )
+
+    :ok
+  end
+
+  @doc "The account_id and scope stored for a session token's family, or %{}."
+  def account(token) when is_binary(token) do
+    case token |> digest() |> find() do
+      %{account_id: id, account_scope: scope} when is_binary(id) -> %{"account_id" => id, "scope" => scope}
+      _none -> %{}
+    end
+  end
+
+  def account(_token), do: %{}
+
   @doc "Revokes every session in the family of a token and returns their digests."
   def revoke_family(family_id) do
     digests =
@@ -126,12 +155,7 @@ const add_auth_session_rotation = async ({
   defp adopt(nil, _token), do: :error
 
   defp adopt(user, token) do
-    row =
-      Repo.insert!(%__MODULE__{
-        token_hash: digest(token),
-        family_id: Ecto.UUID.generate(),
-        user_id: user.id
-      })
+    row = Repo.insert!(new_row(token, user, Ecto.UUID.generate(), %{}))
 
     swap(user, row, token)
   end
@@ -142,7 +166,7 @@ const add_auth_session_rotation = async ({
     Repo.transaction(fn ->
       Sessions.delete_session_token(token)
       row |> Ecto.Changeset.change(consumed_at: DateTime.utc_now()) |> Repo.update!()
-      user |> Sessions.generate_session_token() |> track(user, row.family_id)
+      user |> Sessions.generate_session_token() |> track(user, row.family_id, row)
     end)
     |> then(fn {:ok, new_token} -> {:ok, new_token, user} end)
   end
@@ -155,9 +179,19 @@ const add_auth_session_rotation = async ({
 
   defp within_grace?(%{consumed_at: at}), do: DateTime.diff(DateTime.utc_now(), at) <= grace()
 
-  defp track(token, user, family_id) do
-    Repo.insert!(%__MODULE__{token_hash: digest(token), family_id: family_id, user_id: user.id})
+  defp track(token, user, family_id, from \\\\ %{}) do
+    Repo.insert!(new_row(token, user, family_id, from))
     token
+  end
+
+  defp new_row(token, user, family_id, from) do
+    %__MODULE__{
+      token_hash: digest(token),
+      family_id: family_id,
+      user_id: user.id,
+      account_id: Map.get(from, :account_id),
+      account_scope: Map.get(from, :account_scope)
+    }
   end
 end
 `;

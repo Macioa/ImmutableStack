@@ -1,5 +1,5 @@
 /**
- * Writes utils/storedAccount.ts: the current account, which token refreshes sign into the access token
+ * Writes utils/storedAccount.ts: the current account, which a token refresh switches the session to
  * and the socket context joins with. Kept when it is already there.
  *
  * @module generators/init_react/gen_stored_account
@@ -17,8 +17,8 @@ const gen_stored_account = async ({ LibDir }: AppData) => {
   const dir = join(LibDir, "lib/typescript/utils"),
     content = `/**
  * The current account, kept in the browser so token refreshes and sockets can name it without the store.
- * Requests never send it as a header: the server signs it into the access token, so switching account
- * marks the token stale and the next request refreshes it first. Only ids are stored, never a token. React Native has no localStorage, so there it lasts until
+ * Requests never send it as a header: the session keeps it on the server and signs it into the access
+ * token, so switching account marks the token stale and the next request switches the session first. Only ids are stored, never a token. React Native has no localStorage, so there it lasts until
  * the app closes; a server render stores nothing.
  *
  * @module utils/storedAccount
@@ -73,11 +73,11 @@ const storeIncludeSubAccounts = (include: boolean) => {
   write(SUB_ACCOUNTS_KEY, include ? "true" : null);
 };
 
-/** The token refresh body: the account to sign in; the server widens only reads to sub-accounts */
-const accountClaims = (): { account_id?: string; scope?: "self" | "subtree" } => {
-  const id = readAccountId();
-  return id ? { account_id: id, scope: readIncludeSubAccounts() ? "subtree" : "self" } : {};
-};
+/** The account switch a token refresh sends; null clears it. The server widens only reads to sub-accounts */
+const accountClaims = (): { account_id: string | null; scope: "self" | "subtree" } => ({
+  account_id: readAccountId(),
+  scope: readIncludeSubAccounts() ? "subtree" : "self",
+});
 
 export {
   accountClaims,

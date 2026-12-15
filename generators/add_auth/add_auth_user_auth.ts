@@ -83,9 +83,9 @@ const add_auth_user_auth = async ({
     |> Keyword.put(:max_age, ${ApiNameCamel}.Accounts.ApiToken.ttl())
   end
 
-  @doc "Sets the HttpOnly access cookie to a PASETO token granted for the session token and account params."
-  def put_access_cookie(conn, session_token, account \\\\ %{}) do
-    case ${ApiNameCamel}.Accounts.ApiToken.grant(session_token, account) do
+  @doc "Sets the HttpOnly access cookie to a PASETO token granted for the session token."
+  def put_access_cookie(conn, session_token) do
+    case ${ApiNameCamel}.Accounts.ApiToken.grant(session_token) do
       %{access_token: access} -> put_resp_cookie(conn, @access_cookie, access, access_cookie_options())
       _gone -> delete_access_cookie(conn)
     end
@@ -380,13 +380,12 @@ const add_auth_user_auth = async ({
 
   @doc """
   Trades the refresh cookie for a new session token in the same family, setting fresh refresh
-  and access cookies: {:ok, conn, token} or {:error, conn, reason}. The account params
-  (account_id, scope) are signed into the new access token for a member.
+  and access cookies: {:ok, conn, token} or {:error, conn, reason}.
   """
-  def rotate_refresh_cookie(conn, account \\\\ %{}) do
+  def rotate_refresh_cookie(conn) do
     case conn |> refresh_token() |> Accounts.rotate_user_session_token() do
       {:ok, token, _user} ->
-        {:ok, conn |> put_refresh_cookie(token) |> put_access_cookie(token, account), token}
+        {:ok, conn |> put_refresh_cookie(token) |> put_access_cookie(token), token}
 
       {:error, :rotated} -> {:error, conn, :rotated}
       _gone ->

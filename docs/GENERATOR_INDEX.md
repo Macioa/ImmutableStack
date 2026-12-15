@@ -747,7 +747,7 @@ dep or route.
 
 - **Exports:** `gen_tenant_runtime`
 - **Writes:** `tenancy.ex`, `tenancy_controller.ex`, `tenancy_test.exs`, `tenant_required_error.ex`, `${AppNameSnake}.purge_account.ex`
-- **Elixir modules:** `Accounts.ApiToken`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Query`, `Ecto.UUID`, `Ithibati.Identity.Sessions`, `Mix.Task`, `Mix.Tasks`, `Web.ConnCase`, `Web.TenancyController`, `Web.TenancyTest`
+- **Elixir modules:** `Accounts.ApiToken`, `Accounts.SessionRotation`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Query`, `Ecto.UUID`, `Ithibati.Identity.Sessions`, `Mix.Task`, `Mix.Tasks`, `Web.ConnCase`, `Web.TenancyController`, `Web.TenancyTest`
 - **Routes:** `/api/tenancy/#{id}`, `/tenancy/:id`
 
 ## generators/gen_phoenix/phx_gen_context.ts

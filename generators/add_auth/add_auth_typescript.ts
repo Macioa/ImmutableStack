@@ -32,7 +32,7 @@ const add_auth_user_requests = async ({
 import type { Dispatch } from "redux";
 import { setUserdata } from "../state/User";
 import { registerRefresh, withSlash, Request } from "./index";
-import { accountClaims, markAccountTokenStale } from "../utils/storedAccount";
+import { accountClaims, accountTokenStale, markAccountTokenStale } from "../utils/storedAccount";
 import type { requestAPIinterface, RequestError } from "./index";
 import type { User } from "../state/User";
 import type {
@@ -210,13 +210,24 @@ const initiateOAuth = (
 // ** IMMUTABLE User REQUEST_API 5b0e7c1a-refresh-access-token **
 const REFRESH_RETRY_MS = 300;
 
-/** The new token is signed for the stored account (and sub-account reads), or for none */
+/** The session keeps its account on the server; the body only switches it, or clears it */
+const accountSwitch = (withoutAccount: boolean) => {
+  switch (true) {
+    case withoutAccount:
+      return { body: JSON.stringify({ account_id: null }) };
+    case accountTokenStale():
+      return { body: JSON.stringify(accountClaims()) };
+    default:
+      return {};
+  }
+};
+
 const tokenRequest = (dispatch: Dispatch, withoutAccount: boolean) =>
   authAPI<{ expires_in: number }>(
     {
       name: "refreshAccessToken",
       route: "api/users/token",
-      options: { method: "POST", body: JSON.stringify(withoutAccount ? {} : accountClaims()) },
+      options: { method: "POST", ...accountSwitch(withoutAccount) },
       skipRefresh: true,
     },
     dispatch,
@@ -274,7 +285,7 @@ export type { OAuthProvider };
   return generateFile({ dir, filename, content }, "add_auth_user_requests");
 };
 
-/** refreshAccessToken: the cookie trade, the account claims it asks for, the 409 retry, and a failed refresh */
+/** refreshAccessToken: the cookie trade, the account switch it sends, the 409 retry, and a failed refresh */
 const add_auth_user_refresh_test = async ({ LibDir }: ApiAppData) => {
   const dir = join(LibDir || "", "lib/typescript/requests"),
     content = `import { refreshAccessToken, restoreSession, connectAuth } from "./User";
@@ -301,20 +312,23 @@ it("refreshes the HttpOnly access cookie and dispatches no token", async () => {
   expect(JSON.stringify(dispatch.mock.calls)).not.toContain("v4.public");
 });
 
-it("asks for a token signed for the stored account, or for none", async () => {
+it("switches the session's account only when it changed, and clears it for none", async () => {
   const fetchMock = vi.fn(async () => json(200, { expires_in: 900 })),
-    body = () => JSON.parse((fetchMock.mock.lastCall as any)[1].body);
+    body = () => (fetchMock.mock.lastCall as any)[1].body;
   vi.stubGlobal("fetch", fetchMock);
   storeAccountId("a1");
   storeIncludeSubAccounts(true);
 
   await refreshAccessToken(vi.fn(), { withoutAccount: true });
-  expect(body()).toEqual({});
+  expect(JSON.parse(body())).toEqual({ account_id: null });
   expect(accountTokenStale()).toBe(true);
 
   await refreshAccessToken(vi.fn());
-  expect(body()).toEqual({ account_id: "a1", scope: "subtree" });
+  expect(JSON.parse(body())).toEqual({ account_id: "a1", scope: "subtree" });
   expect(accountTokenStale()).toBe(false);
+
+  await refreshAccessToken(vi.fn());
+  expect(body()).toBeUndefined();
 });
 
 it("retries once after a 409 from a parallel rotation", async () => {

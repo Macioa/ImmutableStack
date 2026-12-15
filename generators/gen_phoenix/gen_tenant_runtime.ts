@@ -203,6 +203,7 @@ const gen_tenancy_test = ({ WebDir, AppNameSnake, AppNameCamel }: AppData) => {
 
   alias ${auth}.Accounts
   alias ${auth}.Accounts.ApiToken
+  alias ${auth}.Accounts.SessionRotation
   alias ${AppNameCamel}.Repo
   alias Ithibati.Identity.Sessions
 
@@ -248,12 +249,19 @@ const gen_tenancy_test = ({ WebDir, AppNameSnake, AppNameCamel }: AppData) => {
     refute Map.has_key?(conn.assigns, :current_account_id)
   end
 
-  test "a token is signed for an account only for its members", %{user: user, parent: parent} do
+  test "a token is signed for the session's account only for its members", %{user: user, parent: parent} do
     session = Sessions.generate_session_token(user)
     assert ApiToken.account_claims(user(), account(parent.id)) == %{}
     assert ApiToken.account_claims(user, %{"account_id" => "nope"}) == %{}
-    assert %{access_token: token} = ApiToken.grant(session, account(parent.id))
+    :ok = SessionRotation.select_account(session, user, parent.id, "self")
+    assert %{access_token: token} = ApiToken.grant(session)
     assert ApiToken.account_from_token(token) == {parent.id, "self"}
+
+    other = user()
+    other_session = Sessions.generate_session_token(other)
+    :ok = SessionRotation.select_account(other_session, other, parent.id, "self")
+    assert %{access_token: unsigned} = ApiToken.grant(other_session)
+    assert ApiToken.account_from_token(unsigned) == nil
   end
 
   test "a claim for an account the user left is refused", %{parent: parent} do
