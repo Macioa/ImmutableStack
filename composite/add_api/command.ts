@@ -1,5 +1,7 @@
 /**
  * The add_api command's operations: port check, quick mode, name check, generation and its log.
+ * A trailing _api is dropped, so todo and todo_api both name <app>_todo. A name that would end up
+ * as api or web is refused: its <NAME>_URL key would overwrite the main web app's API_URL or WEB_URL.
  *
  * @module composite/add_api/command
  * @example
@@ -9,7 +11,7 @@
  * await run_add_api(appData, apiName, { port, quick: true });
  * ```
  */
-import { exit_if_name_in_use } from "@/utils/name_in_use";
+import { exit_if_name_in_use, exit_if_name_reserved } from "@/utils/name_in_use";
 import { join } from "@/utils/path";
 import { toUpperCamel } from "@/utils/string";
 import { requirePortInRange, toSnakeName } from "@/utils/command";
@@ -20,12 +22,21 @@ import { log } from "@/utils/logger";
 import { run_command, start_quick_mode } from "@/utils/quick";
 import { resolve_api_port } from "@/injectors/add_api/inject_api_to_dev_config";
 
+const NAMES_WHOSE_URL_KEY_OVERWRITES_THE_MAIN_APP = ["api", "web"];
+
+const withoutApiSuffix = (name: string) => name.replace(/_api$/, "");
+
 type RunAddApiOptions = { port?: number; quick?: boolean };
 
 /** The API name and port from the args, exiting on a port outside 1024-65535 */
 const parse_api_args = (nameArg: string, portArg?: string) => {
-  const apiName = toSnakeName(nameArg),
-    port = requirePortInRange(portArg);
+  const apiName = withoutApiSuffix(toSnakeName(nameArg)),
+    port = requirePortInRange(portArg),
+    _reserved = exit_if_name_reserved({
+      label: "API",
+      name: apiName,
+      reserved: NAMES_WHOSE_URL_KEY_OVERWRITES_THE_MAIN_APP,
+    });
   return { apiName, port };
 };
 

@@ -1,5 +1,7 @@
 /**
  * Injectors for add_payments: billing mix deps, application, endpoint, router and the payment keys per config env.
+ * mishka_installer's Mnesia folder is set in config/runtime.exs, one per node name: Mnesia ties its
+ * files to the node that made them, so a named node or a release never opens another node's files.
  *
  * @module injectors/add_payments/index
  * @example
@@ -166,15 +168,13 @@ const add_payments_router = ({ BillingDir, BillingApp, Web }: PaymentsAppData) =
   );
 
 const ROOT_CONFIG = `
-# Payments (immutable -add_payments): mishka_pay's providers, and a folder per environment for
-# mishka_installer's plugin registry
+# Payments (immutable -add_payments): mishka_pay's providers
 config :mishka_pay, providers: [MishkaPay.Providers.Stripe, MishkaPay.Providers.PayPal]
 
 # mishka_pay's money library: exchange rates are not used
 config :ex_money, auto_start_exchange_rate_service: false
 
 config :mishka_installer, MishkaInstaller.MnesiaRepo,
-  mnesia_dir: Path.expand("../.mnesia/#{config_env()}", __DIR__),
   essential: [MishkaInstaller.Event.Event, MishkaInstaller.Installer.Installer]
 `;
 
@@ -186,6 +186,22 @@ const add_payments_config = ({ UmbrellaDir }: PaymentsAppData) =>
       /(\n# Import environment specific config)|(\nimport_config "#\{config_env\(\)\}\/config.exs")/,
       (m) => `${ROOT_CONFIG}${m}`,
       "add_payments_config",
+    ),
+  );
+
+const RUNTIME_MNESIA = `
+mnesia_dir_for_this_node = Path.expand("../.mnesia/#{config_env()}/#{node()}", __DIR__)
+config :mishka_installer, MishkaInstaller.MnesiaRepo, mnesia_dir: mnesia_dir_for_this_node
+`;
+
+const add_payments_runtime_config = ({ UmbrellaDir }: PaymentsAppData) =>
+  formatted(
+    edit_once(
+      join(UmbrellaDir, "config", "runtime.exs"),
+      "MishkaInstaller.MnesiaRepo",
+      /(import Config\n)/,
+      (m) => `${m}${RUNTIME_MNESIA}`,
+      "add_payments_runtime_config",
     ),
   );
 
@@ -302,6 +318,7 @@ export {
   add_payments_endpoint,
   add_payments_router,
   add_payments_config,
+  add_payments_runtime_config,
   add_payments_test_config,
   add_payments_keys,
   add_payments_seeds,

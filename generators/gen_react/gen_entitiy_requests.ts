@@ -13,13 +13,22 @@ import { ImmutableGenerator, GenTypes } from "@/commands/immutable_gen";
 import { generateFile } from "@/generators/gen_react";
 import { StringOnlyMap } from "@/utils/map";
 import { CommentType, mark } from "@/utils/mark";
+import { apiRequestBase } from "@/generators/gen_react/api_request_base";
 
 const gen_entity_requests = async (generator: ImmutableGenerator, _typeDict: GenTypes) => {
-  const { name, generate, AppData } = generator,
+  const { name, generate, AppData, target, tenant } = generator,
     { singleUpperCamel, singleLowerCamel, pluralUpperCamel, singleSnake } = name,
     { requests } = generate,
     { AppNameCamel, LibDir } = AppData,
     filedir = join(LibDir || "", "lib/typescript/requests/"),
+    {
+      imports: requestImports,
+      constants,
+      base,
+    } = apiRequestBase(target?.Api, {
+      names: ["dispatchSingle"],
+      tenant,
+    }),
     APIS = [
       gen_request_show,
       gen_request_list,
@@ -34,6 +43,7 @@ const gen_entity_requests = async (generator: ImmutableGenerator, _typeDict: Gen
           pluralUpperCamel,
           AppNameCamel,
           singleSnake,
+          base,
         });
       })
       .map((m) =>
@@ -51,10 +61,11 @@ const gen_entity_requests = async (generator: ImmutableGenerator, _typeDict: Gen
  * \`\`\`
  */
 import type { Dispatch } from "redux";
-import { Request, dispatchSingle } from "./index";
+${requestImports}
 import { set${singleUpperCamel}, set${pluralUpperCamel} } from "../state/${singleUpperCamel}";
 import type { ${singleUpperCamel} } from "../state/${singleUpperCamel}";
-import type { ${singleUpperCamel}Response, Count${singleUpperCamel}Response } from "./${singleUpperCamel}Response";`,
+import type { ${singleUpperCamel}Response, Count${singleUpperCamel}Response } from "./${singleUpperCamel}Response";
+${constants}`,
     exports = `export { request${singleUpperCamel}, request${pluralUpperCamel}, create${singleUpperCamel}, update${singleUpperCamel}, delete${singleUpperCamel} };
 `,
     content = [imports, APIS, exports].join("\n");
@@ -66,25 +77,35 @@ import type { ${singleUpperCamel}Response, Count${singleUpperCamel}Response } fr
     : null;
 };
 
-const gen_request_show = ({ singleUpperCamel, singleSnake }: StringOnlyMap) =>
+const gen_request_show = ({ singleUpperCamel, singleSnake, base }: StringOnlyMap) =>
   `const request${singleUpperCamel} = (id: string, dispatch: Dispatch) => 
-    Request.API({
+    Request.API({ ${base}
       name: "fetch${singleUpperCamel}",
       route: \`${singleSnake}/\${id}\`,
       callback: (res: any) => dispatch(set${singleUpperCamel}(res.data))
     }, dispatch) as Promise<${singleUpperCamel}Response>;`;
 
-const gen_request_list = ({ pluralUpperCamel, singleSnake, singleUpperCamel }: StringOnlyMap) =>
+const gen_request_list = ({
+  pluralUpperCamel,
+  singleSnake,
+  singleUpperCamel,
+  base,
+}: StringOnlyMap) =>
   `const request${pluralUpperCamel} = (dispatch: Dispatch) => 
-    Request.API({
+    Request.API({ ${base}
       name: "fetch${pluralUpperCamel}",
       route: \`${singleSnake}\`,
       callback: (res: any) => dispatch(set${pluralUpperCamel}(res.data)),
     }, dispatch) as Promise<${singleUpperCamel}Response>;`;
 
-const gen_request_create = ({ singleUpperCamel, singleLowerCamel, singleSnake }: StringOnlyMap) =>
+const gen_request_create = ({
+  singleUpperCamel,
+  singleLowerCamel,
+  singleSnake,
+  base,
+}: StringOnlyMap) =>
   `const create${singleUpperCamel} = (${singleLowerCamel}: Partial<${singleUpperCamel}>, dispatch: Dispatch) =>
-    Request.API({
+    Request.API({ ${base}
       name: "create${singleUpperCamel}",
       route: "${singleSnake}",
       options: {
@@ -94,9 +115,14 @@ const gen_request_create = ({ singleUpperCamel, singleLowerCamel, singleSnake }:
       callback: dispatchSingle(dispatch, set${singleUpperCamel}),
     }, dispatch) as Promise<${singleUpperCamel}Response>;`;
 
-const gen_request_update = ({ singleUpperCamel, singleLowerCamel, singleSnake }: StringOnlyMap) =>
+const gen_request_update = ({
+  singleUpperCamel,
+  singleLowerCamel,
+  singleSnake,
+  base,
+}: StringOnlyMap) =>
   `const update${singleUpperCamel} = (${singleLowerCamel}: ${singleUpperCamel}, dispatch: Dispatch) => 
-    Request.API({
+    Request.API({ ${base}
       name: "update${singleUpperCamel}",
       route: "${singleSnake}",
       options: {
@@ -106,9 +132,9 @@ const gen_request_update = ({ singleUpperCamel, singleLowerCamel, singleSnake }:
       callback: dispatchSingle(dispatch, set${singleUpperCamel}),
     }, dispatch) as Promise<${singleUpperCamel}Response>;`;
 
-const gen_request_delete = ({ singleUpperCamel, singleSnake }: StringOnlyMap) =>
+const gen_request_delete = ({ singleUpperCamel, singleSnake, base }: StringOnlyMap) =>
   `const delete${singleUpperCamel} = (id: string, dispatch: Dispatch) => 
-    Request.API({
+    Request.API({ ${base}
       name: "delete${singleUpperCamel}",
       route: \`${singleSnake}/\${id}\`,
       options: {
