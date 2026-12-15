@@ -9,7 +9,7 @@
  * await run_add_api(appData, apiName, { port, quick: true });
  * ```
  */
-import { exit_if_name_in_use } from "@/utils/name_in_use";
+import { exit_if_name_in_use, exit_if_name_reserved } from "@/utils/name_in_use";
 import { join } from "@/utils/path";
 import { toUpperCamel } from "@/utils/string";
 import { requirePortInRange, toSnakeName } from "@/utils/command";
@@ -20,12 +20,20 @@ import { log } from "@/utils/logger";
 import { run_command, start_quick_mode } from "@/utils/quick";
 import { resolve_api_port } from "@/injectors/add_api/inject_api_to_dev_config";
 
+/** Its <NAME>_URL key would overwrite the main web app's API_URL or WEB_URL */
+const RESERVED_API_NAMES = ["api", "web"];
+
 type RunAddApiOptions = { port?: number; quick?: boolean };
 
 /** The API name and port from the args, exiting on a port outside 1024-65535 */
 const parse_api_args = (nameArg: string, portArg?: string) => {
   const apiName = toSnakeName(nameArg),
-    port = requirePortInRange(portArg);
+    port = requirePortInRange(portArg),
+    _reserved = exit_if_name_reserved({
+      label: "API",
+      name: apiName,
+      reserved: RESERVED_API_NAMES,
+    });
   return { apiName, port };
 };
 
