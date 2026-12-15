@@ -38,10 +38,10 @@ const packageJson = ({ app }: MobileNames) =>
     2,
   ) + "\n";
 
-const indexTs = () => `/**
+const indexTs = ({ app }: MobileNames) => `/**
  * The Expo entry point: registers App as the root component, the same in a native build and on the web.
  *
- * @module index
+ * @module ${app}/index
  * @example
  * \`\`\`sh
  * pnpm run start:mobile    # expo start, which loads index.ts
@@ -120,11 +120,11 @@ module.exports = (api) => {
 `;
 
 // The Vite names the shared code reads (requests, PhoenixSocketContext), from EXPO_PUBLIC_ variables
-const babelImportMetaEnv = () => `/**
+const babelImportMetaEnv = ({ app }: MobileNames) => `/**
  * Babel plugin that defines import.meta.env with the Vite variable names the shared code reads,
  * filled from the EXPO_PUBLIC_ variables Metro inlines.
  *
- * @module babel_import_meta_env
+ * @module ${app}/babel_import_meta_env
  * @example
  * \`\`\`js
  * // babel.config.js
@@ -213,10 +213,10 @@ expo-env.d.ts
 *.tsbuildinfo
 `;
 
-const panelTsx = () => `/**
+const panelTsx = ({ app }: MobileNames) => `/**
  * A feature panel built from React Native primitives, so it renders on Android, iOS and the web.
  *
- * @module components/Panel
+ * @module ${app}/components/Panel
  * @example
  * \`\`\`tsx
  * import { Panel } from "./components/Panel";
@@ -307,16 +307,16 @@ const mobileFiles = (appData: AppData, names: MobileNames): MobileFile[] => {
   const { dir } = names;
   return [
     [dir, "package.json", packageJson(names)],
-    [dir, "index.ts", indexTs()],
+    [dir, "index.ts", indexTs(names)],
     [dir, "app.json", appJson(names)],
     [dir, "metro.config.js", metroConfig(appData)],
     [dir, "babel.config.js", babelConfig()],
-    [dir, "babel_import_meta_env.js", babelImportMetaEnv()],
+    [dir, "babel_import_meta_env.js", babelImportMetaEnv(names)],
     [dir, ".env", dotEnv()],
     [dir, "tsconfig.json", tsconfig(appData)],
     [dir, ".gitignore", gitignore()],
     [join(dir, "src"), "App.tsx", appTsx(appData, names)],
-    [join(dir, "src", "components"), "Panel.tsx", panelTsx()],
+    [join(dir, "src", "components"), "Panel.tsx", panelTsx(names)],
   ];
 };
 

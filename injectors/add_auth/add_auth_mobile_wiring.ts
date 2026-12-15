@@ -10,6 +10,7 @@
  * add_auth_mobile_env(mobileDir, { ApiPort: 4001 });
  * ```
  */
+import { basename } from "path";
 import { join } from "@/utils/path";
 import { inject_once, InjectType } from "..";
 import { generateFile } from "@/generators/index";
@@ -18,10 +19,10 @@ import { generateFile } from "@/generators/index";
  * antd's UserMenu is web only: a mobile app signs in through this React Native panel,
  * on the same shared User slice and requests as the UIs
  */
-const signInTsx = () => `/**
+const signInTsx = (app: string) => `/**
  * Mobile sign-in panel: signs in, registers and signs out through the shared auth requests.
  *
- * @module components/SignIn
+ * @module ${app}/components/SignIn
  * @example
  * \`\`\`tsx
  * import { SignIn } from "./components/SignIn";
@@ -85,7 +86,11 @@ export { SignIn };
 
 const add_auth_mobile_sign_in = (dir: string) =>
   generateFile(
-    { dir: join(dir, "src", "components"), filename: "SignIn.tsx", content: signInTsx() },
+    {
+      dir: join(dir, "src", "components"),
+      filename: "SignIn.tsx",
+      content: signInTsx(basename(dir)),
+    },
     "add_auth_mobile_sign_in",
   );
 
