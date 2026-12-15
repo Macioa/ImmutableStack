@@ -8,23 +8,19 @@
  * gen_evolution_reactions(appData, "ui");
  * ```
  */
-import path from "path";
 import { join } from "@/utils/path";
-import { generateFile } from "@/generators/index";
+import { generateFileOnce } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 
 /** Mixes the cursor reaction timelines */
-const gen_evolution_reactions = async (
-  { AppNameSnake, AppDir }: AppData,
-  uiName: string = "ui",
-) => {
+const gen_evolution_reactions = async ({ TypescriptDir }: AppData, _uiName: string = "ui") => {
   const filename = "reactions.ts",
-    dir = join(path.join(AppDir, `${AppNameSnake}_${uiName}`), "src/evolution"),
+    dir = join(TypescriptDir, "components/evolution"),
     content = `/**
  * Pointer reactions for the evolution animation: reads the artboard's inputs and applies the
  * pointer position to them each frame.
  *
- * @module ${AppNameSnake}_${uiName}/evolution/reactions
+ * @module components/evolution/reactions
  * @example
  * \`\`\`ts
  * import { makeReactions, applyReactions } from "./reactions";
@@ -70,7 +66,7 @@ export const applyReactions = (
   });
 };
 `;
-  return generateFile({ filename, dir, content }, "gen_evolution_reactions");
+  return generateFileOnce({ filename, dir, content }, "gen_evolution_reactions");
 };
 
 export { gen_evolution_reactions };

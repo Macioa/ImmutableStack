@@ -10,6 +10,8 @@
  */
 import { gen_app_css } from "../../generators/init_react/gen_app_css";
 import { gen_app_tsx } from "../../generators/init_react/gen_app_tsx";
+import { gen_home_tsx } from "../../generators/init_react/gen_home_tsx";
+import { inject_shared_index_css } from "../../injectors/init_react/inject_shared_index_css";
 import { gen_index_css } from "../../generators/init_react/gen_index_css";
 import { remove_vite_template_assets } from "../../generators/init_react/remove_vite_template_assets";
 import { inject_main_tsx_doc } from "../../injectors/init_react/inject_main_tsx_doc";
@@ -35,12 +37,14 @@ const init_react_app_for_add_ui = async (
       await inject_build_aliases(appdata, uiName),
       await inject_vite_build_output(appdata, uiName),
       await gen_app_tsx(appdata, uiName),
+      await gen_home_tsx(appdata),
       await gen_app_css(appdata, uiName),
       await gen_index_css(appdata, uiName),
       await remove_vite_template_assets(appdata, uiName),
       await inject_display_font(appdata, uiName),
       await inject_theme(appdata, uiName),
       await inject_main_tsx_doc(appdata, uiName),
+      await inject_shared_index_css(appdata, uiName),
       await gen_ssr_lib(appdata),
       await init_evolution(appdata, uiName),
     ];

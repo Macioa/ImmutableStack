@@ -8,24 +8,20 @@
  * gen_evolution_brotli_types(appData, "ui");
  * ```
  */
-import path from "path";
 import { join } from "@/utils/path";
-import { generateFile } from "@/generators/index";
+import { generateFileOnce } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 
 /** Types for ?brotli imports */
-const gen_evolution_brotli_types = async (
-  { AppNameSnake, AppDir }: AppData,
-  uiName: string = "ui",
-) => {
+const gen_evolution_brotli_types = async ({ TypescriptDir }: AppData, _uiName: string = "ui") => {
   const filename = "brotli.d.ts",
-    dir = join(path.join(AppDir, `${AppNameSnake}_${uiName}`), "src/evolution"),
+    dir = join(TypescriptDir, "components/evolution"),
     content = `declare module "*?brotli" {
   const url: string;
   export default url;
 }
 `;
-  return generateFile({ filename, dir, content }, "gen_evolution_brotli_types");
+  return generateFileOnce({ filename, dir, content }, "gen_evolution_brotli_types");
 };
 
 export { gen_evolution_brotli_types };

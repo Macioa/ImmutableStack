@@ -1,5 +1,5 @@
 /**
- * Writes the CSS for the evolution animation in a UI.
+ * Writes the CSS for the evolution animation, once, to lib/typescript/components/evolution: every UI imports it.
  *
  * @module generators/init_react/evolution/gen_evolution_css
  * @example
@@ -8,15 +8,14 @@
  * gen_evolution_css(appData, "ui");
  * ```
  */
-import path from "path";
 import { join } from "@/utils/path";
-import { generateFile } from "@/generators/index";
+import { generateFileOnce } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 
 /** Hero animation sizing */
-const gen_evolution_css = async ({ AppNameSnake, AppDir }: AppData, uiName: string = "ui") => {
+const gen_evolution_css = async ({ TypescriptDir }: AppData, _uiName: string = "ui") => {
   const filename = "evolution.css",
-    dir = join(path.join(AppDir, `${AppNameSnake}_${uiName}`), "src/evolution"),
+    dir = join(TypescriptDir, "components/evolution"),
     content = `/* Square stage that fills what the header leaves of the screen, out to the screen edge on phones */
 .evolution {
   flex: none;
@@ -61,7 +60,7 @@ const gen_evolution_css = async ({ AppNameSnake, AppDir }: AppData, uiName: stri
   }
 }
 `;
-  return generateFile({ filename, dir, content }, "gen_evolution_css");
+  return generateFileOnce({ filename, dir, content }, "gen_evolution_css");
 };
 
 export { gen_evolution_css };

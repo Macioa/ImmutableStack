@@ -1,5 +1,5 @@
 /**
- * Writes index.css, the base styles of a UI.
+ * Writes index.css, the page base styles, once to lib/typescript/components: every UI's main.tsx imports it.
  *
  * @module generators/init_react/gen_index_css
  * @example
@@ -8,16 +8,14 @@
  * gen_index_css(appData, "ui");
  * ```
  */
-import path from "path";
 import { join } from "../../utils/path";
-import { generateFile } from "..";
+import { generateFileOnce } from "..";
 import { AppData } from "../../readers/get_app_data";
 
-/** Page base for a UI. The --imm-* tokens come from the active theme in lib/typescript/theme. */
-const gen_index_css = async ({ AppNameSnake, AppDir }: AppData, uiName: string = "ui") => {
-  const UiDir = path.join(AppDir, `${AppNameSnake}_${uiName}`),
-    filename = "index.css",
-    dir = join(UiDir, "/src/"),
+/** Page base for every UI. The --imm-* tokens come from the active theme in lib/typescript/theme. */
+const gen_index_css = async ({ TypescriptDir }: AppData, _uiName: string = "ui") => {
+  const filename = "index.css",
+    dir = join(TypescriptDir, "components"),
     content = `/* Page base. Tokens (--imm-*) come from the active theme in lib/typescript/theme. */
 :root {
   font: 400 16px/1.5 var(--imm-font-body);
@@ -110,7 +108,7 @@ img {
   }
 }
 `;
-  return generateFile({ filename, dir, content }, "gen_index_css");
+  return generateFileOnce({ filename, dir, content }, "gen_index_css");
 };
 
 export { gen_index_css };

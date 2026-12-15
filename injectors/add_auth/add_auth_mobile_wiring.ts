@@ -1,30 +1,31 @@
 /**
- * Wires auth into a mobile app: a React Native sign in panel on the shared User slice, the app entry and the API env.
+ * Wires auth into a mobile app: a React Native sign in panel on the shared User slice, the shared main screen and the API env.
  *
  * @module injectors/add_auth/add_auth_mobile_wiring
  * @example
  * ```ts
  * import { add_auth_mobile_sign_in, add_auth_mobile_app, add_auth_mobile_env } from "@/injectors/add_auth/add_auth_mobile_wiring";
- * add_auth_mobile_sign_in(mobileDir);
- * add_auth_mobile_app(mobileDir);
- * add_auth_mobile_env(mobileDir, { ApiPort: 4001 });
+ * add_auth_mobile_sign_in(appData);
+ * add_auth_mobile_app(appData);
+ * add_auth_mobile_env(mobileDir, { AppDir, ApiPort: 4001 });
  * ```
  */
 import { join } from "@/utils/path";
 import { inject_once, InjectType } from "..";
-import { generateFile } from "@/generators/index";
+import { generateFileOnce } from "@/generators/index";
+import { AppData } from "@/readers/get_app_data";
 
 /**
  * antd's UserMenu is web only: a mobile app signs in through this React Native panel,
  * on the same shared User slice and requests as the UIs
  */
 const signInTsx = () => `/**
- * Mobile sign-in panel: signs in, registers and signs out through the shared auth requests.
+ * Mobile sign-in panel, shared by every mobile app: signs in, registers and signs out through the shared auth requests.
  *
- * @module components/SignIn
+ * @module components/mobile/SignIn
  * @example
  * \`\`\`tsx
- * import { SignIn } from "./components/SignIn";
+ * import { SignIn } from "@components/mobile/SignIn";
  * <SignIn />;
  * \`\`\`
  */
@@ -83,37 +84,45 @@ const styles = StyleSheet.create({
 export { SignIn };
 `;
 
-const add_auth_mobile_sign_in = (dir: string) =>
-  generateFile(
-    { dir: join(dir, "src", "components"), filename: "SignIn.tsx", content: signInTsx() },
+/** One copy in lib/typescript for every mobile app; kept when there */
+const add_auth_mobile_sign_in = ({ TypescriptDir }: Pick<AppData, "TypescriptDir">) =>
+  generateFileOnce(
+    {
+      dir: join(TypescriptDir, "components", "mobile"),
+      filename: "SignIn.tsx",
+      content: signInTsx(),
+    },
     "add_auth_mobile_sign_in",
   );
 
-/** The Account panel under Status on the app's main screen */
-const add_auth_mobile_app = (dir: string) =>
+/** The Account panel under Status on the shared main screen every mobile app renders; added once */
+const add_auth_mobile_app = ({ TypescriptDir }: Pick<AppData, "TypescriptDir">) =>
   inject_once(
-    join(dir, "src/App.tsx"),
+    join(TypescriptDir, "components/Home.native.tsx"),
     "<SignIn",
     [
       [
         InjectType.AFTER,
-        /import \{ Panel \} from "\.\/components\/Panel";/,
-        `\nimport { SignIn } from "./components/SignIn";`,
+        /import \{ Panel \} from "\.\/mobile\/Panel";/,
+        `\nimport { SignIn } from "./mobile/SignIn";`,
       ],
       [
         InjectType.AFTER,
         /<Connection \/>\s*<\/Panel>/,
-        `\n          <Panel title="Account">\n            <SignIn />\n          </Panel>`,
+        `\n      <Panel title="Account">\n        <SignIn />\n      </Panel>`,
       ],
     ],
     "add_auth_mobile_app",
   );
 
 /** The shared requests read VITE_UI_AUTH_URL; Metro inlines it from EXPO_PUBLIC_AUTH_URL */
-const add_auth_mobile_env = (dir: string, { ApiPort = 4001 }: { ApiPort?: number }) =>
+const add_auth_mobile_env = (
+  dir: string,
+  { AppDir, ApiPort = 4001 }: Pick<AppData, "AppDir"> & { ApiPort?: number },
+) =>
   Promise.all([
     inject_once(
-      join(dir, "babel_import_meta_env.js"),
+      join(AppDir, "babel_import_meta_env.js"),
       "VITE_UI_AUTH_URL",
       [
         [

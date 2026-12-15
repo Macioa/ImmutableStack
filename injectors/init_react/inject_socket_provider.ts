@@ -22,7 +22,7 @@ const inject_socket_provider = async (
     injections: Injection[] = [
       [
         InjectType.BEFORE,
-        /import\s+['"]\.\/App\.css['"]/,
+        /import\s+\{\s*Home\s*\}\s+from\s+['"]@components\/Home['"]/,
         `\nimport { PhoenixSocketProvider } from "@utils/PhoenixSocketContext";\n`,
       ],
       [InjectType.AFTER, /return \(/, `\n<PhoenixSocketProvider>\n`],

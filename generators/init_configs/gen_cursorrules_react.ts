@@ -21,15 +21,16 @@ const gen_cursorrules_react = async ({ AppNameSnake, AppDir }: AppData, uiName: 
 React/TypeScript frontend application with Vite build tool.
 
 ## Structure
-- \`src/\` - Source code
-- \`src/components/\` - React components
-- \`src/store/\` - Redux store and state management
-- \`src/utils/\` - Utility functions
-- \`src/assets/\` - Static assets (images, icons)
-- \`public/\` - Public assets
-- \`package.json\` - Dependencies and scripts
+- \`src/main.tsx\`, \`src/App.tsx\` - Entry point and root component: the app's store and providers around the shared Home
+- \`src/store/\` - This app's Redux store
+- \`public/\` - Public assets (favicons)
+- \`package.json\` - Scripts
+- Everything else is shared with every UI and mobile app in the core app's \`lib/typescript\`:
+  \`@components\` (pages, Evolution, assets, CSS), \`@state\`, \`@requests\`, \`@utils\`, \`@theme\`
 
 ## Guidelines
+- Put new components, styles and assets in \`lib/typescript\` and import them by alias; keep only app-specific wiring in \`src/\`
+- A component that differs on mobile gets a \`.native.tsx\` sibling in \`lib/typescript\` (Metro picks it)
 - Use functional components with hooks
 - Prefer TypeScript strict mode
 - Use Redux Toolkit for state management

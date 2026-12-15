@@ -22,7 +22,7 @@ const inject_redux_provider = async (
     injections: Injection[] = [
       [
         InjectType.BEFORE,
-        /import\s+['"]\.\/App\.css['"]/,
+        /import\s+\{\s*Home\s*\}\s+from\s+['"]@components\/Home['"]/,
         `\nimport { Provider } from 'react-redux';\n import { ${AppNameCamel}Store } from './store';\n`,
       ],
       [InjectType.AFTER, /return \(/, `\n<Provider store={${AppNameCamel}Store}>\n`],

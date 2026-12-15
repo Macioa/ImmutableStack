@@ -1,5 +1,6 @@
 /**
- * Writes the bundled logo, animation and icon assets (inlined by esbuild's binary loader) into a UI app's folders.
+ * Writes the bundled logo, animation and icon assets (inlined by esbuild's binary loader): the logo
+ * and animation once to lib/typescript/components, shared by every UI; the icons to the UI's public/.
  *
  * @module assets/index
  * @example
@@ -17,24 +18,37 @@ import evolution from "./evolution.riv.br";
 import favicon from "./favicon.png";
 import touchIcon from "./apple-touch-icon.png";
 
-// Inlined by esbuild's binary loader. Each asset lands in the given UI folder.
-const files = [
-  { name: "logo3.webp", dir: "src/assets", content: logo },
-  { name: "evolution.riv.br", dir: "src/assets", content: evolution },
-  { name: "favicon.png", dir: "public", content: favicon },
-  { name: "apple-touch-icon.png", dir: "public", content: touchIcon },
+type Asset = { name: string; dir: string; content: Uint8Array; shared: boolean };
+
+// Inlined by esbuild's binary loader. Shared assets land in lib/typescript, the rest in the UI folder.
+const files: Asset[] = [
+  { name: "logo3.webp", dir: "components/assets", content: logo, shared: true },
+  {
+    name: "evolution.riv.br",
+    dir: "components/evolution/assets",
+    content: evolution,
+    shared: true,
+  },
+  { name: "favicon.png", dir: "public", content: favicon, shared: false },
+  { name: "apple-touch-icon.png", dir: "public", content: touchIcon, shared: false },
 ];
 
-const write_assets = async ({ AppDir, AppNameSnake }: AppData, uiName: string = "ui") => {
+/** A shared asset already in lib/typescript is kept */
+const writeAsset = async ({ name, dir, content, shared }: Asset, root: string) => {
+  const outDir = join(root, dir),
+    file = join(outDir, name);
+  if (shared && fs.existsSync(file)) return name;
+  await fs.promises.mkdir(outDir, { recursive: true });
+  await fs.promises.writeFile(file, content);
+  return name;
+};
+
+const write_assets = async (
+  { AppDir, AppNameSnake, TypescriptDir }: AppData,
+  uiName: string = "ui",
+) => {
   const UiDir = path.join(AppDir, `${AppNameSnake}_${uiName}`);
-  return Promise.all(
-    files.map(async ({ name, dir, content }) => {
-      const outDir = join(UiDir, dir);
-      await fs.promises.mkdir(outDir, { recursive: true });
-      await fs.promises.writeFile(join(outDir, name), content);
-      return name;
-    }),
-  );
+  return Promise.all(files.map((asset) => writeAsset(asset, asset.shared ? TypescriptDir : UiDir)));
 };
 
 export { write_assets };

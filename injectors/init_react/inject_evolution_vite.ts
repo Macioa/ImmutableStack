@@ -1,5 +1,5 @@
 /**
- * Adds the Brotli assets plugin to a UI's vite.config.ts and tsconfig.node.json, and a Rive typings path to tsconfig.app.json. Runs after inject_build_aliases.
+ * Adds the shared Brotli assets plugin (apps/vite_brotli.mts) to a UI's vite.config.ts and tsconfig.node.json, and a Rive typings path to tsconfig.app.json. Runs after inject_build_aliases.
  *
  * @module injectors/init_react/inject_evolution_vite
  * @example
@@ -17,7 +17,7 @@ const vite: Injection[] = [
   [
     InjectType.AFTER,
     /import \{ defineConfig \} from ['"]vite['"];?/,
-    `\nimport { brotliAssets } from "./vite_brotli.ts";`,
+    `\nimport { brotliAssets } from "../vite_brotli.mts";`,
   ],
   [InjectType.REPLACE, /plugins:\s*\[react\(\)\]/, "plugins: [react(), brotliAssets()]"],
 ];
@@ -26,7 +26,7 @@ const tsconfigNode: Injection[] = [
   [
     InjectType.REPLACE,
     /"include":\s*\["vite\.config\.ts"\]/,
-    `"include": ["vite.config.ts", "vite_brotli.ts"]`,
+    `"include": ["vite.config.ts", "../vite_brotli.mts"]`,
   ],
 ];
 
