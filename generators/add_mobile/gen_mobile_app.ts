@@ -8,7 +8,7 @@
  * gen_mobile_app(appData, names);
  * ```
  */
-import { generateFile } from "@/generators/index";
+import { generateFile, generateFileOnce } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { join } from "@/utils/path";
 import type { MobileNames } from "@/utils/mobile_names";
@@ -115,20 +115,20 @@ const babelConfig =
   () => `// The shared lib/typescript code reads import.meta.env (Vite). Here it reads the EXPO_PUBLIC_ variables.
 module.exports = (api) => {
   api.cache(true);
-  return { presets: ["babel-preset-expo"], plugins: ["./babel_import_meta_env"] };
+  return { presets: ["babel-preset-expo"], plugins: ["../babel_import_meta_env"] };
 };
 `;
 
-// The Vite names the shared code reads (requests, PhoenixSocketContext), from EXPO_PUBLIC_ variables
+// One copy in apps/ for every mobile app: the Vite names the shared code reads (requests, PhoenixSocketContext), from EXPO_PUBLIC_ variables
 const babelImportMetaEnv = () => `/**
- * Babel plugin that defines import.meta.env with the Vite variable names the shared code reads,
+ * Babel plugin, shared by every mobile app, that defines import.meta.env with the Vite variable names the shared code reads,
  * filled from the EXPO_PUBLIC_ variables Metro inlines.
  *
  * @module babel_import_meta_env
  * @example
  * \`\`\`js
  * // babel.config.js
- * plugins: ["./babel_import_meta_env.js"]
+ * plugins: ["../babel_import_meta_env"]
  * \`\`\`
  */
 // import.meta.env -> the Vite names the shared code reads, from EXPO_PUBLIC_ variables Metro inlines.
@@ -214,12 +214,12 @@ expo-env.d.ts
 `;
 
 const panelTsx = () => `/**
- * A feature panel built from React Native primitives, so it renders on Android, iOS and the web.
+ * A feature panel built from React Native primitives, shared by every mobile app, so it renders on Android, iOS and the web.
  *
- * @module components/Panel
+ * @module components/mobile/Panel
  * @example
  * \`\`\`tsx
- * import { Panel } from "./components/Panel";
+ * import { Panel } from "@components/mobile/Panel";
  * <Panel title="Status">Connected</Panel>;
  * \`\`\`
  */
@@ -269,7 +269,7 @@ import { Provider } from "react-redux";
 // Shared with every UI: the socket and the request store live in apps/${AppNameSnake}/lib/typescript
 import { PhoenixSocketProvider, usePhoenixSocket } from "@utils/PhoenixSocketContext";
 import { ${AppNameCamel}Store } from "./store";
-import { Panel } from "./components/Panel";
+import { Panel } from "@components/mobile/Panel";
 
 const Connection = () => {
   const { connected } = usePhoenixSocket();
@@ -311,22 +311,29 @@ const mobileFiles = (appData: AppData, names: MobileNames): MobileFile[] => {
     [dir, "app.json", appJson(names)],
     [dir, "metro.config.js", metroConfig(appData)],
     [dir, "babel.config.js", babelConfig()],
-    [dir, "babel_import_meta_env.js", babelImportMetaEnv()],
     [dir, ".env", dotEnv()],
     [dir, "tsconfig.json", tsconfig(appData)],
     [dir, ".gitignore", gitignore()],
     [join(dir, "src"), "App.tsx", appTsx(appData, names)],
-    [join(dir, "src", "components"), "Panel.tsx", panelTsx()],
   ];
 };
+
+// Shared by every mobile app: the Babel plugin in apps/ and the panel in lib/typescript, kept when there
+const sharedMobileFiles = ({ AppDir, TypescriptDir }: AppData): MobileFile[] => [
+  [AppDir, "babel_import_meta_env.js", babelImportMetaEnv()],
+  [join(TypescriptDir, "components", "mobile"), "Panel.tsx", panelTsx()],
+];
 
 // Every file of the app but its store (gen_store, as for a UI) and its assets (create-expo-app).
 // They replace the template's own (index.ts, tsconfig.json, package.json, app.json): the name is new, so nothing else is lost
 const gen_mobile_app = (appData: AppData, names: MobileNames) =>
-  Promise.all(
-    mobileFiles(appData, names).map(([dir, filename, content]) =>
+  Promise.all([
+    ...mobileFiles(appData, names).map(([dir, filename, content]) =>
       generateFile({ dir, filename, content }, "gen_mobile_app"),
     ),
-  ).then((files) => files.flat());
+    ...sharedMobileFiles(appData).map(([dir, filename, content]) =>
+      generateFileOnce({ dir, filename, content }, "gen_mobile_app"),
+    ),
+  ]).then((files) => files.flat());
 
 export { gen_mobile_app };

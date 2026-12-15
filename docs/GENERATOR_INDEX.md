@@ -1181,7 +1181,7 @@ dep or route.
 ## generators/init_react/evolution/gen_vite_brotli.ts
 
 - **Exports:** `gen_vite_brotli`
-- **Writes:** `vite_brotli.ts`
+- **Writes:** `vite_brotli.mts`
 - **Elixir modules:** `Plug.Static`
 
 ## generators/init_react/gen_app_css.ts

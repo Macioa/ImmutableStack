@@ -131,12 +131,19 @@ const ui_has_auth = (uiDir: string) => {
 };
 
 /** A mobile app shares the UIs' store setup, but signs in through a React Native panel */
-const add_auth_to_mobile = async (dir: string, { ApiPort }: { ApiPort?: number }) =>
+const add_auth_to_mobile = async (
+  dir: string,
+  {
+    AppDir,
+    TypescriptDir,
+    ApiPort,
+  }: Pick<AppData, "AppDir" | "TypescriptDir"> & { ApiPort?: number },
+) =>
   [
     await add_auth_ui_store(dir),
-    await add_auth_mobile_sign_in(dir),
+    await add_auth_mobile_sign_in({ TypescriptDir }),
     await add_auth_mobile_app(dir),
-    await add_auth_mobile_env(dir, { ApiPort }),
+    await add_auth_mobile_env(dir, { AppDir, ApiPort }),
   ].flat(2);
 
 /** Adds the auth component to one UI or mobile app, given its folder (apps/<app>_<ui>) */
@@ -144,12 +151,16 @@ const add_auth_to_ui = async (
   uiDir: string,
   {
     AppNameCamel,
+    AppDir,
+    TypescriptDir,
     MobileDirs,
     ApiPort,
-  }: Pick<AppData, "AppNameCamel" | "MobileDirs"> & { ApiPort?: number },
+  }: Pick<AppData, "AppNameCamel" | "AppDir" | "TypescriptDir" | "MobileDirs"> & {
+    ApiPort?: number;
+  },
 ) =>
   MobileDirs.includes(uiDir)
-    ? add_auth_to_mobile(uiDir, { ApiPort })
+    ? add_auth_to_mobile(uiDir, { AppDir, TypescriptDir, ApiPort })
     : [
         await add_auth_ui_store(uiDir),
         await add_auth_ui_app(uiDir),

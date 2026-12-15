@@ -1,5 +1,6 @@
 /**
- * Writes the Vite plugin that serves ?brotli imports as brotli compressed assets.
+ * Writes the Vite plugin that serves ?brotli imports as brotli compressed assets: one copy in apps/ (.mts: apps/package.json is CommonJS),
+ * shared by every UI. Kept when it is already there.
  *
  * @module generators/init_react/evolution/gen_vite_brotli
  * @example
@@ -8,23 +9,21 @@
  * gen_vite_brotli(appData, "ui");
  * ```
  */
-import path from "path";
-import { join } from "@/utils/path";
-import { generateFile } from "@/generators/index";
+import { generateFileOnce } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 
 /** Vite plugin that serves stored .br assets compressed, in dev and in builds */
-const gen_vite_brotli = async ({ AppNameSnake, AppDir }: AppData, uiName: string = "ui") => {
-  const filename = "vite_brotli.ts",
-    dir = join(path.join(AppDir, `${AppNameSnake}_${uiName}`), ""),
+const gen_vite_brotli = async ({ AppDir }: AppData, _uiName: string = "ui") => {
+  const filename = "vite_brotli.mts",
+    dir = AppDir,
     content = `/**
- * Vite plugin for ?brotli imports: serves the file in dev and emits a brotli-compressed asset in
+ * Vite plugin for ?brotli imports, shared by every UI: serves the file in dev and emits a brotli-compressed asset in
  * builds, so large assets ship small.
  *
  * @module vite_brotli
  * @example
  * \`\`\`ts
- * import { brotliAssets } from "./vite_brotli.ts";
+ * import { brotliAssets } from "../vite_brotli.mts";
  * export default defineConfig({ plugins: [brotliAssets()] });
  * \`\`\`
  */
@@ -95,7 +94,7 @@ export const brotliAssets = (): Plugin => {
   };
 };
 `;
-  return generateFile({ filename, dir, content }, "gen_vite_brotli");
+  return generateFileOnce({ filename, dir, content }, "gen_vite_brotli");
 };
 
 export { gen_vite_brotli };

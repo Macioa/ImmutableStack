@@ -5,26 +5,27 @@
  * @example
  * ```ts
  * import { add_auth_mobile_sign_in, add_auth_mobile_app, add_auth_mobile_env } from "@/injectors/add_auth/add_auth_mobile_wiring";
- * add_auth_mobile_sign_in(mobileDir);
+ * add_auth_mobile_sign_in(appData);
  * add_auth_mobile_app(mobileDir);
- * add_auth_mobile_env(mobileDir, { ApiPort: 4001 });
+ * add_auth_mobile_env(mobileDir, { AppDir, ApiPort: 4001 });
  * ```
  */
 import { join } from "@/utils/path";
 import { inject_once, InjectType } from "..";
-import { generateFile } from "@/generators/index";
+import { generateFileOnce } from "@/generators/index";
+import { AppData } from "@/readers/get_app_data";
 
 /**
  * antd's UserMenu is web only: a mobile app signs in through this React Native panel,
  * on the same shared User slice and requests as the UIs
  */
 const signInTsx = () => `/**
- * Mobile sign-in panel: signs in, registers and signs out through the shared auth requests.
+ * Mobile sign-in panel, shared by every mobile app: signs in, registers and signs out through the shared auth requests.
  *
- * @module components/SignIn
+ * @module components/mobile/SignIn
  * @example
  * \`\`\`tsx
- * import { SignIn } from "./components/SignIn";
+ * import { SignIn } from "@components/mobile/SignIn";
  * <SignIn />;
  * \`\`\`
  */
@@ -83,9 +84,14 @@ const styles = StyleSheet.create({
 export { SignIn };
 `;
 
-const add_auth_mobile_sign_in = (dir: string) =>
-  generateFile(
-    { dir: join(dir, "src", "components"), filename: "SignIn.tsx", content: signInTsx() },
+/** One copy in lib/typescript for every mobile app; kept when there */
+const add_auth_mobile_sign_in = ({ TypescriptDir }: Pick<AppData, "TypescriptDir">) =>
+  generateFileOnce(
+    {
+      dir: join(TypescriptDir, "components", "mobile"),
+      filename: "SignIn.tsx",
+      content: signInTsx(),
+    },
     "add_auth_mobile_sign_in",
   );
 
@@ -97,8 +103,8 @@ const add_auth_mobile_app = (dir: string) =>
     [
       [
         InjectType.AFTER,
-        /import \{ Panel \} from "\.\/components\/Panel";/,
-        `\nimport { SignIn } from "./components/SignIn";`,
+        /import \{ Panel \} from "@components\/mobile\/Panel";/,
+        `\nimport { SignIn } from "@components/mobile/SignIn";`,
       ],
       [
         InjectType.AFTER,
@@ -110,10 +116,13 @@ const add_auth_mobile_app = (dir: string) =>
   );
 
 /** The shared requests read VITE_UI_AUTH_URL; Metro inlines it from EXPO_PUBLIC_AUTH_URL */
-const add_auth_mobile_env = (dir: string, { ApiPort = 4001 }: { ApiPort?: number }) =>
+const add_auth_mobile_env = (
+  dir: string,
+  { AppDir, ApiPort = 4001 }: Pick<AppData, "AppDir"> & { ApiPort?: number },
+) =>
   Promise.all([
     inject_once(
-      join(dir, "babel_import_meta_env.js"),
+      join(AppDir, "babel_import_meta_env.js"),
       "VITE_UI_AUTH_URL",
       [
         [
