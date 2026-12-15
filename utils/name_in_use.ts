@@ -1,5 +1,6 @@
 /**
  * add_* commands only take names not yet used: any existing path means the name is taken. Exits non-zero before anything is generated, so a rerun never alters existing code.
+ * A reserved name (one whose generated keys would overwrite another app's, e.g. API_URL) exits the same way.
  *
  * @module utils/name_in_use
  * @example
@@ -24,7 +25,6 @@ const exit_if_name_in_use = (paths: string[], { label, name }: { label: string; 
   process.exit(1);
 };
 
-/** Exits non-zero on a name whose generated keys would overwrite another app's (e.g. API_URL) */
 const exit_if_name_reserved = ({
   label,
   name,

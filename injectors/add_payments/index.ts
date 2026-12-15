@@ -1,5 +1,7 @@
 /**
  * Injectors for add_payments: billing mix deps, application, endpoint, router and the payment keys per config env.
+ * mishka_installer's Mnesia folder is set in config/runtime.exs, one per node name: Mnesia ties its
+ * files to the node that made them, so a named node or a release never opens another node's files.
  *
  * @module injectors/add_payments/index
  * @example
@@ -166,8 +168,7 @@ const add_payments_router = ({ BillingDir, BillingApp, Web }: PaymentsAppData) =
   );
 
 const ROOT_CONFIG = `
-# Payments (immutable -add_payments): mishka_pay's providers and mishka_installer's essential
-# tables (its folder is set per node in config/runtime.exs)
+# Payments (immutable -add_payments): mishka_pay's providers
 config :mishka_pay, providers: [MishkaPay.Providers.Stripe, MishkaPay.Providers.PayPal]
 
 # mishka_pay's money library: exchange rates are not used
@@ -189,14 +190,10 @@ const add_payments_config = ({ UmbrellaDir }: PaymentsAppData) =>
   );
 
 const RUNTIME_MNESIA = `
-# mishka_installer's plugin registry: Mnesia ties its files to the node that made them, so each
-# node name (nonode@nohost, my_app@host, a release's node) gets its own folder
-config :mishka_installer, MishkaInstaller.MnesiaRepo,
-  mnesia_dir: Path.expand("../.mnesia/#{config_env()}/#{node()}", __DIR__)
+mnesia_dir_for_this_node = Path.expand("../.mnesia/#{config_env()}/#{node()}", __DIR__)
+config :mishka_installer, MishkaInstaller.MnesiaRepo, mnesia_dir: mnesia_dir_for_this_node
 `;
 
-/** Mnesia's folder at runtime, where node() is the node that runs: a named node or a release
- * never opens files made by another node name */
 const add_payments_runtime_config = ({ UmbrellaDir }: PaymentsAppData) =>
   formatted(
     edit_once(

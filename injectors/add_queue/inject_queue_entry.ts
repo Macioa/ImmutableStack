@@ -1,5 +1,6 @@
 /**
  * Adds a queue or stream entry to the imm_queue config block, creating the block if needed.
+ * The block points Oban at the main repo, not whichever repo is listed first (e.g. a billing db).
  *
  * @module injectors/add_queue/inject_queue_entry
  * @example
@@ -17,8 +18,7 @@ import { QueueOpts } from "@/generators/add_queue";
 const MARKER = "config :imm_queue";
 const LIST = "queues_and_streams: [";
 
-/** Oban keeps its jobs in the main repo, not whichever repo is listed first (e.g. a billing db) */
-const block = (AppNameCamel: string) => `
+const blockWithObanOnMainRepo = (AppNameCamel: string) => `
 # Queues, pub-subs and logstreams: https://github.com/Macioa/imm_queue
 ${MARKER},
   oban: [repo: ${AppNameCamel}.Repo],
@@ -39,7 +39,7 @@ const withBlock = (AppNameCamel: string) => (content: string) => {
     throw new Error(
       "No imm_release_manager components list in config/config.exs to add queues after",
     );
-  return `${content.slice(0, end)}\n${block(AppNameCamel)}${content.slice(end).replace(/^\n/, "")}`;
+  return `${content.slice(0, end)}\n${blockWithObanOnMainRepo(AppNameCamel)}${content.slice(end).replace(/^\n/, "")}`;
 };
 
 /** A queue or logstream without a worker stops startup, so it waits commented until add_worker */

@@ -1,8 +1,8 @@
 /**
  * Request imports and base URL for a genfile's target API. The main web app ("web") is the
  * default API_URL. An add_api app runs on its own port: the server writes VITE_UI_<API>_URL to
- * the UI .env at boot, and the emitted requests read it. A tenant entity on another API opts in
- * to the account headers, which withAccount leaves out for other APIs.
+ * the UI .env at boot, and the emitted requests read it. A tenant entity on another API sets
+ * sendAccountToOtherApi, since withAccount leaves the account headers out for other APIs.
  *
  * @module generators/gen_react/api_request_base
  * @example
@@ -29,7 +29,7 @@ const apiRequestBase = (
 const apiUrl = (import.meta as any).env["${envKey}"];
 const baseUrl = apiUrl ? \`\${withSlash(apiUrl)}api/\` : undefined;
 `,
-        base: `baseUrl, ${tenant ? "account: true, " : ""}`,
+        base: `baseUrl, ${tenant ? "sendAccountToOtherApi: true, " : ""}`,
       };
 };
 

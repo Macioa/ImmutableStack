@@ -1,5 +1,6 @@
 /**
  * Writes the release files for an environment and the named components, in declaration order.
+ * When no component matches, nothing is written.
  *
  * @module composite/release/release
  * @example
@@ -49,6 +50,13 @@ const iosSteps = (appData: AppData, { app }: Component) => [
 
 type ReleaseData = { env: string; components: Component[] };
 
+const nothingToWrite = (releaseData: ReleaseData) => ({
+  releaseData,
+  files: [],
+  error: "",
+  notes: [],
+});
+
 const terraformFiles = async (appData: AppData, releaseData: ReleaseData, cloud: Cloud) => [
   ...(await gen_release_terraform(appData, releaseData, cloud)),
   ...(await gen_release_tfvars(appData, releaseData, cloud)),
@@ -60,14 +68,14 @@ const releaseFiles = async (appData: AppData, releaseData: ReleaseData, cloud?: 
   return [...dockerfile, ...terraform];
 };
 
-/** No matching components: nothing is written. iOS gets the steps to run on a Mac; everything else gets its files */
+// iOS gets the steps to run on a Mac; everything else gets its files
 const releaseFor = async (
   appData: AppData,
   releaseData: ReleaseData,
   { cloud, platform }: { cloud?: Cloud; platform: Platform },
 ) => {
   const [first] = releaseData.components;
-  if (!first) return { releaseData, files: [], error: "", notes: [] };
+  if (!first) return nothingToWrite(releaseData);
   if (first.kind === "mobile" && platform === "ios")
     return {
       releaseData,

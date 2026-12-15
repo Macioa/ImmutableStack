@@ -280,7 +280,6 @@ const vault_css = `/* The vault iframe reads these from <secure-vault-field> whe
 secure-vault-field { display: block; width: 100%; }
 `;
 
-/** Request imports and base URL for the target API (see apiRequestBase) */
 const requestBase = ({ target }: SecureGenerator) => {
   const { imports, constants, base } = apiRequestBase(target.Api, { indexPath: "../index" });
   return { imports: `${imports}\n${constants}`.trimEnd(), base };
