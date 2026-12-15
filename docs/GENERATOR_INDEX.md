@@ -498,7 +498,7 @@ dep or route.
 
 ## generators/add_mobile/gen_mobile_app.ts
 
-- **Exports:** `Panel`, `gen_mobile_app`
+- **Exports:** `Home`, `Panel`, `gen_mobile_app`
 
 ## generators/add_mobile/gen_mobile_keys.ts
 
@@ -1187,7 +1187,7 @@ dep or route.
 ## generators/init_react/gen_app_css.ts
 
 - **Exports:** `gen_app_css`
-- **Writes:** `App.css`
+- **Writes:** `Home.css`
 
 ## generators/init_react/gen_app_tsx.ts
 
@@ -1210,6 +1210,11 @@ dep or route.
 
 - **Exports:** `gen_apps_typedoc_config`
 - **Elixir modules:** `ReflectionKind.Module`, `SymbolFlags.Alias`
+
+## generators/init_react/gen_home_tsx.ts
+
+- **Exports:** `Home`, `gen_home_tsx`
+- **Writes:** `Home.tsx`
 
 ## generators/init_react/gen_index.html.ts
 
@@ -1788,6 +1793,10 @@ dep or route.
 ## injectors/init_react/inject_redux_provider.ts
 
 - **Exports:** `inject_redux_provider`
+
+## injectors/init_react/inject_shared_index_css.ts
+
+- **Exports:** `inject_shared_index_css`
 
 ## injectors/init_react/inject_socket_provider.ts
 

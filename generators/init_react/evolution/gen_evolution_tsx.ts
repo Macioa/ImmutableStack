@@ -8,22 +8,21 @@
  * gen_evolution_tsx(appData, "ui");
  * ```
  */
-import path from "path";
 import { join } from "@/utils/path";
-import { generateFile } from "@/generators/index";
+import { generateFileOnce } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 
 /** Hero animation component */
-const gen_evolution_tsx = async ({ AppNameSnake, AppDir }: AppData, uiName: string = "ui") => {
+const gen_evolution_tsx = async ({ TypescriptDir }: AppData, _uiName: string = "ui") => {
   const filename = "Evolution.tsx",
-    dir = join(path.join(AppDir, `${AppNameSnake}_${uiName}`), "src/evolution"),
+    dir = join(TypescriptDir, "components/evolution"),
     content = `/**
  * The landing page's animated evolution canvas: mounts the Rive player into its host element.
  *
- * @module ${AppNameSnake}_${uiName}/evolution/Evolution
+ * @module components/evolution/Evolution
  * @example
  * \`\`\`tsx
- * import { Evolution } from "./evolution/Evolution";
+ * import { Evolution } from "@components/evolution/Evolution";
  * <Evolution />;
  * \`\`\`
  */
@@ -53,7 +52,7 @@ export const Evolution = () => (
   </div>
 );
 `;
-  return generateFile({ filename, dir, content }, "gen_evolution_tsx");
+  return generateFileOnce({ filename, dir, content }, "gen_evolution_tsx");
 };
 
 export { gen_evolution_tsx };

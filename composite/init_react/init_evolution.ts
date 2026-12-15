@@ -1,5 +1,6 @@
 /**
- * Writes the hero animation component and styles; assets/ writes its evolution.riv.br.
+ * Writes the hero animation component and styles once, to lib/typescript/components/evolution, for every UI;
+ * assets/ writes its evolution.riv.br there.
  *
  * @module composite/init_react/init_evolution
  * @example

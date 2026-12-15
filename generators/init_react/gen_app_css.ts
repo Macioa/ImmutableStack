@@ -1,5 +1,5 @@
 /**
- * Writes App.css for a UI.
+ * Writes Home.css, the landing page styles, once to lib/typescript/components: every UI's Home imports it.
  *
  * @module generators/init_react/gen_app_css
  * @example
@@ -8,15 +8,13 @@
  * gen_app_css(appData, "ui");
  * ```
  */
-import path from "path";
 import { join } from "../../utils/path";
-import { generateFile } from "..";
+import { generateFileOnce } from "..";
 import { AppData } from "../../readers/get_app_data";
 
-const gen_app_css = async ({ AppNameSnake, AppDir }: AppData, uiName: string = "ui") => {
-  const UiDir = path.join(AppDir, `${AppNameSnake}_${uiName}`),
-    filename = "App.css",
-    dir = join(UiDir, "/src/"),
+const gen_app_css = async ({ TypescriptDir }: AppData, _uiName: string = "ui") => {
+  const filename = "Home.css",
+    dir = join(TypescriptDir, "components"),
     content = `/* Hero: matches immutablestack.com (Copperplate title, animated gradient, layered logo) */
 .hero {
   display: flex;
@@ -209,6 +207,6 @@ const gen_app_css = async ({ AppNameSnake, AppDir }: AppData, uiName: string = "
   }
 }
 `;
-  return generateFile({ filename, dir, content }, "gen_app_css");
+  return generateFileOnce({ filename, dir, content }, "gen_app_css");
 };
 export { gen_app_css };

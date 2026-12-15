@@ -1,12 +1,12 @@
 /**
- * Wires auth into a mobile app: a React Native sign in panel on the shared User slice, the app entry and the API env.
+ * Wires auth into a mobile app: a React Native sign in panel on the shared User slice, the shared main screen and the API env.
  *
  * @module injectors/add_auth/add_auth_mobile_wiring
  * @example
  * ```ts
  * import { add_auth_mobile_sign_in, add_auth_mobile_app, add_auth_mobile_env } from "@/injectors/add_auth/add_auth_mobile_wiring";
  * add_auth_mobile_sign_in(appData);
- * add_auth_mobile_app(mobileDir);
+ * add_auth_mobile_app(appData);
  * add_auth_mobile_env(mobileDir, { AppDir, ApiPort: 4001 });
  * ```
  */
@@ -95,21 +95,21 @@ const add_auth_mobile_sign_in = ({ TypescriptDir }: Pick<AppData, "TypescriptDir
     "add_auth_mobile_sign_in",
   );
 
-/** The Account panel under Status on the app's main screen */
-const add_auth_mobile_app = (dir: string) =>
+/** The Account panel under Status on the shared main screen every mobile app renders; added once */
+const add_auth_mobile_app = ({ TypescriptDir }: Pick<AppData, "TypescriptDir">) =>
   inject_once(
-    join(dir, "src/App.tsx"),
+    join(TypescriptDir, "components/Home.native.tsx"),
     "<SignIn",
     [
       [
         InjectType.AFTER,
-        /import \{ Panel \} from "@components\/mobile\/Panel";/,
-        `\nimport { SignIn } from "@components/mobile/SignIn";`,
+        /import \{ Panel \} from "\.\/mobile\/Panel";/,
+        `\nimport { SignIn } from "./mobile/SignIn";`,
       ],
       [
         InjectType.AFTER,
         /<Connection \/>\s*<\/Panel>/,
-        `\n          <Panel title="Account">\n            <SignIn />\n          </Panel>`,
+        `\n      <Panel title="Account">\n        <SignIn />\n      </Panel>`,
       ],
     ],
     "add_auth_mobile_app",

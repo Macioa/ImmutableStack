@@ -8,15 +8,14 @@
  * gen_evolution_timeline(appData, "ui");
  * ```
  */
-import path from "path";
 import { join } from "@/utils/path";
-import { generateFile } from "@/generators/index";
+import { generateFileOnce } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 
 /** Frames at which each stage of evolution.riv arrives and departs */
-const gen_evolution_timeline = async ({ AppNameSnake, AppDir }: AppData, uiName: string = "ui") => {
+const gen_evolution_timeline = async ({ TypescriptDir }: AppData, _uiName: string = "ui") => {
   const filename = "evolution_timeline.json",
-    dir = join(path.join(AppDir, `${AppNameSnake}_${uiName}`), "src/assets"),
+    dir = join(TypescriptDir, "components/evolution/assets"),
     content = `{
   "fps": 60,
   "total": 2818,
@@ -109,7 +108,7 @@ const gen_evolution_timeline = async ({ AppNameSnake, AppDir }: AppData, uiName:
   ]
 }
 `;
-  return generateFile({ filename, dir, content }, "gen_evolution_timeline");
+  return generateFileOnce({ filename, dir, content }, "gen_evolution_timeline");
 };
 
 export { gen_evolution_timeline };

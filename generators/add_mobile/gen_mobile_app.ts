@@ -91,6 +91,7 @@ const quotedTsSegments = (appData: AppData) =>
 const metroConfig = (
   appData: AppData,
 ) => `// Metro sees the whole apps/ workspace: the shared lib/typescript code and the hoisted node_modules
+const fs = require("fs");
 const path = require("path");
 const { getDefaultConfig } = require("expo/metro-config");
 
@@ -105,8 +106,16 @@ config.resolver.disableHierarchicalLookup = true;
 // @theme/active -> the one theme EXPO_PUBLIC_UI_THEME names (THEME in config/config.exs); only it is bundled
 const theme = process.env.EXPO_PUBLIC_UI_THEME || "${DEFAULT_THEME}";
 const themeFile = path.join(appsDir, ${quotedTsSegments(appData)}, "theme", \`\${theme}.ts\`);
+// A shared lib file with a .native sibling (components/Home.native.tsx) resolves to it on every platform,
+// the web export included: Home.tsx is the web UIs' version
+const sharedDir = path.join(appsDir, ${quotedTsSegments(appData)});
+const nativeSibling = (file) => file.replace(/(\\.[jt]sx?)$/, ".native$1");
+const preferNative = (resolved) => {
+  const native = resolved.type === "sourceFile" && resolved.filePath.startsWith(sharedDir) && nativeSibling(resolved.filePath);
+  return native && native !== resolved.filePath && fs.existsSync(native) ? { ...resolved, filePath: native } : resolved;
+};
 config.resolver.resolveRequest = (context, moduleName, platform) =>
-  context.resolveRequest(context, moduleName === "@theme/active" ? themeFile : moduleName, platform);
+  preferNative(context.resolveRequest(context, moduleName === "@theme/active" ? themeFile : moduleName, platform));
 
 module.exports = config;
 `;
@@ -180,6 +189,8 @@ const tsconfig = (appData: AppData) =>
             [`../${sharedTsPath(appData)}/${dir}/*`],
           ]),
         ]),
+        // Shared lib files with a .native sibling type-check as the version Metro bundles
+        moduleSuffixes: [".native", ""],
       },
       include: ["**/*.ts", "**/*.tsx", "expo-env.d.ts"],
     },
@@ -251,9 +262,9 @@ const styles = StyleSheet.create({
 export { Panel };
 `;
 
-// The same providers as a UI's App.tsx: the shared socket and the app's Redux store
-const appTsx = ({ AppNameSnake, AppNameCamel }: AppData, { app }: MobileNames) => `/**
- * The mobile app's root component: the shared request store and socket, and the feature panels.
+// The same providers as a UI's App.tsx: the shared socket and the app's own Redux store, around the shared Home
+const appTsx = ({ AppNameCamel }: AppData, { app }: MobileNames) => `/**
+ * The mobile app's root component: its own store and the shared socket around the shared main screen.
  *
  * @module ${app}/App
  * @example
@@ -262,14 +273,38 @@ const appTsx = ({ AppNameSnake, AppNameCamel }: AppData, { app }: MobileNames) =
  * registerRootComponent(App);
  * \`\`\`
  */
+import { Provider } from "react-redux";
+import { PhoenixSocketProvider } from "@utils/PhoenixSocketContext";
+import { Home } from "@components/Home";
+import { ${AppNameCamel}Store } from "./store";
+
+const App = () => (
+  <PhoenixSocketProvider>
+    <Provider store={${AppNameCamel}Store}>
+      <Home />
+    </Provider>
+  </PhoenixSocketProvider>
+);
+
+export default App;
+`;
+
+const homeNativeTsx = () => `/**
+ * The main screen every mobile app shows: the feature panels, built from React Native primitives.
+ * Metro picks this file over Home.tsx (preferNative in metro.config.js); web UIs get Home.tsx.
+ *
+ * @module components/Home.native
+ * @example
+ * \`\`\`tsx
+ * import { Home } from "@components/Home";
+ * <Provider store={store}><Home /></Provider>;
+ * \`\`\`
+ */
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaView, ScrollView, StyleSheet, Text } from "react-native";
 import { colors } from "@theme/active";
-import { Provider } from "react-redux";
-// Shared with every UI: the socket and the request store live in apps/${AppNameSnake}/lib/typescript
-import { PhoenixSocketProvider, usePhoenixSocket } from "@utils/PhoenixSocketContext";
-import { ${AppNameCamel}Store } from "./store";
-import { Panel } from "@components/mobile/Panel";
+import { usePhoenixSocket } from "@utils/PhoenixSocketContext";
+import { Panel } from "./mobile/Panel";
 
 const Connection = () => {
   const { connected } = usePhoenixSocket();
@@ -277,20 +312,16 @@ const Connection = () => {
 };
 
 // Feature panels go in the ScrollView
-const App = () => (
-  <PhoenixSocketProvider>
-    <Provider store={${AppNameCamel}Store}>
-      <SafeAreaView style={styles.screen}>
-        <ScrollView contentContainerStyle={styles.content}>
-          <Text style={styles.heading}>Immutable Stack</Text>
-          <Panel title="Status">
-            <Connection />
-          </Panel>
-        </ScrollView>
-        <StatusBar style={colors.dark ? "light" : "dark"} />
-      </SafeAreaView>
-    </Provider>
-  </PhoenixSocketProvider>
+const Home = () => (
+  <SafeAreaView style={styles.screen}>
+    <ScrollView contentContainerStyle={styles.content}>
+      <Text style={styles.heading}>Immutable Stack</Text>
+      <Panel title="Status">
+        <Connection />
+      </Panel>
+    </ScrollView>
+    <StatusBar style={colors.dark ? "light" : "dark"} />
+  </SafeAreaView>
 );
 
 const styles = StyleSheet.create({
@@ -300,7 +331,7 @@ const styles = StyleSheet.create({
   text: { fontSize: 16, color: colors.text },
 });
 
-export default App;
+export { Home };
 `;
 
 const mobileFiles = (appData: AppData, names: MobileNames): MobileFile[] => {
@@ -318,10 +349,11 @@ const mobileFiles = (appData: AppData, names: MobileNames): MobileFile[] => {
   ];
 };
 
-// Shared by every mobile app: the Babel plugin in apps/ and the panel in lib/typescript, kept when there
+// Shared by every mobile app: the Babel plugin in apps/, the main screen and its panel in lib/typescript, kept when there
 const sharedMobileFiles = ({ AppDir, TypescriptDir }: AppData): MobileFile[] => [
   [AppDir, "babel_import_meta_env.js", babelImportMetaEnv()],
   [join(TypescriptDir, "components", "mobile"), "Panel.tsx", panelTsx()],
+  [join(TypescriptDir, "components"), "Home.native.tsx", homeNativeTsx()],
 ];
 
 // Every file of the app but its store (gen_store, as for a UI) and its assets (create-expo-app).

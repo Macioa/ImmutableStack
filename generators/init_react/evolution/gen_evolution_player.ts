@@ -8,20 +8,19 @@
  * gen_evolution_player(appData, "ui");
  * ```
  */
-import path from "path";
 import { join } from "@/utils/path";
-import { generateFile } from "@/generators/index";
+import { generateFileOnce } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 
 /** Drives the Rive file: autoplay, stepping, scrubbing and cursor reactions */
-const gen_evolution_player = async ({ AppNameSnake, AppDir }: AppData, uiName: string = "ui") => {
+const gen_evolution_player = async ({ TypescriptDir }: AppData, _uiName: string = "ui") => {
   const filename = "player.ts",
-    dir = join(path.join(AppDir, `${AppNameSnake}_${uiName}`), "src/evolution"),
+    dir = join(TypescriptDir, "components/evolution"),
     content = `/**
  * Plays the evolution animation on a canvas with the Rive runtime: moves through its stages as the
  * page scrolls and parks on each.
  *
- * @module ${AppNameSnake}_${uiName}/evolution/player
+ * @module components/evolution/player
  * @example
  * \`\`\`ts
  * import { startEvolution } from "./player";
@@ -30,8 +29,8 @@ const gen_evolution_player = async ({ AppNameSnake, AppDir }: AppData, uiName: s
  */
 import RiveRuntime from "@rive-app/canvas-advanced-lite";
 import wasmUrl from "@rive-app/canvas-advanced-lite/rive.wasm?url";
-import rivUrl from "../assets/evolution.riv.br?brotli";
-import timeline from "../assets/evolution_timeline.json";
+import rivUrl from "./assets/evolution.riv.br?brotli";
+import timeline from "./assets/evolution_timeline.json";
 import { applyReactions, makeReactions } from "./reactions";
 
 type Drag = {
@@ -318,7 +317,7 @@ export const startEvolution = (host: HTMLElement | null) => {
   };
 };
 `;
-  return generateFile({ filename, dir, content }, "gen_evolution_player");
+  return generateFileOnce({ filename, dir, content }, "gen_evolution_player");
 };
 
 export { gen_evolution_player };

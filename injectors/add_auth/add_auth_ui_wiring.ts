@@ -82,25 +82,21 @@ const add_auth_ui_store = (uiDir: string) =>
  * Account icon with sign in / register in the top right of the UI's main page.
  * It brings antd and the auth dialogs, so it loads after first paint.
  */
-const add_auth_ui_app = (uiDir: string) =>
+/** The UserMenu on the shared Home page every UI renders; added once */
+const add_auth_ui_app = ({ TypescriptDir }: Pick<AppData, "TypescriptDir">) =>
   inject_once(
-    join(uiDir, "src/App.tsx"),
+    join(TypescriptDir, "components/Home.tsx"),
     "<UserMenu",
     [
       [
         InjectType.AFTER,
-        /import \{ PhoenixSocketProvider \} from "@utils\/PhoenixSocketContext";/,
-        `\nimport { lazy, Suspense } from "react";`,
+        /import ['"]\.\/Home\.css['"];?/,
+        `\nimport { lazy, Suspense } from "react";\n\n// The account menu brings antd and the auth dialogs; load it after first paint\nconst UserMenu = lazy(() => import("./UserMenu").then(({ UserMenu }) => ({ default: UserMenu })));`,
       ],
       [
         InjectType.AFTER,
-        /import ['"]\.\/App\.css['"];?/,
-        `\n\n// The account menu brings antd and the auth dialogs; load it after first paint\nconst UserMenu = lazy(() =>\n  import("@components/UserMenu").then(({ UserMenu }) => ({ default: UserMenu })),\n);`,
-      ],
-      [
-        InjectType.AFTER,
-        /<Provider store=\{\w+\}>/,
-        `\n<Suspense fallback={<span className="user-menu user-menu-placeholder" />}>\n  <UserMenu />\n</Suspense>`,
+        /const Home = \(\) => \(\s*<>/,
+        `\n    <Suspense fallback={<span className="user-menu user-menu-placeholder" />}>\n      <UserMenu />\n    </Suspense>`,
       ],
     ],
     "add_auth_ui_app",
@@ -122,12 +118,12 @@ const add_auth_ui_main = (uiDir: string) =>
   );
 
 /**
- * A UI already wired for auth renders the UserMenu in its App
- * A mobile app signs in through its SignIn panel
+ * A UI or mobile app already wired for auth connects its own store to it (add_auth_ui_store);
+ * the UserMenu and SignIn live on the shared Home pages, so they can't tell one app from another
  */
 const ui_has_auth = (uiDir: string) => {
-  const app = join(uiDir, "src/App.tsx");
-  return existsSync(app) && /<UserMenu|<SignIn/.test(readFileSync(app, "utf8"));
+  const store = join(uiDir, "src/store/index.tsx");
+  return existsSync(store) && /connectAuth\(/.test(readFileSync(store, "utf8"));
 };
 
 /** A mobile app shares the UIs' store setup, but signs in through a React Native panel */
@@ -142,7 +138,7 @@ const add_auth_to_mobile = async (
   [
     await add_auth_ui_store(dir),
     await add_auth_mobile_sign_in({ TypescriptDir }),
-    await add_auth_mobile_app(dir),
+    await add_auth_mobile_app({ TypescriptDir }),
     await add_auth_mobile_env(dir, { AppDir, ApiPort }),
   ].flat(2);
 
@@ -163,7 +159,7 @@ const add_auth_to_ui = async (
     ? add_auth_to_mobile(uiDir, { AppDir, TypescriptDir, ApiPort })
     : [
         await add_auth_ui_store(uiDir),
-        await add_auth_ui_app(uiDir),
+        await add_auth_ui_app({ TypescriptDir }),
         await add_auth_ui_main(uiDir),
         await add_auth_fake_auth_server(uiDir, { AppNameCamel }),
       ].flat();
