@@ -331,7 +331,7 @@ dep or route.
 ## generators/add_auth/add_auth_api_token.ts
 
 - **Exports:** `add_auth_api_token`
-- **Elixir modules:** `Accounts.ApiToken`, `Accounts.SessionRotation`, `Accounts.User`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Changeset`, `Ecto.Query`, `ExUnit.Assertions`, `ExUnit.Case`, `Ithibati.Identity.Sessions`, `Ithibati.Session`, `Ithibati.Web.Gate`, `Phoenix.ConnTest`, `Phoenix.Controller`, `Phoenix.Socket`, `Plug.Conn`, `Plug.Test`, `Plugs.ApiAuth`, `Plugs.ApiAuthTest`, `Plugs.RequireAccess`
+- **Elixir modules:** `Accounts.ApiToken`, `Accounts.SessionRotation`, `Accounts.User`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Changeset`, `Ecto.Query`, `Ecto.UUID`, `ExUnit.Assertions`, `ExUnit.Case`, `Ithibati.Identity.Sessions`, `Ithibati.Session`, `Ithibati.Web.Gate`, `Phoenix.ConnTest`, `Phoenix.Controller`, `Phoenix.Socket`, `Plug.Conn`, `Plug.Test`, `Plugs.ApiAuth`, `Plugs.ApiAuthTest`, `Plugs.RequireAccess`
 - **Config:** `:ttl`
 - **Routes:** `/api/users/log_in`, `/api/users/log_out`, `/api/users/settings`, `/api/users/token`, `/users/token`
 
@@ -747,7 +747,7 @@ dep or route.
 
 - **Exports:** `gen_tenant_runtime`
 - **Writes:** `tenancy.ex`, `tenancy_controller.ex`, `tenancy_test.exs`, `tenant_required_error.ex`, `${AppNameSnake}.purge_account.ex`
-- **Elixir modules:** `Ecto.Adapters.SQL.Sandbox`, `Ecto.Query`, `Ecto.UUID`, `Ithibati.Identity.Sessions`, `Mix.Task`, `Mix.Tasks`, `Web.ConnCase`, `Web.TenancyController`, `Web.TenancyTest`
+- **Elixir modules:** `Accounts.ApiToken`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Query`, `Ecto.UUID`, `Ithibati.Identity.Sessions`, `Mix.Task`, `Mix.Tasks`, `Web.ConnCase`, `Web.TenancyController`, `Web.TenancyTest`
 - **Routes:** `/api/tenancy/#{id}`, `/tenancy/:id`
 
 ## generators/gen_phoenix/phx_gen_context.ts
@@ -1254,7 +1254,7 @@ dep or route.
 
 ## generators/init_react/gen_stored_account.ts
 
-- **Exports:** `accountHeaders`, `readAccountId`, `readIncludeSubAccounts`, `storeAccountId`, `storeIncludeSubAccounts`, `gen_stored_account`
+- **Exports:** `accountClaims`, `accountTokenStale`, `markAccountTokenStale`, `readAccountId`, `readIncludeSubAccounts`, `storeAccountId`, `storeIncludeSubAccounts`, `gen_stored_account`
 - **Writes:** `storedAccount.ts`
 
 ## generators/init_react/gen_ui_utils.ts

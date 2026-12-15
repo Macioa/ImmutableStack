@@ -41,24 +41,22 @@ it("sends cookies, never an Authorization header, and stores nothing", async () 
   expect(Object.keys(localStorage)).toEqual([]);
 });
 
-it("names the current account to the app API only, and sub-accounts only for reads", async () => {
+it("never sends account headers; a switched account refreshes the token first", async () => {
   const fetchMock = vi.fn(async () => json(200, {})),
+    refresh = vi.fn().mockResolvedValue(true),
     headers = () => (fetchMock.mock.lastCall as any)[1].headers;
   vi.stubGlobal("fetch", fetchMock);
+  registerRefresh(refresh);
   storeAccountId("a1");
   storeIncludeSubAccounts(true);
 
   await Request.API({ name: "get", route: "things" });
-  expect(headers()).toMatchObject({ "X-Account-Id": "a1", "X-Account-Scope": "subtree" });
-
-  await Request.API({ name: "post", route: "things", options: { method: "POST" } });
-  expect(headers()["X-Account-Id"]).toBe("a1");
+  expect(refresh).toHaveBeenCalledWith();
+  expect(headers()["X-Account-Id"]).toBeUndefined();
   expect(headers()["X-Account-Scope"]).toBeUndefined();
 
-  await Request.API({ name: "auth", route: "me", baseUrl: "http://auth.test/" });
-  expect(headers()["X-Account-Id"]).toBeUndefined();
-
   await Request.API({ name: "purge", route: "x", skipAccount: true });
+  expect(refresh).toHaveBeenLastCalledWith(true);
   expect(headers()["X-Account-Id"]).toBeUndefined();
 });
 
@@ -122,7 +120,7 @@ const gen_request_lib = async ({ LibDir }: AppData) => {
 import type { Dispatch } from "redux";
 import { createSlice } from "@reduxjs/toolkit";
 import type { PayloadAction } from "@reduxjs/toolkit";
-import { accountHeaders } from "../utils/storedAccount";
+import { accountTokenStale, markAccountTokenStale } from "../utils/storedAccount";
 
 const env = (import.meta as any).env || {};
 
@@ -187,14 +185,14 @@ type requestAPIinterface = {
   baseUrl?: string;
   /** Skips the refresh-and-retry on a 401 (the refresh request itself sets this) */
   skipRefresh?: boolean;
-  /** Leaves out the current account's headers */
+  /** Acts in no account: refreshes the token without one first, then marks it stale for the next request */
   skipAccount?: boolean;
-  sendAccountToOtherApi?: boolean;
 };
 
 type RequestError = Error & { status?: number; data?: any };
 
-type Refresher = () => Promise<boolean>;
+/** Refreshes the access token; withoutAccount signs in no account */
+type Refresher = (withoutAccount?: boolean) => Promise<boolean>;
 
 const registeredAccessRefresh: { refresh: Refresher } = { refresh: () => Promise.resolve(false) };
 
@@ -252,22 +250,25 @@ const checked = (res: Response) =>
     return data;
   });
 
-/** Only the app API acts in an account; the auth app takes it from the route */
-const withAccount = ({
-  options = {},
-  baseUrl,
-  skipAccount,
-  sendAccountToOtherApi,
-}: requestAPIinterface): RequestInit =>
-  (baseUrl && !sendAccountToOtherApi) || skipAccount
-    ? options
-    : { ...options, headers: { ...accountHeaders(options.method), ...options.headers } };
-
 const send = (details: requestAPIinterface) =>
-  fetch(new URL(details.route, details.baseUrl || API_URL), requestOptions(withAccount(details)));
+  fetch(new URL(details.route, details.baseUrl || API_URL), requestOptions(details.options));
+
+/** The account is signed into the access token, never sent as a header: refresh it when it changed */
+const signAccount = ({ skipRefresh, skipAccount }: requestAPIinterface): Promise<unknown> => {
+  switch (true) {
+    case skipRefresh:
+      return Promise.resolve();
+    case skipAccount:
+      return registeredAccessRefresh.refresh(true).then(() => markAccountTokenStale(true));
+    case accountTokenStale():
+      return registeredAccessRefresh.refresh();
+    default:
+      return Promise.resolve();
+  }
+};
 
 const retryOnceAfterAccessRefresh = (details: requestAPIinterface) =>
-  send(details).then((res) =>
+  signAccount(details).then(() => send(details)).then((res) =>
     res.status !== 401 || details.skipRefresh
       ? res
       : registeredAccessRefresh.refresh().then((refreshed) => (refreshed ? send(details) : res)),

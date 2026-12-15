@@ -20,7 +20,8 @@ const api_auth = ({
   @moduledoc """
   Requires a token issued by the auth app: the HttpOnly access cookie browsers and the mobile
   app send, or a bearer header for API clients. A PASETO access token is checked by its
-  signature, a session token in the shared database.
+  signature, a session token in the shared database. The access token's signed account
+  claim is assigned as :token_account for \`Plugs.CurrentAccount\`.
 
   ## Examples
 
@@ -41,11 +42,19 @@ const api_auth = ({
 
   @impl Plug
   def call(conn, _opts) do
-    case conn |> request_token() |> user_from_token() do
+    token = request_token(conn)
+
+    case user_from_token(token) do
       nil -> conn |> put_status(:unauthorized) |> json(%{error: "Not authenticated"}) |> halt()
-      user -> assign(conn, :current_user, user)
+      user -> conn |> assign(:current_user, user) |> assign(:token_account, token_account(token))
     end
   end
+
+  @doc "The {account_id, scope} an access token was signed for, or nil (session tokens carry none)."
+  def token_account(token) when is_binary(token),
+    do: if(ApiToken.access_token?(token), do: ApiToken.account_from_token(token))
+
+  def token_account(_token), do: nil
 
   @doc "Returns the user for an access token or an encoded session token, or nil."
   def user_from_token(encoded) when is_binary(encoded) do

@@ -98,7 +98,7 @@ const tenant_schema = (singular: string, { tenantRepo }: SchemaOptions) =>
         field: "\n    field :account_id, :binary_id",
         change: `
     |> put_change(:account_id, ${singular}.account_id || ${tenantRepo}.get_account_id())
-    |> validate_required([:account_id], message: "is required; send the x-account-id header")`,
+    |> validate_required([:account_id], message: "is required; sign in to an account (account_id in the access token)")`,
         marker: "\n  @doc false\n  def __tenant__, do: true\n",
       }
     : { field: "", change: "", marker: "" };

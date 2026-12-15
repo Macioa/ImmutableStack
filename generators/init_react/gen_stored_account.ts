@@ -1,6 +1,6 @@
 /**
- * Writes utils/storedAccount.ts: the current account, which the request library and the socket context
- * send with each request. Kept when it is already there.
+ * Writes utils/storedAccount.ts: the current account, which token refreshes sign into the access token
+ * and the socket context joins with. Kept when it is already there.
  *
  * @module generators/init_react/gen_stored_account
  * @example
@@ -16,20 +16,22 @@ import { AppData } from "@/readers/get_app_data";
 const gen_stored_account = async ({ LibDir }: AppData) => {
   const dir = join(LibDir, "lib/typescript/utils"),
     content = `/**
- * The current account, kept in the browser so requests and sockets can name it without the store.
- * Only ids are stored, never a token. React Native has no localStorage, so there it lasts until
+ * The current account, kept in the browser so token refreshes and sockets can name it without the store.
+ * Requests never send it as a header: the server signs it into the access token, so switching account
+ * marks the token stale and the next request refreshes it first. Only ids are stored, never a token. React Native has no localStorage, so there it lasts until
  * the app closes; a server render stores nothing.
  *
  * @module utils/storedAccount
  * @example
  * \`\`\`ts
- * import { accountHeaders, storeAccountId } from "@utils/storedAccount";
+ * import { accountClaims, storeAccountId } from "@utils/storedAccount";
  * storeAccountId(account.id);
- * fetch(url, { headers: accountHeaders("GET") });
+ * fetch(tokenUrl, { method: "POST", body: JSON.stringify(accountClaims()) });
  * \`\`\`
  */
 const ACCOUNT_KEY = "immutable_account_id";
 const SUB_ACCOUNTS_KEY = "immutable_account_subtree";
+const STALE_KEY = "immutable_account_token_stale";
 
 const native = new Map<string, string>();
 const isNative = () => typeof navigator !== "undefined" && navigator.product === "ReactNative";
@@ -57,21 +59,30 @@ const write = (key: string, value: string | null) => {
   }
 };
 
-const readAccountId = () => read(ACCOUNT_KEY);
-const storeAccountId = (id: string | null) => write(ACCOUNT_KEY, id);
-const readIncludeSubAccounts = () => read(SUB_ACCOUNTS_KEY) === "true";
-const storeIncludeSubAccounts = (include: boolean) =>
-  write(SUB_ACCOUNTS_KEY, include ? "true" : null);
+const markAccountTokenStale = (stale: boolean) => write(STALE_KEY, stale ? "true" : null);
+const accountTokenStale = () => read(STALE_KEY) === "true";
 
-/** The account a request acts in; only reads may span its sub-accounts */
-const accountHeaders = (method = "GET"): Record<string, string> => {
-  const id = readAccountId(),
-    spans = method.toUpperCase() === "GET" && readIncludeSubAccounts();
-  return id ? { "X-Account-Id": id, ...(spans ? { "X-Account-Scope": "subtree" } : {}) } : {};
+const readAccountId = () => read(ACCOUNT_KEY);
+const storeAccountId = (id: string | null) => {
+  if (id !== readAccountId()) markAccountTokenStale(Boolean(id));
+  write(ACCOUNT_KEY, id);
+};
+const readIncludeSubAccounts = () => read(SUB_ACCOUNTS_KEY) === "true";
+const storeIncludeSubAccounts = (include: boolean) => {
+  if (include !== readIncludeSubAccounts()) markAccountTokenStale(true);
+  write(SUB_ACCOUNTS_KEY, include ? "true" : null);
+};
+
+/** The token refresh body: the account to sign in; the server widens only reads to sub-accounts */
+const accountClaims = (): { account_id?: string; scope?: "self" | "subtree" } => {
+  const id = readAccountId();
+  return id ? { account_id: id, scope: readIncludeSubAccounts() ? "subtree" : "self" } : {};
 };
 
 export {
-  accountHeaders,
+  accountClaims,
+  accountTokenStale,
+  markAccountTokenStale,
   readAccountId,
   readIncludeSubAccounts,
   storeAccountId,

@@ -32,6 +32,7 @@ const add_auth_user_requests = async ({
 import type { Dispatch } from "redux";
 import { setUserdata } from "../state/User";
 import { registerRefresh, withSlash, Request } from "./index";
+import { accountClaims, markAccountTokenStale } from "../utils/storedAccount";
 import type { requestAPIinterface, RequestError } from "./index";
 import type { User } from "../state/User";
 import type {
@@ -209,23 +210,33 @@ const initiateOAuth = (
 // ** IMMUTABLE User REQUEST_API 5b0e7c1a-refresh-access-token **
 const REFRESH_RETRY_MS = 300;
 
-const tokenRequest = (dispatch: Dispatch) =>
+/** The new token is signed for the stored account (and sub-account reads), or for none */
+const tokenRequest = (dispatch: Dispatch, withoutAccount: boolean) =>
   authAPI<{ expires_in: number }>(
     {
-      name: "refreshAccessToken", route: "api/users/token", options: { method: "POST" }, skipRefresh: true },
+      name: "refreshAccessToken",
+      route: "api/users/token",
+      options: { method: "POST", body: JSON.stringify(withoutAccount ? {} : accountClaims()) },
+      skipRefresh: true,
+    },
     dispatch,
-  );
+  ).then(() => withoutAccount || markAccountTokenStale(false));
 
 const ROTATED_BY_PARALLEL_REFRESH = 409;
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const refreshAccessToken = (dispatch: Dispatch, retries = 1): Promise<boolean> =>
-  tokenRequest(dispatch)
+const refreshAccessToken = (
+  dispatch: Dispatch,
+  { retries = 1, withoutAccount = false }: { retries?: number; withoutAccount?: boolean } = {},
+): Promise<boolean> =>
+  tokenRequest(dispatch, withoutAccount)
     .then(() => true)
     .catch((error: RequestError) =>
       error.status === ROTATED_BY_PARALLEL_REFRESH && retries > 0
-        ? wait(REFRESH_RETRY_MS).then(() => refreshAccessToken(dispatch, retries - 1))
+        ? wait(REFRESH_RETRY_MS).then(() =>
+            refreshAccessToken(dispatch, { retries: retries - 1, withoutAccount }),
+          )
         : false,
     );
 
@@ -238,7 +249,7 @@ const restoreSession = (dispatch: Dispatch): Promise<boolean> =>
 type AuthStore = { dispatch: Dispatch };
 
 const connectAuth = (store: AuthStore) => {
-  registerRefresh(() => refreshAccessToken(store.dispatch));
+  registerRefresh((withoutAccount) => refreshAccessToken(store.dispatch, { withoutAccount }));
   return restoreSession(store.dispatch);
 };
 // ** IMMUTABLE User REQUEST_API 5b0e7c1a-refresh-access-token **
@@ -263,18 +274,22 @@ export type { OAuthProvider };
   return generateFile({ dir, filename, content }, "add_auth_user_requests");
 };
 
-/** refreshAccessToken: the cookie trade, the 409 retry, and a failed refresh keeping the token */
+/** refreshAccessToken: the cookie trade, the account claims it asks for, the 409 retry, and a failed refresh */
 const add_auth_user_refresh_test = async ({ LibDir }: ApiAppData) => {
   const dir = join(LibDir || "", "lib/typescript/requests"),
     content = `import { refreshAccessToken, restoreSession, connectAuth } from "./User";
 import { setUserdata } from "../state/User";
+import { accountTokenStale, storeAccountId, storeIncludeSubAccounts } from "../utils/storedAccount";
 
 const json = (status: number, body: object) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 const user = { id: "1", email: "a@example.com" };
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  localStorage.clear();
+  vi.unstubAllGlobals();
+});
 
 it("refreshes the HttpOnly access cookie and dispatches no token", async () => {
   const dispatch = vi.fn(),
@@ -284,6 +299,22 @@ it("refreshes the HttpOnly access cookie and dispatches no token", async () => {
   await expect(refreshAccessToken(dispatch)).resolves.toBe(true);
   expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: "POST", credentials: "include" });
   expect(JSON.stringify(dispatch.mock.calls)).not.toContain("v4.public");
+});
+
+it("asks for a token signed for the stored account, or for none", async () => {
+  const fetchMock = vi.fn(async () => json(200, { expires_in: 900 })),
+    body = () => JSON.parse((fetchMock.mock.lastCall as any)[1].body);
+  vi.stubGlobal("fetch", fetchMock);
+  storeAccountId("a1");
+  storeIncludeSubAccounts(true);
+
+  await refreshAccessToken(vi.fn(), { withoutAccount: true });
+  expect(body()).toEqual({});
+  expect(accountTokenStale()).toBe(true);
+
+  await refreshAccessToken(vi.fn());
+  expect(body()).toEqual({ account_id: "a1", scope: "subtree" });
+  expect(accountTokenStale()).toBe(false);
 });
 
 it("retries once after a 409 from a parallel rotation", async () => {

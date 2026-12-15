@@ -2329,8 +2329,8 @@ const transferAccountOwnership = (id: string, user_id: string): Promise<Account>
 const PURGE_NOT_NEEDED = [404, 409];
 
 /**
- * Deletes the app's rows of a deleted account. Sent without the account's header, which the
- * server refuses once the account is gone. 404: the app has no tenant entities; 409: the account
+ * Deletes the app's rows of a deleted account. Sent with a token signed for no account, since the
+ * server refuses a claim for an account that is gone. 404: the app has no tenant entities; 409: the account
  * still exists.
  */
 const purgeAccount = (id: string) =>

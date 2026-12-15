@@ -27,10 +27,14 @@ const api_token_module = ({
 
   The session token stays the refresh token: it lives in the database and is
   revoked on log out. An access token is signed with Ed25519 and carries the
-  user's id, email and access (tag and group ids), so an API node checks it
+  user's id, email, access (tag and group ids) and the account it acts in, so an API node checks it
   without any database, even one running apart from the auth app. It stays valid
   until it expires (default 15 minutes) even after its session is revoked or the
   user's access changes. Refresh it at POST /api/users/token.
+
+  The account is a claim, never a request header: \`account_id\` and \`scope\` ("self" or
+  "subtree") are signed in only after the user is checked as a member. Switch account by
+  refreshing the token with the new one.
 
   The signing seed is the api_token keys file (API_TOKEN_SIGNING_SEED),
   32 bytes in url-safe base64.
@@ -46,15 +50,35 @@ const api_token_module = ({
 
   @header "v4.public."
 
-  @doc "Grants an access token for a session token, or %{} when the session is gone."
-  def grant(session_token) when is_binary(session_token) do
+  @doc """
+  Grants an access token for a session token, or %{} when the session is gone. The params may
+  name the account it acts in: %{"account_id" => id, "scope" => "self" | "subtree"}.
+  """
+  def grant(session_token, params \\\\ %{})
+
+  def grant(session_token, params) when is_binary(session_token) do
     case Accounts.get_user_by_session_token(session_token) do
       nil -> %{}
-      user -> %{access_token: issue(user, session_token), expires_in: ttl()}
+      user -> %{access_token: issue(user, session_token, DateTime.utc_now(), account_claims(user, params)), expires_in: ttl()}
     end
   end
 
-  def grant(_session_token), do: %{}
+  def grant(_session_token, _params), do: %{}
+
+  @doc "The account_id and scope claims when the user is a member of the account, else %{}."
+  def account_claims(user, %{"account_id" => id} = params) when is_binary(id) do
+    with {:ok, id} <- Ecto.UUID.cast(id),
+         true <- Accounts.account_member?(id, user) do
+      %{"account_id" => id, "scope" => scope(params["scope"])}
+    else
+      _ -> %{}
+    end
+  end
+
+  def account_claims(_user, _params), do: %{}
+
+  defp scope("subtree"), do: "subtree"
+  defp scope(_scope), do: "self"
 
   @doc "Grants an access token for a url-safe base64 session token."
   def grant_encoded(encoded), do: encoded |> decode_session() |> grant()
@@ -73,8 +97,8 @@ const api_token_module = ({
 
   def decode_session(_encoded), do: nil
 
-  @doc "Signs an access token for the user, their access and the session it came from."
-  def issue(user, session_token, now \\\\ DateTime.utc_now()) do
+  @doc "Signs an access token for the user, their access, the session it came from and its account claims."
+  def issue(user, session_token, now \\\\ DateTime.utc_now(), account \\\\ %{}) do
     access = Accounts.user_access(user)
 
     %{
@@ -86,6 +110,7 @@ const api_token_module = ({
       "iat" => DateTime.to_iso8601(now),
       "exp" => now |> DateTime.add(ttl(), :second) |> DateTime.to_iso8601()
     }
+    |> Map.merge(account)
     |> Jason.encode!()
     |> sign(secret_key())
   end
@@ -118,6 +143,14 @@ const api_token_module = ({
     case verify(token) do
       {:ok, claims} -> %{tags: claims["tags"] || [], groups: claims["groups"] || []}
       :error -> nil
+    end
+  end
+
+  @doc "Returns {account_id, scope} from a valid access token's claims, or nil."
+  def account_from_token(token) do
+    case verify(token) do
+      {:ok, %{"account_id" => id} = claims} -> {id, claims["scope"] || "self"}
+      _none -> nil
     end
   end
 
@@ -192,7 +225,13 @@ const api_token_controller = ({
   def __openapi__,
     do: %{
       create: %{
-        request: ${ApiNameCamel}.ApiSchemas.empty(),
+        request: %{
+          type: "object",
+          properties: %{
+            account_id: %{type: "string", format: "uuid", description: "Account the token acts in"},
+            scope: %{type: "string", enum: ["self", "subtree"], description: "subtree: reads include sub-accounts"}
+          }
+        },
         responses: %{
           200 => %{
             type: "object",
@@ -208,13 +247,14 @@ const api_token_controller = ({
 
   A browser sends the HttpOnly refresh cookie: it is rotated, and the response sets the new one.
   A parallel refresh with an already rotated cookie answers 409 so the client retries with the
-  cookie the first response set. Scripts without the cookie may still send a session token as a
+  cookie the first response set. The body may name the account the token acts in
+  (account_id, scope "self" or "subtree"); it is signed in only for a member. Scripts without the cookie may still send a session token as a
   Bearer header; that token is not rotated.
   """
-  def create(conn, _params) do
+  def create(conn, params) do
     case UserAuth.refresh_token(conn) do
-      nil -> conn |> session_token() |> ApiToken.grant() |> answer(conn)
-      _cookie -> conn |> UserAuth.rotate_refresh_cookie() |> rotated()
+      nil -> conn |> session_token() |> ApiToken.grant(account(params)) |> answer(conn)
+      _cookie -> conn |> UserAuth.rotate_refresh_cookie(account(params)) |> rotated()
     end
   end
 
@@ -227,6 +267,8 @@ const api_token_controller = ({
     do: conn |> put_status(:unauthorized) |> json(%{error: "Not authenticated"})
 
   defp answer(grant, conn), do: json(conn, grant)
+
+  defp account(params), do: Map.take(params, ["account_id", "scope"])
 
   defp session_token(conn) do
     case get_req_header(conn, "authorization") do
