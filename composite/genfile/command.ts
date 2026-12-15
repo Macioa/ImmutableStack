@@ -21,7 +21,9 @@ type RunGenfileOptions = { quick: boolean };
  */
 const run_genfile = async (genName: string, { quick }: RunGenfileOptions) => {
   const file = join(process.cwd(), `.genfile_${genName}.ts`);
-  start_quick_mode((await getAppData())?.AppNameSnake || "app", "genfile", { quick });
+  start_quick_mode((await getAppData())?.AppNameSnake || "app", "genfile", {
+    quick,
+  });
   return fs.existsSync(file) ? update_genfile(genName, file) : await new_genfile(genName, file);
 };
 
@@ -113,15 +115,15 @@ const Immutable: ImmutableGenerator = {
       apiFunctions: [
         "create_${genName}(attrs) when is_list(attrs)",
         "create_${genName}(${genName}_params) when is_map(${genName}_params)",
-        "delete_${genName}(${pluralLowerCamel}) when is_list(${pluralLowerCamel})",
+        "delete_${genName}(${pluralSnake}) when is_list(${pluralSnake})",
         "delete_${genName}(${genName}_params) when is_map(${genName}_params)",
         "delete_${genName}(id) when is_binary(id)",
-        "get_${genName}!(${pluralLowerCamel}) when is_list(${pluralLowerCamel})",
+        "get_${genName}!(${pluralSnake}) when is_list(${pluralSnake})",
         "get_${genName}!(${genName}_params) when is_map(${genName}_params)",
         "get_${genName}!(id) when is_binary(id)",
-        "list_${pluralLowerCamel}(page_query \\ %{})",
-        "list_${pluralLowerCamel}_by(entity_queries, page_queries \\ %{})",
-        "update_${genName}(${pluralLowerCamel}) when is_list(${pluralLowerCamel})",
+        "list_${pluralSnake}(page_query \\ %{})",
+        "list_${pluralSnake}_by(entity_queries, page_queries \\ %{})",
+        "update_${genName}(${pluralSnake}) when is_list(${pluralSnake})",
         "update_${genName}(attrs) when is_map(attrs)",
         // "custom_api_function(\${key: _value}) when is_binary('guard_clause')",
       ],
