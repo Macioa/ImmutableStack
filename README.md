@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Macioa/ImmutableStuff/master/beta.webp" alt="Immutable Stack beta banner" width="100%" />
+  <img src="https://raw.githubusercontent.com/Macioa/ImmStackDocs/master/beta.webp" alt="Immutable Stack beta banner" width="100%" />
 </p>
 
 <h1 align="center">Immutable Stack</h1>
