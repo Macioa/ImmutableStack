@@ -114,7 +114,6 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
           if (data.userData.data) {
             dispatch(setUserdata(data.userData.data));
           }
-          localStorage.removeItem("oauth_success");
         }
       },
       [dispatch],
@@ -280,7 +279,6 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
       }
 
       if (isValidMessage) {
-        localStorage.setItem("oauth_success", JSON.stringify(messageData));
         processOAuthSuccess(messageData);
       }
     };
@@ -290,20 +288,6 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
       window.removeEventListener("message", handleMessage);
     };
   }, [processOAuthSuccess]);
-
-  useEffect(function receiveOAuthResultStoredByPopup() {
-    if (userdata) return;
-    const onStorage = (event: StorageEvent) => {
-      if (event.key !== "oauth_success" || !event.newValue) return;
-      try {
-        processOAuthSuccess(JSON.parse(event.newValue));
-      } catch {
-        return;
-      }
-    };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, [userdata, processOAuthSuccess]);
 
   return (
     <>

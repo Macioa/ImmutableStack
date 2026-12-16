@@ -28,7 +28,6 @@ const gen_socket_context = async ({ LibDir, AppNameSnake: _AppNameSnake }: AppDa
  */
 import { createContext, useContext, useEffect, useState } from "react";
 import { Socket } from "phoenix";
-import { readAccountId } from "./storedAccount";
 
 const SOCKET_URL = (import.meta as any).env["VITE_UI_SOCKET_URL"] || "ws://localhost:4000/socket";
 
@@ -42,12 +41,6 @@ const PhoenixSocketContext = createContext<PhoenixSocketContextType>({
   connected: false,
 });
 
-/** Read on every connect, so a reconnect follows the current account */
-const accountParams = () => {
-  const account_id = readAccountId();
-  return account_id ? { account_id } : {};
-};
-
 export const usePhoenixSocket = () => useContext(PhoenixSocketContext);
 
 export type Props = {
@@ -59,7 +52,7 @@ export const PhoenixSocketProvider = ({ children }: Props) => {
     [socket, setSocket] = useState<Socket | null>(null);
 
   useEffect(() => {
-    const socketInstance = new Socket(SOCKET_URL, { params: accountParams });
+    const socketInstance = new Socket(SOCKET_URL);
 
     socketInstance.connect();
     setSocket(socketInstance);

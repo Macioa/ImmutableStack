@@ -751,8 +751,11 @@ const add_auth_accounts_context = async ({
     }
   end
 
-  @doc "Puts the accounts the user can act in on the struct, as sign-in responses render them."
-  def put_accounts(%User{} = user), do: %{user | accounts: list_accounts(user)}
+  @doc "Puts the accounts the user can act in and the app tags they hold on the struct, as sign-in responses render them."
+  def put_accounts(%User{} = user),
+    do: %{user | accounts: list_accounts(user), access_tags: app_tags(user)}
+
+  defp app_tags(user), do: user |> user_access() |> Map.fetch!(:tags) |> Enum.map(&%{name: &1})
 
   @doc "The account when the user is an effective member of it, or nil."
   def get_account(%User{} = user, id) do

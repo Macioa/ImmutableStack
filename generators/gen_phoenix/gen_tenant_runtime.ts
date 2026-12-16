@@ -26,8 +26,8 @@ const gen_tenancy = ({ LibDir, AppNameSnake, AppNameCamel }: AppData) => {
   Tenant entities: the ones generated with \`tenant: true\`, whose rows each belong to one account.
 
   \`${AppNameCamel}.Repo\` limits every query of a tenant schema to the current account, and raises
-  \`${AppNameCamel}.TenantRequiredError\` when there is none. Requests get it from the \`x-account-id\`
-  header (\`${auth}.Plugs.CurrentAccount\`). Set it yourself in any other process:
+  \`${AppNameCamel}.TenantRequiredError\` when there is none. Requests get it from the account claim
+  signed into their access token (\`${auth}.Plugs.CurrentAccount\`). Set it yourself in any other process:
 
       ${AppNameCamel}.Repo.put_account_id(socket.assigns.account_id)
 
@@ -196,12 +196,14 @@ end
   );
 };
 
-/** Requests through the main web app, so a router that ignores the account header fails here */
+/** Requests through the main web app, so a router that ignores the token's account claim fails here */
 const gen_tenancy_test = ({ WebDir, AppNameSnake, AppNameCamel }: AppData) => {
   const content = `defmodule ${AppNameCamel}Web.TenancyTest do
   use ${AppNameCamel}Web.ConnCase, async: false
 
   alias ${auth}.Accounts
+  alias ${auth}.Accounts.ApiToken
+  alias ${auth}.Accounts.SessionRotation
   alias ${AppNameCamel}.Repo
   alias Ithibati.Identity.Sessions
 
@@ -223,16 +225,18 @@ const gen_tenancy_test = ({ WebDir, AppNameSnake, AppNameCamel }: AppData) => {
     user
   end
 
-  defp purge(user, id, headers \\\\ []) do
-    token = user |> Sessions.generate_session_token() |> Base.url_encode64()
+  defp purge(user, id, claims \\\\ %{}, headers \\\\ []) do
+    token = ApiToken.issue(user, Sessions.generate_session_token(user), DateTime.utc_now(), claims)
 
     [{"authorization", "Bearer " <> token} | headers]
     |> Enum.reduce(build_conn(), fn {name, value}, conn -> put_req_header(conn, name, value) end)
     |> delete("/api/tenancy/#{id}")
   end
 
-  test "a request acts in the account its header names", %{user: user, child: child} do
-    conn = purge(user, child.id, [{"x-account-id", child.id}])
+  defp account(id), do: %{"account_id" => id, "scope" => "self"}
+
+  test "a request acts in the account its token was signed for", %{user: user, child: child} do
+    conn = purge(user, child.id, account(child.id))
     assert conn.assigns.current_account_id == child.id
     assert Repo.get_account_id() == child.id
 
@@ -240,9 +244,28 @@ const gen_tenancy_test = ({ WebDir, AppNameSnake, AppNameCamel }: AppData) => {
     assert Repo.get_account_id() == nil
   end
 
-  test "another user's account and a bad id are refused", %{user: user, parent: parent} do
-    assert user() |> purge(parent.id, [{"x-account-id", parent.id}]) |> json_response(403)
-    assert user |> purge(parent.id, [{"x-account-id", "nope"}]) |> json_response(400)
+  test "account headers from the client are ignored", %{user: user, child: child} do
+    conn = purge(user, child.id, %{}, [{"x-account-id", child.id}, {"x-account-scope", "subtree"}])
+    refute Map.has_key?(conn.assigns, :current_account_id)
+  end
+
+  test "a token is signed for the session's account only for its members", %{user: user, parent: parent} do
+    session = Sessions.generate_session_token(user)
+    assert ApiToken.account_claims(user(), account(parent.id)) == %{}
+    assert ApiToken.account_claims(user, %{"account_id" => "nope"}) == %{}
+    :ok = SessionRotation.select_account(session, user, parent.id, "self")
+    assert %{access_token: token} = ApiToken.grant(session)
+    assert ApiToken.account_from_token(token) == {parent.id, "self"}
+
+    other = user()
+    other_session = Sessions.generate_session_token(other)
+    :ok = SessionRotation.select_account(other_session, other, parent.id, "self")
+    assert %{access_token: unsigned} = ApiToken.grant(other_session)
+    refute ApiToken.account_from_token(unsigned) == {parent.id, "self"}
+  end
+
+  test "a claim for an account the user left is refused", %{parent: parent} do
+    assert user() |> purge(parent.id, account(parent.id)) |> json_response(403)
   end
 
   test "only a deleted account is purged", %{user: user, child: child} do

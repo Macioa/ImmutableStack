@@ -27,10 +27,14 @@ const api_token_module = ({
 
   The session token stays the refresh token: it lives in the database and is
   revoked on log out. An access token is signed with Ed25519 and carries the
-  user's id, email and access (tag and group ids), so an API node checks it
+  user's id, email, access (tag and group ids) and the account it acts in, so an API node checks it
   without any database, even one running apart from the auth app. It stays valid
   until it expires (default 15 minutes) even after its session is revoked or the
   user's access changes. Refresh it at POST /api/users/token.
+
+  The account is a claim, never a request header: \`account_id\` and \`scope\` ("self" or
+  "subtree") come from the session's family in \`SessionRotation\` and are signed in only while
+  the user is still a member. Switch account at POST /api/users/token with account_id.
 
   The signing seed is the api_token keys file (API_TOKEN_SIGNING_SEED),
   32 bytes in url-safe base64.
@@ -46,15 +50,58 @@ const api_token_module = ({
 
   @header "v4.public."
 
-  @doc "Grants an access token for a session token, or %{} when the session is gone."
+  @doc """
+  Grants an access token for a session token, or %{} when the session is gone. It is signed for the
+  family's account, or with none chosen (or one the user left) for the first account shared with the
+  user, else their first, which the family then keeps.
+  """
   def grant(session_token) when is_binary(session_token) do
     case Accounts.get_user_by_session_token(session_token) do
       nil -> %{}
-      user -> %{access_token: issue(user, session_token), expires_in: ttl()}
+      user -> %{access_token: issue(user, session_token, DateTime.utc_now(), stored_account(user, session_token)), expires_in: ttl()}
     end
   end
 
   def grant(_session_token), do: %{}
+
+  defp stored_account(user, session_token) do
+    case account_claims(user, Accounts.SessionRotation.account(session_token)) do
+      claims when map_size(claims) == 0 -> keep_default(session_token, user, default_account(user))
+      claims -> claims
+    end
+  end
+
+  defp keep_default(_session_token, _user, claims) when map_size(claims) == 0, do: claims
+
+  defp keep_default(session_token, user, %{"account_id" => id, "scope" => scope} = claims) do
+    Accounts.SessionRotation.select_account(session_token, user, id, scope)
+    claims
+  end
+
+  @doc "The account a session with none chosen is signed for: the first shared with the user, else their first."
+  def default_account(user) do
+    accounts = Accounts.list_accounts(user)
+
+    case Enum.find(accounts, &(&1.role != "owner")) || List.first(accounts) do
+      nil -> %{}
+      %{id: id} -> %{"account_id" => id, "scope" => "self"}
+    end
+  end
+
+  @doc "The account_id and scope claims when the user is a member of the account, else %{}."
+  def account_claims(user, %{"account_id" => id} = params) when is_binary(id) do
+    with {:ok, id} <- Ecto.UUID.cast(id),
+         true <- Accounts.account_member?(id, user) do
+      %{"account_id" => id, "scope" => scope(params["scope"])}
+    else
+      _ -> %{}
+    end
+  end
+
+  def account_claims(_user, _params), do: %{}
+
+  defp scope("subtree"), do: "subtree"
+  defp scope(_scope), do: "self"
 
   @doc "Grants an access token for a url-safe base64 session token."
   def grant_encoded(encoded), do: encoded |> decode_session() |> grant()
@@ -73,8 +120,8 @@ const api_token_module = ({
 
   def decode_session(_encoded), do: nil
 
-  @doc "Signs an access token for the user, their access and the session it came from."
-  def issue(user, session_token, now \\\\ DateTime.utc_now()) do
+  @doc "Signs an access token for the user, their access, the session it came from and its account claims."
+  def issue(user, session_token, now \\\\ DateTime.utc_now(), account \\\\ %{}) do
     access = Accounts.user_access(user)
 
     %{
@@ -86,6 +133,7 @@ const api_token_module = ({
       "iat" => DateTime.to_iso8601(now),
       "exp" => now |> DateTime.add(ttl(), :second) |> DateTime.to_iso8601()
     }
+    |> Map.merge(account)
     |> Jason.encode!()
     |> sign(secret_key())
   end
@@ -118,6 +166,14 @@ const api_token_module = ({
     case verify(token) do
       {:ok, claims} -> %{tags: claims["tags"] || [], groups: claims["groups"] || []}
       :error -> nil
+    end
+  end
+
+  @doc "Returns {account_id, scope} from a valid access token's claims, or nil."
+  def account_from_token(token) do
+    case verify(token) do
+      {:ok, %{"account_id" => id} = claims} -> {id, claims["scope"] || "self"}
+      _none -> nil
     end
   end
 
@@ -185,14 +241,22 @@ const api_token_controller = ({
   """
   use ${ApiNameCamel}, :controller
 
+  alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.ApiToken
+  alias ${ApiNameCamel}.Accounts.SessionRotation
   alias ${ApiNameCamel}.UserAuth
 
   @doc false
   def __openapi__,
     do: %{
       create: %{
-        request: ${ApiNameCamel}.ApiSchemas.empty(),
+        request: %{
+          type: "object",
+          properties: %{
+            account_id: %{type: "string", format: "uuid", description: "Account the token acts in"},
+            scope: %{type: "string", enum: ["self", "subtree"], description: "subtree: reads include sub-accounts"}
+          }
+        },
         responses: %{
           200 => %{
             type: "object",
@@ -208,10 +272,18 @@ const api_token_controller = ({
 
   A browser sends the HttpOnly refresh cookie: it is rotated, and the response sets the new one.
   A parallel refresh with an already rotated cookie answers 409 so the client retries with the
-  cookie the first response set. Scripts without the cookie may still send a session token as a
+  cookie the first response set. A body with account_id (and scope "self" or "subtree") first
+  switches the session's account: 403 when the user is not a member, null clears it. Scripts without the cookie may still send a session token as a
   Bearer header; that token is not rotated.
   """
-  def create(conn, _params) do
+  def create(conn, params) do
+    case select_account(conn, params) do
+      :ok -> refresh(conn)
+      {:error, status, message} -> conn |> put_status(status) |> json(%{error: message})
+    end
+  end
+
+  defp refresh(conn) do
     case UserAuth.refresh_token(conn) do
       nil -> conn |> session_token() |> ApiToken.grant() |> answer(conn)
       _cookie -> conn |> UserAuth.rotate_refresh_cookie() |> rotated()
@@ -227,6 +299,26 @@ const api_token_controller = ({
     do: conn |> put_status(:unauthorized) |> json(%{error: "Not authenticated"})
 
   defp answer(grant, conn), do: json(conn, grant)
+
+  # Only a body that names account_id switches the session's account; null clears it. With no session
+  # (a parallel refresh already rotated the cookie) refresh answers, 409 or 401, as for any refresh.
+  defp select_account(conn, %{"account_id" => id} = params) do
+    token = UserAuth.refresh_token(conn) || session_token(conn)
+
+    case {token && Accounts.get_user_by_session_token(token), id} do
+      {nil, _id} -> :ok
+      {user, nil} -> SessionRotation.select_account(token, user, nil, nil)
+      {user, _id} -> member_account(token, user, ApiToken.account_claims(user, params))
+    end
+  end
+
+  defp select_account(_conn, _params), do: :ok
+
+  defp member_account(_token, _user, claims) when map_size(claims) == 0,
+    do: {:error, :forbidden, "Forbidden"}
+
+  defp member_account(token, user, %{"account_id" => id, "scope" => scope}),
+    do: SessionRotation.select_account(token, user, id, scope)
 
   defp session_token(conn) do
     case get_req_header(conn, "authorization") do
@@ -449,6 +541,55 @@ const api_token_test = ({
 
       assert %{"data" => _} =
                access |> bearer() |> get("/api/users/settings") |> json_response(200)
+    end
+
+    test "switching account signs it into the access cookie and keeps it across refreshes", %{user: user} do
+      {:ok, account} = Accounts.create_account(user, %{name: "Team"})
+      switch = fn token, body -> build_conn() |> put_req_cookie(@cookie, token) |> post("/api/users/token", body) end
+      conn = switch.(signed_in(user), %{account_id: account.id, scope: "subtree"})
+
+      assert signed_in_response(conn, 200)
+      assert ApiToken.account_from_token(access_cookie(conn)) == {account.id, "subtree"}
+
+      next = refresh(conn.resp_cookies[@cookie].value)
+      assert ApiToken.account_from_token(access_cookie(next)) == {account.id, "subtree"}
+
+      settings = build_conn() |> put_req_cookie("_${AppNameSnake}_access", access_cookie(next)) |> get("/api/users/settings")
+      assert %{"current_account_id" => current, "account_scope" => "subtree"} = json_response(settings, 200)["data"]
+      assert current == account.id
+
+      cleared = switch.(next.resp_cookies[@cookie].value, %{account_id: nil})
+      refute ApiToken.account_from_token(access_cookie(cleared)) == {account.id, "subtree"}
+    end
+
+    test "a session keeps the default account it started in after the user joins a shared one", %{user: user} do
+      first = user |> signed_in() |> refresh()
+      {own, "self"} = ApiToken.account_from_token(access_cookie(first))
+
+      {:ok, shared} = Accounts.create_account(${ApiNameCamel}.IthibatiHelpers.register_user!(@password), %{name: "Shared"})
+      {:ok, _member} = Accounts.add_account_member(shared, user)
+
+      next = refresh(first.resp_cookies[@cookie].value)
+      assert ApiToken.account_from_token(access_cookie(next)) == {own, "self"}
+    end
+
+    test "a switch sent with a cookie a parallel refresh already rotated answers 409", %{user: user} do
+      {:ok, account} = Accounts.create_account(user, %{name: "Team"})
+      old = signed_in(user)
+      assert refresh(old) |> json_response(200)
+
+      conn = build_conn() |> put_req_cookie(@cookie, old) |> post("/api/users/token", %{account_id: account.id})
+      assert json_response(conn, 409)
+    end
+
+    test "switching to an account the user is not in answers 403 and keeps the session", %{user: user} do
+      {:ok, theirs} = Accounts.create_account(${ApiNameCamel}.IthibatiHelpers.register_user!(@password), %{name: "Theirs"})
+      token = signed_in(user)
+      conn = build_conn() |> put_req_cookie(@cookie, token) |> post("/api/users/token", %{account_id: theirs.id})
+
+      assert json_response(conn, 403)
+      refute Map.has_key?(conn.resp_cookies, @cookie)
+      assert Accounts.get_user_by_session_token(token).id == user.id
     end
 
     test "log out revokes the cookie's session and expires the cookie", %{user: user} do

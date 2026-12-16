@@ -18,7 +18,6 @@ import { AppData } from "../../readers/get_app_data";
  * The in-memory token and the 401 refresh-and-retry, with fetch stubbed
  */
 const requestLibTest = `import { Request, registerRefresh } from "./index";
-import { storeAccountId, storeIncludeSubAccounts } from "../utils/storedAccount";
 
 const json = (status: number, body: object) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -41,25 +40,29 @@ it("sends cookies, never an Authorization header, and stores nothing", async () 
   expect(Object.keys(localStorage)).toEqual([]);
 });
 
-it("names the current account to the app API only, and sub-accounts only for reads", async () => {
+it("never sends account headers and refreshes nothing up front", async () => {
   const fetchMock = vi.fn(async () => json(200, {})),
+    refresh = vi.fn().mockResolvedValue(true),
     headers = () => (fetchMock.mock.lastCall as any)[1].headers;
   vi.stubGlobal("fetch", fetchMock);
-  storeAccountId("a1");
-  storeIncludeSubAccounts(true);
+  registerRefresh(refresh);
 
   await Request.API({ name: "get", route: "things" });
-  expect(headers()).toMatchObject({ "X-Account-Id": "a1", "X-Account-Scope": "subtree" });
-
-  await Request.API({ name: "post", route: "things", options: { method: "POST" } });
-  expect(headers()["X-Account-Id"]).toBe("a1");
+  expect(refresh).not.toHaveBeenCalled();
+  expect(headers()["X-Account-Id"]).toBeUndefined();
   expect(headers()["X-Account-Scope"]).toBeUndefined();
+});
 
-  await Request.API({ name: "auth", route: "me", baseUrl: "http://auth.test/" });
-  expect(headers()["X-Account-Id"]).toBeUndefined();
+it("parallel 401s share one refresh", async () => {
+  const refresh = vi.fn(() => new Promise<boolean>((resolve) => setTimeout(() => resolve(true), 5))),
+    fetchMock = vi.fn(async () => json(200, {}));
+  fetchMock.mockResolvedValueOnce(json(401, {})).mockResolvedValueOnce(json(401, {}));
+  vi.stubGlobal("fetch", fetchMock);
+  registerRefresh(refresh);
 
-  await Request.API({ name: "purge", route: "x", skipAccount: true });
-  expect(headers()["X-Account-Id"]).toBeUndefined();
+  await Promise.all([Request.API({ name: "a", route: "a" }), Request.API({ name: "b", route: "b" })]);
+  expect(refresh).toHaveBeenCalledTimes(1);
+  expect(fetchMock).toHaveBeenCalledTimes(4);
 });
 
 it("keeps request bodies out of the requests store", async () => {
@@ -122,7 +125,6 @@ const gen_request_lib = async ({ LibDir }: AppData) => {
 import type { Dispatch } from "redux";
 import { createSlice } from "@reduxjs/toolkit";
 import type { PayloadAction } from "@reduxjs/toolkit";
-import { accountHeaders } from "../utils/storedAccount";
 
 const env = (import.meta as any).env || {};
 
@@ -187,19 +189,31 @@ type requestAPIinterface = {
   baseUrl?: string;
   /** Skips the refresh-and-retry on a 401 (the refresh request itself sets this) */
   skipRefresh?: boolean;
-  /** Leaves out the current account's headers */
-  skipAccount?: boolean;
-  sendAccountToOtherApi?: boolean;
 };
 
 type RequestError = Error & { status?: number; data?: any };
 
+/** Refreshes the access cookie; the session keeps its account on the server */
 type Refresher = () => Promise<boolean>;
 
-const registeredAccessRefresh: { refresh: Refresher } = { refresh: () => Promise.resolve(false) };
+const registeredAccessRefresh: { refresh: Refresher; inFlight: Promise<boolean> | null } = {
+  refresh: () => Promise.resolve(false),
+  inFlight: null,
+};
 
 const registerRefresh = (refresh: Refresher) => {
   registeredAccessRefresh.refresh = refresh;
+};
+
+/** Requests that get a 401 together wait on one refresh, so a rotated cookie is never sent twice */
+const sharedRefresh = (): Promise<boolean> => {
+  const running =
+    registeredAccessRefresh.inFlight ||
+    registeredAccessRefresh.refresh().finally(() => {
+      registeredAccessRefresh.inFlight = null;
+    });
+  registeredAccessRefresh.inFlight = running;
+  return running;
 };
 
 const defaultOptions: RequestInit = {
@@ -252,25 +266,14 @@ const checked = (res: Response) =>
     return data;
   });
 
-/** Only the app API acts in an account; the auth app takes it from the route */
-const withAccount = ({
-  options = {},
-  baseUrl,
-  skipAccount,
-  sendAccountToOtherApi,
-}: requestAPIinterface): RequestInit =>
-  (baseUrl && !sendAccountToOtherApi) || skipAccount
-    ? options
-    : { ...options, headers: { ...accountHeaders(options.method), ...options.headers } };
-
 const send = (details: requestAPIinterface) =>
-  fetch(new URL(details.route, details.baseUrl || API_URL), requestOptions(withAccount(details)));
+  fetch(new URL(details.route, details.baseUrl || API_URL), requestOptions(details.options));
 
 const retryOnceAfterAccessRefresh = (details: requestAPIinterface) =>
   send(details).then((res) =>
     res.status !== 401 || details.skipRefresh
       ? res
-      : registeredAccessRefresh.refresh().then((refreshed) => (refreshed ? send(details) : res)),
+      : sharedRefresh().then((refreshed) => (refreshed ? send(details) : res)),
   );
 
 const detailsWithoutBody = ({ name, route, baseUrl, options }: requestAPIinterface) => ({

@@ -151,7 +151,8 @@ const add_auth_passkey_handler = async ({
 
   defp signed_in(conn, user, extra \\\\ %{}) do
     conn = UserAuth.log_in_user_json(conn, user)
-    json(conn, Map.merge(${ApiNameCamel}.UserJSON.show(%{user: Accounts.put_accounts(user)}), extra))
+    user_json = ${ApiNameCamel}.UserJSON.show(%{user: Accounts.put_accounts(user), account: Accounts.ApiToken.default_account(user)})
+    json(conn, Map.merge(user_json, extra))
   end
 
   defp taken_or_invalid(changeset),

@@ -30,14 +30,6 @@ const SOCKET =
 const OPEN_SOCKET =
   /def connect\(_params, socket, _connect_info\) do\s*\{:ok, socket\}\s*end(\s*)def id\(_socket\), do: nil/;
 
-const CORS = /plug[\s(]+CORSPlug,\s*origin: &__MODULE__\.cors_origins\/0\s*(\))?(?=\n)/;
-
-/** CORSPlug's default headers, and the two that name the current account */
-const ACCOUNT_CORS = `plug(CORSPlug,
-    origin: &__MODULE__.cors_origins/0,
-    headers: CORSPlug.defaults()[:headers] ++ ["X-Account-Id", "X-Account-Scope"]
-  )`;
-
 const editIfPresent = (
   file: string,
   marker: string,
@@ -94,7 +86,6 @@ const add_auth_app_auth = (appData: AppData, name: string) => {
     editIfPresent(endpoint, `${auth}.SocketAuth`, SOCKET, (m) =>
       m.replace(SOCKET, `socket("/socket", $1, ${auth}.SocketAuth.socket_options())`),
     ),
-    editIfMatches(endpoint, "X-Account-Id", CORS, () => ACCOUNT_CORS),
     editIfPresent(
       socket,
       `${auth}.SocketAuth`,

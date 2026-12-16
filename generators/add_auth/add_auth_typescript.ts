@@ -209,10 +209,15 @@ const initiateOAuth = (
 // ** IMMUTABLE User REQUEST_API 5b0e7c1a-refresh-access-token **
 const REFRESH_RETRY_MS = 300;
 
-const tokenRequest = (dispatch: Dispatch) =>
+/** The session keeps its account on the server, so a refresh sends no body and keeps it */
+const tokenRequest = (dispatch: Dispatch, body?: object) =>
   authAPI<{ expires_in: number }>(
     {
-      name: "refreshAccessToken", route: "api/users/token", options: { method: "POST" }, skipRefresh: true },
+      name: "refreshAccessToken",
+      route: "api/users/token",
+      options: { method: "POST", ...(body ? { body: JSON.stringify(body) } : {}) },
+      skipRefresh: true,
+    },
     dispatch,
   );
 
@@ -220,14 +225,31 @@ const ROTATED_BY_PARALLEL_REFRESH = 409;
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const refreshAccessToken = (dispatch: Dispatch, retries = 1): Promise<boolean> =>
+const refreshAccessToken = (
+  dispatch: Dispatch,
+  { retries = 1 }: { retries?: number } = {},
+): Promise<boolean> =>
   tokenRequest(dispatch)
     .then(() => true)
     .catch((error: RequestError) =>
       error.status === ROTATED_BY_PARALLEL_REFRESH && retries > 0
-        ? wait(REFRESH_RETRY_MS).then(() => refreshAccessToken(dispatch, retries - 1))
+        ? wait(REFRESH_RETRY_MS).then(() => refreshAccessToken(dispatch, { retries: retries - 1 }))
         : false,
     );
+
+/**
+ * Moves the session to an account (null: back to the default one). The server signs it into the
+ * access cookie; the user is then reloaded, so the store shows what the server now reports.
+ */
+const switchAccount = (
+  dispatch: Dispatch,
+  accountId: string | null,
+  { includeSubAccounts = false }: { includeSubAccounts?: boolean } = {},
+) =>
+  tokenRequest(dispatch, {
+    account_id: accountId,
+    scope: includeSubAccounts ? "subtree" : "self",
+  }).then(() => requestCurrentUser(dispatch));
 
 const restoreSession = (dispatch: Dispatch): Promise<boolean> =>
   requestCurrentUser(dispatch).then(
@@ -254,6 +276,7 @@ export {
   initiateOAuth,
   requestOAuthProviders,
   refreshAccessToken,
+  switchAccount,
   restoreSession,
   connectAuth,
 };
@@ -263,10 +286,10 @@ export type { OAuthProvider };
   return generateFile({ dir, filename, content }, "add_auth_user_requests");
 };
 
-/** refreshAccessToken: the cookie trade, the 409 retry, and a failed refresh keeping the token */
+/** refreshAccessToken: the cookie trade, the account switch it sends, the 409 retry, and a failed refresh */
 const add_auth_user_refresh_test = async ({ LibDir }: ApiAppData) => {
   const dir = join(LibDir || "", "lib/typescript/requests"),
-    content = `import { refreshAccessToken, restoreSession, connectAuth } from "./User";
+    content = `import { refreshAccessToken, restoreSession, connectAuth, switchAccount } from "./User";
 import { setUserdata } from "../state/User";
 
 const json = (status: number, body: object) =>
@@ -274,7 +297,10 @@ const json = (status: number, body: object) =>
 
 const user = { id: "1", email: "a@example.com" };
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  localStorage.clear();
+  vi.unstubAllGlobals();
+});
 
 it("refreshes the HttpOnly access cookie and dispatches no token", async () => {
   const dispatch = vi.fn(),
@@ -284,6 +310,20 @@ it("refreshes the HttpOnly access cookie and dispatches no token", async () => {
   await expect(refreshAccessToken(dispatch)).resolves.toBe(true);
   expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: "POST", credentials: "include" });
   expect(JSON.stringify(dispatch.mock.calls)).not.toContain("v4.public");
+});
+
+it("refreshes with no body; a switch sends the account, then reloads the user", async () => {
+  const fetchMock = vi.fn(async () => json(200, { expires_in: 900, data: user })),
+    body = (call: number) => (fetchMock.mock.calls[call] as any)[1].body;
+  vi.stubGlobal("fetch", fetchMock);
+
+  await refreshAccessToken(vi.fn());
+  expect(body(0)).toBeUndefined();
+
+  await switchAccount(vi.fn(), "a1", { includeSubAccounts: true });
+  expect(JSON.parse(body(1))).toEqual({ account_id: "a1", scope: "subtree" });
+  expect(String(fetchMock.mock.calls[2][0])).toContain("api/users/settings");
+  expect(Object.keys(localStorage)).toEqual([]);
 });
 
 it("retries once after a 409 from a parallel rotation", async () => {
@@ -386,7 +426,8 @@ const add_auth_user_state = async ({ LibDir }: ApiAppData) => {
   const dir = join(LibDir || "", "lib/typescript/state"),
     filename = "User.tsx",
     content = `/**
- * Redux slice for the signed-in user: the user data and the auth token, with their selectors.
+ * Redux slice for the signed-in user as the server reports it, with its selectors. It holds no token
+ * and no account of its own: the current account is the one /users/settings says the session is in.
  *
  * @module state/User
  * @example
@@ -397,12 +438,6 @@ const add_auth_user_state = async ({ LibDir }: ApiAppData) => {
  */
 import { createSlice } from "@reduxjs/toolkit";
 import type { PayloadAction } from "@reduxjs/toolkit";
-import {
-  readAccountId,
-  readIncludeSubAccounts,
-  storeAccountId,
-  storeIncludeSubAccounts,
-} from "../utils/storedAccount";
 
 // ** IMMUTABLE Account TYPEDEF a7c32642-db39-4182-b0b6-fbbe96ce9785 **
 type Account = {
@@ -431,6 +466,10 @@ type User = {
   confirmed_at: string | null;
   access_tags: Record<string, any>[] | null;
   accounts: Account[] | null;
+  /** The account the session's access token is signed for, as /users/settings reports it */
+  current_account_id?: string | null;
+  /** subtree: reads reach the accounts under the current one */
+  account_scope?: "self" | "subtree" | null;
   inserted_at: string | null;
   updated_at: string | null;
 };
@@ -439,41 +478,12 @@ type User = {
 // ** IMMUTABLE User APPSTATE 5f91e83a-2224-4eef-a1f2-cdc4f5863fba **
 interface UserStoreState {
   userdata: User | null;
-  /** The account requests act in; null until a signed-in user has one */
-  currentAccountId: string | null;
-  includeSubAccounts: boolean;
 }
 // ** IMMUTABLE User APPSTATE 5f91e83a-2224-4eef-a1f2-cdc4f5863fba **
 
 // ** IMMUTABLE User INITIAL_APPSTATE e3c55e4a-8283-4d3a-a29e-8510132f832a **
 const initialUserStoreStateState: UserStoreState = {
   userdata: null,
-  currentAccountId: null,
-  includeSubAccounts: false,
-};
-
-const switchAccount = (state: UserStoreState, id: string | null) => {
-  state.currentAccountId = id;
-  state.includeSubAccounts = false;
-  storeAccountId(id);
-  storeIncludeSubAccounts(false);
-};
-
-/** Keeps the current account while it is listed, else the stored one, else the first one shared with the user, else the first */
-const pickAccount = (state: UserStoreState, accounts: Account[]) => {
-  const listed = (id: string | null) => accounts.some((account) => account.id === id),
-    stored = readAccountId(),
-    sharedOrFirst = accounts.find(({ role }) => role !== "owner") || accounts[0];
-
-  switch (true) {
-    case listed(state.currentAccountId):
-      return;
-    case !listed(stored):
-      return switchAccount(state, sharedOrFirst?.id || null);
-    default:
-      state.currentAccountId = stored;
-      state.includeSubAccounts = readIncludeSubAccounts();
-  }
 };
 // ** IMMUTABLE User INITIAL_APPSTATE e3c55e4a-8283-4d3a-a29e-8510132f832a **
 
@@ -484,16 +494,8 @@ const userSlice = createSlice({
     // ** IMMUTABLE User REDUCER f65d0bf8-fd5f-434c-bbeb-0d897d641d45 **
     setUserdata(state: UserStoreState, action: PayloadAction<User>) {
       state.userdata = action.payload;
-      pickAccount(state, action.payload?.accounts || []);
     },
     // ** IMMUTABLE User REDUCER f65d0bf8-fd5f-434c-bbeb-0d897d641d45 **
-    setCurrentAccount(state: UserStoreState, action: PayloadAction<string | null>) {
-      switchAccount(state, action.payload);
-    },
-    setIncludeSubAccounts(state: UserStoreState, action: PayloadAction<boolean>) {
-      state.includeSubAccounts = action.payload;
-      storeIncludeSubAccounts(action.payload);
-    },
   },
 });
 const UserReducer = userSlice.reducer;
@@ -505,9 +507,12 @@ const selectUserdata = (state: GenericAppState) => state.UserStore.userdata;
 const noAccounts: Account[] = [];
 const selectAccounts = (state: GenericAppState): Account[] =>
   state.UserStore.userdata?.accounts || noAccounts;
-const selectIncludeSubAccounts = (state: GenericAppState) => state.UserStore.includeSubAccounts;
+const selectIncludeSubAccounts = (state: GenericAppState) =>
+  state.UserStore.userdata?.account_scope === "subtree";
+/** The server's current account: the store keeps a copy of what /users/settings reports, nothing more */
 const selectCurrentAccount = (state: GenericAppState) =>
-  selectAccounts(state).find(({ id }) => id === state.UserStore.currentAccountId) || null;
+  selectAccounts(state).find(({ id }) => id === state.UserStore.userdata?.current_account_id) ||
+  null;
 
 /** Ids of every listed account beneath the given one */
 const descendantIds = (accounts: Account[], parent: string): string[] =>
@@ -522,8 +527,8 @@ interface GenericAppState {
 }
 // ** IMMUTABLE User GENERIC_APPSTATE 6a5d9da8-b06b-4d18-8da6-d2e26d40887c **
 
-const { setUserdata, setCurrentAccount, setIncludeSubAccounts } = userSlice.actions;
-export { setUserdata, setCurrentAccount, setIncludeSubAccounts };
+const { setUserdata } = userSlice.actions;
+export { setUserdata };
 export { selectAccounts, selectCurrentAccount, selectIncludeSubAccounts, descendantIds };
 export type { User, Account, UserStoreState, GenericAppState };
 export { initialUserStoreStateState, UserReducer, selectUserdata };
@@ -538,10 +543,9 @@ const add_auth_user_state_test = async ({ LibDir }: ApiAppData) => {
     filename = "User.test.tsx",
     content = `import userSlice, {
   descendantIds,
-  setCurrentAccount,
-  setIncludeSubAccounts,
   setUserdata,
   selectCurrentAccount,
+  selectIncludeSubAccounts,
   selectUserdata,
   initialUserStoreStateState,
   type Account,
@@ -567,44 +571,27 @@ it("setUserdata(state: UserStoreState, action: PayloadAction<User>", () => {
 // ** IMMUTABLE User REDUCER TEST f343e76a-d7db-4ece-bf87-36883c03c149 **
 
 // ** IMMUTABLE User REDUCER TEST f1b784e1-cd6e-49c9-9ba7-9a1dd12e4a96 **
-it("holds no auth token: auth is HttpOnly cookies only", () => {
-  expect(Object.keys(initialUserStoreStateState)).toEqual([
-    "userdata",
-    "currentAccountId",
-    "includeSubAccounts",
-  ]);
+it("holds no auth token and no account of its own: only what the server reports", () => {
+  expect(Object.keys(initialUserStoreStateState)).toEqual(["userdata"]);
 });
 // ** IMMUTABLE User REDUCER TEST f1b784e1-cd6e-49c9-9ba7-9a1dd12e4a96 **
 
 const account = (id: string, parent_account_id: string | null = null) =>
     ({ id, name: id, parent_account_id, role: "owner" }) as Account,
-  withAccounts = (accounts: Account[], state = initialUserStoreStateState) =>
-    userSlice.reducer(state, setUserdata({ id: "u1", accounts } as User)),
-  current = (state: ReturnType<typeof withAccounts>) =>
-    selectCurrentAccount({ UserStore: state })?.id;
+  withUser = (user: Partial<User>) =>
+    userSlice.reducer(initialUserStoreStateState, setUserdata({ id: "u1", ...user } as User)),
+  state = (store: ReturnType<typeof withUser>) => ({ UserStore: store });
 
-it("starts in the first account, and keeps the chosen one when the user reloads", () => {
-  const accounts = [account("a"), account("b")],
-    first = withAccounts(accounts),
-    chosen = userSlice.reducer(first, setCurrentAccount("b"));
-  expect(current(first)).toBe("a");
-  expect(current(withAccounts(accounts, chosen))).toBe("b");
-  expect(current(withAccounts(accounts))).toBe("b");
-});
-
-it("leaves an account that is no longer listed, and drops it on sign out", () => {
-  const state = withAccounts([account("a")]),
-    moved = withAccounts([account("b")], state),
-    signedOut = userSlice.reducer(moved, setUserdata(null as any));
-  expect(current(moved)).toBe("b");
-  expect(signedOut.currentAccountId).toBeNull();
+it("the current account and sub-accounts are the server's, and nothing is stored", () => {
+  const store = withUser({
+    accounts: [account("a"), account("b")],
+    current_account_id: "b",
+    account_scope: "subtree",
+  });
+  expect(selectCurrentAccount(state(store))?.id).toBe("b");
+  expect(selectIncludeSubAccounts(state(store))).toBe(true);
+  expect(selectCurrentAccount(state(withUser({ accounts: [account("a")] })))).toBeNull();
   expect(Object.keys(localStorage)).toEqual([]);
-});
-
-it("switching accounts turns sub-accounts off", () => {
-  const state = userSlice.reducer(withAccounts([account("a")]), setIncludeSubAccounts(true));
-  expect(state.includeSubAccounts).toBe(true);
-  expect(userSlice.reducer(state, setCurrentAccount("b")).includeSubAccounts).toBe(false);
 });
 
 it("descendantIds walks every level", () => {

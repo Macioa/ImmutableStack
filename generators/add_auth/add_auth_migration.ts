@@ -432,7 +432,8 @@ const add_auth_session_rotations_migration = async ({
     content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.CreateSessionRotations do
   @moduledoc """
   Creates session_rotations: one row per refresh (session) token digest. Tokens from one
-  sign-in share a family_id; a consumed token that comes back revokes the whole family.
+  sign-in share a family_id; a consumed token that comes back revokes the whole family. The
+  family's account_id and account_scope are the account its access tokens are signed for.
   """
   use Ecto.Migration
 
@@ -443,6 +444,8 @@ const add_auth_session_rotations_migration = async ({
       add(:family_id, :binary_id, null: false)
       add(:user_id, references(:users, type: :binary_id, on_delete: :delete_all), null: false)
       add(:consumed_at, :utc_datetime_usec)
+      add(:account_id, :binary_id)
+      add(:account_scope, :string)
 
       timestamps(type: :utc_datetime_usec, updated_at: false)
     end

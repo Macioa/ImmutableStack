@@ -1,5 +1,5 @@
 /**
- * Writes the account membership modules: the member and access group schemas, the accounts API controller and the plug that reads the x-account-id header.
+ * Writes the account membership modules: the member and access group schemas, the accounts API controller and the plug that sets the account from the access token's claim.
  *
  * @module generators/add_auth/add_auth_account_members
  * @example
@@ -279,7 +279,7 @@ end
   );
 };
 
-/** Limits a request to the account in its x-account-id header */
+/** Limits a request to the account signed into its access token */
 const add_auth_current_account_plug = async ({
   AppDir,
   AppNameSnake,
@@ -292,12 +292,14 @@ const add_auth_current_account_plug = async ({
     ),
     content = `defmodule ${ApiNameCamel}.Plugs.CurrentAccount do
   @moduledoc """
-  Sets the account the request acts in, from the \`x-account-id\` header.
+  Sets the account the request acts in, from the account claim signed into its access token.
 
-  Without the header the request continues with no account; tenant entities then answer 400.
-  \`x-account-scope: subtree\` on a GET also includes the account's sub-accounts in reads.
+  Request headers never name the account: a client picks one by refreshing its token at
+  POST /api/users/token with account_id (and scope "subtree" to include sub-accounts in reads),
+  which signs it in only for a member. Without the claim the request continues with no account;
+  tenant entities then answer 400. A subtree scope widens GETs only; writes act in the account.
 
-  Run it after \`${ApiNameCamel}.Plugs.ApiAuth\`. The repo is one that limits its queries to an account,
+  Run it after \`${ApiNameCamel}.Plugs.ApiAuth\`, which assigns the claim. The repo is one that limits its queries to an account,
   as \`immutable -gen\` sets up for an entity with \`tenant: true\`. A server process can serve
   several requests, so every request starts with no account.
 
@@ -319,18 +321,13 @@ const add_auth_current_account_plug = async ({
   def call(conn, repo) do
     repo.put_account_id(nil)
 
-    case get_req_header(conn, "x-account-id") do
-      [] -> conn
-      [raw | _] -> select(conn, repo, Ecto.UUID.cast(raw), scope(conn))
+    case conn.assigns[:token_account] do
+      {id, scope} -> select(conn, repo, id, scope(scope, conn.method))
+      _none -> conn
     end
   end
 
-  defp select(conn, _repo, :error, _scope), do: deny(conn, :bad_request, "Invalid account")
-  defp select(conn, _repo, _id, :invalid), do: deny(conn, :bad_request, "Invalid account scope")
-  defp select(conn, _repo, _id, :subtree_write),
-    do: deny(conn, :bad_request, "Subtree scope is read-only")
-
-  defp select(%{assigns: %{current_user: %{} = user}} = conn, repo, {:ok, id}, scope) do
+  defp select(%{assigns: %{current_user: %{} = user}} = conn, repo, id, scope) do
     if Accounts.account_member?(id, user),
       do: put_account(conn, repo, id, scope),
       else: deny(conn, :forbidden, "Forbidden")
@@ -348,15 +345,8 @@ const add_auth_current_account_plug = async ({
     assign(conn, :current_account_id, id)
   end
 
-  defp scope(conn) do
-    case {get_req_header(conn, "x-account-scope"), conn.method} do
-      {[], _method} -> :self
-      {["self" | _], _method} -> :self
-      {["subtree" | _], "GET"} -> :subtree
-      {["subtree" | _], _method} -> :subtree_write
-      _other -> :invalid
-    end
-  end
+  defp scope("subtree", "GET"), do: :subtree
+  defp scope(_scope, _method), do: :self
 end
 `;
 

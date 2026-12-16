@@ -494,18 +494,24 @@ const add_auth_accounts_tenancy_test = async ({
   end
 
   describe "SocketAuth" do
-    defp open_socket(user, account_id) do
-      token = user |> Ithibati.Identity.Sessions.generate_session_token() |> Base.url_encode64()
-      ${ApiNameCamel}.SocketAuth.connect(%{"token" => token, "account_id" => account_id}, %Phoenix.Socket{}, %{})
+    defp open_socket(user, claims, params \\\\ %{}) do
+      session = Ithibati.Identity.Sessions.generate_session_token(user)
+      token = ${ApiNameCamel}.Accounts.ApiToken.issue(user, session, DateTime.utc_now(), claims)
+      ${ApiNameCamel}.SocketAuth.connect(Map.put(params, "token", token), %Phoenix.Socket{}, %{})
     end
 
-    test "assigns an account of the user and refuses any other", %{user: user, a: a} do
-      assert {:ok, %{assigns: %{account_id: id}}} = open_socket(user, a.id)
+    test "assigns the account the token is signed for while the user is in it", %{user: user, a: a} do
+      claims = %{"account_id" => a.id, "scope" => "self"}
+      assert {:ok, %{assigns: %{account_id: id}}} = open_socket(user, claims)
       assert id == a.id
-      assert {:ok, socket} = open_socket(user, nil)
+      assert {:ok, socket} = open_socket(user, %{})
       refute Map.has_key?(socket.assigns, :account_id)
-      assert :error = open_socket(user(), a.id)
-      assert :error = open_socket(user, "nope")
+      assert :error = open_socket(user(), claims)
+    end
+
+    test "ignores an account_id param from the client", %{user: user, a: a} do
+      assert {:ok, socket} = open_socket(user, %{}, %{"account_id" => a.id})
+      refute Map.has_key?(socket.assigns, :account_id)
     end
   end
 

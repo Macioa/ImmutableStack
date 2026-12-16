@@ -20,7 +20,8 @@ const api_auth = ({
   @moduledoc """
   Requires a token issued by the auth app: the HttpOnly access cookie browsers and the mobile
   app send, or a bearer header for API clients. A PASETO access token is checked by its
-  signature, a session token in the shared database.
+  signature, a session token in the shared database. The access token's signed account
+  claim is assigned as :token_account for \`Plugs.CurrentAccount\`.
 
   ## Examples
 
@@ -41,11 +42,19 @@ const api_auth = ({
 
   @impl Plug
   def call(conn, _opts) do
-    case conn |> request_token() |> user_from_token() do
+    token = request_token(conn)
+
+    case user_from_token(token) do
       nil -> conn |> put_status(:unauthorized) |> json(%{error: "Not authenticated"}) |> halt()
-      user -> assign(conn, :current_user, user)
+      user -> conn |> assign(:current_user, user) |> assign(:token_account, token_account(token))
     end
   end
+
+  @doc "The {account_id, scope} an access token was signed for, or nil (session tokens carry none)."
+  def token_account(token) when is_binary(token),
+    do: if(ApiToken.access_token?(token), do: ApiToken.account_from_token(token))
+
+  def token_account(_token), do: nil
 
   @doc "Returns the user for an access token or an encoded session token, or nil."
   def user_from_token(encoded) when is_binary(encoded) do
@@ -161,8 +170,9 @@ const socket_auth = ({
 
   @doc """
   Assigns the signed-in user and token, or refuses the socket. With tags: or groups:, the user
-  must also hold one of them, as ${ApiNameCamel}.Plugs.RequireAccess checks for routes. An account_id
-  param must name an account the user is a member of; it is assigned for the channels.
+  must also hold one of them, as ${ApiNameCamel}.Plugs.RequireAccess checks for routes. The account the
+  access token is signed for is assigned for the channels while the user is still a member of it; the
+  client sends none.
   """
   def connect(params, socket, connect_info, opts \\\\ []) do
     token = token(connect_info, params)
@@ -170,7 +180,7 @@ const socket_auth = ({
 
     with %{} <- user,
          true <- allowed?(user, opts),
-         {:ok, socket} <- assign_account(socket, params["account_id"], user) do
+         {:ok, socket} <- assign_account(socket, ApiAuth.token_account(token), user) do
       {:ok, socket |> Phoenix.Socket.assign(:current_user, user) |> Phoenix.Socket.assign(:token, token)}
     else
       _refused -> :error
@@ -183,9 +193,8 @@ const socket_auth = ({
 
   defp assign_account(socket, nil, _user), do: {:ok, socket}
 
-  defp assign_account(socket, account_id, user) do
-    with {:ok, id} <- Ecto.UUID.cast(account_id),
-         true <- ${ApiNameCamel}.Accounts.account_member?(id, user),
+  defp assign_account(socket, {id, _scope}, user) do
+    with true <- ${ApiNameCamel}.Accounts.account_member?(id, user),
          do: {:ok, Phoenix.Socket.assign(socket, :account_id, id)}
   end
 

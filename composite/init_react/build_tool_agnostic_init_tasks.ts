@@ -23,7 +23,6 @@ import { gen_lorem_utils } from "../../generators/init_react/gen_lorem_utils";
 import { gen_ui_utils } from "../../generators/init_react/gen_ui_utils";
 import { gen_request_lib } from "../../generators/init_react/gen_request_lib";
 import { gen_socket_context } from "../../generators/init_react/gen_socket_context";
-import { gen_stored_account } from "../../generators/init_react/gen_stored_account";
 import { gen_store } from "../../generators/init_react/gen_store";
 import { gen_apps_package_json } from "../../generators/init_react/gen_apps_package_json";
 import { inject_package_scripts } from "../../injectors/init_react/inject_package_scripts";
@@ -52,7 +51,6 @@ const build_tool_agnostic_init_tasks = async (appdata: AppData, uiName: string =
       gen_vitest_setup(appdata, uiName),
       gen_smoke_test(appdata, uiName),
       gen_socket_context(appdata),
-      gen_stored_account(appdata),
       gen_index_html(appdata, uiName),
       gen_demo_component_styles(appdata),
       gen_theme(appdata),
