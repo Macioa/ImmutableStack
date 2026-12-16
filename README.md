@@ -1,8 +1,8 @@
 <div align="center">
-  <img src="https://raw.githubusercontent.com/macioa/immutablestuff/alpha/assets/logotext.png" width="300"/><br/>
+  <img src="https://raw.githubusercontent.com/macioa/ImmStackDocs/alpha/assets/logotext.png" width="300"/><br/>
   <h4>Elixir - Phoenix - React - Redux</h4><br/>
-  <img src="https://raw.githubusercontent.com/macioa/immutablestuff/alpha/assets/logo.png" width="300"/><br/>
-  <img src="https://raw.githubusercontent.com/macioa/immutablestuff/alpha/assets/alpha.png" width="300"/>
+  <img src="https://raw.githubusercontent.com/macioa/ImmStackDocs/alpha/assets/logo.png" width="300"/><br/>
+  <img src="https://raw.githubusercontent.com/macioa/ImmStackDocs/alpha/assets/alpha.png" width="300"/>
 </div>
 
 ## 
@@ -40,7 +40,7 @@ The Immutable Stack provides comprehensive tooling for creating applications wit
 
 <div style="margin-left: 10em;">
   <br/>
-  <a href="https://github.com/Macioa/ImmutableStuff/blob/master/assets/sample_genfile.md"><strong><em>Example Genfile</em></strong></a>
+  <a href="https://github.com/Macioa/ImmStackDocs/blob/master/assets/sample_genfile.md"><strong><em>Example Genfile</em></strong></a>
   <br/><br/><br/>
 </div>
 
@@ -52,7 +52,7 @@ The Immutable Stack provides comprehensive tooling for creating applications wit
 
 <div style="margin-left: 10em;">
   <br/>
-  <a href="https://github.com/Macioa/ImmutableStuff/blob/master/assets/sample_history_file.md"><strong><em>Example Log</em></strong></a>
+  <a href="https://github.com/Macioa/ImmStackDocs/blob/master/assets/sample_history_file.md"><strong><em>Example Log</em></strong></a>
   <br/><br/><br/>
 </div>
 
@@ -66,17 +66,17 @@ The Immutable Stack provides comprehensive tooling for creating applications wit
   - **[DBeaver](https://dbeaver.io/)** - A db-agnostic database utility
 
 ## Explainers
-* [Determinism in ImmutableStack](https://github.com/Macioa/ImmutableStuff/blob/master/determinism.md)
-* [Composability in ImmutableStack](https://github.com/Macioa/ImmutableStuff/blob/master/composability.md)
+* [Determinism in ImmutableStack](https://github.com/Macioa/ImmStackDocs/blob/master/determinism.md)
+* [Composability in ImmutableStack](https://github.com/Macioa/ImmStackDocs/blob/master/composability.md)
 
 ## Documentation
-* [Quickest Start (Docker)](https://github.com/Macioa/ImmutableStuff/blob/master/quickeststart.md)
-* [Quick Start (local dev)](https://github.com/Macioa/ImmutableStuff/blob/master/quickstart.md)
-* [Dataflow in ImmutableStack](https://github.com/Macioa/ImmutableStuff/blob/master/dataflow.md)
-* [File Structure in ImmutableStack](https://github.com/Macioa/ImmutableStuff/blob/master/filestructure.md)
-* [Architecture in ImmutableStack](https://github.com/Macioa/ImmutableStuff/blob/master/architecture.md)
-* [Automated File Repair](https://github.com/Macioa/ImmutableStuff/blob/master/filerepair.md)
-* [Customizing the ImmutableStack](https://github.com/Macioa/ImmutableStuff/blob/master/customimmutable.md)
+* [Quickest Start (Docker)](https://github.com/Macioa/ImmStackDocs/blob/master/quickeststart.md)
+* [Quick Start (local dev)](https://github.com/Macioa/ImmStackDocs/blob/master/quickstart.md)
+* [Dataflow in ImmutableStack](https://github.com/Macioa/ImmStackDocs/blob/master/dataflow.md)
+* [File Structure in ImmutableStack](https://github.com/Macioa/ImmStackDocs/blob/master/filestructure.md)
+* [Architecture in ImmutableStack](https://github.com/Macioa/ImmStackDocs/blob/master/architecture.md)
+* [Automated File Repair](https://github.com/Macioa/ImmStackDocs/blob/master/filerepair.md)
+* [Customizing the ImmutableStack](https://github.com/Macioa/ImmStackDocs/blob/master/customimmutable.md)
 
 ## Other
 * [Source](https://github.com/Macioa/ImmutableStack)

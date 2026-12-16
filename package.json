@@ -2,7 +2,7 @@
   "name": "immutablestack",
   "version": "0.911.0",
   "scripts": {
-    "fetchMD": "curl -s https://raw.githubusercontent.com/macioa/ImmutableStuff/master/intro.md > README.md",
+    "fetchMD": "curl -s https://raw.githubusercontent.com/macioa/ImmStackDocs/master/intro.md > README.md",
     "test": "echo \"Error: no test specified\" && exit 1",
     "b_gentemplate": "esbuild immutable_gen_template.ts --bundle --minify --outfile=.build/gentemplate.js --platform=node",
     "b_genhandle": "esbuild immutable_gen.ts --bundle --minify --outfile=.build/gen.js --platform=node",
