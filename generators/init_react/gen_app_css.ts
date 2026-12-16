@@ -66,6 +66,16 @@ const gen_app_css = async ({ TypescriptDir }: AppData, _uiName: string = "ui") =
   color: var(--imm-muted);
 }
 
+.hero .tagline {
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.hero:hover .tagline,
+.hero:focus-within .tagline {
+  opacity: 1;
+}
+
 .logo-overlay-container {
   position: relative;
   display: block;
