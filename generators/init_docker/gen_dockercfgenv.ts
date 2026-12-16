@@ -1,14 +1,24 @@
+/**
+ * Writes config/docker.exs for a generator's project, with UI variables and CORS settings.
+ *
+ * @module generators/init_docker/gen_dockercfgenv
+ * @example
+ * ```ts
+ * import { gen_docker_config_env } from "@/generators/init_docker/gen_dockercfgenv";
+ * await gen_docker_config_env(generator);
+ * ```
+ */
 import { join } from "path";
-import { ImmutableGenerator } from "../../immutable_gen";
+import { devCorsConfig } from "@/utils/cors";
+import { ImmutableGenerator } from "@/commands/immutable_gen";
 import { generateFile } from "../index";
 
 const gen_docker_config_env = async (generator: ImmutableGenerator) => {
-    const filename = "docker.exs";
-    let dir = generator.dir?.ProjectDir || "";
-    dir = join(dir, "config");
-    const AppNameSnake = generator.appName.snake;
-    const AppNameCamel = generator.appName.camel;
-    const content = `import Config
+  const filename = "docker.exs",
+    AppNameSnake = generator.appName.snake,
+    AppNameCamel = generator.appName.camel,
+    dir = join(generator.dir?.ProjectDir || "", "config"),
+    content = `import Config
 
 # Configure your database
 config :${AppNameSnake}, ${AppNameCamel}.Repo,
@@ -26,7 +36,7 @@ config :${AppNameSnake}, ${AppNameCamel}.Repo,
 # The watchers configuration can be used to run external
 # watchers to your application. For example, we can use it
 # to bundle .js and .css sources.
-config :${AppNameSnake}, CORSPlug, origin: "*"
+${devCorsConfig(AppNameSnake)}
 
 config :${AppNameSnake}_web, ${AppNameCamel}Web.Endpoint,
   # Binding to loopback ipv4 address prevents access from other machines.
@@ -61,7 +71,7 @@ config :${AppNameSnake}_web, ${AppNameCamel}Web.Endpoint,
 # configured to run both http and https servers on
 # different ports.
 
-# Enable dev routes for dashboard and mailbox
+# Enable dev routes for dashboard
 config :${AppNameSnake}_web, dev_routes: true
 
 # Do not include metadata nor timestamps in development logs
@@ -70,17 +80,19 @@ config :logger, :console, format: "[$level] $message\n"
 # Initialize plugs at runtime for faster development compilation
 config :phoenix, :plug_init_mode, :runtime
 
-# Disable swoosh api client as it is only required for production adapters.
-config :swoosh, :api_client, false
-
 # Set a higher stacktrace during development. Avoid configuring such
 # in production as building large stacktraces may be expensive.
 config :phoenix, :stacktrace_depth, 20
-`
+`;
 
-    return generateFile({
-        filename, dir, content
-    }, "gen_docker_config_env");
-}
+  return generateFile(
+    {
+      filename,
+      dir,
+      content,
+    },
+    "gen_docker_config_env",
+  );
+};
 
 export { gen_docker_config_env };

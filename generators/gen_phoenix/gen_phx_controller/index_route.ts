@@ -1,6 +1,16 @@
-import { StringOnlyMap, validate } from "../../../utils/map";
+/**
+ * Defines the index controller routes (standard and dynamic).
+ *
+ * @module generators/gen_phoenix/gen_phx_controller/index_route
+ * @example
+ * ```ts
+ * import { routes } from "@/generators/gen_phoenix/gen_phx_controller/index_route";
+ * const code = routes.map(({ fn }) => fn(dict));
+ * ```
+ */
+import { StringOnlyMap, validate } from "@/utils/map";
 import { ImmRoute } from ".";
-import { compute_header } from "../../../utils/gen_header";
+import { compute_header } from "@/utils/gen_header";
 
 const index_standard = ({ pluralNameSnake, context }: StringOnlyMap) => {
   validate({ pluralNameSnake, context }, "index_standard");

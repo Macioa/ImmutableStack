@@ -1,14 +1,39 @@
+/**
+ * Writes index.html for a UI, titled with the app name.
+ *
+ * @module generators/init_react/gen_index.html
+ * @example
+ * ```ts
+ * import { gen_index_html } from "@/generators/init_react/gen_index.html";
+ * gen_index_html(appData, "ui");
+ * ```
+ */
+import path from "path";
 import { generateFile } from "..";
 import { AppData } from "../../readers/get_app_data";
 
-const gen_index_html = async ({ UiDir, AppNameCaps }: AppData) => {
-  const filename = "index.html";
-  const content = `<!doctype html>
+const gen_index_html = async (
+  { AppNameCaps, AppNameSnake, AppDir }: AppData,
+  uiName: string = "ui",
+) => {
+  const UiDir = path.join(AppDir, `${AppNameSnake}_${uiName}`),
+    filename = "index.html",
+    content = `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/react.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#242424" />
+    <meta name="color-scheme" content="dark" />
+    <meta
+      name="description"
+      content="${AppNameCaps} - built on the Immutable Stack: Elixir, Phoenix, React and Redux"
+    />
     <title>${AppNameCaps} - Immutable Project</title>
   </head>
   <body>

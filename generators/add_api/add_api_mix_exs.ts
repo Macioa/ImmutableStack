@@ -1,0 +1,79 @@
+/**
+ * Writes the API app's mix.exs with its deps and database settings.
+ *
+ * @module generators/add_api/add_api_mix_exs
+ * @example
+ * ```ts
+ * import { add_api_mix_exs } from "@/generators/add_api/add_api_mix_exs";
+ * add_api_mix_exs(apiAppData);
+ * ```
+ */
+import { generateFile } from "..";
+import { ApiAppData } from "./add_api_endpoint";
+import { api_paths } from "./api_paths";
+import { dbNames } from "@/utils/db_names";
+
+const add_api_mix_exs = async (apiAppData: ApiAppData) => {
+  const { AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel } = apiAppData,
+    { Repo: mainDbRepoForTestAliasSinceOnlyDbAppListsIt } = dbNames(apiAppData, AppNameSnake),
+    filename = "mix.exs",
+    { apiAppName, appDir } = api_paths({ AppDir, AppNameSnake, ApiNameSnake }),
+    dir = appDir,
+    content = `defmodule ${ApiNameCamel}.MixProject do
+  use Mix.Project
+
+  def project do
+    [
+      compilers: Mix.compilers() ++ [:custom_compiler],
+      app: :${apiAppName},
+      version: "0.1.0",
+      build_path: "../../_build",
+      config_path: "../../config/config.exs",
+      deps_path: "../../deps",
+      lockfile: "../../mix.lock",
+      elixir: "~> 1.18",
+      elixirc_paths: elixirc_paths(Mix.env()),
+      start_permanent: Mix.env() == :prod,
+      aliases: aliases(),
+      deps: deps()
+    ]
+  end
+
+  def application do
+    [
+      mod: {${ApiNameCamel}.Application, []},
+      extra_applications: [:logger, :runtime_tools]
+    ]
+  end
+
+  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  defp elixirc_paths(_), do: ["lib"]
+
+  defp deps do
+    [
+      {:cors_plug, "~> 3.0"},
+      {:open_api_spex, "~> 3.22"},
+      {:phoenix, "~> 1.8.17"},
+      {:phoenix_ecto, "~> 4.5"},
+      {:phoenix_live_dashboard, "~> 0.9.1"},
+      {:telemetry_metrics, "~> 1.0"},
+      {:telemetry_poller, "~> 1.0"},
+      {:gettext, "~> 1.0"},
+      {:${AppNameSnake}, in_umbrella: true},
+      {:jason, "~> 1.2"},
+      {:bandit, "~> 1.5"}
+    ]
+  end
+
+  defp aliases do
+    [
+      setup: ["deps.get"],
+      "test.db": [fn _ -> System.put_env("IMM_TEST_DB", "true") end, "ecto.create --quiet -r ${mainDbRepoForTestAliasSinceOnlyDbAppListsIt}", "ecto.migrate --quiet -r ${mainDbRepoForTestAliasSinceOnlyDbAppListsIt}", "test --include db"]
+    ]
+  end
+end`;
+
+  return generateFile({ filename, dir, content }, "add_api_mix_exs");
+};
+
+export { add_api_mix_exs };

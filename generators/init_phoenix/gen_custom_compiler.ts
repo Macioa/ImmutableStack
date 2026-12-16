@@ -1,36 +1,168 @@
-import { join } from "../../utils/path";
-import { generateFile } from "../index";
-import { AppData } from "../../readers/get_app_data";
+/**
+ * Writes the custom Mix compiler task that builds the React UI alongside the Phoenix app.
+ *
+ * @module generators/init_phoenix/gen_custom_compiler
+ * @example
+ * ```ts
+ * import { gen_custom_compiler } from "@/generators/init_phoenix/gen_custom_compiler";
+ * await gen_custom_compiler(appData, "ui");
+ * ```
+ */
+import { join } from "@/utils/path";
+import { generateFile } from "@/generators/index";
+import { AppData } from "@/readers/get_app_data";
+import { elixirLinkDir, elixirRunCmd } from "@/generators/init_phoenix/elixir_os_helpers";
 
-const gen_custom_compiler = async ({
-  AppNameSnake,
-  AppNameCamel,
-  LibDir,
-}: AppData) => {
-  const compilerPath = join(LibDir, `/lib/mix/tasks`);
-
-  const content = `
+const gen_custom_compiler = async (
+  { AppNameSnake, AppNameCamel, LibDir, AppDir: _AppDir }: AppData,
+  uiName: string = "ui",
+) => {
+  const compilerPath = join(LibDir, `/lib/mix/tasks`),
+    content = `
 defmodule Mix.Tasks.Compile.CustomCompiler do
+  @moduledoc """
+  Mix compiler that runs after the Elixir compilers: prunes stale files from the _build priv copy,
+  exports the :ui config to each UI's .env, and builds the UIs a release holds.
+
+  A component's release build (IMM_RELEASE_SHAKE) skips the UI build: imm_release_manager builds the
+  UIs it holds. With UI_DEV_URL set, Vite serves the UI, so priv/static/ui is left alone (another node
+  may be serving it, and a rebuild empties it first).
+
+  ## Examples
+
+      # umbrella mix.exs
+      compilers: Mix.compilers() ++ [:custom_compiler]
+
+  Where Mix copies priv into _build instead of linking it (Windows), it never removes files
+  deleted from the source, so a deleted migration or an old UI bundle would linger: they are pruned.
+  It generates env files for all UI projects, links their node_modules into lib/typescript when the
+  paths exist, and builds them, retrying on dependency errors. A failed build is reported but does
+  not fail the compile: generators compile before a new UI dependency is installed.
+  """
   use Mix.Task.Compiler
 
   @impl Mix.Task.Compiler
-  def run(_args) do
+  def run(args) do
+    prune_build_priv()
+    build_uis(args)
+  end
+
+  defp prune_build_priv do
+    %{${AppNameSnake}: app_path} = Mix.Project.deps_paths()
+    apps_dir = Path.expand(Path.join(app_path, ".."))
+
+    apps_dir
+    |> File.ls!()
+    |> Enum.map(&{Path.join([apps_dir, &1, "priv"]), Path.join([Mix.Project.build_path(), "lib", &1, "priv"])})
+    |> Enum.filter(fn {src, build} -> File.dir?(src) and copied_dir?(build) end)
+    |> Enum.flat_map(fn {src, build} ->
+      build
+      |> Path.join("**")
+      |> Path.wildcard(match_dot: true)
+      |> Enum.filter(&File.regular?/1)
+      |> Enum.reject(&File.exists?(Path.join(src, Path.relative_to(&1, build))))
+    end)
+    |> Enum.each(&File.rm/1)
+  end
+
+  defp copied_dir?(path), do: match?({:ok, %File.Stat{type: :directory}}, File.lstat(path))
+
+  defp build_uis(_args) do
+    cond do
+      System.get_env("IMM_RELEASE_SHAKE") == "true" -> {:ok, []}
+      dev_url = System.get_env("UI_DEV_URL") -> skip_ui_build(dev_url)
+      true -> build_all_uis()
+    end
+  end
+
+  defp skip_ui_build(dev_url) do
+    IO.puts("UI_DEV_URL is set: skipping the UI build, the UI is served at #{dev_url}")
+    {:ok, []}
+  end
+
+  defp build_all_uis do
     %{${AppNameSnake}: app_path} = Mix.Project.deps_paths()
 
-    ui_path =
-      Path.join([app_path, "./..", "${AppNameSnake}_ui"])
+    project_uis = [
+      {"pnpm run build:${uiName}", Path.join([app_path, "./..", "${AppNameSnake}_${uiName}"]) |> Path.expand()}
+    ]
+
+    typescript_path =
+      Path.join([app_path, "lib", "typescript"])
       |> Path.expand()
 
-    ${AppNameCamel}.Tasks.ExportConfig.generate_env_file(ui_path)
+    Enum.each(project_uis, fn {_build_cmd, ui_path} ->
+      ${AppNameCamel}.Tasks.ExportConfig.generate_env_file(ui_path)
+    end)
 
-    case System.cmd("npm", ["run", "build", "--emptyOutDir"], stderr_to_stdout: true, cd: ui_path) do
+    typescript_node_modules = Path.join(typescript_path, "node_modules")
+    apps_dir = Path.expand(Path.join(app_path, ".."))
+    apps_node_modules = Path.join(apps_dir, "node_modules")
+    
+    if File.exists?(typescript_path) and File.exists?(apps_node_modules) do
+      link_dir(apps_node_modules, typescript_node_modules)
+      IO.puts("Symlink created: #{typescript_node_modules} -> #{apps_node_modules}")
+    else
+      IO.puts("Warning: TypeScript directory or apps node_modules not found, skipping symlink creation")
+    end
+
+    Enum.each(project_uis, fn {build_cmd, _ui_path} ->
+      build_with_retry(apps_dir, build_cmd)
+    end)
+
+    {:ok, []}
+  end
+
+${elixirRunCmd}
+
+${elixirLinkDir}
+
+  defp build_with_retry(apps_path, build_cmd) do
+    [cmd | args] = String.split(build_cmd, " ")
+    case run_cmd(cmd, args ++ ["--emptyOutDir"], stderr_to_stdout: true, cd: apps_path) do
       {output, 0} ->
         IO.puts(output)
         {:ok, []}
       {output, _exit_code} ->
         IO.puts(:stderr, output)
+        
+        if dependency_error?(output) do
+          IO.puts("Detected dependency error, attempting clean install...")
+          retry_after_clean_install(apps_path, build_cmd)
+        else
+          {:error, []}
+        end
+    end
+  end
+
+  defp retry_after_clean_install(apps_path, build_cmd) do
+    case run_cmd("pnpm", ["install", "--frozen-lockfile"], stderr_to_stdout: true, cd: apps_path) do
+      {install_output, 0} ->
+        IO.puts("Clean install successful, retrying build...")
+        IO.puts(install_output)
+        
+        [cmd | args] = String.split(build_cmd, " ")
+        case run_cmd(cmd, args ++ ["--emptyOutDir"], stderr_to_stdout: true, cd: apps_path) do
+          {retry_output, 0} ->
+            IO.puts("Build successful after clean install!")
+            IO.puts(retry_output)
+            {:ok, []}
+          {retry_output, _retry_exit_code} ->
+            IO.puts(:stderr, "Build failed even after clean install:")
+            IO.puts(:stderr, retry_output)
+            {:error, []}
+        end
+      {install_output, _install_exit_code} ->
+        IO.puts(:stderr, "Clean install failed:")
+        IO.puts(:stderr, install_output)
         {:error, []}
     end
+  end
+
+  defp dependency_error?(output) do
+    String.contains?(output, "@rollup/rollup-darwin-arm64") or 
+    String.contains?(output, "Cannot find module") or
+    String.contains?(output, "npm has a bug related to optional dependencies")
   end
 
   @impl Mix.Task.Compiler
@@ -44,7 +176,7 @@ end
       filename: "custom_compiler.ex",
       content,
     },
-    "gen_custom_compiler"
+    "gen_custom_compiler",
   );
 };
 

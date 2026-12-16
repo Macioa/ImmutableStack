@@ -1,55 +1,60 @@
-import { StringOnlyMap, validate } from "../../../../utils/map";
-import { compute_header } from "../../../../utils/gen_header";
+/**
+ * Writes the ExUnit tests for a context's update APIs (single and many).
+ *
+ * @module generators/gen_phoenix/gen_phx_context/test/update
+ * @example
+ * ```ts
+ * import { gen_update_api_tests } from "@/generators/gen_phoenix/gen_phx_context/test/update";
+ * const tests = gen_update_api_tests(["update"], genRefData);
+ * ```
+ */
+import { StringOnlyMap, validate } from "@/utils/map";
+
 import { ImmAPI, ApiIdMap, ApiGenFunction } from ".";
 
 const update_many_test = ({
   genLowerSnakePlural,
+  genLowerSnake,
   camelName,
   genUpperCamel,
 }: StringOnlyMap) => {
-  validate(
-    { genLowerSnakePlural, camelName, genUpperCamel },
-    "update_many_test"
-  );
+  validate({ genLowerSnakePlural, genLowerSnake, camelName, genUpperCamel }, "update_many_test");
   return `
-  test "update_${genLowerSnakePlural}/1 updates multiple ${genLowerSnakePlural}" do
-    {:ok, ${genLowerSnakePlural}, []} = ${camelName}.create_${genLowerSnakePlural}([@valid_attrs, @valid_attrs])
+  test "update_${genLowerSnake}/1 updates multiple ${genLowerSnakePlural}" do
+    {:ok, ${genLowerSnakePlural}, []} = ${camelName}.create_${genLowerSnake}([@valid_attrs, @valid_attrs])
     ${genLowerSnakePlural} = ${genLowerSnakePlural} |> Enum.map(&Map.merge(@update_attrs, %{id: &1.id}))
-    operation = ${camelName}.update_${genLowerSnakePlural}(${genLowerSnakePlural})
+    operation = ${camelName}.update_${genLowerSnake}(${genLowerSnakePlural})
     assert {:ok, [%${genUpperCamel}{}, %${genUpperCamel}{}], []} = operation
-    partial_operation = ${camelName}.update_${genLowerSnakePlural}(${genLowerSnakePlural} ++ [@fake_attrs])
+    partial_operation = ${camelName}.update_${genLowerSnake}(${genLowerSnakePlural} ++ [@fake_attrs])
     assert {:partial_success, [%${genUpperCamel}{}, %${genUpperCamel}{}], [_failed_attrs]} = partial_operation
+  end
+
+  test "update_${genLowerSnake}/1 updates a repeated id once, with its last attrs" do
+    {:ok, [%{id: id}], []} = ${camelName}.create_${genLowerSnake}([@valid_attrs])
+    first = Map.merge(@valid_attrs, %{id: id})
+    last = Map.merge(@update_attrs, %{id: id})
+    assert {:ok, [%${genUpperCamel}{id: ^id}], []} = ${camelName}.update_${genLowerSnake}([first, last])
+    assert Map.take(${camelName}.get_${genLowerSnake}(id), Map.keys(@update_attrs)) == @update_attrs
   end
 `;
 };
 
 const update_single_test = ({
   genLowerSnakePlural,
+  genLowerSnake,
   camelName,
+  updateAssertions = "",
 }: StringOnlyMap) => {
-  validate({ genLowerSnakePlural, camelName }, "update_single_test");
+  validate({ genLowerSnakePlural, genLowerSnake, camelName }, "update_single_test");
   return `
-  test "update_${genLowerSnakePlural}/1 updates a single ${genLowerSnakePlural}" do
-    {:ok, %{id: id}} = ${camelName}.create_${genLowerSnakePlural}(@valid_attrs)
-    operation = ${camelName}.update_${genLowerSnakePlural}(Map.merge(@update_attrs, %{id: id}))
-    assert {:ok, result_${genLowerSnakePlural}} = operation
-    assert new_${genLowerSnakePlural} = ${camelName}.get_${genLowerSnakePlural}!(result_${genLowerSnakePlural})
+  test "update_${genLowerSnake}/1 updates a single ${genLowerSnake}" do
+    {:ok, %{id: id}} = ${camelName}.create_${genLowerSnake}(@valid_attrs)
+    operation = ${camelName}.update_${genLowerSnake}(Map.merge(@update_attrs, %{id: id}))
+    assert {:ok, result_${genLowerSnake}} = operation
+    assert new_${genLowerSnake} = ${camelName}.get_${genLowerSnake}!(result_${genLowerSnake})
 
-    assert %{
-             id: res_id,
-             example1: example1,
-             example2: example2,
-             example3: example3,
-             updated_at: _,
-             inserted_at: _
-           } = new_${genLowerSnakePlural}
-
-    assert [example1, example2, example3, res_id] == [
-             @update_attrs.example1,
-             @update_attrs.example2,
-             @update_attrs.example3,
-             id
-           ]
+    assert new_${genLowerSnake}.id == id
+${updateAssertions}
   end
 `;
 };
@@ -76,18 +81,14 @@ const definition_map: ApiIdMap = {
 
 const gen_update_api_tests: ApiGenFunction = (apis, dict) => {
   const computed_apis = update_api_tests
-    .map(({ id, fn, header }) => ({ id, def: fn(dict), header: header(dict) }))
-    .filter(({ header }) => apis.includes(header));
-  const requested_ids = computed_apis.map(({ id }) => id || "");
-  const definitions = requested_ids
-    .map((id) => definition_map[id](dict))
-    .join("\n");
+      .map(({ id, fn, header }) => ({ id, def: fn(dict), header: header(dict) }))
+      .filter(({ header }) => apis.includes(header)),
+    requested_ids = computed_apis.map(({ id }) => id || ""),
+    definitions = requested_ids.map((id) => definition_map[id](dict)).join("\n");
 
   return {
     result: definitions,
-    remaining_apis: apis.filter(
-      (api) => !computed_apis.map(({ header }) => header).includes(api)
-    ),
+    remaining_apis: apis.filter((api) => !computed_apis.map(({ header }) => header).includes(api)),
   };
 };
 

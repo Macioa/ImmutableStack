@@ -1,6 +1,16 @@
-import { StringOnlyMap, validate } from "../../../../utils/map";
+/**
+ * Writes the ExUnit tests for a context's create APIs (single and many).
+ *
+ * @module generators/gen_phoenix/gen_phx_context/test/create
+ * @example
+ * ```ts
+ * import { gen_create_api_tests } from "@/generators/gen_phoenix/gen_phx_context/test/create";
+ * const tests = gen_create_api_tests(["create"], genRefData);
+ * ```
+ */
+import { StringOnlyMap, validate } from "@/utils/map";
 import { ImmAPI, ApiIdMap, ApiGenFunction } from ".";
-import { compute_header } from "../../../../utils/gen_header";
+
 import { log } from "../../../../utils/logger";
 
 const create_many_test = ({
@@ -9,10 +19,7 @@ const create_many_test = ({
   genLowerSnake,
   genUpperCamel,
 }: StringOnlyMap) => {
-  validate(
-    { camelName, genLowerSnakePlural, genLowerSnake, genUpperCamel },
-    "create_many_test"
-  );
+  validate({ camelName, genLowerSnakePlural, genLowerSnake, genUpperCamel }, "create_many_test");
 
   return `
   test "create_${genLowerSnake}/1 creates multiple ${genLowerSnakePlural}" do
@@ -27,11 +34,7 @@ const create_many_test = ({
 `;
 };
 
-const create_single_test = ({
-  camelName,
-  genLowerSnake,
-  genUpperCamel,
-}: StringOnlyMap) => {
+const create_single_test = ({ camelName, genLowerSnake, genUpperCamel }: StringOnlyMap) => {
   validate({ camelName, genLowerSnake, genUpperCamel }, "create_single_test");
   return `
  test "create_${genLowerSnake}/1 creates a single ${genLowerSnake}" do
@@ -45,12 +48,14 @@ const create_api_tests: ImmAPI[] = [
   {
     id: "create_many_test",
     fn: create_many_test,
-    header: ({genLowerSnake}: StringOnlyMap) => `create_${genLowerSnake}(attrs) when is_list(attrs)`,
+    header: ({ genLowerSnake }: StringOnlyMap) =>
+      `create_${genLowerSnake}(attrs) when is_list(attrs)`,
   },
   {
     id: "create_single_test",
     fn: create_single_test,
-    header: ({genLowerSnake}: StringOnlyMap) => `create_${genLowerSnake}(${genLowerSnake}_params) when is_map(${genLowerSnake}_params)`,
+    header: ({ genLowerSnake }: StringOnlyMap) =>
+      `create_${genLowerSnake}(${genLowerSnake}_params) when is_map(${genLowerSnake}_params)`,
   },
 ];
 
@@ -61,27 +66,20 @@ const definition_map: ApiIdMap = {
 
 const gen_create_api_tests: ApiGenFunction = (apis, dict) => {
   const computed_apis = create_api_tests.map(({ id, fn, header }) => ({
-    id,
-    def: fn(dict),
-    header: header(dict),
-  }));
-  log({ level: 7 }, "Gen Create API tests", computed_apis);
-
-  const filtered_apis = computed_apis.filter(({ header }) => {
-        return apis.includes(header)
-  }
-  );
-
-  const requested_ids = filtered_apis.map(({ id }) => id || "");
-  const definitions = requested_ids
-    .map((id) => definition_map[id](dict))
-    .join("\n");
+      id,
+      def: fn(dict),
+      header: header(dict),
+    })),
+    _logged = log({ level: 7 }, "Gen Create API tests", computed_apis),
+    filtered_apis = computed_apis.filter(({ header }) => {
+      return apis.includes(header);
+    }),
+    requested_ids = filtered_apis.map(({ id }) => id || ""),
+    definitions = requested_ids.map((id) => definition_map[id](dict)).join("\n");
 
   return {
     result: definitions,
-    remaining_apis: apis.filter(
-      (api) => !computed_apis.map(({ header }) => header).includes(api)
-    ),
+    remaining_apis: apis.filter((api) => !computed_apis.map(({ header }) => header).includes(api)),
   };
 };
 

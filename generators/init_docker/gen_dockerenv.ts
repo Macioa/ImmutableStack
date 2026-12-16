@@ -1,13 +1,34 @@
-import { AppData } from "../../readers/get_app_data";
-import { generateFile } from "../index";
+/**
+ * Writes the docker .env with compose settings for both compose files. Written once, so values set there are kept.
+ *
+ * @module generators/init_docker/gen_dockerenv
+ * @example
+ * ```ts
+ * import { gen_docker_env } from "@/generators/init_docker/gen_dockerenv";
+ * await gen_docker_env(appData);
+ * ```
+ */
+import crypto from "crypto";
+import { AppData } from "@/readers/get_app_data";
+import { generateFileOnce } from "@/generators/index";
 
-const gen_docker_env = async ({ UmbrellaDir, AppNameSnake }: AppData) => {
-  let dir = UmbrellaDir || "";
-  dir += "/docker";
-  const filename = ".env";
-  const content = `COMPOSE_PROJECT_NAME=${AppNameSnake}`;
+// Compose settings for both compose files. Written once: values set here are kept.
+const dockerEnv = ({ AppNameSnake }: AppData) => `COMPOSE_PROJECT_NAME=${AppNameSnake}
+# dev starts Mailpit; set COMPOSE_PROFILES= (empty) to run as production, without it
+COMPOSE_PROFILES=dev
+MIX_ENV=docker
+PHX_HOST=localhost
+# Also the build_env build secret: every value here is compiled into the app at build, never
+# passed to a running container. Add INFISICAL_CLIENT_ID / INFISICAL_CLIENT_SECRET /
+# INFISICAL_PROJECT_ID to pull from Infisical, or <GROUP>_<KEY> (e.g. EMAIL_API_KEY) directly.
+# Local only: production builds with its own
+SECRET_KEY_BASE=${crypto.randomBytes(48).toString("hex")}
+`;
 
-  return generateFile({ filename, dir, content }, "gen_docker_env");
-};
+const gen_docker_env = (appData: AppData) =>
+  generateFileOnce(
+    { dir: appData.DockerDir, filename: ".env", content: dockerEnv(appData) },
+    "gen_docker_env",
+  );
 
 export { gen_docker_env };

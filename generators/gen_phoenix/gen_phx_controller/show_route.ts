@@ -1,6 +1,16 @@
-import { StringOnlyMap, validate } from "../../../utils/map";
+/**
+ * Defines the show controller routes (single and list).
+ *
+ * @module generators/gen_phoenix/gen_phx_controller/show_route
+ * @example
+ * ```ts
+ * import { routes } from "@/generators/gen_phoenix/gen_phx_controller/show_route";
+ * const code = routes.map(({ fn }) => fn(dict));
+ * ```
+ */
+import { StringOnlyMap, validate } from "@/utils/map";
 import { ImmRoute } from ".";
-import { compute_header } from "../../../utils/gen_header";
+import { compute_header } from "@/utils/gen_header";
 
 const show_list = ({ pluralNameSnake, context, genName }: StringOnlyMap) => {
   validate({ pluralNameSnake, context, genName }, "show_list");
@@ -16,8 +26,10 @@ const show = ({ genName, context }: StringOnlyMap) => {
   validate({ genName, context }, "show");
   return `
     def show(conn, %{"id" => id}) do
-        ${genName} = ${context}.get_${genName}!(id)
-        render(conn, :show, ${genName}: ${genName})
+        case ${context}.get_${genName}(id) do
+          nil -> {:error, :not_found}
+          ${genName} -> render(conn, :show, ${genName}: ${genName})
+        end
     end
 `;
 };

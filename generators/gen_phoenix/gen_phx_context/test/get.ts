@@ -1,5 +1,15 @@
-import { StringOnlyMap, validate } from "../../../../utils/map";
-import { compute_header } from "../../../../utils/gen_header";
+/**
+ * Writes the ExUnit tests for a context's get APIs (single, by id and many).
+ *
+ * @module generators/gen_phoenix/gen_phx_context/test/get
+ * @example
+ * ```ts
+ * import { gen_get_api_tests } from "@/generators/gen_phoenix/gen_phx_context/test/get";
+ * const tests = gen_get_api_tests(["get"], genRefData);
+ * ```
+ */
+import { StringOnlyMap, validate } from "@/utils/map";
+
 import { ImmAPI, ApiIdMap, ApiGenFunction } from ".";
 
 const get_many_test = ({
@@ -8,18 +18,14 @@ const get_many_test = ({
   genLowerSnakePlural,
   genUpperCamel,
 }: StringOnlyMap) => {
-  validate(
-    { genLowerSnake, camelName, genLowerSnakePlural, genUpperCamel },
-    "get_many_test"
-  );
+  validate({ genLowerSnake, camelName, genLowerSnakePlural, genUpperCamel }, "get_many_test");
   return `
   test "get_${genLowerSnake}!/1 returns the ${genLowerSnakePlural} with given ${genLowerSnakePlural}" do
     {:ok, ${genLowerSnakePlural}, []} = ${camelName}.create_${genLowerSnake}([@valid_attrs, @valid_attrs])
     valid_operation = ${camelName}.get_${genLowerSnake}!(${genLowerSnakePlural})
     assert [%${genUpperCamel}{}, %${genUpperCamel}{}] = valid_operation
-    retreived = ${camelName}.get_${genLowerSnake}!(${genLowerSnakePlural} ++ [@fake_attrs])
-    # should have one less ${genLowerSnake} than number of ids, since one id does not exist
-    assert [%${genUpperCamel}{}, %${genUpperCamel}{}] = retreived
+    found_without_missing = ${camelName}.get_${genLowerSnake}!(${genLowerSnakePlural} ++ [@fake_attrs])
+    assert [%${genUpperCamel}{}, %${genUpperCamel}{}] = found_without_missing
   end
 
   test "get_${genLowerSnake}!/1 returns the ${genLowerSnakePlural} with given ids" do
@@ -27,18 +33,13 @@ const get_many_test = ({
     ${genLowerSnakePlural} = ${genLowerSnakePlural} |> Enum.map(&Map.get(&1, :id))
     valid_operation = ${camelName}.get_${genLowerSnake}!(${genLowerSnakePlural})
     assert [%${genUpperCamel}{}, %${genUpperCamel}{}] = valid_operation
-    retreived = ${camelName}.get_${genLowerSnake}!(${genLowerSnakePlural} ++ [@fake_id])
-    # should have one less ${genLowerSnake} than number of ids, since one id does not exist
-    assert [%${genUpperCamel}{}, %${genUpperCamel}{}] = retreived
+    found_without_missing = ${camelName}.get_${genLowerSnake}!(${genLowerSnakePlural} ++ [@fake_id])
+    assert [%${genUpperCamel}{}, %${genUpperCamel}{}] = found_without_missing
   end
 `;
 };
 
-const get_single_test = ({
-  genLowerSnake,
-  camelName,
-  genUpperCamel,
-}: StringOnlyMap) => {
+const get_single_test = ({ genLowerSnake, camelName, genUpperCamel }: StringOnlyMap) => {
   validate({ genLowerSnake, camelName, genUpperCamel }, "get_single_test");
   return `
   test "get_${genLowerSnake}!/1 returns the ${genLowerSnake} with given ${genLowerSnake}" do
@@ -53,15 +54,8 @@ const get_single_test = ({
     `;
 };
 
-const get_single_by_id_test = ({
-  genLowerSnake,
-  camelName,
-  genUpperCamel,
-}: StringOnlyMap) => {
-  validate(
-    { genLowerSnake, camelName, genUpperCamel },
-    "get_single_by_id_test"
-  );
+const get_single_by_id_test = ({ genLowerSnake, camelName, genUpperCamel }: StringOnlyMap) => {
+  validate({ genLowerSnake, camelName, genUpperCamel }, "get_single_by_id_test");
   return `
   test "get_${genLowerSnake}!/1 returns the ${genLowerSnake} with given id" do
     {:ok, ${genLowerSnake}} = ${camelName}.create_${genLowerSnake}(@valid_attrs)
@@ -91,8 +85,7 @@ const get_apis_test: ImmAPI[] = [
   {
     id: "get_single_by_id_test",
     fn: get_single_by_id_test,
-    header: ({ genLowerSnake }: StringOnlyMap) =>
-      `get_${genLowerSnake}!(id) when is_binary(id)`,
+    header: ({ genLowerSnake }: StringOnlyMap) => `get_${genLowerSnake}!(id) when is_binary(id)`,
   },
 ];
 
@@ -104,18 +97,14 @@ const definition_map: ApiIdMap = {
 
 const gen_get_api_tests: ApiGenFunction = (apis, dict) => {
   const computed_apis = get_apis_test
-    .map(({ id, fn, header }) => ({ id, def: fn(dict), header: header(dict) }))
-    .filter(({ header }) => apis.includes(header));
-  const requested_ids = computed_apis.map(({ id }) => id || "");
-  const definitions = requested_ids
-    .map((id) => definition_map[id](dict))
-    .join("\n");
+      .map(({ id, fn, header }) => ({ id, def: fn(dict), header: header(dict) }))
+      .filter(({ header }) => apis.includes(header)),
+    requested_ids = computed_apis.map(({ id }) => id || ""),
+    definitions = requested_ids.map((id) => definition_map[id](dict)).join("\n");
 
   return {
     result: definitions,
-    remaining_apis: apis.filter(
-      (api) => !computed_apis.map(({ header }) => header).includes(api)
-    ),
+    remaining_apis: apis.filter((api) => !computed_apis.map(({ header }) => header).includes(api)),
   };
 };
 

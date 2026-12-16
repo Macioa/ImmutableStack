@@ -1,120 +1,222 @@
+/**
+ * Writes Home.css, the landing page styles, once to lib/typescript/components: every UI's Home imports it.
+ *
+ * @module generators/init_react/gen_app_css
+ * @example
+ * ```ts
+ * import { gen_app_css } from "@/generators/init_react/gen_app_css";
+ * gen_app_css(appData, "ui");
+ * ```
+ */
 import { join } from "../../utils/path";
-import { generateFile } from "..";
+import { generateFileOnce } from "..";
 import { AppData } from "../../readers/get_app_data";
 
-const gen_app_css = async ({ UiDir }: AppData) => {
-  const filename = "App.css";
-  const dir = join(UiDir, "/src/");
-  const content = `#root {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 2rem;
-  text-align: center;
-  font-family: Copperplate, "Copperplate Gothic Bold",
-    "Copperplate Gothic Light", "Arial Black", Arial, sans-serif;
-  color: #fff;
+const gen_app_css = async ({ TypescriptDir }: AppData, _uiName: string = "ui") => {
+  const filename = "Home.css",
+    dir = join(TypescriptDir, "components"),
+    content = `/* Hero: matches immutablestack.com (Copperplate title, animated gradient, layered logo) */
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding-block: clamp(0.5rem, 2vh, 1.5rem) clamp(0.5rem, 2vh, 1.25rem);
 }
 
 .banner {
-  height: 400px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(0.25rem, 1vh, 0.75rem);
+  color: inherit;
+  border-radius: var(--imm-radius-lg);
 }
 
-h1 {
-  background: linear-gradient(90deg, #ff4500, #61dafb);
-  background-clip: border-box;
-  background-clip: border-box;
+.banner:focus-visible {
+  outline: 2px solid var(--imm-cyan);
+  outline-offset: 8px;
+}
+
+.immutable {
+  font-family: var(--imm-font-display);
+  font-weight: 700;
+  font-size: clamp(1.35rem, min(6.4vw, 8vh), 4rem);
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  background: linear-gradient(
+    270deg,
+    var(--imm-orange),
+    var(--imm-purple),
+    var(--imm-cyan)
+  );
+  background-size: 800% 800%;
   -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
   background-clip: text;
-  text-shadow: 1px 1px 2px #b300ff, 0 0 2px #61dafb;
-  font-size: 110px;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
 }
 
-.logo {
-  will-change: filter, transform;
-  transition: filter 300ms, transform 300ms;
+.tagline {
+  font-family: var(--imm-font-display);
+  font-size: clamp(0.8rem, 2.4vw, 1rem);
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+  text-wrap: balance;
+  color: var(--imm-muted);
 }
 
-.logo.react:hover {
-  filter: drop-shadow(0 0 4em #61dafbaa);
+.hero .tagline {
+  opacity: 0;
+  transition: opacity 0.4s ease;
 }
 
-.logo.phoenix:hover {
-  filter: drop-shadow(0 0 6em #ff4500);
-  animation: logo-spin-reverse 1s linear infinite;
-}
-
-@keyframes logo-spin {
-  from {
-    transform: translate(-50%, -50%) rotate(0deg);
-  }
-  to {
-    transform: translate(-50%, -50%) rotate(360deg);
-  }
-}
-
-@keyframes logo-spin-reverse {
-  from {
-    transform: translate(-50%, -50%) rotate(0deg);
-  }
-  to {
-    transform: translate(-50%, -50%) rotate(-360deg);
-  }
-}
-
-@keyframes logo-shadow-pulse {
-  0% {
-    filter: drop-shadow(0 0 2em #61dafbaa);
-  }
-  50% {
-    filter: drop-shadow(0 0 2em #ff4500);
-  }
-  100% {
-    filter: drop-shadow(0 0 2em #61dafbaa);
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .logo.react {
-    animation: logo-spin 20s linear infinite,
-      logo-shadow-pulse 5s ease-in-out infinite;
-  }
+.hero:hover .tagline,
+.hero:focus-within .tagline {
+  opacity: 1;
 }
 
 .logo-overlay-container {
-  position: absolute;
-  width: 300px;
-  height: 300px;
+  position: relative;
   display: block;
-  top: 110%;
-  left: 50%;
-  transform: translate(-50%, -50%);
+  width: clamp(40px, min(11vw, 12vh), 96px);
+  aspect-ratio: 1;
+  filter: var(--imm-rive-filter); /* recolors the logo images like the Rive art */
 }
 
-.logo.react,
-.logo.phoenix {
+.logo {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  max-width: 100%;
-  max-height: 100%;
+  inset: 0;
   width: 100%;
   height: 100%;
-  margin: 0;
-  padding: 0;
   object-fit: contain;
+  transition:
+    filter 0.3s,
+    transform 0.3s;
 }
 
+/* The React atom sits inside the Immutable mark, offset like the reference */
 .logo.react {
   z-index: 1;
+  inset: 16% 17.5% 19% 17.5%;
   width: 65%;
   height: 65%;
 }
 
 .logo.phoenix {
   z-index: 2;
-}`;
-  return generateFile({ filename, dir, content }, "gen_app_css");
+}
+
+.banner:hover .logo.phoenix,
+.banner:focus-visible .logo.phoenix {
+  filter: drop-shadow(0 0 3em color-mix(in srgb, var(--imm-purple) 55%, transparent));
+  transform: scale(1.12);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .immutable {
+    animation: move-background 25s ease infinite;
+  }
+
+  .logo.react {
+    animation: logo-spin 20s linear infinite;
+  }
+
+  /* The pulsing glow lives on a pseudo layer so the spinning image is never re-filtered */
+  .logo-overlay-container::before {
+    content: "";
+    position: absolute;
+    inset: 22%;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--imm-cyan) 45%, transparent),
+      transparent 70%
+    );
+    animation: glow-pulse 5s ease-in-out infinite;
+    will-change: opacity, transform;
+  }
+}
+
+@keyframes move-background {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes logo-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes glow-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+}
+
+/* Content panels */
+.sections {
+  display: grid;
+  gap: clamp(1rem, 3vw, 2rem);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: clamp(1rem, 3vw, 2rem);
+  border: var(--imm-line-width) var(--imm-border-style) var(--imm-line);
+  border-radius: var(--imm-radius-lg);
+  background: color-mix(in srgb, var(--imm-navy-2) 45%, transparent);
+  box-shadow: var(--imm-glow-sm);
+  backdrop-filter: var(--imm-blur);
+}
+
+.panel-title {
+  align-self: center;
+  padding-bottom: 0.5rem;
+  font-family: var(--imm-font-display);
+  font-size: clamp(1.25rem, 3vw, 1.75rem);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--imm-text-strong);
+  background: var(--imm-accent) bottom center / 48px 2px no-repeat;
+}
+
+/* Landscape phones: a compact hero keeps the panels above the fold */
+@media (max-height: 500px) and (orientation: landscape) {
+  .hero {
+    padding-block: 0 0.25rem;
+  }
+
+  .banner {
+    gap: 0.25rem;
+  }
+
+  .immutable {
+    font-size: clamp(1.5rem, 8vh, 2rem);
+  }
+}
+
+@media (min-width: 1100px) {
+  .sections {
+    grid-template-columns: 3fr 2fr;
+    align-items: start;
+  }
+}
+`;
+  return generateFileOnce({ filename, dir, content }, "gen_app_css");
 };
 export { gen_app_css };

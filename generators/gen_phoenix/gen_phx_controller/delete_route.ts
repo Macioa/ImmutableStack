@@ -1,13 +1,19 @@
-import { StringOnlyMap, validate } from "../../../utils/map";
+/**
+ * Defines the delete controller routes (single and list).
+ *
+ * @module generators/gen_phoenix/gen_phx_controller/delete_route
+ * @example
+ * ```ts
+ * import { routes } from "@/generators/gen_phoenix/gen_phx_controller/delete_route";
+ * const code = routes.map(({ fn }) => fn(dict));
+ * ```
+ */
+import { StringOnlyMap, validate } from "@/utils/map";
 import { ImmRoute } from ".";
-import { compute_header } from "../../../utils/gen_header";
+import { compute_header } from "@/utils/gen_header";
 
-const delete_list = ({
-  context,
-  genName,
-  AppNameCamel,
-}: StringOnlyMap) => {
-  validate({ context, genName, AppNameCamel }, "delete_list");
+const delete_list = ({ context, genName, WebModule }: StringOnlyMap) => {
+  validate({ context, genName, WebModule }, "delete_list");
   return `
     def delete(conn, ${genName}_list) when is_list(${genName}_list) do
       with {:ok, count, _} <- ${context}.delete_${genName}(${genName}_list) do
@@ -16,10 +22,10 @@ const delete_list = ({
         {:partial_success, success_count, fail_count} ->
           conn
           |> put_status(:partial_content)
-          |> render(:show_partial, succeess_count: success_count, fail_count: fail_count, query_data: ${genName}_list)
+          |> render(:show_partial, success_count: success_count, fail_count: fail_count, query_data: ${genName}_list)
   
         e ->
-          ${AppNameCamel}Web.FallbackController.call(conn, e)
+          ${WebModule}.FallbackController.call(conn, e)
       end
     end
   `;
