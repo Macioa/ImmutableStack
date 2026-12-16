@@ -5,6 +5,7 @@ export { add_auth_account_access_tests } from "./add_auth_account_access_tests";
 export { add_auth_account_access_ui } from "./add_auth_account_access_ui";
 export { add_auth_account_security } from "./add_auth_account_security";
 export { add_auth_sign_in_lockout } from "./add_auth_sign_in_lockout";
+export { add_auth_admin_dashboard } from "./add_auth_admin_dashboard";
 export { add_auth_security_env } from "./add_auth_security_env";
 export { add_auth_utils } from "./add_auth_utils";
 

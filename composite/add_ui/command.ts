@@ -74,8 +74,18 @@ const buildUi = async (AppData: UiAppData, uiName: string, { cached }: { cached:
     );
 };
 
+/** The admin UI is the auth app's LiveDashboard Admin tab, so add_ui admin writes no React app */
+const pointToAdminDashboard = (AppData: UiAppData) =>
+  log(
+    { level: 1, color: "GREEN" },
+    has_auth_ui(AppData)
+      ? "\n\n The admin UI is the Admin tab of the auth app's LiveDashboard: /dev/dashboard/admin\n\n"
+      : "\n\n The admin UI is the Admin tab of the auth app's LiveDashboard. Run immutable -add_auth, then open /dev/dashboard/admin\n\n",
+  );
+
 /** Adds UI <app>_<uiName> to the umbrella and logs what was added */
 const run_add_ui = async (AppData: UiAppData, uiName: string, { quick }: { quick: boolean }) => {
+  if (uiName === "admin_ui") return pointToAdminDashboard(AppData);
   const { AppNameSnake } = AppData,
     _inUse = exit_if_name_in_use([join(AppData.AppDir, `${AppNameSnake}_${uiName}`)], {
       label: "UI",

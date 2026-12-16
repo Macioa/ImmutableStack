@@ -169,9 +169,13 @@ defmodule ${ApiNameCamel}.Router do
     import Phoenix.LiveDashboard.Router
 
     scope "/dev" do
-      pipe_through(:browser)
+      pipe_through([:browser, ${ApiNameCamel}.Admin.OnMount])
 
-      live_dashboard("/dashboard", metrics: ${ApiNameCamel}.Telemetry)
+      live_dashboard("/dashboard",
+        metrics: ${ApiNameCamel}.Telemetry,
+        on_mount: [${ApiNameCamel}.Admin.OnMount],
+        additional_pages: [admin: ${ApiNameCamel}.Admin.DashboardPage]
+      )
     end
   end
 

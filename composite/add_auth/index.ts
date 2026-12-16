@@ -142,6 +142,7 @@ import {
   add_auth_account_access_ui,
   add_auth_account_security,
   add_auth_sign_in_lockout,
+  add_auth_admin_dashboard,
   add_auth_security_env,
   add_auth_utils,
 } from "../../generators/add_auth";
@@ -313,6 +314,7 @@ const add_auth_modules = async (apiAppData: ApiAppData) => {
         add_auth_account_access_ui(apiAppData),
         add_auth_account_security(apiAppData),
         add_auth_sign_in_lockout(apiAppData),
+        add_auth_admin_dashboard(apiAppData),
         add_auth_security_env(apiAppData),
         add_auth_utils(apiAppData),
       ]),
