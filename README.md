@@ -121,7 +121,7 @@ const Immutable: ImmutableGenerator = {
 ```
 ** *Sample Generation* **
 
-![sample output](https://raw.githubusercontent.com/Macioa/ImmutableStuff/master/output.gif)
+![sample output](https://raw.githubusercontent.com/Macioa/ImmStackDocs/master/output.gif)
 
 - **Foundations** for **scalable**, **resusable** code and scalable **architecture**
 
@@ -173,14 +173,14 @@ const Immutable: ImmutableGenerator = {
   - **[DBeaver](https://dbeaver.io/)** - A db-agnostic database utility
 
 ## Explainers
-* [Determinism in ImmutableStack](https://github.com/Macioa/ImmutableStuff/blob/master/determinism.md)
-* [Composability in ImmutableStack](https://github.com/Macioa/ImmutableStuff/blob/master/composability.md)
+* [Determinism in ImmutableStack](https://github.com/Macioa/ImmStackDocs/blob/master/determinism.md)
+* [Composability in ImmutableStack](https://github.com/Macioa/ImmStackDocs/blob/master/composability.md)
 
 ## Documentation
-* [Quick Start](https://github.com/Macioa/ImmutableStuff/blob/master/quickstart.md)
-* [Dataflow in ImmutableStack](https://github.com/Macioa/ImmutableStuff/blob/master/dataflow.md)
-* [File Structure in ImmutableStack](https://github.com/Macioa/ImmutableStuff/blob/master/filestructure.md)
-* [Architecture in ImmutableStack](https://github.com/Macioa/ImmutableStuff/blob/master/architecture.md)
+* [Quick Start](https://github.com/Macioa/ImmStackDocs/blob/master/quickstart.md)
+* [Dataflow in ImmutableStack](https://github.com/Macioa/ImmStackDocs/blob/master/dataflow.md)
+* [File Structure in ImmutableStack](https://github.com/Macioa/ImmStackDocs/blob/master/filestructure.md)
+* [Architecture in ImmutableStack](https://github.com/Macioa/ImmStackDocs/blob/master/architecture.md)
 
 ## Other
 * [Source](https://github.com/Macioa/ImmutableStack)
