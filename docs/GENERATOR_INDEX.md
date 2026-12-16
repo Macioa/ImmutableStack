@@ -326,8 +326,9 @@ dep or route.
 ## generators/add_auth/add_auth_admin_dashboard.ts
 
 - **Exports:** `add_auth_admin_dashboard`
-- **Elixir modules:** `Accounts.OAuthAccounts`, `Accounts.SessionRotation`, `Accounts.User`, `Admin.DashboardPage`, `Admin.OnMount`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Query`, `Ecto.UUID`, `Ithibati.Identity`, `Ithibati.Session`, `Ithibati.Web.Gate`, `Phoenix.Component`, `Phoenix.LiveDashboard.PageBuilder`, `Phoenix.LiveView`, `Phoenix.LiveView.Socket`, `Phoenix.LiveViewTest`, `Plug.Conn`
+- **Elixir modules:** `Accounts.OAuthAccounts`, `Accounts.Recovery`, `Accounts.User`, `Admin.DashboardPage`, `Admin.OnMount`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Query`, `Ecto.UUID`, `Ithibati.Identity`, `Ithibati.Session`, `Ithibati.Web.Gate`, `Phoenix.Component`, `Phoenix.LiveDashboard.PageBuilder`, `Phoenix.LiveViewTest`, `Plug.Conn`
 - **Deps:** `ok`
+- **Routes:** `/dev/dashboard`, `/dev/dashboard/home`
 
 ## generators/add_auth/add_auth_api_auth_plug.ts
 

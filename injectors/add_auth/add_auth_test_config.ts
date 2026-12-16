@@ -34,6 +34,9 @@ config :${AppNameSnake}_${ApiNameSnake}, ${ApiNameCamel}.Endpoint,
 
 config :${AppNameSnake}_web, ${AppNameCamel}Web.Endpoint, server: browser_tests?, check_origin: false
 
+# The dev dashboard and its Admin tab are tested through their real route
+config :${AppNameSnake}_${ApiNameSnake}, dev_routes: true
+
 # runtime.exs puts the web endpoint on PORT (4000) in every environment.
 config :${AppNameSnake}, CORSPlug,
   origin: ["http://localhost:#{System.get_env("PORT", "4000")}", "http://localhost:4002"],

@@ -165,29 +165,17 @@ defmodule ${ApiNameCamel}.Router do
     delete("/invitations/:id", InvitationJSONController, :delete)
   end
 
-  import Phoenix.LiveDashboard.Router
-
-  pipeline :admin do
-    plug(${ApiNameCamel}.Plugs.RequireAccess, tag: :admin)
-    plug(${ApiNameCamel}.Admin.OnMount)
-  end
-
-  scope "/admin" do
-    pipe_through([:browser, :admin])
-
-    live_dashboard("/dashboard",
-      metrics: ${ApiNameCamel}.Telemetry,
-      live_session_name: :admin_dashboard,
-      on_mount: [${ApiNameCamel}.Admin.OnMount],
-      additional_pages: [admin: ${ApiNameCamel}.Admin.DashboardPage]
-    )
-  end
-
   if Application.compile_env(:${apiAppName}, :dev_routes) do
-    scope "/dev" do
-      pipe_through(:browser)
+    import Phoenix.LiveDashboard.Router
 
-      live_dashboard("/dashboard", metrics: ${ApiNameCamel}.Telemetry)
+    scope "/dev" do
+      pipe_through([:browser, ${ApiNameCamel}.Admin.OnMount])
+
+      live_dashboard("/dashboard",
+        metrics: ${ApiNameCamel}.Telemetry,
+        on_mount: [${ApiNameCamel}.Admin.OnMount],
+        additional_pages: [admin: ${ApiNameCamel}.Admin.DashboardPage]
+      )
     end
   end
 
