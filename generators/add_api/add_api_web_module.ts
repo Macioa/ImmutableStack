@@ -1,0 +1,107 @@
+/**
+ * Writes the API app's web module with the controller, router and channel macros.
+ *
+ * @module generators/add_api/add_api_web_module
+ * @example
+ * ```ts
+ * import { add_api_web_module } from "@/generators/add_api/add_api_web_module";
+ * add_api_web_module(apiAppData);
+ * ```
+ */
+import { join } from "../../utils/path";
+import { generateFile } from "..";
+import { ApiAppData } from "./add_api_endpoint";
+import { api_paths } from "./api_paths";
+
+const add_api_web_module = async ({
+  AppDir,
+  AppNameSnake,
+  ApiNameSnake,
+  ApiNameCamel,
+}: ApiAppData) => {
+  const { apiAppName, appDir } = api_paths({ AppDir, AppNameSnake, ApiNameSnake }),
+    filename = `${apiAppName}.ex`,
+    dir = join(appDir, "lib"),
+    content = `defmodule ${ApiNameCamel} do
+  @moduledoc """
+  The entrypoint for defining your web interface, such
+  as controllers, components, channels, and so on.
+
+  This can be used in your application as:
+
+      use ${ApiNameCamel}, :controller
+      use ${ApiNameCamel}, :html
+
+  The definitions below will be executed for every controller,
+  component, etc, so keep them short and clean, focused
+  on imports, uses and aliases.
+
+  Do NOT define functions inside the quoted expressions
+  below. Instead, define additional modules and import
+  those modules here.
+
+  ## Examples
+
+      defmodule ${ApiNameCamel}.NoteController do
+        use ${ApiNameCamel}, :controller
+
+        def index(conn, _params), do: json(conn, %{notes: []})
+      end
+  """
+
+  @doc "Static asset folders and files served from priv/static."
+  def static_paths, do: ~w(assets fonts images favicon.ico robots.txt)
+
+  @doc "Imports for use ${ApiNameCamel}, :router."
+  def router do
+    quote do
+      use Phoenix.Router, helpers: false
+
+      import Plug.Conn
+      import Phoenix.Controller
+    end
+  end
+
+  @doc "Imports for use ${ApiNameCamel}, :channel."
+  def channel do
+    quote do
+      use Phoenix.Channel
+    end
+  end
+
+  @doc "Imports and aliases for use ${ApiNameCamel}, :controller."
+  def controller do
+    quote do
+      use Phoenix.Controller,
+        formats: [:html, :json],
+        layouts: [html: ${ApiNameCamel}.Layouts]
+
+      import Plug.Conn
+      use Gettext, backend: ${ApiNameCamel}.Gettext
+
+      unquote(verified_routes())
+    end
+  end
+
+  @doc "Sets up ~p verified routes against this app's endpoint and router."
+  def verified_routes do
+    quote do
+      use Phoenix.VerifiedRoutes,
+        endpoint: ${ApiNameCamel}.Endpoint,
+        router: ${ApiNameCamel}.Router,
+        statics: ${ApiNameCamel}.static_paths()
+    end
+  end
+
+  @doc """
+  When used, dispatch to the appropriate controller/view/etc.
+  """
+  defmacro __using__(which) when is_atom(which) do
+    apply(__MODULE__, which, [])
+  end
+end`;
+
+  return generateFile({ filename, dir, content }, "add_api_web_module");
+};
+
+export { add_api_web_module };

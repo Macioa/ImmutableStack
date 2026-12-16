@@ -1,5 +1,15 @@
+/**
+ * Writes a placeholder ExUnit test for each custom API a genfile declares.
+ *
+ * @module generators/gen_phoenix/gen_phx_context/test/custom
+ * @example
+ * ```ts
+ * import { api_test } from "@/generators/gen_phoenix/gen_phx_context/test/custom";
+ * const test = api_test.fn({ header: "computes totals" });
+ * ```
+ */
 import { ImmAPI } from ".";
-import { StringOnlyMap, validate } from "../../../../utils/map";
+import { StringOnlyMap, validate } from "@/utils/map";
 
 const custom_api = ({ header }: StringOnlyMap) => {
   validate({ header }, "custom");

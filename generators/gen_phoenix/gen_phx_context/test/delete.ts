@@ -1,16 +1,19 @@
-import { StringOnlyMap, validate } from "../../../../utils/map";
-import { compute_header } from "../../../../utils/gen_header";
+/**
+ * Writes the ExUnit tests for a context's delete APIs (single, by id and many).
+ *
+ * @module generators/gen_phoenix/gen_phx_context/test/delete
+ * @example
+ * ```ts
+ * import { gen_delete_api_tests } from "@/generators/gen_phoenix/gen_phx_context/test/delete";
+ * const tests = gen_delete_api_tests(["delete"], genRefData);
+ * ```
+ */
+import { StringOnlyMap, validate } from "@/utils/map";
+import { compute_header } from "@/utils/gen_header";
 import { ImmAPI, ApiIdMap, ApiGenFunction } from ".";
 
-const delete_many_test = ({
-  camelName,
-  genLowerSnakePlural,
-  genLowerSnake,
-}: StringOnlyMap) => {
-  validate(
-    { camelName, genLowerSnakePlural, genLowerSnake },
-    "delete_many_test"
-  );
+const delete_many_test = ({ camelName, genLowerSnakePlural, genLowerSnake }: StringOnlyMap) => {
+  validate({ camelName, genLowerSnakePlural, genLowerSnake }, "delete_many_test");
   return `
   test "delete_${genLowerSnake}/1 deletes multiple ${genLowerSnakePlural}" do
     {:ok, ${genLowerSnakePlural}, []} = ${camelName}.create_${genLowerSnake}([@valid_attrs, @valid_attrs])
@@ -34,15 +37,12 @@ const delete_single_test = ({ camelName, genLowerSnake }: StringOnlyMap) => {
 `;
 };
 
-const delete_single_by_id_test = ({
-  camelName,
-  genLowerSnake,
-}: StringOnlyMap) => {
+const delete_single_by_id_test = ({ camelName, genLowerSnake }: StringOnlyMap) => {
   validate({ camelName, genLowerSnake }, "delete_single_by_id_test");
   return `
   test "delete_${genLowerSnake}/1 deletes a single ${genLowerSnake} by id" do
-    {:ok, ${genLowerSnake}} = ${camelName}.create_${genLowerSnake}(@valid_id)
-    ${camelName}.delete_${genLowerSnake}(${genLowerSnake})
+    {:ok, ${genLowerSnake}} = ${camelName}.create_${genLowerSnake}(@valid_attrs)
+    ${camelName}.delete_${genLowerSnake}(${genLowerSnake}.id)
 
     assert_raise Ecto.NoResultsError, fn ->
       ${camelName}.get_${genLowerSnake}!(${genLowerSnake}.id)
@@ -66,8 +66,7 @@ const delete_api_tests: ImmAPI[] = [
   {
     id: "delete_single_by_id_test",
     fn: delete_single_by_id_test,
-    header: ({ genLowerSnake }: StringOnlyMap) =>
-      `delete_${genLowerSnake}(${genLowerSnake}_params) when is_map(${genLowerSnake}_params)`,
+    header: ({ genLowerSnake }: StringOnlyMap) => `delete_${genLowerSnake}(id) when is_binary(id)`,
   },
 ];
 
@@ -79,18 +78,14 @@ const definition_map: ApiIdMap = {
 
 const gen_delete_api_tests: ApiGenFunction = (apis, dict) => {
   const computed_apis = delete_api_tests
-    .map(({ id, fn, header }) => ({ id, def: fn(dict), header: header(dict) }))
-    .filter(({ header }) => apis.includes(header));
-  const requested_ids = computed_apis.map(({ id }) => id || "");
-  const definitions = requested_ids
-    .map((id) => definition_map[id](dict))
-    .join("\n");
+      .map(({ id, fn, header }) => ({ id, def: fn(dict), header: header(dict) }))
+      .filter(({ header }) => apis.includes(header)),
+    requested_ids = computed_apis.map(({ id }) => id || ""),
+    definitions = requested_ids.map((id) => definition_map[id](dict)).join("\n");
 
   return {
     result: definitions,
-    remaining_apis: apis.filter(
-      (api) => !computed_apis.map(({ header }) => header).includes(api)
-    ),
+    remaining_apis: apis.filter((api) => !computed_apis.map(({ header }) => header).includes(api)),
   };
 };
 

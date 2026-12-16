@@ -1,30 +1,41 @@
-import { join } from "../../../utils/path";
-import { ImmutableGenerator, GenTypes } from "../../../immutable_gen";
-import { generateFile } from "../../index";
-import { CommentType, mark } from "../../../repair";
+/**
+ * Writes the JSON view handler for a generated controller.
+ *
+ * @module generators/gen_phoenix/gen_phx_controller/gen_json_handler
+ * @example
+ * ```ts
+ * import { gen_json_handler } from "@/generators/gen_phoenix/gen_phx_controller/gen_json_handler";
+ * await gen_json_handler(generator, typeDict);
+ * ```
+ */
+import { join } from "@/utils/path";
+import { ImmutableGenerator, GenTypes } from "@/commands/immutable_gen";
+import { generateFile } from "@/generators/index";
+import { CommentType, mark } from "@/utils/mark";
 
-const gen_json_handler = async (
-  generator: ImmutableGenerator,
-  typeDict: GenTypes
-) => {
-  const { AppData: {WebDir, AppNameCamel, AppNameSnake}, generate, name } = generator;
-  const { http_controller } = generate;
-  const { singleUpperCamel, pluralSnake, singleSnake } = name;
-  const { ImmutableGlobal, Schema } = typeDict;
-  const jsonHandlerPath = join(
-    WebDir || ".",
-    `lib/${AppNameSnake}_web/controllers`
-  );
+const gen_json_handler = async (generator: ImmutableGenerator, typeDict: GenTypes) => {
+  const { target, generate, name, AppData } = generator,
+    { AppNameCamel } = AppData,
+    { WebDir, WebLib, WebModule } = target,
+    { http_controller, live } = generate,
+    { singleUpperCamel, pluralSnake, singleSnake } = name,
+    { ImmutableGlobal, Schema } = typeDict,
+    jsonHandlerPath = join(WebDir || ".", `lib/${WebLib}/controllers`),
+    typeSource = (ImmutableGlobal || Schema)?.ex,
+    renderKeys = Object.keys(typeSource || {})
+      .map((key) => `${key}: Map.get(${singleSnake}, :${key})`)
+      .join(",\n      "),
+    contentInit = `
+defmodule ${WebModule}.${singleUpperCamel}JSON do
+  @moduledoc """
+  Renders ${pluralSnake} for the ${singleUpperCamel} JSON controller.
 
-  const typeSource = (ImmutableGlobal || Schema)?.ex;
+  ## Examples
 
-  const renderKeys = Object.keys(typeSource || {})
-    .map((key) => `${key}: Map.get(${singleSnake}, :${key})`)
-    .join(",\n      ");
-
-  const contentInit = `
-defmodule ${AppNameCamel}Web.${singleUpperCamel}JSON do
-  alias ${AppNameCamel}Web.FallbackController
+      ${WebModule}.${singleUpperCamel}JSON.show(%{${singleSnake}: ${singleSnake}, query_data: %{}})
+  """
+  alias ${WebModule}.FallbackController
+  alias ${AppNameCamel}.Utils.MapUtil
 
   @doc """
   Renders a ${singleSnake} or list of ${pluralSnake}.
@@ -37,18 +48,14 @@ defmodule ${AppNameCamel}Web.${singleUpperCamel}JSON do
       {:ok, %{data: %${singleUpperCamel}{}}}
   """
   def show(%{${pluralSnake}: ${pluralSnake}, query_data: q}) when is_list(${pluralSnake}) do
-    if(q != %{},
-      do: %{query: q},
-      else: %{}
-    )
+    %{}
+    |> MapUtil.put_unless_empty(:query, q)
     |> Map.merge(%{data: transform(${pluralSnake}), count: length(${pluralSnake})})
   end
 
   def show(%{${singleSnake}: ${singleSnake}, query_data: q}) do
-    if(q != %{},
-      do: %{query: q},
-      else: %{}
-    )
+    %{}
+    |> MapUtil.put_unless_empty(:query, q)
     |> Map.put(:data, transform(${singleSnake}))
   end
 
@@ -67,10 +74,8 @@ defmodule ${AppNameCamel}Web.${singleUpperCamel}JSON do
 
   def show_partial(%{succeeded: succeeded_${pluralSnake}, failed: failed_changesets, query_data: q})
       when is_list(succeeded_${pluralSnake}) and is_list(failed_changesets) do
-    if(q != %{},
-      do: %{query: q},
-      else: %{}
-    )
+    %{}
+    |> MapUtil.put_unless_empty(:query, q)
     |> Map.merge(%{
       success_count: length(succeeded_${pluralSnake}),
       fail_count: length(failed_changesets),
@@ -79,31 +84,34 @@ defmodule ${AppNameCamel}Web.${singleUpperCamel}JSON do
     })
   end
 
-  def show_partial(%{success_count: s_count, fail_count: f_count}), do: %{success_count: s_count, failed_count: f_count}
+  def show_partial(%{success_count: s_count, fail_count: f_count}), do: %{success_count: s_count, fail_count: f_count}
 
-  defp transform(${pluralSnake}) when is_list(${pluralSnake}), do: Enum.map(${pluralSnake}, &transform/1)
+  @doc """
+  The JSON for ${pluralSnake}: what the API renders and the live stream sends.
+  """
+  def transform(${pluralSnake}) when is_list(${pluralSnake}), do: Enum.map(${pluralSnake}, &transform/1)
 
-  defp transform(${singleSnake}) when is_map(${singleSnake}) do
+  def transform(${singleSnake}) when is_map(${singleSnake}) do
     %{
       id: Map.get(${singleSnake}, :id),
       ${renderKeys}
     }
   end
 end
-`;
-  const content = mark(
-    { str: contentInit, type: "JSON_HANDLER", entity: singleSnake },
-    "EX" as CommentType
-  );
+`,
+    content = mark(
+      { str: contentInit, type: "JSON_HANDLER", entity: singleSnake },
+      "EX" as CommentType,
+    );
 
-  return http_controller
+  return http_controller || live
     ? generateFile(
         {
           dir: jsonHandlerPath,
           filename: `${singleSnake}_json.ex`,
           content,
         },
-        "gen_json_handler"
+        "gen_json_handler",
       )
     : null;
 };

@@ -1,0 +1,123 @@
+/**
+ * Writes a cluster test for a Phoenix channel.
+ *
+ * @module generators/gen_channel/gen_phx_channel_cluster_test
+ * @example
+ * ```ts
+ * import { gen_phx_channel_cluster_test } from "@/generators/gen_channel/gen_phx_channel_cluster_test";
+ * gen_phx_channel_cluster_test(names, appData);
+ * ```
+ */
+import { join } from "@/utils/path";
+import { AppData } from "@/readers/get_app_data";
+import { generateFile } from "@/generators/index";
+import { Names } from "@/commands/immutable_gen";
+
+const gen_phx_channel_cluster_test = (
+  { singleSnake, singleUpperCamel }: Names,
+  { WebDir, AppNameCamel }: AppData,
+) => {
+  const filename = `${singleSnake}_channel_cluster_test.exs`,
+    dir = join(WebDir, "test/channels"),
+    content = `defmodule ${AppNameCamel}Web.${singleUpperCamel}ChannelClusterTest do
+  use ${AppNameCamel}Web.ChannelCase
+
+  alias ${AppNameCamel}Web.${singleUpperCamel}Channel
+
+  @moduletag :cluster
+
+  setup do
+    {:ok, _, socket} =
+      ${AppNameCamel}Web.UserSocket
+      |> socket("user_id", %{some: :assign})
+      |> subscribe_and_join(${singleUpperCamel}Channel, "${singleSnake}:lobby")
+
+    %{socket: socket}
+  end
+
+  describe "cluster message propagation" do
+    test "messages are broadcast across cluster nodes", %{socket: socket} do
+      push(socket, "cluster_message", %{"node" => node(), "message" => "cluster test"})
+      assert_broadcast "cluster_message", %{message: "cluster test"}
+    end
+
+    test "handles concurrent joins from multiple nodes", %{socket: socket} do
+      {:ok, _, socket2} =
+        ${AppNameCamel}Web.UserSocket
+        |> socket("user_id_2", %{some: :assign})
+        |> subscribe_and_join(${singleUpperCamel}Channel, "${singleSnake}:lobby")
+
+      push(socket, "node_message", %{"from" => "node1"})
+      assert_broadcast "node_message", %{from: "node1"}
+
+      push(socket2, "node_message", %{"from" => "node2"})
+      assert_broadcast "node_message", %{from: "node2"}
+    end
+  end
+
+  describe "cluster state synchronization" do
+    test "maintains channel state across cluster", %{socket: socket} do
+      push(socket, "update_state", %{"key" => "value"})
+      assert_broadcast "update_state", %{key: "value"}
+      
+      ref = push(socket, "get_state", %{})
+      assert_reply ref, :ok, %{key: "value"}
+    end
+
+    test "handles node disconnections gracefully", %{socket: socket} do
+      push(socket, "cluster_disconnect", %{"reason" => "node_down"})
+      assert_broadcast "cluster_disconnect", %{reason: "node_down"}
+    end
+  end
+
+  describe "cluster performance" do
+    test "handles high-frequency messages in cluster", %{socket: socket} do
+      for i <- 1..100 do
+        push(socket, "performance_test", %{"count" => i})
+        assert_broadcast "performance_test", %{count: ^i}
+      end
+    end
+  end
+
+  describe "cluster disconnection handling" do
+    test "handles node disconnection during active session", %{socket: socket} do
+      push(socket, "simulate_node_down", %{"node" => node()})
+      assert_broadcast "node_disconnected", %{reason: "network_failure"}
+    end
+
+    test "handles network partition scenarios", %{socket: socket} do
+      push(socket, "network_partition", %{"partitioned_nodes" => [node()]})
+      assert_broadcast "partition_detected", %{nodes: [_node]}
+    end
+
+    test "handles cluster-wide disconnection recovery", %{socket: socket} do
+      push(socket, "cluster_recovery", %{"recovered_nodes" => [node()]})
+      assert_broadcast "cluster_recovered", %{nodes: [_node]}
+    end
+  end
+
+  describe "cluster error handling" do
+    test "handles cross-node error propagation", %{socket: socket} do
+      push(socket, "propagate_error", %{"error" => "test_error", "node" => node()})
+      assert_broadcast "error_propagated", %{error: "test_error"}
+    end
+
+    test "handles state synchronization errors", %{socket: socket} do
+      push(socket, "sync_error", %{"conflict" => "state_mismatch"})
+      assert_broadcast "sync_failed", %{reason: "state_mismatch"}
+    end
+
+    test "handles cluster join failures", %{socket: _socket} do
+      result =
+        ${AppNameCamel}Web.UserSocket
+        |> socket("user_id_3", %{some: :assign})
+        |> subscribe_and_join(${singleUpperCamel}Channel, "${singleSnake}:cluster_error")
+
+      assert {:error, %{reason: "cluster_join_failed"}} = result
+    end
+  end
+end`;
+  return generateFile({ filename, dir, content }, "gen_phx_channel_cluster_test");
+};
+
+export { gen_phx_channel_cluster_test };

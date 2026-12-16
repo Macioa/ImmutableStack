@@ -1,16 +1,22 @@
-import { join } from "../../utils/path";
-import { generateFile } from "../index";
-import { AppData } from "../../readers/get_app_data";
+/**
+ * Writes the docker environment config.exs with UI variables, CORS and the allowed env keys.
+ *
+ * @module generators/init_configs/gen_dockercfgenv
+ * @example
+ * ```ts
+ * import { gen_docker_config_env } from "@/generators/init_configs/gen_dockercfgenv";
+ * await gen_docker_config_env(appData);
+ * ```
+ */
+import { envConfigDir } from "@/utils/config_paths";
+import { generateFile } from "@/generators/index";
+import { AppData } from "@/readers/get_app_data";
+import { devCorsConfig } from "@/utils/cors";
 
-const gen_docker_config_env = async ({
-  UmbrellaDir,
-  AppNameCamel,
-  AppNameSnake,
-}: AppData) => {
-  const filename = "docker.exs";
-  let dir = UmbrellaDir || "";
-  dir = join(dir, "config");
-  const content = `import Config
+const gen_docker_config_env = async ({ UmbrellaDir, AppNameCamel, AppNameSnake }: AppData) => {
+  const filename = "config.exs",
+    dir = envConfigDir(UmbrellaDir, "docker"),
+    content = `import Config
 
 # Set UI variables
 config :${AppNameSnake}, :ui,
@@ -18,15 +24,7 @@ config :${AppNameSnake}, :ui,
   API_URL: "http://localhost:4000/api/",
   SOCKET_URL: "ws://localhost:4000/socket"
 
-# Configure your database
-config :${AppNameSnake}, ${AppNameCamel}.Repo,
-  username: "postgres",
-  password: "postgres",
-  hostname: "${AppNameSnake}_db",
-  database: "${AppNameSnake}_db",
-  stacktrace: true,
-  show_sensitive_data_on_connection_error: true,
-  pool_size: 10
+# Databases: immutable -add_db appends each one's config at the end of this file
 
 # For development, we disable any cache and enable
 # debugging and code reloading.
@@ -34,14 +32,14 @@ config :${AppNameSnake}, ${AppNameCamel}.Repo,
 # The watchers configuration can be used to run external
 # watchers to your application. For example, we can use it
 # to bundle .js and .css sources.
-config :${AppNameSnake}, CORSPlug, origin: "*"
+${devCorsConfig(AppNameSnake)}
 
 config :${AppNameSnake}_web, ${AppNameCamel}Web.Endpoint,
   # Binding to loopback ipv4 address prevents access from other machines.
   # Change to \`ip: {0, 0, 0, 0}\` to allow access from other machines.
   http: [ip: {0, 0, 0, 0}, port: 4000],
   check_origin: false,
-  code_reloader: true,
+  code_reloader: System.get_env("CODE_RELOADER", "true") == "true",
   debug_errors: true,
   secret_key_base: "gU20Dle/0HOrq6LTY4AdzGi8GZ9kGO28xbIEhQmGTKA0D9mJQwbtFbUxL5Y9Oyj6",
   watchers: []
@@ -69,7 +67,7 @@ config :${AppNameSnake}_web, ${AppNameCamel}Web.Endpoint,
 # configured to run both http and https servers on
 # different ports.
 
-# Enable dev routes for dashboard and mailbox
+# Enable dev routes for dashboard
 config :${AppNameSnake}_web, dev_routes: true
 
 # Do not include metadata nor timestamps in development logs
@@ -77,9 +75,6 @@ config :logger, :console, format: "[$level] $message\n"
 
 # Initialize plugs at runtime for faster development compilation
 config :phoenix, :plug_init_mode, :runtime
-
-# Disable swoosh api client as it is only required for production adapters.
-config :swoosh, :api_client, false
 
 # Set a higher stacktrace during development. Avoid configuring such
 # in production as building large stacktraces may be expensive.
@@ -92,7 +87,7 @@ config :phoenix, :stacktrace_depth, 20
       dir,
       content,
     },
-    "gen_docker_config_env"
+    "gen_docker_config_env",
   );
 };
 

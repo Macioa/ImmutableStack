@@ -1,0 +1,46 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "rules": {
+    "no-unused-vars": [
+      "warn",
+      {
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^_",
+        "caughtErrorsIgnorePattern": "^_",
+        "destructuredArrayIgnorePattern": "^_",
+        "ignoreRestSiblings": true
+      }
+    ],
+    "no-useless-escape": "off",
+    "no-regex-spaces": "off",
+    "no-useless-backreference": "off",
+    "unicorn/no-await-in-promise-methods": "off",
+    "no-extra-boolean-cast": "off",
+    "no-unused-expressions": [
+      "warn",
+      {
+        "allowShortCircuit": true,
+        "allowTernary": true
+      }
+    ],
+    "unicorn/no-useless-spread": "off",
+    "unicorn/no-useless-fallback-in-spread": "off",
+    "max-depth": [
+      "warn",
+      {
+        "max": 2
+      }
+    ],
+    "max-nested-callbacks": [
+      "warn",
+      {
+        "max": 2
+      }
+    ],
+    "no-nested-ternary": "warn",
+    "immutable/no-nested-destructuring": "warn",
+    "immutable/one-const-per-block": "warn",
+    "immutable/module-doc": "warn"
+  },
+  "jsPlugins": ["./lint/immutable_rules.mjs"]
+}

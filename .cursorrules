@@ -1,0 +1,150 @@
+# ImmutableStack Project Rules
+
+**Operational modes:** every task follows [MODES.md](MODES.md). State the active mode combination before any work.
+
+## MOST IMPORTANT RULE: Code Style
+This rule takes priority over every other project rule.
+
+### Architecture
+- Use simple SRP functions in correlating modules.
+- Use options args to create controller style management functions with SRP functions inside. When adding or changing parameters, prefer the JS options pattern: required inputs first, the last arg a destructured options object with defaults (e.g. `fn(appData, { uiName = "ui", cacheDir } = {})`) instead of more positional params.
+- Prefer AppData (`readers/get_app_data.ts`) for project-wide values such as names, dirs and database. When a new value is derived per project and used by multiple modules, add it to the AppData types and builder instead of recomputing it or threading it through extra params.
+- Use appropriate SRP modules, reuse existing modules when appropriate.
+
+### Functional programming
+- Use functional programming techniques.
+- Avoid references, avoid classes, avoid in-memory state outside of single functions.
+- Use const as much as possible.
+- One `const` per function or block body, at the top, with its declarations comma-separated (`const a = 1, b = 2;`), then the statements. Module-level consts (top-level helpers) keep one statement each. oxlint enforces this (`immutable/one-const-per-block`).
+- Unused names follow Elixir conventions: `_` or a `_` prefix (`_uiName`, `const _operations = await ...`, `[_, value]`). Keep the name instead of deleting it, so the code stays easy to extend. oxlint (`.oxlintrc.json`) ignores these.
+- An `await` that isn't strictly needed (e.g. inside `Promise.all([...])`) is fine: it declares intent.
+- Don't rewrite regexes or escapes in strings just to satisfy a linter.
+
+### Control flow
+- Prioritize switch statements and destructuring to avoid redundant statements.
+- Destructure one layer at a time: `const { a } = thing; const { b } = a;`, not `const { a: { b } } = thing`. Function params too. oxlint enforces this (`immutable/no-nested-destructuring` in `lint/immutable_rules.mjs`).
+- Keep nesting to two layers: block depth, nested callbacks, and no nested ternaries.
+- Prioritize array functions over for loops whenever possible.
+- Prioritize minimal code one or two line if statements.
+- Avoid while loops.
+
+### Module docs
+- Every module starts with a TypeDoc header: a `/** ... */` block (after a shebang, if any) with its purpose in plain words, `@module <path without extension>` and an `@example` showing a real call (or the CLI usage for commands/).
+- Exempt: test files (`*.test.ts`, `*.spec.ts`, `test/`), `*.d.ts`, config files (`*.config.*`) and barrel files that only import and re-export.
+- oxlint enforces it (`immutable/module-doc`). `npm run docs` builds the API docs into `docs/api` (gitignored).
+
+## Pull Requests and GitHub Actions
+- Follow-ups to a task stay on that task's branch. Any other work gets a new branch off origin/beta.
+- ALWAYS open pull requests into the `beta` branch, unless specifically asked to use another branch.
+- Do NOT touch the GitHub Actions (`.github/workflows`) without explicit consent.
+
+## Project Overview
+ImmutableStack is a comprehensive toolkit for creating applications with the "Immutable Stack" - Elixir/Phoenix backend with React/Redux frontend. It provides code generation, AI-powered file repair, and development tooling for full-stack applications.
+## Project Structure
+### Root Directory Structure
+```
+ImmutableStack/
+├── assets/                    # Static assets (logo, images)
+├── composite/                 # High-level generation orchestrators (see subfolder structure below)
+├── generators/                 # Core code generation modules (see subfolder structure below)
+├── injectors/                 # Code injection utilities (see subfolder structure below)
+├── readers/                   # File parsing and data extraction
+│   ├── genfile/              # Genfile parsing
+│   └── get_app_data.ts       # Application data extraction
+├── repair/                    # AI-powered code repair system
+│   ├── adapters/             # LLM adapters
+│   └── types/                # Repair type definitions
+├── runners/                   # Command execution utilities
+│   ├── nomix.ts              # Mix command execution
+│   └── index.ts              # Execution orchestration
+├── utils/                     # Shared utilities and helpers
+│   ├── settings/             # Settings management
+│   ├── chunk.ts              # Array chunking utilities
+│   ├── format.ts             # Code formatting
+│   ├── gen_header.ts         # File header generation
+│   ├── history_cache.ts      # Generation history tracking
+│   ├── logger.ts             # Custom logging system
+│   ├── lorem.ts              # Lorem ipsum generation
+│   ├── map.ts                # Mapping utilities
+│   ├── path.ts               # Path utilities
+│   └── string.ts             # String manipulation (Names utility)
+├── immutable_*.ts            # Main entry point scripts
+├── start.ts                  # Development environment setup
+├── package.json              # Node.js dependencies and scripts
+├── tsconfig.json             # TypeScript configuration
+├── Vagrantfile               # Vagrant development environment
+├── versions.sh               # Version definitions for asdf
+└── dev_kit_macos.sh          # macOS development tools installation
+
+### Subfolder structure
+PARENT_DIR
+│   ├── gen_channel/          # Phoenix Channel processes
+│   ├── gen_phoenix/          # Phoenix-specific processes
+│   ├── gen_react/            # React-specific processes
+│   ├── init_configs/         # Configuration file processes
+│   ├── init_docker/          # Docker file processes
+│   ├── init_phoenix/         # Phoenix project setup processes
+│   └── init_react/           # React project setup processes
+│   └── add_api/              # API setup processes
+│   └── add_db/               # Database (own app and component) setup processes
+│   └── add_mobile/           # Mobile app (Expo, react-native-web) setup processes
+│   └── add_worker/           # Worker setup processes
+```
+
+### Generated Project Structure (Output)
+When ImmutableStack generates a new project, it creates:
+```
+GeneratedProject/
+├── apps/
+│   ├── app_name/             # Main Phoenix application
+│   │   ├── lib/
+│   │   │   ├── app_name/     # Core business logic
+│   │   │   └── typescript/   # Generated TypeScript code
+│   │   │       ├── requests/ # API request functions
+│   │   │       └── state/    # Redux state management
+│   │   └── test/             # Phoenix tests
+│   └── app_name_web/         # Web interface
+│       ├── lib/
+│       │   └── app_name_web/
+│       │       ├── controllers/ # HTTP controllers
+│       │       ├── channels/   # WebSocket channels
+│       │       └── router.ex   # Route definitions
+│       └── test/
+├── config/                   # Phoenix configuration
+├── priv/
+│   └── repo/
+│       └── migrations/       # Database migrations
+└── docker-compose.yml        # Docker development setup
+```
+
+Commands to run:
+```
+    Usage: 
+      immutable -install                                # Install core (required)
+      immutable -devkit                                 # Install external dev tools (optional)
+      immutable -init _my_proj_name                     # Initialize a new project
+      immutable -init _my_proj_name -agents claude,cursor  # ...with agent rules linked by AgentSync (default: claude)
+      immutable -genfile _my_genname                    # Create a generator file
+      immutable -gen _my_genfile_path                   # Run generator with generator file
+      immutable -gen_channel _my_channel_name           # Create a channel
+      immutable -add_db _my_db_name [-time_series] [-vector]  # Add a database: <app>_<name>_db holding <App>.<Name>Repo
+      immutable -add_mobile [_my_name]                  # Add an Expo mobile app: <app>_<name>_mobile, released alone for android or ios
+      immutable -release _env [components] [android|ios] [-cloud gcp|aws|azure]  # docker/build/<env>/<env>__<components>.dockerfile (+ .tf), never overwritten
+      immutable -add_payments                           # Plans + checkout (mishka_pay: Stripe, PayPal) per account; runs add_auth first if needed
+      immutable -repair _my_broken_file_path            # Repair a file using AI (see docs for details)
+      immutable -gentemplate _my_genname _my_filepath   # Create a string literal template from existing code
+      immutable -settings my_key: my_value              # Save a key:value to settings
+      immutable -settings -clear                        # Clear local settings
+      immutable -links                                  # Quick links to common files and directories
+```
+
+## Development Tools (Bash Functions)
+```
+    First:
+        source ~/.bash_profile
+    Usage:
+      build                                            # Build ImmutableStack and homebrew-immutable packages
+      init_proj <project_name>                         # Initialize new project with full build process
+      gen <project_name> <genfile_name>                # Generate code using existing project and genfile
+      version <version_number>                          # Update version across all package.json files and sync
+```

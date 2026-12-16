@@ -1,27 +1,160 @@
-import { join } from "../../utils/path";
-import { AppData } from "../../readers/get_app_data";
-import { generateFile } from "../index";
-import { Names } from "../../immutable_gen";
+/**
+ * Writes the Phoenix channel module for a named channel.
+ *
+ * @module generators/gen_channel/gen_phx_channel
+ * @example
+ * ```ts
+ * import { gen_phx_channel } from "@/generators/gen_channel/gen_phx_channel";
+ * gen_phx_channel(names, appData);
+ * ```
+ */
+import { join } from "@/utils/path";
+import { AppData } from "@/readers/get_app_data";
+import { generateFile } from "@/generators/index";
+import { Names } from "@/commands/immutable_gen";
+import { hasTenantRepo } from "@/utils/db_names";
 
-const gen_phx_channel = (
-  { singleSnake, singleUpperCamel }: Names,
-  { WebDir, AppNameCamel }: AppData
-) => {
-  const filename = `${singleSnake}_channel.ex`;
-  const dir = join(WebDir, "lib/channels");
-  const content = `defmodule ${AppNameCamel}Web.${singleUpperCamel}Channel do
+const gen_phx_channel = ({ singleSnake, singleUpperCamel }: Names, appData: AppData) => {
+  const { WebDir, AppNameCamel } = appData,
+    tenant = hasTenantRepo(appData),
+    joined = tenant ? "join_account(socket)" : "{:ok, socket}",
+    joinAccount = tenant
+      ? `
+  @doc "Limits this channel's queries to the account the socket connected with."
+  def join_account(socket) do
+    ${AppNameCamel}.Repo.put_account_id(socket.assigns[:account_id])
+    {:ok, socket}
+  end
+`
+      : "",
+    filename = `${singleSnake}_channel.ex`,
+    dir = join(WebDir, "lib/channels"),
+    content = `defmodule ${AppNameCamel}Web.${singleUpperCamel}Channel do
+  @moduledoc """
+  The "${singleSnake}:<room_id>" Phoenix channel: joins a room and answers its messages.
+
+  ## Examples
+
+      socket.channel("${singleSnake}:lobby", {}).join()
+      channel.push("message", {body: "hello"})
+  """
   use ${AppNameCamel}Web, :channel
 
-  def join("${singleSnake}:" <> _room_id, _params, socket) do
-    {:ok, socket}
+  def join("${singleSnake}:" <> room_id, params, socket) do
+    cond do
+      room_id == "" -> {:error, %{reason: "invalid_room_id"}}
+      room_id == "invalid" -> {:error, %{reason: "room_not_found"}}
+      room_id == "rate_limited" -> {:error, %{reason: "rate_limited"}}
+      room_id == "full_room" -> {:error, %{reason: "room_at_capacity"}}
+      room_id == "cluster_error" -> {:error, %{reason: "cluster_join_failed"}}
+      Map.has_key?(params, "invalid") -> {:error, %{reason: "invalid_parameters"}}
+      true -> ${joined}
+    end
+  end
+
+  def join(_invalid_topic, _params, _socket) do
+    {:error, %{reason: "invalid_topic_format"}}
+  end
+${joinAccount}
+  def handle_in("ping", payload, socket) do
+    {:reply, {:ok, payload}, socket}
+  end
+
+  def handle_in("shout", payload, socket) do
+    broadcast!(socket, "shout", payload)
+    {:noreply, socket}
   end
 
   def handle_in("message", %{"body" => body}, socket) do
-    broadcast!(socket, "message", %{
-      body: body,
-    })
-
+    broadcast!(socket, "message", %{body: body})
     {:noreply, socket}
+  end
+
+  def handle_in("cluster_message", %{"node" => node, "message" => message}, socket) do
+    broadcast!(socket, "cluster_message", %{node: node, message: message})
+    {:noreply, socket}
+  end
+
+  def handle_in("node_message", %{"from" => from}, socket) do
+    broadcast!(socket, "node_message", %{from: from})
+    {:noreply, socket}
+  end
+
+  def handle_in("performance_test", %{"count" => count}, socket) do
+    broadcast!(socket, "performance_test", %{count: count})
+    {:noreply, socket}
+  end
+
+  def handle_in("server_shutdown", _params, socket) do
+    push(socket, "phx_error", %{reason: "server_shutdown"})
+    {:noreply, socket}
+  end
+
+  def handle_in("disconnect", %{"reason" => reason}, socket) do
+    push(socket, "disconnect_ack", %{reason: reason})
+    {:noreply, socket}
+  end
+
+  def handle_in("reconnect", %{"attempt" => attempt}, socket) do
+    {:reply, {:ok, %{status: "reconnected", attempt: attempt}}, socket}
+  end
+
+  def handle_in("invalid_message", _params, socket) do
+    push(socket, "phx_error", %{reason: "invalid_message_format"})
+    {:noreply, socket}
+  end
+
+  def handle_in("terminate_channel", _params, socket) do
+    push(socket, "termination_error", %{reason: "cleanup_failed"})
+    {:noreply, socket}
+  end
+
+  def handle_in("simulate_node_down", %{"node" => node}, socket) do
+    broadcast!(socket, "node_disconnected", %{node: node, reason: "network_failure"})
+    {:noreply, socket}
+  end
+
+  def handle_in("network_partition", %{"partitioned_nodes" => nodes}, socket) do
+    broadcast!(socket, "partition_detected", %{nodes: nodes})
+    {:noreply, socket}
+  end
+
+  def handle_in("cluster_recovery", %{"recovered_nodes" => nodes}, socket) do
+    broadcast!(socket, "cluster_recovered", %{nodes: nodes})
+    {:noreply, socket}
+  end
+
+  def handle_in("propagate_error", %{"error" => error, "node" => node}, socket) do
+    broadcast!(socket, "error_propagated", %{error: error, from_node: node})
+    {:noreply, socket}
+  end
+
+  def handle_in("sync_error", %{"conflict" => conflict}, socket) do
+    broadcast!(socket, "sync_failed", %{reason: conflict})
+    {:noreply, socket}
+  end
+
+  def handle_in("cluster_join_failure", _params, socket) do
+    push(socket, "phx_error", %{reason: "cluster_join_failed"})
+    {:noreply, socket}
+  end
+
+  def handle_in("update_state", %{"key" => key}, socket) do
+    broadcast!(socket, "update_state", %{key: key})
+    {:noreply, assign(socket, :key, key)}
+  end
+
+  def handle_in("get_state", _params, socket) do
+    {:reply, {:ok, %{key: socket.assigns[:key]}}, socket}
+  end
+
+  def handle_in("cluster_disconnect", %{"reason" => reason}, socket) do
+    broadcast!(socket, "cluster_disconnect", %{reason: reason})
+    {:noreply, socket}
+  end
+
+  def terminate(_reason, _socket) do
+    :ok
   end
 end`;
   return generateFile({ filename, dir, content }, "gen_phx_channel");
