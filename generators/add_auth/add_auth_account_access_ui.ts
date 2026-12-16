@@ -306,6 +306,7 @@ const boss = { user_id: "u1", email: "boss@example.com" },
           ...boss,
           id: "u1",
           accounts: [{ ...account, role: "member", inherited: false, admin }],
+          current_account_id: account.id,
         } as any),
       );
     }, [dispatch, admin]);
@@ -540,14 +541,15 @@ const accounts_panel = (_appData: ApiAppData) => `/**
  * \`\`\`
  */
 import React, { useState } from "react";
-import { Button, Input, Table, Tag } from "antd";
+import { Button, Input, Switch, Table, Tag } from "antd";
 import { useDispatch, useSelector } from "react-redux";
 import type { Dispatch } from "redux";
+import { switchAccount } from "../../../requests/User";
 import {
   descendantIds,
   selectAccounts,
   selectCurrentAccount,
-  setCurrentAccount,
+  selectIncludeSubAccounts,
 } from "../../../state/User";
 import { reloadPage } from "../../../utils/reload";
 import { NewAccountModal } from "./NewAccountModal";
@@ -558,6 +560,7 @@ export const AccountsPanel: React.FC<PanelProps> = ({ go }) => {
   const dispatch = useDispatch<Dispatch>(),
     accounts = useSelector(selectAccounts),
     current = useSelector(selectCurrentAccount),
+    includeSubAccounts = useSelector(selectIncludeSubAccounts),
     [creating, setCreating] = useState(false),
     [search, setSearch] = useState(""),
     currentId = current?.id as string,
@@ -591,10 +594,8 @@ export const AccountsPanel: React.FC<PanelProps> = ({ go }) => {
         }
       });
     },
-    choose = (id: string) => {
-      dispatch(setCurrentAccount(id));
-      reloadPage();
-    },
+    choose = (id: string, options?: { includeSubAccounts?: boolean }) =>
+      switchAccount(dispatch, id, options).then(reloadPage),
     edit = (id: string) => {
       if (id === currentId) return go("team");
       sessionStorage.setItem("immutable_profile_section", "team");
@@ -605,6 +606,17 @@ export const AccountsPanel: React.FC<PanelProps> = ({ go }) => {
     <>
       <PanelHeader title="Accounts">
         {current ? \`You are working in \${current.name}.\` : "You have no account yet."}
+        {current && (
+          <label className="account-sub-switch">
+            <Switch
+              size="small"
+              aria-label="Include sub-accounts"
+              checked={includeSubAccounts}
+              onChange={(on) => choose(currentId, { includeSubAccounts: on })}
+            />
+            Include sub-accounts
+          </label>
+        )}
       </PanelHeader>
       <div className="row-between">
         <Input

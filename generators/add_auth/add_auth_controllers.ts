@@ -385,6 +385,8 @@ const api_schemas = (ApiNameCamel: string) => `defmodule ${ApiNameCamel}.ApiSche
         confirmed_at: %{type: ["string", "null"], format: "date-time"},
         access_tags: %{type: "array", items: access_tag()},
         accounts: %{type: "array", items: account()},
+        current_account_id: %{type: ["string", "null"], format: "uuid"},
+        account_scope: %{type: ["string", "null"], enum: ["self", "subtree", nil]},
         inserted_at: @timestamp,
         updated_at: @timestamp
       }
@@ -633,12 +635,20 @@ const add_auth_user_json = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
       # => %{data: %{id: ..., email: "ada@example.com", ...}}
   """
   @doc """
-  Renders a user or list of users.
+  Renders a user or list of users. With account:, the {id, scope} the access token is signed for
+  (nil for none), so the UI reads the current account from the server and stores none itself.
   """
+
+  def show(%{user: user, account: account}),
+    do: %{data: Map.merge(transform(user), current_account(account))}
 
   def show(%{user: user}) do
     %{data: transform(user)}
   end
+
+  defp current_account({id, scope}), do: %{current_account_id: id, account_scope: scope}
+  defp current_account(%{"account_id" => id, "scope" => scope}), do: current_account({id, scope})
+  defp current_account(_none), do: %{current_account_id: nil, account_scope: nil}
 
   def show(%{users: users}) when is_list(users) do
     %{data: transform(users), count: length(users)}
@@ -1171,7 +1181,8 @@ const add_auth_user_session_json_controller = async ({ AuthLibDir, ApiNameCamel 
   def signed_in(conn, user, params \\\\ %{}, extra \\\\ %{}) do
     SignInLockout.succeeded(SignInLockout.keys(user.email, conn.remote_ip))
     conn = UserAuth.log_in_user_json(conn, user, params)
-    json(conn, Map.merge(${ApiNameCamel}.UserJSON.show(%{user: Accounts.put_accounts(user)}), extra))
+    user_json = ${ApiNameCamel}.UserJSON.show(%{user: Accounts.put_accounts(user), account: Accounts.ApiToken.default_account(user)})
+    json(conn, Map.merge(user_json, extra))
   end
 
   @doc "DELETE /api/users/sessions: revokes every session of the current user."
@@ -1228,7 +1239,7 @@ const add_auth_user_settings_json_controller = async ({ AuthLibDir, ApiNameCamel
 
     conn
     |> put_view(json: ${ApiNameCamel}.UserJSON)
-    |> render(:show, user: user)
+    |> render(:show, user: user, account: token_account(conn))
   end
 
   @doc "PUT /api/users/settings: updates the current user settings."
@@ -1237,7 +1248,14 @@ const add_auth_user_settings_json_controller = async ({ AuthLibDir, ApiNameCamel
 
     conn
     |> put_view(json: ${ApiNameCamel}.UserJSON)
-    |> render(:show, user: user)
+    |> render(:show, user: user, account: token_account(conn))
+  end
+
+  defp token_account(conn) do
+    case get_req_header(conn, "authorization") do
+      ["Bearer " <> token] -> ${ApiNameCamel}.Plugs.ApiAuth.token_account(token)
+      _none -> ${ApiNameCamel}.Plugs.ApiAuth.token_account(conn.req_cookies[${ApiNameCamel}.UserAuth.access_cookie()])
+    end
   end
 end`;
 

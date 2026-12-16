@@ -1,7 +1,7 @@
 /**
  * Wires tenancy into a project for its tenant entities, each edit once: the repo limits tenant queries
- * to the current account, the API pipeline reads that account from the request, and the main router
- * gets the purge route.
+ * to the current account, the API pipeline reads that account from the request, the routers answer a
+ * request with no account as 400 JSON, and the main router gets the purge route.
  *
  * @module injectors/gen_phoenix/inject_tenant
  * @example
@@ -24,6 +24,7 @@ const API_AUTH =
   /pipeline[ (]+:api\)? do\n(?:(?!\n  end)[\s\S])*?plug[ (]+AuthWeb\.Plugs\.ApiAuth\)?\n/;
 const API_SCOPE = /^  scope "\/api", [\w.]+ do\n\s*pipe_through[\s(]{1,3}:api\)?\n/m;
 const LAST_END = /\nend\s*$/;
+const ROUTER_USE = /^  use [\w.]+, :router\n/m;
 
 const tenantQueries = (AppNameCamel: string) => `
   require Ecto.Query
@@ -98,6 +99,26 @@ const inject_account_plug = (router: string, { AppNameCamel }: AppData) =>
     CALLER,
   );
 
+/** Answers before the endpoint's error pages, which in dev would show the request (and its cookies) */
+const tenantErrorHandler = (AppNameCamel: string) => `
+  use Plug.ErrorHandler
+
+  @impl Plug.ErrorHandler
+  def handle_errors(conn, %{reason: %${AppNameCamel}.TenantRequiredError{message: message}}),
+    do: conn |> put_resp_content_type("application/json") |> send_resp(400, Jason.encode!(%{error: message}))
+
+  def handle_errors(conn, _error), do: conn
+`;
+
+const inject_tenant_error = (router: string, { AppNameCamel }: AppData) =>
+  edit_once(
+    router,
+    "TenantRequiredError",
+    ROUTER_USE,
+    (use) => `${use}${tenantErrorHandler(AppNameCamel)}`,
+    CALLER,
+  );
+
 const inject_purge_route = (router: string) =>
   edit_once(
     router,
@@ -118,6 +139,8 @@ const inject_tenant = async ({ AppData, target }: ImmutableGenerator) => {
     inject_repo(AppData),
     inject_account_plug(mainRouter, AppData),
     inject_account_plug(apiRouter, AppData),
+    inject_tenant_error(mainRouter, AppData),
+    inject_tenant_error(apiRouter, AppData),
     inject_purge_route(mainRouter),
   ].flat();
 };

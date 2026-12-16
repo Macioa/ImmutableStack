@@ -1486,6 +1486,13 @@ const add_auth_account_styles = async ({ LibDir }: ApiAppData) =>
   padding: 8px 8px 8px 28px;
 }
 
+.account-sub-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 12px;
+}
+
 .account-panel-header {
   margin-bottom: 16px;
 }
@@ -2329,21 +2336,25 @@ const transferAccountOwnership = (id: string, user_id: string): Promise<Account>
 const PURGE_NOT_NEEDED = [404, 409];
 
 /**
- * Deletes the app's rows of a deleted account. Sent with a token signed for no account, since the
- * server refuses a claim for an account that is gone. 404: the app has no tenant entities; 409: the account
- * still exists.
+ * Deletes the app's rows of a deleted account. The server refuses a token signed for an account that is
+ * gone, so deleting the current account moves the session first (beforePurge). 404: the app has no tenant
+ * entities; 409: the account still exists.
  */
 const purgeAccount = (id: string) =>
   Request.API({
     name: "purgeAccount",
     route: \`tenancy/\${id}\`,
     options: { method: "DELETE" },
-    skipAccount: true,
   }).catch((error: RequestError) => {
     if (!PURGE_NOT_NEEDED.includes(error.status as number)) throw error;
   });
-const deleteAccount = (id: string) =>
-  api(\`accounts/\${id}\`, "DELETE").then(() => purgeAccount(id));
+const deleteAccount = (
+  id: string,
+  { beforePurge = () => Promise.resolve() }: { beforePurge?: () => Promise<unknown> } = {},
+) =>
+  api(\`accounts/\${id}\`, "DELETE")
+    .then(beforePurge)
+    .then(() => purgeAccount(id));
 
 const listAccountMembers = (id: string): Promise<AccountMember[]> =>
   api(\`accounts/\${id}/members\`).then(result);

@@ -50,7 +50,11 @@ const api_token_module = ({
 
   @header "v4.public."
 
-  @doc "Grants an access token for a session token, signed for its family's account, or %{} when the session is gone."
+  @doc """
+  Grants an access token for a session token, or %{} when the session is gone. It is signed for the
+  family's account, or with none chosen (or one the user left) for the first account shared with the
+  user, else their first, which the family then keeps.
+  """
   def grant(session_token) when is_binary(session_token) do
     case Accounts.get_user_by_session_token(session_token) do
       nil -> %{}
@@ -60,8 +64,29 @@ const api_token_module = ({
 
   def grant(_session_token), do: %{}
 
-  defp stored_account(user, session_token),
-    do: account_claims(user, Accounts.SessionRotation.account(session_token))
+  defp stored_account(user, session_token) do
+    case account_claims(user, Accounts.SessionRotation.account(session_token)) do
+      claims when map_size(claims) == 0 -> keep_default(session_token, user, default_account(user))
+      claims -> claims
+    end
+  end
+
+  defp keep_default(_session_token, _user, claims) when map_size(claims) == 0, do: claims
+
+  defp keep_default(session_token, user, %{"account_id" => id, "scope" => scope} = claims) do
+    Accounts.SessionRotation.select_account(session_token, user, id, scope)
+    claims
+  end
+
+  @doc "The account a session with none chosen is signed for: the first shared with the user, else their first."
+  def default_account(user) do
+    accounts = Accounts.list_accounts(user)
+
+    case Enum.find(accounts, &(&1.role != "owner")) || List.first(accounts) do
+      nil -> %{}
+      %{id: id} -> %{"account_id" => id, "scope" => "self"}
+    end
+  end
 
   @doc "The account_id and scope claims when the user is a member of the account, else %{}."
   def account_claims(user, %{"account_id" => id} = params) when is_binary(id) do
@@ -275,12 +300,13 @@ const api_token_controller = ({
 
   defp answer(grant, conn), do: json(conn, grant)
 
-  # Only a body that names account_id switches the session's account; null clears it.
+  # Only a body that names account_id switches the session's account; null clears it. With no session
+  # (a parallel refresh already rotated the cookie) refresh answers, 409 or 401, as for any refresh.
   defp select_account(conn, %{"account_id" => id} = params) do
     token = UserAuth.refresh_token(conn) || session_token(conn)
 
     case {token && Accounts.get_user_by_session_token(token), id} do
-      {nil, _id} -> {:error, :unauthorized, "Not authenticated"}
+      {nil, _id} -> :ok
       {user, nil} -> SessionRotation.select_account(token, user, nil, nil)
       {user, _id} -> member_account(token, user, ApiToken.account_claims(user, params))
     end
@@ -528,8 +554,32 @@ const api_token_test = ({
       next = refresh(conn.resp_cookies[@cookie].value)
       assert ApiToken.account_from_token(access_cookie(next)) == {account.id, "subtree"}
 
+      settings = build_conn() |> put_req_cookie("_${AppNameSnake}_access", access_cookie(next)) |> get("/api/users/settings")
+      assert %{"current_account_id" => current, "account_scope" => "subtree"} = json_response(settings, 200)["data"]
+      assert current == account.id
+
       cleared = switch.(next.resp_cookies[@cookie].value, %{account_id: nil})
-      assert ApiToken.account_from_token(access_cookie(cleared)) == nil
+      refute ApiToken.account_from_token(access_cookie(cleared)) == {account.id, "subtree"}
+    end
+
+    test "a session keeps the default account it started in after the user joins a shared one", %{user: user} do
+      first = user |> signed_in() |> refresh()
+      {own, "self"} = ApiToken.account_from_token(access_cookie(first))
+
+      {:ok, shared} = Accounts.create_account(${ApiNameCamel}.IthibatiHelpers.register_user!(@password), %{name: "Shared"})
+      {:ok, _member} = Accounts.add_account_member(shared, user)
+
+      next = refresh(first.resp_cookies[@cookie].value)
+      assert ApiToken.account_from_token(access_cookie(next)) == {own, "self"}
+    end
+
+    test "a switch sent with a cookie a parallel refresh already rotated answers 409", %{user: user} do
+      {:ok, account} = Accounts.create_account(user, %{name: "Team"})
+      old = signed_in(user)
+      assert refresh(old) |> json_response(200)
+
+      conn = build_conn() |> put_req_cookie(@cookie, old) |> post("/api/users/token", %{account_id: account.id})
+      assert json_response(conn, 409)
     end
 
     test "switching to an account the user is not in answers 403 and keeps the session", %{user: user} do

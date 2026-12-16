@@ -155,6 +155,7 @@ const account = (overrides = {}) => ({
           id: "u1",
           email: "me@example.com",
           accounts: [current],
+          current_account_id: (current as { id?: string }).id,
         } as any),
       );
     }, [dispatch, current]);

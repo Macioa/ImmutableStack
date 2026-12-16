@@ -261,7 +261,7 @@ const gen_tenancy_test = ({ WebDir, AppNameSnake, AppNameCamel }: AppData) => {
     other_session = Sessions.generate_session_token(other)
     :ok = SessionRotation.select_account(other_session, other, parent.id, "self")
     assert %{access_token: unsigned} = ApiToken.grant(other_session)
-    assert ApiToken.account_from_token(unsigned) == nil
+    refute ApiToken.account_from_token(unsigned) == {parent.id, "self"}
   end
 
   test "a claim for an account the user left is refused", %{parent: parent} do

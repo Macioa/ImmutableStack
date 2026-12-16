@@ -145,7 +145,6 @@ import {
   add_auth_security_env,
   add_auth_utils,
 } from "../../generators/add_auth";
-import { gen_stored_account } from "../../generators/init_react/gen_stored_account";
 import {
   add_auth_mix_dependency,
   add_auth_test_config,
@@ -316,7 +315,6 @@ const add_auth_modules = async (apiAppData: ApiAppData) => {
         add_auth_sign_in_lockout(apiAppData),
         add_auth_security_env(apiAppData),
         add_auth_utils(apiAppData),
-        gen_stored_account(apiAppData),
       ]),
     );
 

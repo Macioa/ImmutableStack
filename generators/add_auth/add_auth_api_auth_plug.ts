@@ -170,8 +170,9 @@ const socket_auth = ({
 
   @doc """
   Assigns the signed-in user and token, or refuses the socket. With tags: or groups:, the user
-  must also hold one of them, as ${ApiNameCamel}.Plugs.RequireAccess checks for routes. An account_id
-  param must name an account the user is a member of; it is assigned for the channels.
+  must also hold one of them, as ${ApiNameCamel}.Plugs.RequireAccess checks for routes. The account the
+  access token is signed for is assigned for the channels while the user is still a member of it; the
+  client sends none.
   """
   def connect(params, socket, connect_info, opts \\\\ []) do
     token = token(connect_info, params)
@@ -179,7 +180,7 @@ const socket_auth = ({
 
     with %{} <- user,
          true <- allowed?(user, opts),
-         {:ok, socket} <- assign_account(socket, params["account_id"], user) do
+         {:ok, socket} <- assign_account(socket, ApiAuth.token_account(token), user) do
       {:ok, socket |> Phoenix.Socket.assign(:current_user, user) |> Phoenix.Socket.assign(:token, token)}
     else
       _refused -> :error
@@ -192,9 +193,8 @@ const socket_auth = ({
 
   defp assign_account(socket, nil, _user), do: {:ok, socket}
 
-  defp assign_account(socket, account_id, user) do
-    with {:ok, id} <- Ecto.UUID.cast(account_id),
-         true <- ${ApiNameCamel}.Accounts.account_member?(id, user),
+  defp assign_account(socket, {id, _scope}, user) do
+    with true <- ${ApiNameCamel}.Accounts.account_member?(id, user),
          do: {:ok, Phoenix.Socket.assign(socket, :account_id, id)}
   end
 

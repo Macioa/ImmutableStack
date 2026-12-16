@@ -42,13 +42,12 @@ import {
   transferAccountOwnership,
   type AccountMember,
 } from "../../../requests/Account";
-import { requestCurrentUser } from "../../../requests/User";
+import { requestCurrentUser, switchAccount } from "../../../requests/User";
 import {
   descendantIds,
   selectAccounts,
   selectCurrentAccount,
   selectUserdata,
-  setCurrentAccount,
 } from "../../../state/User";
 import { reloadPage } from "../../../utils/reload";
 import { attemptAccount } from "./accountErrors";
@@ -114,11 +113,13 @@ export const TeamPanel: React.FC<PanelProps> = () => {
     remove = () =>
       id !== currentId
         ? runThenReload(deleteAccount(id)).then(() => setPicked(null))
-        : attemptAccount(deleteAccount(id))
-            .then(() => {
-              dispatch(setCurrentAccount(accounts.find((a) => a.id !== id)?.id || null));
-              reloadPage();
-            })
+        : attemptAccount(
+            deleteAccount(id, {
+              beforePurge: () =>
+                switchAccount(dispatch, accounts.find((a) => a.id !== id)?.id || null),
+            }),
+          )
+            .then(reloadPage)
             .catch(ignoreShownError),
     memberActions = (member: AccountMember) => {
       if (member.inherited || !isAdmin || member.role === "owner") return [];
@@ -312,7 +313,8 @@ import { Button, Form, Input, Select } from "antd";
 import { useDispatch, useSelector } from "react-redux";
 import type { Dispatch } from "redux";
 import { createAccount } from "../../../requests/Account";
-import { selectAccounts, setCurrentAccount } from "../../../state/User";
+import { switchAccount } from "../../../requests/User";
+import { selectAccounts } from "../../../state/User";
 import { reloadPage } from "../../../utils/reload";
 import { AuthModal } from "../AuthModal";
 import { attemptAccount } from "./accountErrors";
@@ -327,10 +329,9 @@ export const NewAccountModal: React.FC<NewAccountModalProps> = ({ visible, onCan
     accounts = useSelector(selectAccounts),
     parents = accounts.filter(({ admin }) => admin),
     create = (attrs: { name: string; parent_account_id?: string }) =>
-      attemptAccount(createAccount(attrs)).then(({ id }) => {
-        dispatch(setCurrentAccount(id));
-        reloadPage();
-      });
+      attemptAccount(createAccount(attrs))
+        .then(({ id }) => switchAccount(dispatch, id))
+        .then(reloadPage);
 
   return (
     <AuthModal title="New account" visible={visible} onCancel={onCancel}>
@@ -433,7 +434,14 @@ const account = (id: string, overrides = {}) => ({
   SignedIn = ({ accounts, children }: React.PropsWithChildren<{ accounts: object[] }>) => {
     const dispatch = useDispatch();
     useEffect(() => {
-      dispatch(setUserdata({ id: "u1", email: "me@example.com", accounts } as any));
+      dispatch(
+        setUserdata({
+          id: "u1",
+          email: "me@example.com",
+          accounts,
+          current_account_id: (accounts[0] as { id?: string })?.id,
+        } as any),
+      );
     }, [dispatch, accounts]);
     return children;
   },
@@ -459,9 +467,16 @@ beforeEach(() => {
 });
 
 test("the Accounts panel lists every account, switches and creates", async () => {
-  fakeAuthServer({ "GET /users/security": () => security() });
+  const accounts = [account("Acme"), account("East", { parent_account_id: "Acme", depth: 1 })],
+    server = fakeAuthServer({
+      "GET /users/security": () => security(),
+      "POST /users/token": () => ({ expires_in: 900 }),
+      "GET /users/settings": () => ({
+        data: { id: "u1", accounts, current_account_id: "Acme", account_scope: "subtree" },
+      }),
+    });
   renderAs(
-    [account("Acme"), account("East", { parent_account_id: "Acme", depth: 1 })],
+    accounts,
     <AccountModal visible onCancel={() => null} />,
   );
   await userEvent.click(await screen.findByRole("menuitem", { name: "Accounts" }));
@@ -470,8 +485,15 @@ test("the Accounts panel lists every account, switches and creates", async () =>
   expect(screen.getByText("current")).toBeInTheDocument();
   expect(screen.getByLabelText("Search accounts")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "+ New account" })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("switch", { name: "Include sub-accounts" }));
+  await waitFor(() =>
+    expect(server.called("POST /users/token")[0].body).toEqual({ account_id: "Acme", scope: "subtree" }),
+  );
   await userEvent.click(screen.getByRole("button", { name: "Work here" }));
-  expect(localStorage.getItem("immutable_account_id")).toContain("East");
+  await waitFor(() =>
+    expect(server.called("POST /users/token")[1].body).toEqual({ account_id: "East", scope: "self" }),
+  );
+  expect(Object.keys(localStorage)).toEqual([]);
 });
 
 test("a plain member sees the members and no changes", async () => {
