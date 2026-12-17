@@ -92,10 +92,16 @@ const gen_fallback_controller = async (
   webName: string = "web",
 ) => {
   const WebDir = join(AppDir, `${AppNameSnake}_${webName}`),
-    fallbackControllerPath = join(WebDir || ".", `lib/${AppNameSnake}_web/controllers`),
+    fallbackControllerPath = join(
+      WebDir || ".",
+      `lib/${AppNameSnake}_web/controllers`,
+    ),
     contentInit = `
 ${fallback_controller_content(`${AppNameCamel}Web`, { AppNameCamel })}`,
-    content = mark({ str: contentInit, type: "FALLBACK_CONTROLLER" }, "EX" as CommentType);
+    content = mark(
+      { str: contentInit, type: "FALLBACK_CONTROLLER" },
+      "EX" as CommentType,
+    );
 
   return generateFile(
     {

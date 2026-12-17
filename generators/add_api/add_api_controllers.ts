@@ -55,9 +55,15 @@ const add_api_fallback_controller = async ({
   const filename = "fallback_controller.ex",
     { libDir } = api_paths({ AppDir, AppNameSnake, ApiNameSnake }),
     dir = join(libDir, "controllers"),
-    content = fallback_controller_content(ApiNameCamel, { AppNameCamel, html: false });
+    content = fallback_controller_content(ApiNameCamel, {
+      AppNameCamel,
+      html: false,
+    });
 
-  return generateFile({ filename, dir, content }, "add_api_fallback_controller");
+  return generateFile(
+    { filename, dir, content },
+    "add_api_fallback_controller",
+  );
 };
 
 const add_api_page_controller = async ({

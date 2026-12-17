@@ -12,7 +12,11 @@ import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 
-const add_auth_response_bodies = async ({ AuthLibDir, AppNameCamel, ApiNameCamel }: ApiAppData) =>
+const add_auth_response_bodies = async ({
+  AuthLibDir,
+  AppNameCamel,
+  ApiNameCamel,
+}: ApiAppData) =>
   generateFile(
     {
       dir: join(AuthLibDir, "controllers"),

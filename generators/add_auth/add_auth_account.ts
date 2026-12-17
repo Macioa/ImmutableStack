@@ -269,7 +269,10 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({ token, o
     "add_auth_reset_password_modal",
   );
 
-const add_auth_account_modal_test = async ({ AppNameCamel, LibDir }: ApiAppData) =>
+const add_auth_account_modal_test = async ({
+  AppNameCamel,
+  LibDir,
+}: ApiAppData) =>
   generateFile(
     {
       dir: join(LibDir || "", "lib/typescript/components/auth/account"),
@@ -3158,7 +3161,8 @@ end
     "add_auth_security_json_controller",
   );
 
-const add_auth_two_factor_json_controller = async ({ AppNameCamel,
+const add_auth_two_factor_json_controller = async ({
+  AppNameCamel,
   ApiNameCamel,
   ApiNameSnake,
   AppDir,

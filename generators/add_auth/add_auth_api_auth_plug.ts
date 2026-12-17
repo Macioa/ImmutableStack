@@ -14,9 +14,13 @@ import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 
-const api_auth = ({ AppNameCamel,
+const api_auth = ({
+  AppNameCamel,
   ApiNameCamel,
-}: Pick<ApiAppData, "AppNameCamel" | "ApiNameCamel">) => `defmodule ${ApiNameCamel}.Plugs.ApiAuth do
+}: Pick<
+  ApiAppData,
+  "AppNameCamel" | "ApiNameCamel"
+>) => `defmodule ${ApiNameCamel}.Plugs.ApiAuth do
   @moduledoc """
   Requires a token issued by the auth app: the HttpOnly access cookie browsers and the mobile
   app send, or a bearer header for API clients. A PASETO access token is checked by its
@@ -129,7 +133,10 @@ end
 const socket_auth = ({
   AppNameSnake,
   ApiNameCamel,
-}: Pick<ApiAppData, "AppNameSnake" | "ApiNameCamel">) => `defmodule ${ApiNameCamel}.SocketAuth do
+}: Pick<
+  ApiAppData,
+  "AppNameSnake" | "ApiNameCamel"
+>) => `defmodule ${ApiNameCamel}.SocketAuth do
   @moduledoc """
   Cookie sign-in for every app's /socket: the endpoint options read the HttpOnly access cookie
   through a read-only session store and only allow CORS origins (the cookie carries no CSRF

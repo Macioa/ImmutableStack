@@ -13,7 +13,8 @@ import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 
-const swagger_oauth_controller = ({ AppNameCamel,
+const swagger_oauth_controller = ({
+  AppNameCamel,
   ApiNameCamel,
 }: ApiAppData) => `defmodule ${ApiNameCamel}.SwaggerOAuthController do
   @moduledoc """

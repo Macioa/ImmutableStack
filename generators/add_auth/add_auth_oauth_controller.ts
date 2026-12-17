@@ -12,14 +12,18 @@ import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 
-const add_auth_oauth_controller = async ({ AppNameCamel,
+const add_auth_oauth_controller = async ({
+  AppNameCamel,
   AppDir,
   AppNameSnake,
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
   const apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
-    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`),
+    dir = join(
+      AppDir || "",
+      `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`,
+    ),
     filename = "oauth_controller.ex",
     content = `defmodule ${ApiNameCamel}.OAuthController do
   @moduledoc """

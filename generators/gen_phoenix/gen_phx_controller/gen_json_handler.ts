@@ -11,10 +11,16 @@
 import { join } from "@/utils/path";
 import { ImmutableGenerator, GenTypes } from "@/commands/immutable_gen";
 import { generateFile } from "@/generators/index";
-import { schema_options, spec_type } from "@/generators/gen_phoenix/phx_gen_schema";
+import {
+  schema_options,
+  spec_type,
+} from "@/generators/gen_phoenix/phx_gen_schema";
 import { CommentType, mark } from "@/utils/mark";
 
-const gen_json_handler = async (generator: ImmutableGenerator, typeDict: GenTypes) => {
+const gen_json_handler = async (
+  generator: ImmutableGenerator,
+  typeDict: GenTypes,
+) => {
   const { target, generate, name, AppData } = generator,
     { AppNameCamel, UmbrellaDir } = AppData,
     { WebDir, WebLib, WebModule } = target,
@@ -23,10 +29,14 @@ const gen_json_handler = async (generator: ImmutableGenerator, typeDict: GenType
     { ImmutableGlobal, Schema } = typeDict,
     jsonHandlerPath = join(WebDir || ".", `lib/${WebLib}/controllers`),
     typeSource = (ImmutableGlobal || Schema)?.ex || {},
-    idType = spec_type(schema_options(UmbrellaDir, WebLib).binaryId ? "binary_id" : "id"),
+    idType = spec_type(
+      schema_options(UmbrellaDir, WebLib).binaryId ? "binary_id" : "id",
+    ),
     payloadTypes = [
       `id: ${idType} | nil`,
-      ...Object.keys(typeSource).map((key) => `${key}: ${spec_type(String(typeSource[key]))} | nil`),
+      ...Object.keys(typeSource).map(
+        (key) => `${key}: ${spec_type(String(typeSource[key]))} | nil`,
+      ),
     ].join(",\n          "),
     renderKeys = Object.keys(typeSource)
       .map((key) => `${key}: Map.get(${singleSnake}, :${key})`)

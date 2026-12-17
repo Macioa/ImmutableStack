@@ -71,7 +71,11 @@ end
 `;
 
   return generateFileOnce(
-    { dir: join(LibDir, `lib/${AppNameSnake}`), filename: "tenancy.ex", content },
+    {
+      dir: join(LibDir, `lib/${AppNameSnake}`),
+      filename: "tenancy.ex",
+      content,
+    },
     "gen_tenant_runtime",
   );
 };
@@ -92,7 +96,11 @@ end
 `;
 
   return generateFileOnce(
-    { dir: dirname(mainRepoFile(appData)), filename: "tenant_required_error.ex", content },
+    {
+      dir: dirname(mainRepoFile(appData)),
+      filename: "tenant_required_error.ex",
+      content,
+    },
     "gen_tenant_runtime",
   );
 };
@@ -129,13 +137,21 @@ end
 `;
 
   return generateFileOnce(
-    { dir: join(LibDir, "lib/mix/tasks"), filename: `${AppNameSnake}.purge_account.ex`, content },
+    {
+      dir: join(LibDir, "lib/mix/tasks"),
+      filename: `${AppNameSnake}.purge_account.ex`,
+      content,
+    },
     "gen_tenant_runtime",
   );
 };
 
 /** DELETE /api/tenancy/:id on the main web app, which the UI calls after it deletes an account */
-const gen_tenancy_controller = ({ WebDir, AppNameSnake, AppNameCamel }: AppData) => {
+const gen_tenancy_controller = ({
+  WebDir,
+  AppNameSnake,
+  AppNameCamel,
+}: AppData) => {
   const content = `defmodule ${AppNameCamel}Web.TenancyController do
   @moduledoc """
   Purges the rows of a deleted account. An account that still exists answers 409, so no one can
@@ -280,7 +296,11 @@ end
 `;
 
   return generateFileOnce(
-    { dir: join(WebDir, `test/${AppNameSnake}_web`), filename: "tenancy_test.exs", content },
+    {
+      dir: join(WebDir, `test/${AppNameSnake}_web`),
+      filename: "tenancy_test.exs",
+      content,
+    },
     "gen_tenant_runtime",
   );
 };

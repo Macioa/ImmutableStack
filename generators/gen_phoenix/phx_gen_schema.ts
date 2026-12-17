@@ -18,17 +18,24 @@ import { log } from "@/utils/logger";
 import { join } from "@/utils/path";
 
 type Field = [name: string, type: string];
-type SchemaOptions = { binaryId: boolean; timestampType: string; tenantRepo?: string };
+type SchemaOptions = {
+  binaryId: boolean;
+  timestampType: string;
+  tenantRepo?: string;
+};
 
 /** Phoenix's file name for a schema module: OrderItem -> order_item */
-const underscore = (schema: string) => schema.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
+const underscore = (schema: string) =>
+  schema.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
 
 /** Macro.camelize: order_items -> OrderItems */
 const camelize = (snake: string) =>
   snake.replace(/(^|_)([a-z0-9])/g, (_, __, c) => c.toUpperCase());
 
-const schema_file = (schema: string, { LibDir, AppNameSnake }: ImmutableGenerator["AppData"]) =>
-  join(LibDir, `lib/${AppNameSnake}/${underscore(schema)}.ex`);
+const schema_file = (
+  schema: string,
+  { LibDir, AppNameSnake }: ImmutableGenerator["AppData"],
+) => join(LibDir, `lib/${AppNameSnake}/${underscore(schema)}.ex`);
 
 const schema_exists = ({ generate, AppData }: ImmutableGenerator) => {
   const { schema } = generate;
@@ -72,24 +79,31 @@ const schema_options = (umbrellaDir: string, webLib: string): SchemaOptions => {
   const file = join(umbrellaDir, "config/config.exs"),
     config = existsSync(file) ? readFileSync(file, "utf8") : "",
     generators =
-      config.match(new RegExp(`config :${webLib},\\s*generators: \\[([^\\]]*)\\]`))?.[1] || "";
+      config.match(
+        new RegExp(`config :${webLib},\\s*generators: \\[([^\\]]*)\\]`),
+      )?.[1] || "";
   return {
     binaryId: /binary_id:\s*true/.test(generators),
-    timestampType: generators.match(/timestamp_type:\s*:(\w+)/)?.[1] || "naive_datetime",
+    timestampType:
+      generators.match(/timestamp_type:\s*:(\w+)/)?.[1] || "naive_datetime",
   };
 };
 
 /** Schema.schema_defaults and Schema.migration_defaults */
 const field_default = (type: string, { migration = false } = {}) =>
-  type === "boolean" ? `, default: false${migration ? ", null: false" : ""}` : "";
+  type === "boolean"
+    ? `, default: false${migration ? ", null: false" : ""}`
+    : "";
 
 /** Schema.required_fields: map fields are optional */
-const required = (fields: Field[]) => fields.filter(([, type]) => type !== "map");
+const required = (fields: Field[]) =>
+  fields.filter(([, type]) => type !== "map");
 
 const timestamps = ({ timestampType }: SchemaOptions) =>
   `timestamps(${timestampType === "naive_datetime" ? "" : `type: :${timestampType}`})`;
 
-const atoms = (fields: Field[]) => fields.map(([name]) => `:${name}`).join(", ");
+const atoms = (fields: Field[]) =>
+  fields.map(([name]) => `:${name}`).join(", ");
 
 /** A tenant entity's account: set from the request by the repo, never cast from its params */
 const tenant_schema = (singular: string, { tenantRepo }: SchemaOptions) =>
@@ -142,7 +156,10 @@ const spec_type = (type: string): string => {
 };
 
 /** The schema's @type t: its id, fields, tenant account and timestamps, each nil until loaded */
-const schema_typespec = (fields: Field[], { binaryId, timestampType, tenantRepo }: SchemaOptions) => {
+const schema_typespec = (
+  fields: Field[],
+  { binaryId, timestampType, tenantRepo }: SchemaOptions,
+) => {
   const stamp = spec_type(timestampType.replace(/_usec$/, "")),
     typed: Field[] = [
       ["id", binaryId ? "binary_id" : "id"],
@@ -157,7 +174,12 @@ ${[...typed.map(([name, type]) => `${name}: ${spec_type(type)} | nil`), `inserte
 };
 
 /** priv/templates/phx.gen.schema/schema.ex.eex */
-const schema_content = (module: string, table: string, fields: Field[], options: SchemaOptions) => {
+const schema_content = (
+  module: string,
+  table: string,
+  fields: Field[],
+  options: SchemaOptions,
+) => {
   const singular = underscore(module.split(".").pop() || ""),
     tenant = tenant_schema(singular, options),
     primaryKey = options.binaryId
@@ -199,9 +221,15 @@ const migration_content = (
   fields: Field[],
   options: SchemaOptions,
 ) => {
-  const primaryKey = options.binaryId ? "      add :id, :binary_id, primary_key: true\n" : "",
-    account = options.tenantRepo ? "\n      add :account_id, :binary_id, null: false" : "",
-    accountIndex = options.tenantRepo ? `\n\n    create index(:${table}, [:account_id])` : "";
+  const primaryKey = options.binaryId
+      ? "      add :id, :binary_id, primary_key: true\n"
+      : "",
+    account = options.tenantRepo
+      ? "\n      add :account_id, :binary_id, null: false"
+      : "",
+    accountIndex = options.tenantRepo
+      ? `\n\n    create index(:${table}, [:account_id])`
+      : "";
   return `defmodule ${repo}.Migrations.Create${camelize(table)} do
   use Ecto.Migration
 
@@ -217,9 +245,13 @@ end
 };
 
 /** phx.gen.schema's migration timestamp: UTC yyyyMMddHHmmss */
-const migration_timestamp = () => new Date().toISOString().replace(/\D/g, "").slice(0, 14);
+const migration_timestamp = () =>
+  new Date().toISOString().replace(/\D/g, "").slice(0, 14);
 
-const write_schema = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
+const write_schema = async (
+  generator: ImmutableGenerator,
+  genTypes: GenTypes,
+) => {
   const { generate, AppData, target, tenant } = generator,
     { schema, databaseTable } = generate,
     { AppNameCamel, UmbrellaDir } = AppData,
@@ -227,7 +259,10 @@ const write_schema = async (generator: ImmutableGenerator, genTypes: GenTypes) =
     name = schema || "",
     table = databaseTable || "",
     source = (genTypes.Schema || genTypes.ImmutableGlobal)?.["ex"] || {},
-    fields: Field[] = Object.keys(source).map((k) => [k, ecto_type(String(source[k]))]),
+    fields: Field[] = Object.keys(source).map((k) => [
+      k,
+      ecto_type(String(source[k])),
+    ]),
     options: SchemaOptions = {
       ...schema_options(UmbrellaDir, WebLib),
       ...(tenant ? { tenantRepo: Db.Repo } : {}),
@@ -241,7 +276,12 @@ const write_schema = async (generator: ImmutableGenerator, genTypes: GenTypes) =
       {
         dir: join(schema_file(name, AppData), ".."),
         filename: `${underscore(name)}.ex`,
-        content: schema_content(`${AppNameCamel}.${name}`, table, fields, options),
+        content: schema_content(
+          `${AppNameCamel}.${name}`,
+          table,
+          fields,
+          options,
+        ),
       },
       "gen_schema",
     ),
@@ -257,10 +297,14 @@ const write_schema = async (generator: ImmutableGenerator, genTypes: GenTypes) =
   return [...schemaFile, ...migrationFile];
 };
 
-const gen_schema = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
+const gen_schema = async (
+  generator: ImmutableGenerator,
+  genTypes: GenTypes,
+) => {
   const { generate } = generator,
     { schema } = generate,
-    keepSchemaToAvoidOverwritePromptAndDuplicateMigration = schema_exists(generator);
+    keepSchemaToAvoidOverwritePromptAndDuplicateMigration =
+      schema_exists(generator);
 
   if (keepSchemaToAvoidOverwritePromptAndDuplicateMigration) {
     log(
