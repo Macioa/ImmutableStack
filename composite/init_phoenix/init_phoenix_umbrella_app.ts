@@ -42,6 +42,9 @@ import { gen_swagger, gen_api_spec, webSwagger } from "../../generators/init_pho
 import { inject_test_helper_exclusions } from "../../injectors/init_phoenix/inject_test_helper_exclusions";
 import { inject_test_config } from "../../injectors/init_phoenix/inject_test_config";
 import { inject_web_endpoint } from "../../injectors/init_phoenix/inject_web_endpoint";
+import { inject_security_headers_config } from "../../injectors/init_phoenix/inject_security_headers_config";
+import { gen_security_headers_plug } from "../../generators/init_phoenix/gen_security_headers_plug";
+import { inject_web_prod_config } from "../../injectors/init_phoenix/inject_web_prod_config";
 import { mark_router } from "../../injectors/init_phoenix/mark_router";
 import { AppData } from "../../readers/get_app_data";
 import { execute as exec } from "../../runners";
@@ -76,11 +79,13 @@ const init_phoenix_umbrella_app = async (
     envConfigs = await inject_env_config_folders(appdata),
     runtimeKeys = await inject_runtime_keys(appdata),
     runtimeCors = await inject_runtime_cors(appdata),
+    securityHeaders = await inject_security_headers_config(appdata),
     declarations = await inject_app_declarations(appdata),
     tasks = await Promise.all([
       inject_phoenix_deps(appdata, webName),
       inject_cluster_deps(appdata),
       inject_web_endpoint(appdata, webName),
+      inject_web_prod_config(appdata),
       inject_dev_config(appdata),
       inject_test_config(appdata),
       gen_phx_utils(appdata),
@@ -88,6 +93,7 @@ const init_phoenix_umbrella_app = async (
       gen_swagger(appdata),
       gen_api_spec(appdata, webSwagger(appdata, webName)),
       gen_id_validation_plug(appdata),
+      gen_security_headers_plug(appdata),
       gen_fallback_controller(appdata, webName),
       gen_status_controller(appdata, webName),
       gen_cluster_monitor(appdata),
@@ -117,6 +123,7 @@ const init_phoenix_umbrella_app = async (
     envConfigs,
     runtimeKeys,
     runtimeCors,
+    securityHeaders,
     declarations,
     tasks,
     configure,

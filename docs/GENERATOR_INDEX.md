@@ -209,7 +209,7 @@ dep or route.
 
 - **Exports:** `add_api_endpoint`
 - **Writes:** `endpoint.ex`
-- **Elixir modules:** `Phoenix.CodeReloader`, `Phoenix.Ecto.CheckRepoStatus`, `Phoenix.Endpoint`, `Phoenix.LiveDashboard.RequestLogger`, `Phoenix.LiveView.Socket`, `Plug.Head`, `Plug.MethodOverride`, `Plug.Parsers`, `Plug.RequestId`, `Plug.Session`, `Plug.Static`, `Plug.Telemetry`
+- **Elixir modules:** `Phoenix.CodeReloader`, `Phoenix.Ecto.CheckRepoStatus`, `Phoenix.Endpoint`, `Phoenix.LiveDashboard.RequestLogger`, `Phoenix.LiveView.Socket`, `Plug.Head`, `Plug.MethodOverride`, `Plug.Parsers`, `Plug.RequestId`, `Plug.Session`, `Plug.Static`, `Plug.Telemetry`, `Plugs.SecurityHeaders`
 
 ## generators/add_api/add_api_gettext.ts
 
@@ -1094,6 +1094,12 @@ dep or route.
 - **Elixir modules:** `Web.PageController`
 - **Routes:** `/`
 
+## generators/init_phoenix/gen_security_headers_plug.ts
+
+- **Exports:** `gen_security_headers_plug`
+- **Writes:** `security_headers.ex`
+- **Elixir modules:** `Plug.Conn`, `Plugs.SecurityHeaders`
+
 ## generators/init_phoenix/gen_status_controller.ts
 
 - **Exports:** `gen_status_controller`
@@ -1706,6 +1712,11 @@ dep or route.
 
 - **Exports:** `inject_scrinever`
 
+## injectors/init_phoenix/inject_security_headers_config.ts
+
+- **Exports:** `inject_security_headers_config`
+- **Edits:** `config`
+
 ## injectors/init_phoenix/inject_socket_to_endpoint.ts
 
 - **Exports:** `inject_socket_to_endpoint`
@@ -1763,6 +1774,12 @@ dep or route.
 ## injectors/init_phoenix/inject_web_endpoint.ts
 
 - **Exports:** `inject_web_endpoint`
+- **Elixir modules:** `Plugs.SecurityHeaders`
+
+## injectors/init_phoenix/inject_web_prod_config.ts
+
+- **Exports:** `inject_web_prod_config`
+- **Config:** `:${AppNameSnake}_web, :secure_cookies`
 
 ## injectors/init_phoenix/mark_router.ts
 
