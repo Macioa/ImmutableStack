@@ -23,7 +23,8 @@ const gen_entity_store = async (generator: ImmutableGenerator, typeDict: GenType
   log({ level: 7 }, "TYPE DICT", typeDict);
   const { name, generate, AppData } = generator,
     { singleUpperCamel, singleLowerCamel, pluralLowerCamel } = name,
-    { tstype, appstate, factory, stateSlice } = generate,
+    { tstype, appstate, factory, stateSlice, requests } = generate,
+    pageKey = requests ? `${pluralLowerCamel}Page` : null,
     { LibDir } = AppData,
     sliceName = stateSlice?.name,
     filedir = join(LibDir as string, "lib/typescript/state/"),
@@ -46,6 +47,7 @@ const gen_entity_store = async (generator: ImmutableGenerator, typeDict: GenType
     }),
     stateKeys = Object.keys(stateSource || {})
       .map((k) => `${k}: ${stateSource?.[k]}`)
+      .concat(pageKey ? [`${pageKey}: PageMeta | null`] : [])
       .join(";\n"),
     state = mark({
       str: `interface ${appstate} {${stateKeys}}`,
@@ -67,6 +69,7 @@ const gen_entity_store = async (generator: ImmutableGenerator, typeDict: GenType
     }),
     initialStateKeys = Object.keys(initialStateSource)
       .map((k) => `${k}: ${(initialStateSource as { [key: string]: any })[k]}`)
+      .concat(pageKey ? [`${pageKey}: null`] : [])
       .join(",\n"),
     initialState = mark({
       str: `const initial${appstate}State: ${singleUpperCamel}StoreState = {${initialStateKeys}}`,
@@ -132,6 +135,7 @@ ${get_selectors(generator)
  */
 import { createSlice } from "@reduxjs/toolkit";
 import type { PayloadAction } from "@reduxjs/toolkit";
+${pageKey ? `import type { PageMeta } from "../requests";` : ""}
 ${factory ? `import Lorem from "../utils/lorem";` : ""}
 ${generate.liveRequests ? `import { reconcile, upsertAllAt, withoutIds } from "../utils/list";` : ""}
 ${tstype ? `import type { EntityReadProps, EntityWriteProps } from "../utils/props";` : ""}

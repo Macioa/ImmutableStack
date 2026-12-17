@@ -22,6 +22,13 @@ const getMany = ({ pluralUpperCamel, singleUpperCamel, pluralLowerCamel }: Strin
   definition: `const select${pluralUpperCamel} = (state: GenericAppState) => state.${singleUpperCamel}Store.${pluralLowerCamel}`,
 });
 
+const getManyPage = ({ pluralUpperCamel, singleUpperCamel, pluralLowerCamel }: StringOnlyMap) => ({
+  header: `select${pluralUpperCamel}Page = (state: GenericAppState)`,
+  definition: `const select${pluralUpperCamel}Page = (state: GenericAppState) => state.${singleUpperCamel}Store.${pluralLowerCamel}Page;`,
+});
+
+const PAGE_SELECTORS = [getManyPage];
+
 const customSelector = (header: string) => `const ${header} => {
       // TODO: implement custom selector 
       return state;   
@@ -53,6 +60,29 @@ const getManyTest = (
 });`,
 });
 
+const getManyPageTest = (
+  { singleUpperCamel, singleLowerCamel, pluralUpperCamel }: StringOnlyMap,
+  header = `select${pluralUpperCamel}Page = (state: GenericAppState)`,
+) => ({
+  header,
+  definition: `it("select${pluralUpperCamel}Page", () => {
+  const page = { page_number: 2, page_size: 100, total_entries: 250, total_pages: 3 },
+    state = ${singleLowerCamel}Slice.reducer(initial${singleUpperCamel}StoreStateState, set${pluralUpperCamel}Page(page));
+  expect(select${pluralUpperCamel}Page({ ${singleUpperCamel}Store: state })).toEqual(page);
+});`,
+});
+
+const with_unlisted_selectors = (generator: ImmutableGenerator) => {
+  const { name, generate } = generator,
+    appstate = generate?.appstate || "",
+    listed = generate?.stateSlice?.selectors || [],
+    needed = generate?.requests ? PAGE_SELECTORS : [];
+  return [
+    ...listed,
+    ...needed.map((s) => s({ ...name, appstate }).header).filter((h) => !listed.includes(h)),
+  ];
+};
+
 const customSelectorTest = (header: string) => `
 it("${header}", () => {
     // TODO: implement custom selector test
@@ -60,9 +90,11 @@ it("${header}", () => {
 
 const get_selectors = (generator: ImmutableGenerator) => {
   const { name, generate } = generator,
-    selectors = generate?.stateSlice?.selectors,
+    selectors = with_unlisted_selectors(generator),
     appstate = generate?.appstate || "",
-    generatedSelectors = [getOne, getMany].map((selector) => selector({ ...name, appstate })),
+    generatedSelectors = [getOne, getMany, ...PAGE_SELECTORS].map((selector) =>
+      selector({ ...name, appstate }),
+    ),
     processedSelectors = selectors?.map(
       (selector) =>
         generatedSelectors.find((r) => selector === r.header)?.definition ||
@@ -77,9 +109,9 @@ const get_selector_exports = (selectors: string[]) =>
 
 const get_selector_tests = async (generator: ImmutableGenerator) => {
   const { name, generate } = generator,
-    selectors = generate?.stateSlice?.selectors,
+    selectors = with_unlisted_selectors(generator),
     appstate = generate?.appstate || "",
-    generatedSelectorTests = [getOneTest, getManyTest].map((selector) =>
+    generatedSelectorTests = [getOneTest, getManyTest, getManyPageTest].map((selector) =>
       selector({ ...name, appstate }),
     ),
     processedSelectorTests = selectors?.map(
