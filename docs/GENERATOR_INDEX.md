@@ -787,6 +787,11 @@ dep or route.
 - **Exports:** `gen_demo_component_styles`
 - **Writes:** `styles.css`
 
+## generators/gen_react/demo_components/gen_demo_pager.ts
+
+- **Exports:** `gen_demo_pager`
+- **Writes:** `pager.tsx`
+
 ## generators/gen_react/demo_components/gen_full_demo_component.ts
 
 - **Exports:** `gen_full_demo_component`
@@ -845,6 +850,10 @@ dep or route.
 
 - **Exports:** `generate_entity_state_tests`
 - **Writes:** `${singleUpperCamel}.test.tsx`
+
+## generators/gen_react/state/unlisted.ts
+
+- **Exports:** `SAMPLE_PAGE`, `pages`, `with_unlisted`
 
 ## generators/gen_react/theme/gen_theme.ts
 
@@ -1251,7 +1260,7 @@ dep or route.
 
 ## generators/init_react/gen_request_lib.ts
 
-- **Exports:** `gen_request_lib`, `initialRequestsState`, `requestReducer`, `isLoading`, `Request`, `registerRefresh`, `withSlash`, `API_URL`, `dispatchSingle`
+- **Exports:** `gen_request_lib`, `initialRequestsState`, `requestReducer`, `isLoading`, `Request`, `registerRefresh`, `withSlash`, `API_URL`, `dispatchSingle`, `pageOf`
 - **Writes:** `index.test.ts`, `index.tsx`
 - **Elixir modules:** `Request.API`
 

@@ -1,5 +1,5 @@
 /**
- * Writes the React demo component that combines list, show and create for an entity.
+ * Writes the React demo component that combines list (with the shared pager), show and create for an entity.
  *
  * @module generators/gen_react/demo_components/gen_full_demo_component
  * @example
@@ -128,12 +128,13 @@ import type React from "react";
 import { useDispatch, useSelector } from "react-redux";
 import type { Dispatch } from "redux";
 import type { ${singleUpperCamel} as ${singleUpperCamel}T } from "../../state/${singleUpperCamel}";
-import { select${singleUpperCamel}, select${pluralUpperCamel}, set${singleUpperCamel} } from "../../state/${singleUpperCamel}";
+import { select${singleUpperCamel}, select${pluralUpperCamel}, select${pluralUpperCamel}Page, set${singleUpperCamel} } from "../../state/${singleUpperCamel}";
 import { create${singleUpperCamel}, delete${singleUpperCamel}, request${pluralUpperCamel} } from "../../requests/${singleUpperCamel}";
 import { isLoading } from "../../requests";
 import type { GenericAppState } from "../../requests";
 import { Create${singleUpperCamel} } from "./create";
 import { ${pluralUpperCamel} } from "./list";
+import { Pager } from "../pager";
 import { ${singleUpperCamel} } from "./show";
 import { preventDefault, useRequestError } from "../../utils/run";
 import "../styles.css";
@@ -142,11 +143,15 @@ export const ${singleUpperCamel}Demo = () => {
   const dispatch = useDispatch<Dispatch>(),
     ${singleLowerCamel} = useSelector(select${singleUpperCamel}),
     ${pluralLowerCamel} = useSelector(select${pluralUpperCamel}),
+    page = useSelector(select${pluralUpperCamel}Page),
+    currentPage = page ? { page: page.page_number } : undefined,
     loading = useSelector((s: GenericAppState) =>
       isLoading(s, "fetch${pluralUpperCamel}"),
     ),
     [error, runRequest] = useRequestError(),
-    run = (request: Promise<unknown>) => runRequest(request.then(() => request${pluralUpperCamel}(dispatch))),
+    run = (request: Promise<unknown>) =>
+      runRequest(request.then(() => request${pluralUpperCamel}(dispatch, currentPage))),
+    onPage = (pageNumber: number) => runRequest(request${pluralUpperCamel}(dispatch, { page: pageNumber })),
     onCreate = (
       e: React.FormEvent<HTMLFormElement>,
       f: ${singleUpperCamel}T | null,
@@ -185,6 +190,7 @@ export const ${singleUpperCamel}Demo = () => {
           onSelect={(t) => dispatch(set${singleUpperCamel}(t))}
           onDelete={onDelete}
         />
+        <Pager page={page} label="${pluralUpperCamel}" onPage={onPage} />
       </div>
     </div>
   );

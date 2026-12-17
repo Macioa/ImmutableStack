@@ -1,5 +1,6 @@
 /**
- * Builds the selector headers, definitions, exports and tests for an entity's Redux slice from the selectors its genfile lists.
+ * Builds the selector headers, definitions, exports and tests for an entity's Redux slice from the selectors its genfile lists,
+ * plus the page selector its requests need.
  *
  * @module generators/gen_react/state/selectors
  * @example
@@ -11,6 +12,7 @@
 import { ImmutableGenerator } from "@/commands/immutable_gen";
 import { log } from "@/utils/logger";
 import { StringOnlyMap } from "@/utils/map";
+import { SAMPLE_PAGE, pages, with_unlisted } from "./unlisted";
 
 const getOne = ({ singleUpperCamel, singleLowerCamel }: StringOnlyMap) => ({
   header: `select${singleUpperCamel} = (state: GenericAppState)`,
@@ -21,6 +23,13 @@ const getMany = ({ pluralUpperCamel, singleUpperCamel, pluralLowerCamel }: Strin
   header: `select${pluralUpperCamel} = (state: GenericAppState)`,
   definition: `const select${pluralUpperCamel} = (state: GenericAppState) => state.${singleUpperCamel}Store.${pluralLowerCamel}`,
 });
+
+const getManyPage = ({ pluralUpperCamel, singleUpperCamel, pluralLowerCamel }: StringOnlyMap) => ({
+  header: `select${pluralUpperCamel}Page = (state: GenericAppState)`,
+  definition: `const select${pluralUpperCamel}Page = (state: GenericAppState) => state.${singleUpperCamel}Store.${pluralLowerCamel}Page;`,
+});
+
+const PAGE_SELECTORS = [getManyPage];
 
 const customSelector = (header: string) => `const ${header} => {
       // TODO: implement custom selector 
@@ -53,6 +62,27 @@ const getManyTest = (
 });`,
 });
 
+const getManyPageTest = (
+  { singleUpperCamel, singleLowerCamel, pluralUpperCamel }: StringOnlyMap,
+  header = `select${pluralUpperCamel}Page = (state: GenericAppState)`,
+) => ({
+  header,
+  definition: `it("select${pluralUpperCamel}Page", () => {
+  const page = ${SAMPLE_PAGE},
+    state = ${singleLowerCamel}Slice.reducer(initial${singleUpperCamel}StoreStateState, set${pluralUpperCamel}Page(page));
+  expect(select${pluralUpperCamel}Page({ ${singleUpperCamel}Store: state })).toEqual(page);
+});`,
+});
+
+const with_unlisted_selectors = (generator: ImmutableGenerator) => {
+  const { generate } = generator;
+  return with_unlisted(
+    generator,
+    generate?.stateSlice?.selectors || [],
+    pages(generate) ? PAGE_SELECTORS : [],
+  );
+};
+
 const customSelectorTest = (header: string) => `
 it("${header}", () => {
     // TODO: implement custom selector test
@@ -60,9 +90,11 @@ it("${header}", () => {
 
 const get_selectors = (generator: ImmutableGenerator) => {
   const { name, generate } = generator,
-    selectors = generate?.stateSlice?.selectors,
+    selectors = with_unlisted_selectors(generator),
     appstate = generate?.appstate || "",
-    generatedSelectors = [getOne, getMany].map((selector) => selector({ ...name, appstate })),
+    generatedSelectors = [getOne, getMany, ...PAGE_SELECTORS].map((selector) =>
+      selector({ ...name, appstate }),
+    ),
     processedSelectors = selectors?.map(
       (selector) =>
         generatedSelectors.find((r) => selector === r.header)?.definition ||
@@ -77,9 +109,9 @@ const get_selector_exports = (selectors: string[]) =>
 
 const get_selector_tests = async (generator: ImmutableGenerator) => {
   const { name, generate } = generator,
-    selectors = generate?.stateSlice?.selectors,
+    selectors = with_unlisted_selectors(generator),
     appstate = generate?.appstate || "",
-    generatedSelectorTests = [getOneTest, getManyTest].map((selector) =>
+    generatedSelectorTests = [getOneTest, getManyTest, getManyPageTest].map((selector) =>
       selector({ ...name, appstate }),
     ),
     processedSelectorTests = selectors?.map(

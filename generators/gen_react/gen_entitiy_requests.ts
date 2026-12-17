@@ -1,5 +1,5 @@
 /**
- * Writes the TypeScript request functions (show, list, create, update, delete) for an entity.
+ * Writes the TypeScript request functions (show, list with optional paging params, create, update, delete) for an entity.
  *
  * @module generators/gen_react/gen_entitiy_requests
  * @example
@@ -26,7 +26,7 @@ const gen_entity_requests = async (generator: ImmutableGenerator, _typeDict: Gen
       constants,
       base,
     } = apiRequestBase(target?.Api, {
-      names: ["dispatchSingle"],
+      names: ["dispatchSingle", "pageOf"],
       tenant,
     }),
     APIS = [
@@ -62,7 +62,8 @@ const gen_entity_requests = async (generator: ImmutableGenerator, _typeDict: Gen
  */
 import type { Dispatch } from "redux";
 ${requestImports}
-import { set${singleUpperCamel}, set${pluralUpperCamel} } from "../state/${singleUpperCamel}";
+import type { PageQuery } from "./index";
+import { set${singleUpperCamel}, set${pluralUpperCamel}, set${pluralUpperCamel}Page } from "../state/${singleUpperCamel}";
 import type { ${singleUpperCamel} } from "../state/${singleUpperCamel}";
 import type { ${singleUpperCamel}Response, Count${singleUpperCamel}Response } from "./${singleUpperCamel}Response";
 ${constants}`,
@@ -91,11 +92,15 @@ const gen_request_list = ({
   singleUpperCamel,
   base,
 }: StringOnlyMap) =>
-  `const request${pluralUpperCamel} = (dispatch: Dispatch) => 
+  `const request${pluralUpperCamel} = (dispatch: Dispatch, query?: PageQuery) => 
     Request.API({ ${base}
       name: "fetch${pluralUpperCamel}",
       route: \`${singleSnake}\`,
-      callback: (res: any) => dispatch(set${pluralUpperCamel}(res.data)),
+      query,
+      callback: (res: any) => {
+        dispatch(set${pluralUpperCamel}(res.data));
+        dispatch(set${pluralUpperCamel}Page(pageOf(res)));
+      },
     }, dispatch) as Promise<${singleUpperCamel}Response>;`;
 
 const gen_request_create = ({

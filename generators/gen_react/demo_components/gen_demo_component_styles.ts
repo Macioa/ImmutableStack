@@ -189,8 +189,10 @@ const gen_demo_component_styles = ({ LibDir }: AppData) => {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+  max-height: 30.5rem;
   margin: 0;
   padding: 0;
+  overflow-y: auto;
   list-style: none;
 }
 
