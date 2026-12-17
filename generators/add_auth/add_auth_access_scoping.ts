@@ -69,11 +69,19 @@ const offers = ({
 
   @doc "Offers account_admin in the account and beneath it, and gives it to the user."
   def make_admin(%Account{id: id}, %User{} = user) do
-    with {:ok, offer} <- offer(%{account_id: id, tag_id: @admin, applies_to: :subaccounts}),
-         do: give(offer, user)
+    with {:ok, offer} <- offer(%{account_id: id, tag_id: @admin, applies_to: :subaccounts}),         do: give(offer, user)
   end
 
+  @typedoc "An account's offers, the tags and groups an admin may choose from, and its people."
+  @type description :: %{
+          access: [map()],
+          tags: [map()],
+          groups: [map()],
+          people: [%{user_id: Ecto.UUID.t(), email: String.t()}]
+        }
+
   @doc "The account's offers with their holders, and what an admin may choose from."
+  @spec describe(Account.t()) :: description()
   def describe(%Account{id: id} = account) do
     %{
       access: id |> list() |> Enum.map(&show/1),
@@ -511,11 +519,10 @@ const account_access_controller = ({
       get("/accounts/:id/access", AccountAccessController, :index)
       post("/accounts/:id/access", AccountAccessController, :create)
       put("/account_access/:id/users/:user_id", AccountAccessController, :give)
-      post("/accounts/:id/access_groups", AccountAccessController, :create_group)
-
-  The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
+      post("/accounts/:id/access_groups", AccountAccessController, :create_group)  The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
   """
   use ${ApiNameCamel}, :controller
+  use TypedApi.Utils.DeclareAuth
 
   import ${ApiNameCamel}.AccountErrors, only: [fail: 2]
 
@@ -582,13 +589,14 @@ const account_access_controller = ({
       create_group: %{request: ApiSchemas.body(~w(label tags), group), responses: added},
       update_group: %{request: ApiSchemas.body(~w(label tags), group), responses: row_changed},
       delete_group: %{responses: row_removed}
-    }
-  end
+    }  end
 
   @doc "GET /api/accounts/:id/access: what the account offers, who holds it, and what can be added."
+  @auth access: [tag: :account_admin], owner: [account: :id]
   def index(conn, %{"id" => id}), do: show(conn, id)
 
   @doc "POST /api/accounts/:id/access: offers the chosen tag_ids and group_ids."
+  @auth access: [tag: :account_admin], owner: [account: :id]
   def create(conn, %{"id" => id} = params) do
     Account
     |> Repo.get!(id)
@@ -597,18 +605,21 @@ const account_access_controller = ({
   end
 
   @doc "PATCH /api/account_access/:id: changes applies_to and members."
+  @auth access: [tag: :account_admin], owner: [account: {AccountAccess, :account_id}]
   def update(conn, %{"id" => id} = params) do
     offer = Repo.get!(AccountAccess, id)
     offer |> Offers.update(params) |> answer(conn, offer.account_id)
   end
 
   @doc "DELETE /api/account_access/:id: withdraws it from everyone."
+  @auth access: [tag: :account_admin], owner: [account: {AccountAccess, :account_id}]
   def delete(conn, %{"id" => id}) do
     offer = Repo.get!(AccountAccess, id)
     offer |> Offers.remove() |> answer(conn, offer.account_id)
   end
 
   @doc "PUT /api/account_access/:id/users/:user_id: gives it to someone in the account."
+  @auth access: [tag: :account_admin], owner: [account: {AccountAccess, :account_id}]
   def give(%{assigns: %{current_user: admin}} = conn, %{"id" => id, "user_id" => user_id} = params) do
     offer = Repo.get!(AccountAccess, id)
 
@@ -622,46 +633,45 @@ const account_access_controller = ({
     |> answer(conn, offer.account_id)
   end
 
-  defp give_to(nil, _offer, _opts), do: {:error, :not_a_member}
-  defp give_to(%User{} = user, offer, opts), do: Offers.give(offer, user, opts)
+  defp give_to(nil, _offer, _opts), do: {:error, :not_a_member}  defp give_to(%User{} = user, offer, opts), do: Offers.give(offer, user, opts)
 
   @doc "DELETE /api/account_access/:id/users/:user_id: takes it from a user."
+  @auth access: [tag: :account_admin], owner: [account: {AccountAccess, :account_id}]
   def take(conn, %{"id" => id, "user_id" => user_id}) do
     offer = Repo.get!(AccountAccess, id)
     user_id |> Accounts.find_user() |> take_from(offer) |> answer(conn, offer.account_id)
   end
 
-  defp take_from(nil, _offer), do: {:error, :not_a_member}
-  defp take_from(%User{} = user, offer), do: Offers.take(offer, user)
+  defp take_from(nil, _offer), do: {:error, :not_a_member}  defp take_from(%User{} = user, offer), do: Offers.take(offer, user)
 
   @doc "POST /api/accounts/:id/access_groups: makes a group of account tags for this account."
+  @auth access: [tag: :account_admin], owner: [account: :id]
   def create_group(conn, %{"id" => id} = params) do
     Account
     |> Repo.get!(id)
     |> AccountGroups.create(params["label"], params["tags"])
-    |> answer(put_status(conn, :created), id)
-  end
+    |> answer(put_status(conn, :created), id)  end
 
   @doc "PUT /api/account_access_groups/:id: renames the account's group and replaces its tags."
+  @auth access: [tag: :account_admin], owner: [account: {AccessGroup, :account_id}]
   def update_group(conn, %{"id" => id} = params) do
     group = Repo.get!(AccessGroup, id)
 
     group
     |> AccountGroups.update(params["label"], params["tags"])
-    |> answer(conn, group.account_id)
-  end
+    |> answer(conn, group.account_id)  end
 
   @doc "DELETE /api/account_access_groups/:id: deletes the group and the access it gave."
+  @auth access: [tag: :account_admin], owner: [account: {AccessGroup, :account_id}]
   def delete_group(conn, %{"id" => id}) do
     group = Repo.get!(AccessGroup, id)
     group |> AccountGroups.delete() |> answer(conn, group.account_id)
   end
 
-  defp answer({:ok, _result}, conn, account_id), do: show(conn, account_id)
-  defp answer(error, conn, _account_id), do: fail(conn, error)
+  defp answer({:ok, _result}, conn, account_id), do: show(conn, account_id)  defp answer(error, conn, _account_id), do: fail(conn, error)
 
   defp show(conn, account_id),
-    do: json(conn, %{data: Account |> Repo.get!(account_id) |> Offers.describe()})
+    do: json(conn, Account |> Repo.get!(account_id) |> Offers.describe() |> AuthWeb.ResponseBodies.data())
 end
 `;
 
@@ -686,17 +696,19 @@ const account_errors_json = ({
     :not_a_member,
     :nothing_chosen,
     :unknown_tag,
-    :unknown_group
-  ]
+    :unknown_group  ]
 
   @doc "Renders the error, or returns a changeset error for action_fallback."
+  @spec fail(Plug.Conn.t(), {:error, Ecto.Changeset.t()}) :: {:error, Ecto.Changeset.t()}
+  @spec fail(Plug.Conn.t(), {:error, atom()}) :: Plug.Conn.t()
   def fail(_conn, {:error, %Ecto.Changeset{}} = error), do: error
 
   def fail(conn, {:error, reason}) do
     {status, message} = describe(reason)
-    conn |> put_status(status) |> json(%{error: message})
+    conn |> put_status(status) |> json(TypedApi.Utils.ErrorBody.error(message))
   end
 
+  @spec describe(atom()) :: {Plug.Conn.status(), String.t() | atom()}
   defp describe(:not_found), do: {:not_found, "Not found"}
   defp describe(:user_not_found), do: {:not_found, "User not found"}
   defp describe(:forbidden), do: {:forbidden, "Forbidden"}
@@ -713,17 +725,18 @@ const deny = ({ ApiNameCamel }: ApiAppData) => `defmodule ${ApiNameCamel}.Plugs.
 
       ${ApiNameCamel}.Plugs.Deny.deny(conn, :forbidden, "Forbidden")
   """
-  import Plug.Conn
-  import Phoenix.Controller, only: [get_format: 1, json: 2]
+  import Plug.Conn  import Phoenix.Controller, only: [get_format: 1, json: 2]
 
   @doc "Answers with the status and message, and halts."
+  @spec deny(Plug.Conn.t(), Plug.Conn.status(), String.t()) :: Plug.Conn.t()
   def deny(conn, status, message),
     do: conn |> put_status(status) |> respond(get_format(conn), message) |> halt()
 
+  @spec respond(Plug.Conn.t(), String.t() | nil, String.t()) :: Plug.Conn.t()
   defp respond(conn, "html", message),
     do: conn |> put_resp_content_type("text/plain") |> send_resp(conn.status, message)
 
-  defp respond(conn, _format, message), do: json(conn, %{error: message})
+  defp respond(conn, _format, message), do: json(conn, TypedApi.Utils.ErrorBody.error(message))
 end
 `;
 

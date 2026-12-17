@@ -567,14 +567,39 @@ const add_auth_accounts_context = async ({
       where: m.account_id == ^id,
       order_by: u.email,
       select: %{user_id: u.id, email: u.email, role: m.role}
-    )
-    |> Repo.all()
+    )    |> Repo.all()
   end
+
+  @typedoc "An account member as \`list_members/1\` returns them."
+  @type member_entry :: %{
+          user_id: Ecto.UUID.t(),
+          email: String.t(),
+          role: String.t() | atom() | nil,
+          admin: boolean(),
+          inherited: boolean(),
+          from_account_id: Ecto.UUID.t() | nil,
+          from_account_name: String.t() | nil
+        }
+
+  @typedoc "An account the user can act in, as \`list_accounts/1\` returns it."
+  @type account_entry :: %{
+          id: Ecto.UUID.t(),
+          name: String.t(),
+          parent_account_id: Ecto.UUID.t() | nil,
+          owner_id: Ecto.UUID.t() | nil,
+          inserted_at: DateTime.t() | NaiveDateTime.t() | nil,
+          updated_at: DateTime.t() | NaiveDateTime.t() | nil,
+          depth: non_neg_integer(),
+          role: String.t() | atom() | nil,
+          admin: boolean(),
+          inherited: boolean()
+        }
 
   @doc """
   Direct members, then each ancestor's members who are not listed yet, with that ancestor's name. \`admin\` marks who holds
   account_admin here.
   """
+  @spec list_members(Account.t()) :: [member_entry()]
   def list_members(%Account{id: id} = account) do
     admins = Offers.admins(id)
     ancestors = ancestor_ids(id)
@@ -704,10 +729,10 @@ const add_auth_accounts_context = async ({
   defp personal_account_name(%User{email: email}),
     do: email |> String.split("@") |> hd() |> String.slice(0, 120)
 
-  @doc """
-  Every account the user can act in: direct memberships and everything beneath them. Each
+  @doc """  Every account the user can act in: direct memberships and everything beneath them. Each
   account comes right before its own sub-accounts.
   """
+  @spec list_accounts(User.t()) :: [account_entry()]
   def list_accounts(%User{} = user) do
     roles = memberships(user)
     admin_of = Offers.admin_reach(user)
@@ -728,9 +753,10 @@ const add_auth_accounts_context = async ({
   defp tree_path(nil, _by_id), do: []
 
   defp tree_path(%{parent_account_id: parent_id} = entry, by_id),
-    do: tree_path(by_id[parent_id], by_id) ++ [{entry.depth, String.downcase(entry.name), entry.id}]
+    do:      tree_path(by_id[parent_id], by_id) ++ [{entry.depth, String.downcase(entry.name), entry.id}]
 
   @doc "The same fields as \`list_accounts/1\`, for one account."
+  @spec describe_account(User.t(), Account.t()) :: account_entry()
   def describe_account(%User{} = user, %Account{} = account),
     do: account_entry(account, memberships(user), Offers.admin_reach(user))
 

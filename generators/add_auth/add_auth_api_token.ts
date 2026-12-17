@@ -235,11 +235,10 @@ const api_token_controller = ({
 
   ## Examples
 
-      post("/users/token", ApiTokenJSONController, :create)
-
-  The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
+      post("/users/token", ApiTokenJSONController, :create)  The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
   """
   use ${ApiNameCamel}, :controller
+  use TypedApi.Utils.DeclareAuth
 
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.ApiToken
@@ -272,31 +271,32 @@ const api_token_controller = ({
 
   A browser sends the HttpOnly refresh cookie: it is rotated, and the response sets the new one.
   A parallel refresh with an already rotated cookie answers 409 so the client retries with the
-  cookie the first response set. A body with account_id (and scope "self" or "subtree") first
-  switches the session's account: 403 when the user is not a member, null clears it. Scripts without the cookie may still send a session token as a
+  cookie the first response set. A body with account_id (and scope "self" or "subtree") first  switches the session's account: 403 when the user is not a member, null clears it. Scripts without the cookie may still send a session token as a
   Bearer header; that token is not rotated.
   """
+  @auth :public
   def create(conn, params) do
     case select_account(conn, params) do
       :ok -> refresh(conn)
-      {:error, status, message} -> conn |> put_status(status) |> json(%{error: message})
+      {:error, status, message} -> conn |> put_status(status) |> json(TypedApi.Utils.ErrorBody.error(message))
     end
   end
 
   defp refresh(conn) do
     case UserAuth.refresh_token(conn) do
       nil -> conn |> session_token() |> ApiToken.grant() |> answer(conn)
-      _cookie -> conn |> UserAuth.rotate_refresh_cookie() |> rotated()
-    end
+      _cookie -> conn |> UserAuth.rotate_refresh_cookie() |> rotated()    end
   end
 
-  defp rotated({:ok, conn, _token}), do: json(conn, %{expires_in: ApiToken.ttl()})
+  defp rotated({:ok, conn, _token}), do: json(conn, AuthWeb.ResponseBodies.expires_in(ApiToken.ttl()))
 
-  defp rotated({:error, conn, :rotated}), do: conn |> put_status(:conflict) |> json(%{error: "Refresh token already rotated"})
+  defp rotated({:error, conn, :rotated}),
+    do: conn |> put_status(:conflict) |> json(TypedApi.Utils.ErrorBody.error("Refresh token already rotated"))
+
   defp rotated({:error, conn, _reason}), do: answer(%{}, conn)
 
   defp answer(grant, conn) when map_size(grant) == 0,
-    do: conn |> put_status(:unauthorized) |> json(%{error: "Not authenticated"})
+    do: conn |> put_status(:unauthorized) |> json(TypedApi.Utils.ErrorBody.error("Not authenticated"))
 
   defp answer(grant, conn), do: json(conn, grant)
 

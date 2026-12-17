@@ -9,6 +9,7 @@
  * if (!has_auth_system(apiAppData)) await add_auth(apiAppData, { uiDirs: apiAppData.UiDirs });
  * ```
  */
+import { add_auth_response_bodies } from "../../generators/add_auth/add_auth_response_bodies";
 import { add_api } from "../add_api";
 import { inject_packages_to_dep_manager } from "@/injectors/release";
 import { ApiAppData } from "../../generators/add_api";
@@ -210,6 +211,7 @@ const add_auth_modules = async (apiAppData: ApiAppData) => {
         add_auth_user_session_json_controller(apiAppData),
         add_auth_user_settings_json_controller(apiAppData),
         add_auth_changeset_json(apiAppData),
+        add_auth_response_bodies(apiAppData),
         add_auth_oauth_controller(apiAppData),
         add_auth_oauth_adapter(apiAppData),
         add_auth_oauth_provider_behaviour(apiAppData),

@@ -41,11 +41,10 @@ const api_auth = ({
   def init(opts), do: opts
 
   @impl Plug
-  def call(conn, _opts) do
-    token = request_token(conn)
+  def call(conn, _opts) do    token = request_token(conn)
 
     case user_from_token(token) do
-      nil -> conn |> put_status(:unauthorized) |> json(%{error: "Not authenticated"}) |> halt()
+      nil -> conn |> put_status(:unauthorized) |> json(TypedApi.Utils.ErrorBody.error("Not authenticated")) |> halt()
       user -> conn |> assign(:current_user, user) |> assign(:token_account, token_account(token))
     end
   end

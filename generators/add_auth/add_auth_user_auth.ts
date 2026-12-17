@@ -420,11 +420,10 @@ const add_auth_user_auth = async ({
   """
   def require_authenticated_user_api(conn, _opts) do
     if conn.assigns[:current_user] do
-      conn
-    else
+      conn    else
       conn
       |> put_status(:unauthorized)
-      |> json(%{error: "Not authenticated"})
+      |> json(TypedApi.Utils.ErrorBody.error("Not authenticated"))
       |> halt()
     end
   end

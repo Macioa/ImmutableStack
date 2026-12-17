@@ -35,10 +35,10 @@ const add_auth_oauth_controller = async ({
   The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
 
   A callback either links from the account page, signs in to a linked account, or starts a
-  new sign-up that still needs the person to choose the account's email. The result is
-  handed to the window that opened the popup, which then closes.
+  new sign-up that still needs the person to choose the account's email. The result is  handed to the window that opened the popup, which then closes.
   """
   use ${ApiNameCamel}, :controller
+  use TypedApi.Utils.DeclareAuth
 
   alias ${ApiNameCamel}.Accounts.OAuthAccounts
   alias ${ApiNameCamel}.OAuth.Adapter
@@ -67,12 +67,11 @@ const add_auth_oauth_controller = async ({
           }
         }
       }
-    }
-
-  @doc """
+    }  @doc """
   Lists the providers whose keys are configured, so the UI only shows those buttons.
   """
-  def providers(conn, _params), do: json(conn, %{data: Adapter.public_providers()})
+  @auth :public
+  def providers(conn, _params), do: json(conn, AuthWeb.ResponseBodies.data(Adapter.public_providers()))
 
   @doc """
   Initiates OAuth flow by redirecting to provider's authorization URL.

@@ -17,6 +17,7 @@ import { api_paths } from "./api_paths";
 const add_api_error_json = async ({
   AppDir,
   AppNameSnake,
+  AppNameCamel,
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
@@ -25,17 +26,20 @@ const add_api_error_json = async ({
     dir = join(libDir, "controllers"),
     content = `defmodule ${ApiNameCamel}.ErrorJSON do
   @moduledoc """
-  Renders the API app's JSON error bodies, invoked by its endpoint on errors.
+  Renders the API app's JSON error bodies, invoked by its endpoint on errors. The body types
+  live in \`${AppNameCamel}.Utils.ErrorBody\`.
 
   ## Examples
 
       ${ApiNameCamel}.ErrorJSON.render("404.json", %{})
       # => %{errors: %{detail: "Not Found"}}
   """
+  alias ${AppNameCamel}.Utils.ErrorBody
+
   @doc "Renders a JSON error body from the status in the template name, e.g. 404.json."
-  def render(template, _assigns) do
-    %{errors: %{detail: Phoenix.Controller.status_message_from_template(template)}}
-  end
+  @spec render(String.t() | atom(), map()) :: ErrorBody.detail_error()
+  def render(template, _assigns),
+    do: template |> Phoenix.Controller.status_message_from_template() |> ErrorBody.detail()
 end`;
 
   return generateFile({ filename, dir, content }, "add_api_error_json");
@@ -44,13 +48,14 @@ end`;
 const add_api_fallback_controller = async ({
   AppDir,
   AppNameSnake,
+  AppNameCamel,
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
   const filename = "fallback_controller.ex",
     { libDir } = api_paths({ AppDir, AppNameSnake, ApiNameSnake }),
     dir = join(libDir, "controllers"),
-    content = fallback_controller_content(ApiNameCamel, { html: false });
+    content = fallback_controller_content(ApiNameCamel, { AppNameCamel, html: false });
 
   return generateFile({ filename, dir, content }, "add_api_fallback_controller");
 };
@@ -75,10 +80,14 @@ const add_api_page_controller = async ({
   """
   use ${ApiNameCamel}, :controller
   
+  @type health_response :: %{name: String.t(), status: String.t()}
+
   @doc "Responds with this API app's name and an ok status: API apps have no UI, so the root reports the app and its status."
-  def index(conn, _params) do
-    json(conn, %{name: "${apiAppName}", status: "ok"})
-  end
+  @spec index(Plug.Conn.t(), map()) :: Plug.Conn.t()
+  def index(conn, _params), do: json(conn, health())
+
+  @spec health() :: health_response()
+  defp health, do: %{name: "${apiAppName}", status: "ok"}
 end`;
 
   return generateFile({ filename, dir, content }, "add_api_page_controller");
@@ -108,18 +117,27 @@ const add_api_status_controller = async ({
   Module.register_attribute(__MODULE__, :field_types, persist: true)
   @field_types current_node: :string, connected_nodes: {:array, :string}, total_nodes: :integer
 
+  @type status_response :: %{
+          current_node: String.t(),
+          connected_nodes: [String.t()],
+          total_nodes: pos_integer(),
+          cluster_status: String.t()
+        }
+
   @doc "Responds with this node, the connected nodes and their count as JSON."
-  def index(conn, _params) do
+  @spec index(Plug.Conn.t(), map()) :: Plug.Conn.t()
+  def index(conn, _params), do: json(conn, status())
+
+  @spec status() :: status_response()
+  defp status do
     nodes = Node.list()
 
-    status = %{
+    %{
       current_node: to_string(Node.self()),
       connected_nodes: Enum.map(nodes, &to_string/1),
       total_nodes: length(nodes) + 1,
       cluster_status: "active"
     }
-    
-    json(conn, status)
   end
 end`;
 

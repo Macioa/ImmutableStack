@@ -101,10 +101,10 @@ const add_auth_account_json_controller = async ({
       post("/accounts/:id/members", AccountJSONController, :add_member)
 
   The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
-  add_member only adds existing users, as plain members: ownership is transferred, and
-  ${ApiNameCamel}.AccountAccessController gives account_admin.
+  add_member only adds existing users, as plain members: ownership is transferred, and  ${ApiNameCamel}.AccountAccessController gives account_admin.
   """
   use ${ApiNameCamel}, :controller
+  use TypedApi.Utils.DeclareAuth
 
   import ${ApiNameCamel}.AccountErrors, only: [fail: 2]
 
@@ -142,33 +142,34 @@ const add_auth_account_json_controller = async ({
     }
   end
 
-  defp name, do: %{type: "string", minLength: 1, maxLength: 120}
-  defp uuid_or_null, do: %{type: ["string", "null"], format: "uuid"}
+  defp name, do: %{type: "string", minLength: 1, maxLength: 120}  defp uuid_or_null, do: %{type: ["string", "null"], format: "uuid"}
 
   @doc "GET /api/accounts: every account the user can act in."
+  @auth :user
   def index(conn, _params),
-    do: json(conn, %{data: Accounts.list_accounts(conn.assigns.current_user)})
+    do: json(conn, AuthWeb.ResponseBodies.data(Accounts.list_accounts(conn.assigns.current_user)))
 
   @doc "POST /api/accounts: creates an account, beneath parent_account_id when given."
+  @auth :user
   def create(%{assigns: %{current_user: user}} = conn, params) do
     with {:ok, account} <- Accounts.create_account(user, params) do
       conn |> put_status(:created) |> show(account)
     else
       error -> fail(conn, error)
-    end
-  end
+    end  end
 
   @doc "PUT /api/accounts/:id: renames the account."
+  @auth role: :admin, owner: [account: {:param, "id"}]
   def update(conn, %{"id" => id} = params) do
     with {:ok, account} <- authorize(conn, id, :admin),
          {:ok, account} <- Accounts.rename_account(account, params["name"]) do
       show(conn, account)
     else
       error -> fail(conn, error)
-    end
-  end
+    end  end
 
   @doc "DELETE /api/accounts/:id: deletes an account with no sub-accounts."
+  @auth role: :owner, owner: [account: {:param, "id"}]
   def delete(%{assigns: %{current_user: user}} = conn, %{"id" => id}) do
     with {:ok, account} <- authorize(conn, id, :owner),
          false <- Accounts.last_account?(user, account) && {:error, :last_account},
@@ -176,10 +177,10 @@ const add_auth_account_json_controller = async ({
       send_resp(conn, :no_content, "")
     else
       error -> fail(conn, error)
-    end
-  end
+    end  end
 
   @doc "PUT /api/accounts/:id/parent: moves the account; null makes it top-level."
+  @auth role: :admin, owner: [account: {:param, "id"}]
   def move(conn, %{"id" => id, "parent_account_id" => parent_id}) do
     with {:ok, account} <- authorize(conn, id, :admin),
          {:ok, parent_id} <- authorize_parent(conn, parent_id),
@@ -187,10 +188,10 @@ const add_auth_account_json_controller = async ({
       show(conn, account)
     else
       error -> fail(conn, error)
-    end
-  end
+    end  end
 
   @doc "PUT /api/accounts/:id/owner: makes a member the owner."
+  @auth role: :owner, owner: [account: {:param, "id"}]
   def transfer(conn, %{"id" => id, "user_id" => user_id}) do
     with {:ok, account} <- authorize(conn, id, :owner),
          %User{} = new_owner <- Accounts.find_user(user_id) || {:error, :not_a_member},
@@ -198,29 +199,31 @@ const add_auth_account_json_controller = async ({
       show(conn, account)
     else
       error -> fail(conn, error)
-    end
-  end
+    end  end
 
   @doc "GET /api/accounts/:id/members: direct members, then inherited ones."
+  @auth role: :member, owner: [account: {:param, "id"}]
   def members(conn, %{"id" => id}) do
     case Accounts.get_account(conn.assigns.current_user, id) do
       nil -> fail(conn, {:error, :not_found})
-      account -> json(conn, %{data: Accounts.list_members(account)})
+      account -> json(conn, AuthWeb.ResponseBodies.data(Accounts.list_members(account)))
     end
   end
 
   @doc "POST /api/accounts/:id/members: adds an existing user."
+  @auth role: :admin, owner: [account: {:param, "id"}]
   def add_member(conn, %{"id" => id} = params) do
     with {:ok, account} <- authorize(conn, id, :admin),
          %User{} = user <- get_user_by_email(params["email"]) || {:error, :user_not_found},
          {:ok, member} <- Accounts.add_account_member(account, user) do
-      conn |> put_status(:created) |> json(%{data: show_member(member, user)})
+      conn |> put_status(:created) |> json(AuthWeb.ResponseBodies.data(show_member(member, user)))
     else
       error -> fail(conn, error)
     end
   end
 
   @doc "DELETE /api/accounts/:id/members/:user_id: removes a direct member."
+  @auth role: :admin, owner: [account: {:param, "id"}]
   def remove_member(conn, %{"id" => id, "user_id" => user_id}) do
     with {:ok, account} <- authorize(conn, id, :admin),
          %User{} = user <- Accounts.find_user(user_id) || {:error, :inherited},
@@ -254,11 +257,10 @@ const add_auth_account_json_controller = async ({
     end
   end
 
-  defp get_user_by_email(email) when is_binary(email), do: Accounts.get_user_by_email(email)
-  defp get_user_by_email(_email), do: nil
+  defp get_user_by_email(email) when is_binary(email), do: Accounts.get_user_by_email(email)  defp get_user_by_email(_email), do: nil
 
   defp show(conn, account),
-    do: json(conn, %{data: Accounts.describe_account(conn.assigns.current_user, account)})
+    do: json(conn, AuthWeb.ResponseBodies.data(Accounts.describe_account(conn.assigns.current_user, account)))
 
   defp show_member(member, user),
     do: %{

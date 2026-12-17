@@ -1,5 +1,5 @@
 /**
- * Writes the JSON view handler for a generated controller.
+ * Writes the JSON view handler for a generated controller, with a @type for each body it renders.
  *
  * @module generators/gen_phoenix/gen_phx_controller/gen_json_handler
  * @example
@@ -11,20 +11,28 @@
 import { join } from "@/utils/path";
 import { ImmutableGenerator, GenTypes } from "@/commands/immutable_gen";
 import { generateFile } from "@/generators/index";
+import { schema_options, spec_type } from "@/generators/gen_phoenix/phx_gen_schema";
 import { CommentType, mark } from "@/utils/mark";
 
 const gen_json_handler = async (generator: ImmutableGenerator, typeDict: GenTypes) => {
   const { target, generate, name, AppData } = generator,
-    { AppNameCamel } = AppData,
+    { AppNameCamel, UmbrellaDir } = AppData,
     { WebDir, WebLib, WebModule } = target,
-    { http_controller, live } = generate,
+    { http_controller, live, schema } = generate,
     { singleUpperCamel, pluralSnake, singleSnake } = name,
     { ImmutableGlobal, Schema } = typeDict,
     jsonHandlerPath = join(WebDir || ".", `lib/${WebLib}/controllers`),
-    typeSource = (ImmutableGlobal || Schema)?.ex,
-    renderKeys = Object.keys(typeSource || {})
+    typeSource = (ImmutableGlobal || Schema)?.ex || {},
+    idType = spec_type(schema_options(UmbrellaDir, WebLib).binaryId ? "binary_id" : "id"),
+    payloadTypes = [
+      `id: ${idType} | nil`,
+      ...Object.keys(typeSource).map((key) => `${key}: ${spec_type(String(typeSource[key]))} | nil`),
+    ].join(",\n          "),
+    renderKeys = Object.keys(typeSource)
       .map((key) => `${key}: Map.get(${singleSnake}, :${key})`)
       .join(",\n      "),
+    schemaAlias = schema ? `\n  alias ${AppNameCamel}.${schema}` : "",
+    entityType = schema ? `${schema}.t() | map()` : "map()",
     contentInit = `
 defmodule ${WebModule}.${singleUpperCamel}JSON do
   @moduledoc """
@@ -34,8 +42,35 @@ defmodule ${WebModule}.${singleUpperCamel}JSON do
 
       ${WebModule}.${singleUpperCamel}JSON.show(%{${singleSnake}: ${singleSnake}, query_data: %{}})
   """
-  alias ${WebModule}.FallbackController
-  alias ${AppNameCamel}.Utils.MapUtil
+  alias ${AppNameCamel}.Utils.ErrorBody
+  alias ${AppNameCamel}.Utils.MapUtil${schemaAlias}
+
+  @type ${singleSnake}_payload :: %{
+          ${payloadTypes}
+        }
+
+  @type query :: map()
+
+  @type show_response ::
+          %{required(:data) => ${singleSnake}_payload(), optional(:query) => query()}
+          | %{
+              required(:data) => [${singleSnake}_payload()],
+              required(:count) => non_neg_integer(),
+              optional(:query) => query()
+            }
+          | count_response()
+
+  @type count_response :: %{success_count: non_neg_integer(), fail_count: non_neg_integer()}
+
+  @type partial_response ::
+          %{
+            required(:success_count) => non_neg_integer(),
+            required(:fail_count) => non_neg_integer(),
+            required(:data) => [${singleSnake}_payload()],
+            required(:failed) => [ErrorBody.changeset_error()],
+            optional(:query) => query()
+          }
+          | count_response()
 
   @doc """
   Renders a ${singleSnake} or list of ${pluralSnake}.
@@ -47,6 +82,7 @@ defmodule ${WebModule}.${singleUpperCamel}JSON do
       iex> render(conn, :show, ${singleSnake}: ${singleSnake})
       {:ok, %{data: %${singleUpperCamel}{}}}
   """
+  @spec show(map()) :: show_response()
   def show(%{${pluralSnake}: ${pluralSnake}, query_data: q}) when is_list(${pluralSnake}) do
     %{}
     |> MapUtil.put_unless_empty(:query, q)
@@ -70,6 +106,7 @@ defmodule ${WebModule}.${singleUpperCamel}JSON do
       iex> render(conn, :show_partial, succeeded: ${singleSnake}_maps, failed: ${singleSnake}_changesets)
       {:partial_success, [%${singleUpperCamel}{}], [%Changeset{}]}
   """
+  @spec show_partial(map()) :: partial_response()
   def show_partial(params \\\\ %{query_data: %{}, succeeded: [], failed: []})
 
   def show_partial(%{succeeded: succeeded_${pluralSnake}, failed: failed_changesets, query_data: q})
@@ -80,7 +117,7 @@ defmodule ${WebModule}.${singleUpperCamel}JSON do
       success_count: length(succeeded_${pluralSnake}),
       fail_count: length(failed_changesets),
       data: transform(succeeded_${pluralSnake}),
-      failed: FallbackController.error_transform(failed_changesets)
+      failed: Enum.map(failed_changesets, &ErrorBody.changeset/1)
     })
   end
 
@@ -89,6 +126,8 @@ defmodule ${WebModule}.${singleUpperCamel}JSON do
   @doc """
   The JSON for ${pluralSnake}: what the API renders and the live stream sends.
   """
+  @spec transform([${entityType}]) :: [${singleSnake}_payload()]
+  @spec transform(${entityType}) :: ${singleSnake}_payload()
   def transform(${pluralSnake}) when is_list(${pluralSnake}), do: Enum.map(${pluralSnake}, &transform/1)
 
   def transform(${singleSnake}) when is_map(${singleSnake}) do

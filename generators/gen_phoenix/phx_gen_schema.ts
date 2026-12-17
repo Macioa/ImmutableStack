@@ -103,6 +103,59 @@ const tenant_schema = (singular: string, { tenantRepo }: SchemaOptions) =>
       }
     : { field: "", change: "", marker: "" };
 
+/** Genfile type -> the Elixir typespec of the value a schema field holds */
+const spec_type = (type: string): string => {
+  const inner = arrayInner(type);
+  if (inner) return `[${spec_type(inner)}]`;
+  switch (type) {
+    case "integer":
+    case "id":
+      return "integer()";
+    case "float":
+      return "float()";
+    case "decimal":
+      return "Decimal.t()";
+    case "string":
+    case "text":
+      return "String.t()";
+    case "binary":
+      return "binary()";
+    case "boolean":
+      return "boolean()";
+    case "date":
+      return "Date.t()";
+    case "time":
+      return "Time.t()";
+    case "naive_datetime":
+      return "NaiveDateTime.t()";
+    case "utc_datetime":
+      return "DateTime.t()";
+    case "uuid":
+    case "binary_id":
+      return "Ecto.UUID.t()";
+    case "map":
+    case "json":
+      return "map()";
+    default:
+      return "term()";
+  }
+};
+
+/** The schema's @type t: its id, fields, tenant account and timestamps, each nil until loaded */
+const schema_typespec = (fields: Field[], { binaryId, timestampType, tenantRepo }: SchemaOptions) => {
+  const stamp = spec_type(timestampType.replace(/_usec$/, "")),
+    typed: Field[] = [
+      ["id", binaryId ? "binary_id" : "id"],
+      ...fields,
+      ...(tenantRepo ? ([["account_id", "binary_id"]] as Field[]) : []),
+    ];
+  return `
+  @type t :: %__MODULE__{
+${[...typed.map(([name, type]) => `${name}: ${spec_type(type)} | nil`), `inserted_at: ${stamp} | nil`, `updated_at: ${stamp} | nil`].map((line) => `          ${line}`).join(",\n")}
+        }
+`;
+};
+
 /** priv/templates/phx.gen.schema/schema.ex.eex */
 const schema_content = (module: string, table: string, fields: Field[], options: SchemaOptions) => {
   const singular = underscore(module.split(".").pop() || ""),
@@ -114,6 +167,7 @@ const schema_content = (module: string, table: string, fields: Field[], options:
   use Ecto.Schema
   import Ecto.Changeset
 ${primaryKey}
+${schema_typespec(fields, options)}
   schema "${table}" do
 ${fields.map(([name, type]) => `    field :${name}, ${schema_type(type)}${field_default(type)}`).join("\n")}${tenant.field}
 
@@ -219,4 +273,4 @@ const gen_schema = async (generator: ImmutableGenerator, genTypes: GenTypes) => 
   return write_schema(generator, genTypes);
 };
 
-export { gen_schema, schema_exists };
+export { gen_schema, schema_exists, schema_options, spec_type };

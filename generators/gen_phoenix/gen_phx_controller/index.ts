@@ -8,6 +8,7 @@
  * await gen_phx_controller(generator, typeDict);
  * ```
  */
+import { existsSync } from "fs";
 import { join } from "@/utils/path";
 import { generateFile } from "@/generators/index";
 import {
@@ -41,6 +42,45 @@ def __auth_tags__, do: ${JSON.stringify(tags)}
 `
     : "";
 
+/**
+ * The @auth every action declares: :public without an auth app, :user when signed in is enough,
+ * access: the genfile's auth_tags, owner: the selected account for a tenant entity.
+ */
+const auth_declaration = ({
+  hasAuth,
+  tags = [],
+  tenant = false,
+}: {
+  hasAuth: boolean;
+  tags?: string[];
+  tenant?: boolean;
+}) => {
+  const access = tags.length ? `access: [${tags.map(access_atom).join(", ")}]` : "",
+    owner = tenant ? "owner: [account: :current]" : "",
+    requirement = [access, owner].filter(Boolean).join(", ");
+  switch (true) {
+    case !hasAuth:
+      return ":public";
+    case requirement === "":
+      return ":user";
+    default:
+      return requirement;
+  }
+};
+
+/** Puts @spec and @auth above the first clause of each action in the controller's routes */
+const declare_actions = (code: string, auth: string) =>
+  [...new Set([...code.matchAll(/^[ \t]*def (\w+)\(conn/gm)].map(([, action]) => action))]
+    .filter((action) => action !== "routed_index")
+    .reduce(
+      (acc, action) =>
+        acc.replace(
+          new RegExp(`^([ \\t]*)def ${action}\\(conn`, "m"),
+          `$1@spec ${action}(Plug.Conn.t(), map() | list()) :: action_result()\n$1@auth ${auth}\n$1def ${action}(conn`,
+        ),
+      code,
+    );
+
 const route_data = [show_routes, index_routes, create_routes, update_routes, delete_routes].flat();
 
 const gen_routes = (
@@ -65,8 +105,8 @@ const gen_routes = (
 };
 
 const gen_phx_controller = async (generator: ImmutableGenerator, _typeDict: any) => {
-  const { AppData, generate, name: genNames } = generator,
-    { AppNameCamel } = AppData,
+  const { AppData, generate, name: genNames, tenant } = generator,
+    { AppNameCamel, AuthAppDir } = AppData,
     { WebDir, WebLib, WebModule } = generator.target,
     { http_controller, context } = generate,
     { singleSnake: genName, singleUpperCamel: camelName, pluralSnake } = genNames,
@@ -83,8 +123,10 @@ const gen_phx_controller = async (generator: ImmutableGenerator, _typeDict: any)
       WebModule,
       camelUpperName: camelName || "",
     },
+    auth = auth_declaration({ hasAuth: existsSync(AuthAppDir || ""), tags: auth_tags, tenant }),
     _logged = log({ level: 7 }, "Generating controller: ", name, snakeController, dict),
-    content = `
+    content = declare_actions(
+      `
 defmodule ${WebModule}.${name} do
 @moduledoc """
 JSON endpoints for ${pluralSnake}: index, create, show, update and delete, one or many.
@@ -95,6 +137,7 @@ JSON endpoints for ${pluralSnake}: index, create, show, update and delete, one o
     POST /api/${genName}
 """
 use ${WebModule}, :controller
+use ${AppNameCamel}.Utils.DeclareAuth
 plug ${AppNameCamel}.Plugs.ListAsJSON
 plug ${AppNameCamel}.Plugs.ValidateBinaryId, fallback: ${WebModule}.FallbackController
 ${auth_plug(auth_tags)}
@@ -105,6 +148,11 @@ alias ${AppNameCamel}.${camelName}
 
 action_fallback ${WebModule}.FallbackController
 
+alias ${WebModule}.FallbackController
+
+@typedoc "Each action renders its JSON view (see its response types) or hands an error to the fallback."
+@type action_result :: Plug.Conn.t() | FallbackController.result()
+
 def index(conn, params) do
     {entity_queries, page_queries} = Paginate.split_page_opts(params)
     routed_index(conn, entity_queries, page_queries)
@@ -113,7 +161,9 @@ end
 ${gen_routes(routes, route_data, dict)}
 
 end
-`;
+`,
+      auth,
+    );
 
   return generateFile(
     {
@@ -130,5 +180,5 @@ interface ImmRoute {
   fn: (args: StringOnlyMap) => string;
   header: (args: StringOnlyMap) => string;
 }
-export { auth_plug, gen_json_handler, gen_phx_controller };
+export { auth_declaration, auth_plug, gen_json_handler, gen_phx_controller };
 export type { ImmRoute };

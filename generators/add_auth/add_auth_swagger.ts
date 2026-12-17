@@ -28,11 +28,10 @@ const swagger_oauth_controller = ({
       # POST /api/oauth/token grant_type=password&username=a@b.c&password=...
       # => {"access_token": "...", "token_type": "Bearer", "expires_in": 900}
 
-  The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
-
-  Without PKCE there is nothing to check; with it, the verifier must hash to the challenge.
+  The bodies are built inline and declared in __openapi__/0 for mix swagger.update.  Without PKCE there is nothing to check; with it, the verifier must hash to the challenge.
   """
   use ${ApiNameCamel}, :controller
+  use TypedApi.Utils.DeclareAuth
 
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.{ApiToken, TwoFactor}
@@ -97,9 +96,10 @@ const swagger_oauth_controller = ({
 
   @doc "True when a return URL is this endpoint's /oauth/authorize."
   def authorize_url?(nil), do: false
-  def authorize_url?(url), do: String.starts_with?(url, ${ApiNameCamel}.Endpoint.url() <> "/oauth/authorize?")
+  def authorize_url?(url),    do: String.starts_with?(url, ${ApiNameCamel}.Endpoint.url() <> "/oauth/authorize?")
 
   @doc "Trades a password or an authorization code for an access token."
+  @auth :public
   def token(conn, %{"grant_type" => "password", "username" => email, "password" => password}) do
     case Accounts.get_user_by_email_and_password(email, password) do
       nil -> oauth_error(conn, "invalid_grant", "Invalid email or password")
@@ -114,18 +114,14 @@ const swagger_oauth_controller = ({
     end
   end
 
-  def token(conn, _params), do: oauth_error(conn, "unsupported_grant_type")
-
-  defp code_grant(conn, %{redirect_uri: uri, challenge: challenge, token: token}, params) do
+  def token(conn, _params), do: oauth_error(conn, "unsupported_grant_type")  defp code_grant(conn, %{redirect_uri: uri, challenge: challenge, token: token}, params) do
     if uri == params["redirect_uri"] and pkce_ok?(challenge, params["code_verifier"]),
-      do: conn |> json(token |> ApiToken.grant() |> bearer()),
+      do: conn |> json(token |> ApiToken.grant() |> AuthWeb.ResponseBodies.bearer()),
       else: oauth_error(conn, "invalid_grant", "redirect_uri or code_verifier does not match")
   end
 
   defp grant(conn, user),
-    do: json(conn, user |> Accounts.generate_user_session_token() |> ApiToken.grant() |> bearer())
-
-  defp bearer(grant), do: Map.put(grant, :token_type, "Bearer")
+    do: json(conn, user |> Accounts.generate_user_session_token() |> ApiToken.grant() |> AuthWeb.ResponseBodies.bearer())
 
   defp code_redirect(redirect_uri, session_token, params) do
     claims = %{redirect_uri: redirect_uri, challenge: params["code_challenge"], token: session_token}
@@ -164,9 +160,7 @@ const swagger_oauth_controller = ({
   defp two_factor_error(conn),
     do: oauth_error(conn, "invalid_grant", "Two-factor sign-in is required: use the authorization code flow")
 
-  defp oauth_error(conn, error, description \\\\ nil) do
-    body = Map.reject(%{error: error, error_description: description}, &is_nil(elem(&1, 1)))
-    conn |> put_status(:bad_request) |> json(body)
+  defp oauth_error(conn, error, description \\\\ nil) do    conn |> put_status(:bad_request) |> json(${ApiNameCamel}.ResponseBodies.oauth_error(error, description))
   end
 end
 `;
