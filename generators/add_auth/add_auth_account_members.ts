@@ -73,10 +73,7 @@ const add_auth_account_member = async ({
 end
 `;
 
-  return generateFile(
-    { dir, filename: "account_member.ex", content },
-    "add_auth_account_member",
-  );
+  return generateFile({ dir, filename: "account_member.ex", content }, "add_auth_account_member");
 };
 
 /** The /api/accounts endpoints */
@@ -370,8 +367,4 @@ end
   );
 };
 
-export {
-  add_auth_account_member,
-  add_auth_account_json_controller,
-  add_auth_current_account_plug,
-};
+export { add_auth_account_member, add_auth_account_json_controller, add_auth_current_account_plug };

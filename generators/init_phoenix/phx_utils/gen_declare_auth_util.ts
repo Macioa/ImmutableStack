@@ -104,10 +104,7 @@ const gen_declare_auth_util = async ({ AppNameCamel, LibDir }: AppData) => {
 end
 `;
 
-  return generateFile(
-    { filename: "declare_auth.ex", dir, content },
-    "gen_declare_auth_util",
-  );
+  return generateFile({ filename: "declare_auth.ex", dir, content }, "gen_declare_auth_util");
 };
 
 export { gen_declare_auth_util };

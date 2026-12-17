@@ -966,11 +966,7 @@ end`;
   return generateFile({ dir, filename, content }, "add_auth_accounts_context");
 };
 
-const add_auth_user_schema = async ({
-  AuthLibDir,
-  AppNameCamel,
-  ApiNameCamel,
-}: ApiAppData) => {
+const add_auth_user_schema = async ({ AuthLibDir, AppNameCamel, ApiNameCamel }: ApiAppData) => {
   const dir = join(AuthLibDir, "accounts"),
     filename = "user.ex",
     content = `defmodule ${ApiNameCamel}.Accounts.User do
@@ -1187,10 +1183,7 @@ end`;
   return generateFile({ dir, filename, content }, "add_auth_user_schema");
 };
 
-const add_auth_user_token = async ({
-  AuthLibDir,
-  ApiNameCamel,
-}: ApiAppData) => {
+const add_auth_user_token = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
   const dir = join(AuthLibDir, "accounts"),
     filename = "user_token.ex",
     content = `defmodule ${ApiNameCamel}.Accounts.UserToken do
@@ -1388,10 +1381,7 @@ end`;
 };
 
 /** Themed HTML and plain-text bodies for every auth email */
-const add_auth_email_template = async ({
-  AuthLibDir,
-  ApiNameCamel,
-}: ApiAppData) =>
+const add_auth_email_template = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) =>
   generateFile(
     {
       dir: join(AuthLibDir, "accounts"),
@@ -1516,11 +1506,7 @@ end
   );
 
 /** Changing email, verified with a code while require_2fa is on */
-const add_auth_email_change = async ({
-  AuthLibDir,
-  AppNameCamel,
-  ApiNameCamel,
-}: ApiAppData) =>
+const add_auth_email_change = async ({ AuthLibDir, AppNameCamel, ApiNameCamel }: ApiAppData) =>
   generateFile(
     {
       dir: join(AuthLibDir, "accounts"),
@@ -1599,11 +1585,7 @@ end
   );
 
 /** OAuth accounts: link many, sign up with a chosen email */
-const add_auth_oauth_accounts = async ({
-  AuthLibDir,
-  AppNameCamel,
-  ApiNameCamel,
-}: ApiAppData) =>
+const add_auth_oauth_accounts = async ({ AuthLibDir, AppNameCamel, ApiNameCamel }: ApiAppData) =>
   generateFile(
     {
       dir: join(AuthLibDir, "accounts"),
@@ -1930,10 +1912,7 @@ end
   return generateFile({ dir, filename, content }, "add_auth_user_notifier");
 };
 
-const add_auth_oauth_state = async ({
-  AuthLibDir,
-  ApiNameCamel,
-}: ApiAppData) => {
+const add_auth_oauth_state = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
   const dir = join(AuthLibDir, "accounts"),
     filename = "oauth_state.ex",
     content = `defmodule ${ApiNameCamel}.Accounts.OAuthState do
@@ -1978,11 +1957,7 @@ end`;
   return generateFile({ dir, filename, content }, "add_auth_oauth_state");
 };
 
-const add_auth_oauth_token = async ({
-  AuthLibDir,
-  ApiNameCamel,
-  AppNameCamel,
-}: ApiAppData) => {
+const add_auth_oauth_token = async ({ AuthLibDir, ApiNameCamel, AppNameCamel }: ApiAppData) => {
   const dir = join(AuthLibDir, "accounts"),
     filename = "oauth_token.ex",
     content = `defmodule ${ApiNameCamel}.Accounts.OAuthToken do
@@ -2053,11 +2028,7 @@ end
   return generateFile({ dir, filename, content }, "add_auth_oauth_token");
 };
 
-const add_auth_account_schema = async ({
-  AuthLibDir,
-  ApiNameCamel,
-  AppNameCamel,
-}: ApiAppData) => {
+const add_auth_account_schema = async ({ AuthLibDir, ApiNameCamel, AppNameCamel }: ApiAppData) => {
   const dir = join(AuthLibDir, "accounts"),
     filename = "account.ex",
     content = `defmodule ${ApiNameCamel}.Accounts.Account do
@@ -2283,10 +2254,7 @@ end`;
   return generateFile({ dir, filename, content }, "add_auth_account_schema");
 };
 
-const add_auth_access_group = async ({
-  AuthLibDir,
-  ApiNameCamel,
-}: ApiAppData) => {
+const add_auth_access_group = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
   const dir = join(AuthLibDir, "accounts"),
     filename = "access_group.ex",
     content = `defmodule ${ApiNameCamel}.Accounts.AccessGroup do
@@ -2352,10 +2320,7 @@ end
   return generateFile({ dir, filename, content }, "add_auth_access_group");
 };
 
-const add_auth_access_tag = async ({
-  AuthLibDir,
-  ApiNameCamel,
-}: ApiAppData) => {
+const add_auth_access_tag = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
   const dir = join(AuthLibDir, "accounts"),
     filename = "access_tag.ex",
     content = `defmodule ${ApiNameCamel}.Accounts.AccessTag do
@@ -2406,10 +2371,7 @@ end`;
   return generateFile({ dir, filename, content }, "add_auth_access_tag");
 };
 
-const add_auth_account_access = async ({
-  AuthLibDir,
-  ApiNameCamel,
-}: ApiAppData) => {
+const add_auth_account_access = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
   const dir = join(AuthLibDir, "accounts"),
     filename = "account_access.ex",
     content = `defmodule ${ApiNameCamel}.Accounts.AccountAccess do
@@ -2494,10 +2456,7 @@ end`;
   return generateFile({ dir, filename, content }, "add_auth_account_access");
 };
 
-const add_auth_user_access = async ({
-  AuthLibDir,
-  ApiNameCamel,
-}: ApiAppData) => {
+const add_auth_user_access = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
   const dir = join(AuthLibDir, "accounts"),
     filename = "user_access.ex",
     content = `defmodule ${ApiNameCamel}.Accounts.UserAccess do

@@ -170,10 +170,7 @@ import { timed } from "../../utils/profile";
 import { join } from "../../utils/path";
 import { add_db } from "../add_db";
 import { add_auth_swagger } from "../../generators/add_auth/add_auth_swagger";
-import {
-  inject_swagger_auth,
-  swagger_update,
-} from "../../injectors/add_auth/inject_swagger_auth";
+import { inject_swagger_auth, swagger_update } from "../../injectors/add_auth/inject_swagger_auth";
 
 /** The auth API app, its database and the backend and frontend auth modules */
 const add_auth_modules = async (apiAppData: ApiAppData) => {
@@ -182,23 +179,15 @@ const add_auth_modules = async (apiAppData: ApiAppData) => {
       { level: 2, color: "BLUE" },
       `\nGenerating base API for ${AppNameSnake}_${ApiNameSnake}...`,
     ),
-    base = await timed("base api", () =>
-      add_api(apiAppData, { movePackages: false }),
-    ),
-    authAppOnlyUserOfAuthDb = join(
-      apiAppData.AppDir,
-      `${AppNameSnake}_${ApiNameSnake}`,
-    ),
+    base = await timed("base api", () => add_api(apiAppData, { movePackages: false })),
+    authAppOnlyUserOfAuthDb = join(apiAppData.AppDir, `${AppNameSnake}_${ApiNameSnake}`),
     authDb = await timed("auth database (add_db)", () =>
       add_db(apiAppData, "auth", {
         usedBy: [authAppOnlyUserOfAuthDb],
         movePackages: false,
       }),
     ),
-    _modules = log(
-      { level: 2, color: "BLUE" },
-      "\nAdding authentication modules...",
-    ),
+    _modules = log({ level: 2, color: "BLUE" }, "\nAdding authentication modules..."),
     authGenerators = await timed("auth generators", () =>
       Promise.all([
         add_auth_accounts_context(apiAppData),
@@ -345,13 +334,10 @@ const add_auth_config = async (apiAppData: ApiAppData) => {
       { level: 2, color: "BLUE" },
       "\nApplying authentication configuration updates...",
     ),
-    uiDepsBeforeFormattingConfigInjectors = await timed(
-      "auth ui deps install",
-      () => add_auth_ui_dependencies(apiAppData),
+    uiDepsBeforeFormattingConfigInjectors = await timed("auth ui deps install", () =>
+      add_auth_ui_dependencies(apiAppData),
     ),
-    mixDependency = await timed("auth mix deps install", () =>
-      add_auth_mix_dependency(apiAppData),
-    ),
+    mixDependency = await timed("auth mix deps install", () => add_auth_mix_dependency(apiAppData)),
     authInjectors = await timed("auth config injectors", () =>
       Promise.all([
         uiDepsBeforeFormattingConfigInjectors,
@@ -363,17 +349,10 @@ const add_auth_config = async (apiAppData: ApiAppData) => {
         add_auth_keys(apiAppData),
       ]),
     ),
-    _email = log(
-      { level: 2, color: "BLUE" },
-      "\nAdding email (Swoosh, Mailpit in dev)...",
-    ),
+    _email = log({ level: 2, color: "BLUE" }, "\nAdding email (Swoosh, Mailpit in dev)..."),
     email = await timed("auth email", () => add_auth_email(apiAppData)),
-    require2fa = await timed("auth require_2fa config", () =>
-      add_auth_require_2fa(apiAppData),
-    ),
-    accounts = await timed("auth accounts config", () =>
-      add_auth_accounts_config(apiAppData),
-    ),
+    require2fa = await timed("auth require_2fa config", () => add_auth_require_2fa(apiAppData)),
+    accounts = await timed("auth accounts config", () => add_auth_accounts_config(apiAppData)),
     securityRuntime = await timed("auth security runtime config", () =>
       add_auth_security_runtime(apiAppData),
     ),
@@ -384,28 +363,15 @@ const add_auth_config = async (apiAppData: ApiAppData) => {
       "\nRequiring auth tokens for the web API and sockets...",
     ),
     webApiAuth = await timed("web api auth", async () =>
-      [
-        await add_auth_api_auth_plug(apiAppData),
-        await add_auth_apps_auth(apiAppData),
-      ].flat(3),
+      [await add_auth_api_auth_plug(apiAppData), await add_auth_apps_auth(apiAppData)].flat(3),
     ),
-    _applied = log(
-      { level: 2, color: "GREEN" },
-      "\nAuth enhancements applied successfully.",
-    ),
+    _applied = log({ level: 2, color: "GREEN" }, "\nAuth enhancements applied successfully."),
     authPackagesToDepManager = await timed("auth packages", () =>
       inject_packages_to_dep_manager(apiAppData),
     ),
-    _swagger = log(
-      { level: 2, color: "BLUE" },
-      "\nAdding sign in to Swagger UI...",
-    ),
-    swaggerAuth = await timed("swagger auth", () =>
-      inject_swagger_auth(apiAppData),
-    ),
-    _swaggerSpec = await timed("swagger update", () =>
-      swagger_update(apiAppData),
-    );
+    _swagger = log({ level: 2, color: "BLUE" }, "\nAdding sign in to Swagger UI..."),
+    swaggerAuth = await timed("swagger auth", () => inject_swagger_auth(apiAppData)),
+    _swaggerSpec = await timed("swagger update", () => swagger_update(apiAppData));
 
   return [
     ...authInjectors.flat(),
@@ -429,17 +395,12 @@ const add_auth_system = async (apiAppData: ApiAppData) => {
 };
 
 /** The auth app exists once add_auth has ever run (works from plain AppData) */
-const has_auth_app = ({ AuthAppDir }: { AuthAppDir: string }) =>
-  existsSync(AuthAppDir);
+const has_auth_app = ({ AuthAppDir }: { AuthAppDir: string }) => existsSync(AuthAppDir);
 
 /** The auth app and the shared UserMenu exist only once add_auth has run */
 const has_auth_system = (apiAppData: ApiAppData) =>
-  existsSync(
-    join(
-      apiAppData.AppDir,
-      `${apiAppData.AppNameSnake}_${apiAppData.ApiNameSnake}`,
-    ),
-  ) && has_auth_ui(apiAppData);
+  existsSync(join(apiAppData.AppDir, `${apiAppData.AppNameSnake}_${apiAppData.ApiNameSnake}`)) &&
+  has_auth_ui(apiAppData);
 
 /** UIs already signed in are left alone with a warning */
 const uis_without_auth = (uiDirs: string[]) =>
@@ -456,9 +417,7 @@ const uis_without_auth = (uiDirs: string[]) =>
 /** Idempotent: generates the auth system once, then wires sign in into the given UIs (default: every UI and mobile app) that lack it */
 const add_auth = async (
   apiAppData: ApiAppData,
-  {
-    uiDirs = [...apiAppData.UiDirs, ...apiAppData.MobileDirs],
-  }: { uiDirs?: string[] } = {},
+  { uiDirs = [...apiAppData.UiDirs, ...apiAppData.MobileDirs] }: { uiDirs?: string[] } = {},
 ) => {
   const exists = has_auth_system(apiAppData),
     _skipped =
@@ -471,10 +430,7 @@ const add_auth = async (
     targets = uis_without_auth(uiDirs),
     _adding =
       targets.length &&
-      log(
-        { level: 2, color: "BLUE" },
-        `\nAdding sign in to ${targets.length} UI(s)...`,
-      ),
+      log({ level: 2, color: "BLUE" }, `\nAdding sign in to ${targets.length} UI(s)...`),
     uiWiring = await timed("auth ui wiring", () =>
       add_auth_to_all_uis(apiAppData, { uiDirs: targets }),
     );

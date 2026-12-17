@@ -60,10 +60,7 @@ const add_api_fallback_controller = async ({
       html: false,
     });
 
-  return generateFile(
-    { filename, dir, content },
-    "add_api_fallback_controller",
-  );
+  return generateFile({ filename, dir, content }, "add_api_fallback_controller");
 };
 
 const add_api_page_controller = async ({

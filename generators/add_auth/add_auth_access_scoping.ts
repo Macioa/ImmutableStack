@@ -1265,23 +1265,12 @@ const add_auth_access_scoping = (appData: ApiAppData) => {
         "account_access_controller.ex",
         account_access_controller(appData),
       ],
-      [
-        join(AuthLibDir, "controllers"),
-        "account_errors.ex",
-        account_errors_json(appData),
-      ],
+      [join(AuthLibDir, "controllers"), "account_errors.ex", account_errors_json(appData)],
       [join(AuthLibDir, "plugs"), "deny.ex", deny(appData)],
-      [
-        join(AuthLibDir, "plugs/require_access"),
-        "through.ex",
-        through(appData),
-      ],
+      [join(AuthLibDir, "plugs/require_access"), "through.ex", through(appData)],
       [
         AuthMigrationsDir,
-        migrationFilename(
-          AuthMigrationsDir,
-          "scope_access_to_app_or_account.exs",
-        ),
+        migrationFilename(AuthMigrationsDir, "scope_access_to_app_or_account.exs"),
         scope_access_to_app_or_account(appData),
       ],
     ],

@@ -98,10 +98,7 @@ const gen_error_body_util = async ({ AppNameCamel, LibDir }: AppData) => {
 end
 `;
 
-  return generateFile(
-    { filename: "error_body.ex", dir, content },
-    "gen_error_body_util",
-  );
+  return generateFile({ filename: "error_body.ex", dir, content }, "gen_error_body_util");
 };
 
 export { gen_error_body_util };

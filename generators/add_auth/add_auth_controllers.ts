@@ -12,13 +12,9 @@ import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 
-const buildControllersDir = (AuthLibDir: string) =>
-  join(AuthLibDir, "controllers");
+const buildControllersDir = (AuthLibDir: string) => join(AuthLibDir, "controllers");
 
-const add_auth_user_confirmation_controller = async ({
-  AuthLibDir,
-  ApiNameCamel,
-}: ApiAppData) => {
+const add_auth_user_confirmation_controller = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
   const dir = buildControllersDir(AuthLibDir),
     filename = "user_confirmation_controller.ex",
     content = `defmodule ${ApiNameCamel}.UserConfirmationController do
@@ -89,16 +85,10 @@ const add_auth_user_confirmation_controller = async ({
   end
 end`;
 
-  return generateFile(
-    { dir, filename, content },
-    "add_auth_user_confirmation_controller",
-  );
+  return generateFile({ dir, filename, content }, "add_auth_user_confirmation_controller");
 };
 
-const add_auth_user_registration_controller = async ({
-  AuthLibDir,
-  ApiNameCamel,
-}: ApiAppData) => {
+const add_auth_user_registration_controller = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
   const dir = buildControllersDir(AuthLibDir),
     filename = "user_registration_controller.ex",
     content = `defmodule ${ApiNameCamel}.UserRegistrationController do
@@ -142,10 +132,7 @@ const add_auth_user_registration_controller = async ({
   end
 end`;
 
-  return generateFile(
-    { dir, filename, content },
-    "add_auth_user_registration_controller",
-  );
+  return generateFile({ dir, filename, content }, "add_auth_user_registration_controller");
 };
 
 const add_auth_user_reset_password_controller = async ({
@@ -227,16 +214,10 @@ const add_auth_user_reset_password_controller = async ({
   end
 end`;
 
-  return generateFile(
-    { dir, filename, content },
-    "add_auth_user_reset_password_controller",
-  );
+  return generateFile({ dir, filename, content }, "add_auth_user_reset_password_controller");
 };
 
-const add_auth_user_session_controller = async ({
-  AuthLibDir,
-  ApiNameCamel,
-}: ApiAppData) => {
+const add_auth_user_session_controller = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
   const dir = buildControllersDir(AuthLibDir),
     filename = "user_session_controller.ex",
     content = `defmodule ${ApiNameCamel}.UserSessionController do
@@ -283,16 +264,10 @@ const add_auth_user_session_controller = async ({
   end
 end`;
 
-  return generateFile(
-    { dir, filename, content },
-    "add_auth_user_session_controller",
-  );
+  return generateFile({ dir, filename, content }, "add_auth_user_session_controller");
 };
 
-const add_auth_user_settings_controller = async ({
-  AuthLibDir,
-  ApiNameCamel,
-}: ApiAppData) => {
+const add_auth_user_settings_controller = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
   const dir = buildControllersDir(AuthLibDir),
     filename = "user_settings_controller.ex",
     content = `defmodule ${ApiNameCamel}.UserSettingsController do
@@ -381,16 +356,11 @@ const add_auth_user_settings_controller = async ({
   end
 end`;
 
-  return generateFile(
-    { dir, filename, content },
-    "add_auth_user_settings_controller",
-  );
+  return generateFile({ dir, filename, content }, "add_auth_user_settings_controller");
 };
 
 /** The OpenAPI schemas the JSON controllers declare in __openapi__/0 */
-const api_schemas = (
-  ApiNameCamel: string,
-) => `defmodule ${ApiNameCamel}.ApiSchemas do
+const api_schemas = (ApiNameCamel: string) => `defmodule ${ApiNameCamel}.ApiSchemas do
   @moduledoc """
   OpenAPI schemas shared by the JSON controllers' \`__openapi__/0\` declarations: the user that
   ${ApiNameCamel}.UserJSON renders and the bodies every sign-in path answers with.
@@ -769,11 +739,7 @@ end`;
 };
 
 /** Email links open the UI (?reset=, ?confirm=, ?invite=) on an origin CORS allows */
-const add_auth_ui_url = async ({
-  AuthLibDir,
-  AppNameSnake,
-  ApiNameCamel,
-}: ApiAppData) =>
+const add_auth_ui_url = async ({ AuthLibDir, AppNameSnake, ApiNameCamel }: ApiAppData) =>
   generateFile(
     {
       dir: AuthLibDir,
@@ -1150,10 +1116,7 @@ const add_auth_user_registration_json_controller = async ({
 end
 `;
 
-  return generateFile(
-    { dir, filename, content },
-    "add_auth_user_registration_json_controller",
-  );
+  return generateFile({ dir, filename, content }, "add_auth_user_registration_json_controller");
 };
 
 const add_auth_user_session_json_controller = async ({
@@ -1296,10 +1259,7 @@ const add_auth_user_session_json_controller = async ({
 end
 `;
 
-  return generateFile(
-    { dir, filename, content },
-    "add_auth_user_session_json_controller",
-  );
+  return generateFile({ dir, filename, content }, "add_auth_user_session_json_controller");
 };
 
 const add_auth_user_settings_json_controller = async ({
@@ -1364,17 +1324,10 @@ const add_auth_user_settings_json_controller = async ({
   end
 end`;
 
-  return generateFile(
-    { dir, filename, content },
-    "add_auth_user_settings_json_controller",
-  );
+  return generateFile({ dir, filename, content }, "add_auth_user_settings_json_controller");
 };
 
-const add_auth_changeset_json = async ({
-  AppNameCamel,
-  AuthLibDir,
-  ApiNameCamel,
-}: ApiAppData) => {
+const add_auth_changeset_json = async ({ AppNameCamel, AuthLibDir, ApiNameCamel }: ApiAppData) => {
   const dir = buildControllersDir(AuthLibDir),
     filename = "changeset_json.ex",
     content = `defmodule ${ApiNameCamel}.ChangesetJSON do

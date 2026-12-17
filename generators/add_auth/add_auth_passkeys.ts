@@ -556,11 +556,7 @@ end
     "add_auth_setup_code_task",
   );
 
-const add_auth_credo = async ({
-  AppDir,
-  AppNameSnake,
-  ApiNameSnake,
-}: ApiAppData) =>
+const add_auth_credo = async ({ AppDir, AppNameSnake, ApiNameSnake }: ApiAppData) =>
   generateFile(
     {
       dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}`),
@@ -1111,11 +1107,7 @@ end
     "add_auth_operator_guard_test",
   );
 
-const add_auth_browser_test = async ({
-  WebDir,
-  AppNameCamel,
-  ApiNameCamel,
-}: ApiAppData) =>
+const add_auth_browser_test = async ({ WebDir, AppNameCamel, ApiNameCamel }: ApiAppData) =>
   generateFile(
     {
       dir: join(WebDir || "", `test/browser`),
@@ -1368,11 +1360,7 @@ end
     "add_auth_web_test_helper",
   );
 
-const add_auth_passkey_requests = async ({
-  LibDir,
-  AppNameSnake,
-  ApiNameSnake,
-}: ApiAppData) =>
+const add_auth_passkey_requests = async ({ LibDir, AppNameSnake, ApiNameSnake }: ApiAppData) =>
   generateFile(
     {
       dir: join(LibDir || "", `lib/typescript/requests`),
