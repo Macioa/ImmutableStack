@@ -1,5 +1,6 @@
 /**
- * Builds the selector headers, definitions, exports and tests for an entity's Redux slice from the selectors its genfile lists.
+ * Builds the selector headers, definitions, exports and tests for an entity's Redux slice from the selectors its genfile lists,
+ * plus the page selector its requests need.
  *
  * @module generators/gen_react/state/selectors
  * @example
@@ -11,6 +12,7 @@
 import { ImmutableGenerator } from "@/commands/immutable_gen";
 import { log } from "@/utils/logger";
 import { StringOnlyMap } from "@/utils/map";
+import { SAMPLE_PAGE, pages, with_unlisted } from "./unlisted";
 
 const getOne = ({ singleUpperCamel, singleLowerCamel }: StringOnlyMap) => ({
   header: `select${singleUpperCamel} = (state: GenericAppState)`,
@@ -66,21 +68,19 @@ const getManyPageTest = (
 ) => ({
   header,
   definition: `it("select${pluralUpperCamel}Page", () => {
-  const page = { page_number: 2, page_size: 100, total_entries: 250, total_pages: 3 },
+  const page = ${SAMPLE_PAGE},
     state = ${singleLowerCamel}Slice.reducer(initial${singleUpperCamel}StoreStateState, set${pluralUpperCamel}Page(page));
   expect(select${pluralUpperCamel}Page({ ${singleUpperCamel}Store: state })).toEqual(page);
 });`,
 });
 
 const with_unlisted_selectors = (generator: ImmutableGenerator) => {
-  const { name, generate } = generator,
-    appstate = generate?.appstate || "",
-    listed = generate?.stateSlice?.selectors || [],
-    needed = generate?.requests ? PAGE_SELECTORS : [];
-  return [
-    ...listed,
-    ...needed.map((s) => s({ ...name, appstate }).header).filter((h) => !listed.includes(h)),
-  ];
+  const { generate } = generator;
+  return with_unlisted(
+    generator,
+    generate?.stateSlice?.selectors || [],
+    pages(generate) ? PAGE_SELECTORS : [],
+  );
 };
 
 const customSelectorTest = (header: string) => `

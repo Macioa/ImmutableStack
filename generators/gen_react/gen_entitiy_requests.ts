@@ -1,5 +1,5 @@
 /**
- * Writes the TypeScript request functions (show, list, create, update, delete) for an entity.
+ * Writes the TypeScript request functions (show, list with optional paging params, create, update, delete) for an entity.
  *
  * @module generators/gen_react/gen_entitiy_requests
  * @example

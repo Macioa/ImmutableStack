@@ -1,5 +1,6 @@
 /**
  * Generates an entity's Redux store slice file from its genfile, combining the reducers and selectors it asks for, and its state tests.
+ * An entity with requests also keeps its list's page details.
  *
  * @module generators/gen_react/state/index
  * @example
@@ -17,14 +18,15 @@ import { generateFile } from "@/generators/gen_react";
 import { get_reducer_exports, get_reducers } from "./reducers";
 import { get_selector_exports, get_selectors } from "./selectors";
 import { generate_entity_state_tests } from "./test";
+import { pages } from "./unlisted";
 
 const gen_entity_store = async (generator: ImmutableGenerator, typeDict: GenTypes) => {
   log({ level: 7 }, "GEN ENTITY STORE", generator);
   log({ level: 7 }, "TYPE DICT", typeDict);
   const { name, generate, AppData } = generator,
     { singleUpperCamel, singleLowerCamel, pluralLowerCamel } = name,
-    { tstype, appstate, factory, stateSlice, requests } = generate,
-    pageKey = requests ? `${pluralLowerCamel}Page` : null,
+    { tstype, appstate, factory, stateSlice } = generate,
+    pageKey = pages(generate) ? `${pluralLowerCamel}Page` : null,
     { LibDir } = AppData,
     sliceName = stateSlice?.name,
     filedir = join(LibDir as string, "lib/typescript/state/"),

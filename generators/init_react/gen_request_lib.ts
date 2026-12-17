@@ -1,5 +1,6 @@
 /**
- * Writes the shared request library: Request.API and the requests slice that tracks each request and its loading state.
+ * Writes the shared request library: Request.API (with optional query params), the page types and pageOf,
+ * and the requests slice that tracks each request and its loading state.
  *
  * @module generators/init_react/gen_request_lib
  * @example

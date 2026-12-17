@@ -851,6 +851,10 @@ dep or route.
 - **Exports:** `generate_entity_state_tests`
 - **Writes:** `${singleUpperCamel}.test.tsx`
 
+## generators/gen_react/state/unlisted.ts
+
+- **Exports:** `SAMPLE_PAGE`, `pages`, `with_unlisted`
+
 ## generators/gen_react/theme/gen_theme.ts
 
 - **Exports:** `gen_theme`, `DEFAULT_THEME`, `THEME_NAMES`

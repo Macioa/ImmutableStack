@@ -1,5 +1,6 @@
 /**
- * Builds the reducer headers, definitions, exports and tests for an entity's Redux slice from the reducers its genfile lists.
+ * Builds the reducer headers, definitions, exports and tests for an entity's Redux slice from the reducers its genfile lists,
+ * plus the live and page reducers its liveRequests and requests need.
  *
  * @module generators/gen_react/state/reducers
  * @example
@@ -11,6 +12,7 @@
 import { ImmutableGenerator } from "@/commands/immutable_gen";
 import { log } from "@/utils/logger";
 import { StringOnlyMap } from "@/utils/map";
+import { SAMPLE_PAGE, pages, with_unlisted } from "./unlisted";
 
 const setOne = ({ singleUpperCamel, singleLowerCamel, appstate }: StringOnlyMap) => ({
   header: `set${singleUpperCamel}(state: ${appstate}, action: PayloadAction<${singleUpperCamel}>`,
@@ -75,17 +77,11 @@ const LIVE_REDUCERS = [mountMany, insertMany, removeMany];
 const PAGE_REDUCERS = [setManyPage];
 
 const with_unlisted_reducers = (generator: ImmutableGenerator) => {
-  const { name, generate } = generator,
-    appstate = generate?.appstate || "",
-    listed = generate?.stateSlice?.reducers || [],
-    needed = [
-      ...(generate?.liveRequests ? LIVE_REDUCERS : []),
-      ...(generate?.requests ? PAGE_REDUCERS : []),
-    ];
-  return [
-    ...listed,
-    ...needed.map((r) => r({ ...name, appstate }).header).filter((h) => !listed.includes(h)),
-  ];
+  const { generate } = generator;
+  return with_unlisted(generator, generate?.stateSlice?.reducers || [], [
+    ...(generate?.liveRequests ? LIVE_REDUCERS : []),
+    ...(pages(generate) ? PAGE_REDUCERS : []),
+  ]);
 };
 
 const customReducer = (header: string) => {
@@ -180,7 +176,7 @@ const setManyPageTest = (names: StringOnlyMap) => {
   return {
     header,
     definition: `it("set${pluralUpperCamel}Page keeps the page details", () => {
-  const page = { page_number: 2, page_size: 100, total_entries: 250, total_pages: 3 },
+  const page = ${SAMPLE_PAGE},
     state = ${singleLowerCamel}Slice.reducer(initial${appstate}State, set${pluralUpperCamel}Page(page));
   expect(state.${pluralLowerCamel}Page).toEqual(page);
 });`,
