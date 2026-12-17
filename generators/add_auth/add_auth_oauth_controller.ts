@@ -12,7 +12,7 @@ import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 
-const add_auth_oauth_controller = async ({
+const add_auth_oauth_controller = async ({ AppNameCamel,
   AppDir,
   AppNameSnake,
   ApiNameSnake,
@@ -39,7 +39,7 @@ const add_auth_oauth_controller = async ({
   handed to the window that opened the popup, which then closes.
   """
   use ${ApiNameCamel}, :controller
-  use TypedApi.Utils.DeclareAuth
+  use ${AppNameCamel}.Utils.DeclareAuth
 
   alias ${ApiNameCamel}.Accounts.OAuthAccounts
   alias ${ApiNameCamel}.OAuth.Adapter
@@ -74,7 +74,7 @@ const add_auth_oauth_controller = async ({
   Lists the providers whose keys are configured, so the UI only shows those buttons.
   """
   @auth :public
-  def providers(conn, _params), do: json(conn, AuthWeb.ResponseBodies.data(Adapter.public_providers()))
+  def providers(conn, _params), do: json(conn, ${ApiNameCamel}.ResponseBodies.data(Adapter.public_providers()))
 
   @doc """
   Initiates OAuth flow by redirecting to provider's authorization URL.

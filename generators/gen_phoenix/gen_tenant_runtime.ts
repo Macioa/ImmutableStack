@@ -146,6 +146,7 @@ const gen_tenancy_controller = ({ WebDir, AppNameSnake, AppNameCamel }: AppData)
       delete("/tenancy/:id", TenancyController, :delete)
   """
   use ${AppNameCamel}Web, :controller
+  use ${AppNameCamel}.Utils.DeclareAuth
 
   alias ${AppNameCamel}.Tenancy
   alias ${auth}.Accounts
@@ -167,6 +168,7 @@ const gen_tenancy_controller = ({ WebDir, AppNameSnake, AppNameCamel }: AppData)
     }
 
   @doc "DELETE /api/tenancy/:id: deletes the rows of an account that no longer exists."
+  @auth :user
   def delete(conn, %{"id" => id}) do
     case Ecto.UUID.cast(id) do
       {:ok, id} -> purge(conn, id, Accounts.account_exists?(id))

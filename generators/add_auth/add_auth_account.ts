@@ -2878,7 +2878,7 @@ const add_auth_password_json_controller = async ({
   The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
   """
   use ${ApiNameCamel}, :controller
-  use TypedApi.Utils.DeclareAuth
+  use ${AppNameCamel}.Utils.DeclareAuth
 
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.ApiSchemas
@@ -2925,6 +2925,7 @@ const add_auth_password_json_controller = async ({
   end
 
   @doc "PUT /api/users/password: changes the current user password after checking the current one. Passkey-only accounts have no password yet, so they set one without the current password."
+@auth :user
   def update(conn, params) do
     case Accounts.set_user_password(conn.assigns.current_user, params["current_password"], params) do
       {:ok, _user} -> json(conn, ${ApiNameCamel}.ResponseBodies.status("updated"))
@@ -2969,7 +2970,7 @@ const add_auth_security_json_controller = async ({
   The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
   """
   use ${ApiNameCamel}, :controller
-  use TypedApi.Utils.DeclareAuth
+  use ${AppNameCamel}.Utils.DeclareAuth
 
   alias ${ApiNameCamel}.Accounts.{Account, TwoFactor}
   alias Ithibati.Identity.RecoveryCodes
@@ -3047,7 +3048,7 @@ const add_auth_security_json_controller = async ({
   @auth :user
   def new_totp(conn, _params) do
     %{secret: secret} = TwoFactor.new_totp()
-    json(conn, AuthWeb.ResponseBodies.totp_setup(secret, TwoFactor.totp_uri(conn.assigns.current_user, secret)))
+    json(conn, ${ApiNameCamel}.ResponseBodies.totp_setup(secret, TwoFactor.totp_uri(conn.assigns.current_user, secret)))
   end
 
   @doc "PUT /api/users/security/totp: enables authenticator codes once a matching code is entered."
@@ -3068,10 +3069,10 @@ const add_auth_security_json_controller = async ({
     case TwoFactor.email_codes_allowed?(user) do
       true ->
         TwoFactor.deliver_email_code(user)
-        json(conn, AuthWeb.ResponseBodies.status("sent"))
+        json(conn, ${ApiNameCamel}.ResponseBodies.status("sent"))
 
       false ->
-        conn |> put_status(:unprocessable_entity) |> json(TypedApi.Utils.ErrorBody.error("email_codes_off"))
+        conn |> put_status(:unprocessable_entity) |> json(${AppNameCamel}.Utils.ErrorBody.error("email_codes_off"))
     end
   end
 
@@ -3094,7 +3095,7 @@ const add_auth_security_json_controller = async ({
     with {:ok, account} <- fetch_account(id),
          {:ok, account} <-
            TwoFactor.set_account_required(conn.assigns.current_user, account, enabled == true) do
-      json(conn, AuthWeb.ResponseBodies.data(%{id: account.id, require_2fa: account.require_2fa}))
+      json(conn, ${ApiNameCamel}.ResponseBodies.data(%{id: account.id, require_2fa: account.require_2fa}))
     else
       error -> account_error(conn, error)
     end
@@ -3105,7 +3106,7 @@ const add_auth_security_json_controller = async ({
   def show_account_security(conn, %{"id" => id}) do
     case fetch_account(id) do
       {:ok, account} ->
-        json(conn, AuthWeb.ResponseBodies.data(TwoFactor.account_security(conn.assigns.current_user, account)))
+        json(conn, ${ApiNameCamel}.ResponseBodies.data(TwoFactor.account_security(conn.assigns.current_user, account)))
 
       error ->
         account_error(conn, error)
@@ -3122,7 +3123,7 @@ const add_auth_security_json_controller = async ({
 
     with {:ok, account} <- fetch_account(id),
          {:ok, account} <- TwoFactor.set_account_security(user, account, params) do
-      json(conn, AuthWeb.ResponseBodies.data(TwoFactor.account_security(user, account)))
+      json(conn, ${ApiNameCamel}.ResponseBodies.data(TwoFactor.account_security(user, account)))
     else
       error -> account_error(conn, error)
     end
@@ -3157,7 +3158,7 @@ end
     "add_auth_security_json_controller",
   );
 
-const add_auth_two_factor_json_controller = async ({
+const add_auth_two_factor_json_controller = async ({ AppNameCamel,
   ApiNameCamel,
   ApiNameSnake,
   AppDir,
@@ -3187,7 +3188,7 @@ const add_auth_two_factor_json_controller = async ({
   The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
   """
   use ${ApiNameCamel}, :controller
-  use TypedApi.Utils.DeclareAuth
+  use ${AppNameCamel}.Utils.DeclareAuth
 
   alias ${ApiNameCamel}.Accounts.{Recovery, SignInLockout, TwoFactor}
   alias ${ApiNameCamel}.UserSessionJSONController
@@ -3237,7 +3238,7 @@ const add_auth_two_factor_json_controller = async ({
     with {:ok, user} <- TwoFactor.challenged_user(challenge),
          true <- TwoFactor.setup_required?(user) || {:error, :setup_not_required} do
       %{secret: secret} = TwoFactor.new_totp()
-      json(conn, AuthWeb.ResponseBodies.totp_setup(secret, TwoFactor.totp_uri(user, secret)))
+      json(conn, ${ApiNameCamel}.ResponseBodies.totp_setup(secret, TwoFactor.totp_uri(user, secret)))
     else
       {:error, reason} -> error(conn, reason)
     end
@@ -3249,7 +3250,7 @@ const add_auth_two_factor_json_controller = async ({
     with {:ok, user} <- TwoFactor.challenged_user(challenge),
          true <- "email" in TwoFactor.challenge_methods(user) || {:error, :method_not_enabled} do
       TwoFactor.deliver_email_code(user)
-      json(conn, AuthWeb.ResponseBodies.status("sent"))
+      json(conn, ${ApiNameCamel}.ResponseBodies.status("sent"))
     else
       {:error, reason} -> error(conn, reason)
     end
@@ -3282,7 +3283,7 @@ const add_auth_two_factor_json_controller = async ({
     extra = first_sign_in_extras(user, verifying_email)
 
     case TwoFactor.setup_required?(user) do
-      true -> json(conn, AuthWeb.ResponseBodies.two_factor(TwoFactor.challenge_payload(user), extra))
+      true -> json(conn, ${ApiNameCamel}.ResponseBodies.two_factor(TwoFactor.challenge_payload(user), extra))
       false -> UserSessionJSONController.signed_in(conn, user, %{}, extra)
     end
   end
@@ -3309,7 +3310,7 @@ const add_auth_two_factor_json_controller = async ({
   defp error(conn, :locked), do: UserSessionJSONController.locked(conn)
 
   defp error(conn, reason),
-    do: conn |> put_status(:unauthorized) |> json(TypedApi.Utils.ErrorBody.error(to_string(reason)))
+    do: conn |> put_status(:unauthorized) |> json(${AppNameCamel}.Utils.ErrorBody.error(to_string(reason)))
 end
 `,
     },

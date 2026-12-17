@@ -13,7 +13,7 @@ import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 
-const swagger_oauth_controller = ({
+const swagger_oauth_controller = ({ AppNameCamel,
   ApiNameCamel,
 }: ApiAppData) => `defmodule ${ApiNameCamel}.SwaggerOAuthController do
   @moduledoc """
@@ -33,7 +33,7 @@ const swagger_oauth_controller = ({
   Without PKCE there is nothing to check; with it, the verifier must hash to the challenge.
   """
   use ${ApiNameCamel}, :controller
-  use TypedApi.Utils.DeclareAuth
+  use ${AppNameCamel}.Utils.DeclareAuth
 
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.{ApiToken, TwoFactor}
@@ -120,12 +120,12 @@ const swagger_oauth_controller = ({
 
   defp code_grant(conn, %{redirect_uri: uri, challenge: challenge, token: token}, params) do
     if uri == params["redirect_uri"] and pkce_ok?(challenge, params["code_verifier"]),
-      do: conn |> json(token |> ApiToken.grant() |> AuthWeb.ResponseBodies.bearer()),
+      do: conn |> json(token |> ApiToken.grant() |> ${ApiNameCamel}.ResponseBodies.bearer()),
       else: oauth_error(conn, "invalid_grant", "redirect_uri or code_verifier does not match")
   end
 
   defp grant(conn, user),
-    do: json(conn, user |> Accounts.generate_user_session_token() |> ApiToken.grant() |> AuthWeb.ResponseBodies.bearer())
+    do: json(conn, user |> Accounts.generate_user_session_token() |> ApiToken.grant() |> ${ApiNameCamel}.ResponseBodies.bearer())
 
   defp code_redirect(redirect_uri, session_token, params) do
     claims = %{redirect_uri: redirect_uri, challenge: params["code_challenge"], token: session_token}
@@ -165,7 +165,7 @@ const swagger_oauth_controller = ({
     do: oauth_error(conn, "invalid_grant", "Two-factor sign-in is required: use the authorization code flow")
 
   defp oauth_error(conn, error, description \\\\ nil) do
-    conn |> put_status(:bad_request) |> json(AuthWeb.ResponseBodies.oauth_error(error, description))
+    conn |> put_status(:bad_request) |> json(${ApiNameCamel}.ResponseBodies.oauth_error(error, description))
   end
 end
 `;

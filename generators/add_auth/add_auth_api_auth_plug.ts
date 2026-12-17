@@ -14,9 +14,9 @@ import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 
-const api_auth = ({
+const api_auth = ({ AppNameCamel,
   ApiNameCamel,
-}: Pick<ApiAppData, "ApiNameCamel">) => `defmodule ${ApiNameCamel}.Plugs.ApiAuth do
+}: Pick<ApiAppData, "AppNameCamel" | "ApiNameCamel">) => `defmodule ${ApiNameCamel}.Plugs.ApiAuth do
   @moduledoc """
   Requires a token issued by the auth app: the HttpOnly access cookie browsers and the mobile
   app send, or a bearer header for API clients. A PASETO access token is checked by its
@@ -45,7 +45,7 @@ const api_auth = ({
     token = request_token(conn)
 
     case user_from_token(token) do
-      nil -> conn |> put_status(:unauthorized) |> json(TypedApi.Utils.ErrorBody.error("Not authenticated")) |> halt()
+      nil -> conn |> put_status(:unauthorized) |> json(${AppNameCamel}.Utils.ErrorBody.error("Not authenticated")) |> halt()
       user -> conn |> assign(:current_user, user) |> assign(:token_account, token_account(token))
     end
   end

@@ -525,7 +525,7 @@ const account_access_controller = ({
   The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
   """
   use ${ApiNameCamel}, :controller
-  use TypedApi.Utils.DeclareAuth
+  use ${AppNameCamel}.Utils.DeclareAuth
 
   import ${ApiNameCamel}.AccountErrors, only: [fail: 2]
 
@@ -680,11 +680,11 @@ const account_access_controller = ({
   defp answer(error, conn, _account_id), do: fail(conn, error)
 
   defp show(conn, account_id),
-    do: json(conn, Account |> Repo.get!(account_id) |> Offers.describe() |> AuthWeb.ResponseBodies.data())
+    do: json(conn, Account |> Repo.get!(account_id) |> Offers.describe() |> ${ApiNameCamel}.ResponseBodies.data())
 end
 `;
 
-const account_errors_json = ({
+const account_errors_json = ({ AppNameCamel,
   ApiNameCamel,
 }: ApiAppData) => `defmodule ${ApiNameCamel}.AccountErrors do
   @moduledoc """
@@ -715,7 +715,7 @@ const account_errors_json = ({
 
   def fail(conn, {:error, reason}) do
     {status, message} = describe(reason)
-    conn |> put_status(status) |> json(TypedApi.Utils.ErrorBody.error(message))
+    conn |> put_status(status) |> json(${AppNameCamel}.Utils.ErrorBody.error(message))
   end
 
   @spec describe(atom()) :: {Plug.Conn.status(), String.t() | atom()}
@@ -727,7 +727,7 @@ const account_errors_json = ({
 end
 `;
 
-const deny = ({ ApiNameCamel }: ApiAppData) => `defmodule ${ApiNameCamel}.Plugs.Deny do
+const deny = ({ AppNameCamel, ApiNameCamel }: ApiAppData) => `defmodule ${ApiNameCamel}.Plugs.Deny do
   @moduledoc """
   Ends a request a plug refuses: JSON for API requests, plain text for pages.
 
@@ -747,7 +747,7 @@ const deny = ({ ApiNameCamel }: ApiAppData) => `defmodule ${ApiNameCamel}.Plugs.
   defp respond(conn, "html", message),
     do: conn |> put_resp_content_type("text/plain") |> send_resp(conn.status, message)
 
-  defp respond(conn, _format, message), do: json(conn, TypedApi.Utils.ErrorBody.error(message))
+  defp respond(conn, _format, message), do: json(conn, ${AppNameCamel}.Utils.ErrorBody.error(message))
 end
 `;
 

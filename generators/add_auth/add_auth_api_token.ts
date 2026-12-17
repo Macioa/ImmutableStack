@@ -227,7 +227,7 @@ const api_token_module = ({
 end
 `;
 
-const api_token_controller = ({
+const api_token_controller = ({ AppNameCamel,
   ApiNameCamel,
 }: ApiAppData) => `defmodule ${ApiNameCamel}.ApiTokenJSONController do
   @moduledoc """
@@ -240,7 +240,7 @@ const api_token_controller = ({
   The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
   """
   use ${ApiNameCamel}, :controller
-  use TypedApi.Utils.DeclareAuth
+  use ${AppNameCamel}.Utils.DeclareAuth
 
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.ApiToken
@@ -281,7 +281,7 @@ const api_token_controller = ({
   def create(conn, params) do
     case select_account(conn, params) do
       :ok -> refresh(conn)
-      {:error, status, message} -> conn |> put_status(status) |> json(TypedApi.Utils.ErrorBody.error(message))
+      {:error, status, message} -> conn |> put_status(status) |> json(${AppNameCamel}.Utils.ErrorBody.error(message))
     end
   end
 
@@ -292,15 +292,15 @@ const api_token_controller = ({
     end
   end
 
-  defp rotated({:ok, conn, _token}), do: json(conn, AuthWeb.ResponseBodies.expires_in(ApiToken.ttl()))
+  defp rotated({:ok, conn, _token}), do: json(conn, ${ApiNameCamel}.ResponseBodies.expires_in(ApiToken.ttl()))
 
   defp rotated({:error, conn, :rotated}),
-    do: conn |> put_status(:conflict) |> json(TypedApi.Utils.ErrorBody.error("Refresh token already rotated"))
+    do: conn |> put_status(:conflict) |> json(${AppNameCamel}.Utils.ErrorBody.error("Refresh token already rotated"))
 
   defp rotated({:error, conn, _reason}), do: answer(%{}, conn)
 
   defp answer(grant, conn) when map_size(grant) == 0,
-    do: conn |> put_status(:unauthorized) |> json(TypedApi.Utils.ErrorBody.error("Not authenticated"))
+    do: conn |> put_status(:unauthorized) |> json(${AppNameCamel}.Utils.ErrorBody.error("Not authenticated"))
 
   defp answer(grant, conn), do: json(conn, grant)
 

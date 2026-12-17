@@ -77,7 +77,7 @@ end
 };
 
 /** The /api/accounts endpoints */
-const add_auth_account_json_controller = async ({
+const add_auth_account_json_controller = async ({ AppNameCamel,
   AppDir,
   AppNameSnake,
   ApiNameSnake,
@@ -105,7 +105,7 @@ const add_auth_account_json_controller = async ({
   ${ApiNameCamel}.AccountAccessController gives account_admin.
   """
   use ${ApiNameCamel}, :controller
-  use TypedApi.Utils.DeclareAuth
+  use ${AppNameCamel}.Utils.DeclareAuth
 
   import ${ApiNameCamel}.AccountErrors, only: [fail: 2]
 
@@ -149,7 +149,7 @@ const add_auth_account_json_controller = async ({
   @doc "GET /api/accounts: every account the user can act in."
   @auth :user
   def index(conn, _params),
-    do: json(conn, AuthWeb.ResponseBodies.data(Accounts.list_accounts(conn.assigns.current_user)))
+    do: json(conn, ${ApiNameCamel}.ResponseBodies.data(Accounts.list_accounts(conn.assigns.current_user)))
 
   @doc "POST /api/accounts: creates an account, beneath parent_account_id when given."
   @auth :user
@@ -213,7 +213,7 @@ const add_auth_account_json_controller = async ({
   def members(conn, %{"id" => id}) do
     case Accounts.get_account(conn.assigns.current_user, id) do
       nil -> fail(conn, {:error, :not_found})
-      account -> json(conn, AuthWeb.ResponseBodies.data(Accounts.list_members(account)))
+      account -> json(conn, ${ApiNameCamel}.ResponseBodies.data(Accounts.list_members(account)))
     end
   end
 
@@ -223,7 +223,7 @@ const add_auth_account_json_controller = async ({
     with {:ok, account} <- authorize(conn, id, :admin),
          %User{} = user <- get_user_by_email(params["email"]) || {:error, :user_not_found},
          {:ok, member} <- Accounts.add_account_member(account, user) do
-      conn |> put_status(:created) |> json(AuthWeb.ResponseBodies.data(show_member(member, user)))
+      conn |> put_status(:created) |> json(${ApiNameCamel}.ResponseBodies.data(show_member(member, user)))
     else
       error -> fail(conn, error)
     end
@@ -268,7 +268,7 @@ const add_auth_account_json_controller = async ({
   defp get_user_by_email(_email), do: nil
 
   defp show(conn, account),
-    do: json(conn, AuthWeb.ResponseBodies.data(Accounts.describe_account(conn.assigns.current_user, account)))
+    do: json(conn, ${ApiNameCamel}.ResponseBodies.data(Accounts.describe_account(conn.assigns.current_user, account)))
 
   defp show_member(member, user),
     do: %{

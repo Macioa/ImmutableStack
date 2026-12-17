@@ -424,7 +424,7 @@ const add_auth_user_auth = async ({
     else
       conn
       |> put_status(:unauthorized)
-      |> json(TypedApi.Utils.ErrorBody.error("Not authenticated"))
+      |> json(${AppNameCamel}.Utils.ErrorBody.error("Not authenticated"))
       |> halt()
     end
   end
