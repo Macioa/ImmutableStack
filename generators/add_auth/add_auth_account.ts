@@ -2539,7 +2539,8 @@ const add_auth_two_factor = async ({
   def can_manage?(%User{id: user_id} = user, %Account{id: account_id}),
     do:
       from(a in Account, where: a.id == ^account_id)
-      |> account_chain()      |> where([a], a.owner_id == ^user_id)
+      |> account_chain()
+      |> where([a], a.owner_id == ^user_id)
       |> Repo.exists?() or ${ApiNameCamel}.Accounts.Offers.admin?(user, account_id)
 
   @typedoc "Whether two-factor is required and email codes are allowed."
@@ -2641,7 +2642,8 @@ const add_auth_two_factor = async ({
     do: server_required?() and email_available?() and is_nil(confirmed_at)
 
   @doc "The methods a sign-in challenge accepts: only email while the email is unverified."
-  def challenge_methods(%User{} = user),    do: if(email_unverified?(user), do: ["email"], else: methods(user))
+  def challenge_methods(%User{} = user),
+    do: if(email_unverified?(user), do: ["email"], else: methods(user))
 
   @doc "What a sign-in or sign-up answers with when a second factor is needed."
   @spec challenge_payload(User.t()) :: challenge_payload()
@@ -2667,7 +2669,8 @@ const add_auth_two_factor = async ({
   def confirm_email(%User{} = user), do: {:ok, user}
 
   @doc "Whether password sign-in must be followed by a second factor."
-  def required?(%User{two_factor_enabled: enabled} = user),    do: (enabled or enforced?(user)) and methods(user) != []
+  def required?(%User{two_factor_enabled: enabled} = user),
+    do: (enabled or enforced?(user)) and methods(user) != []
 
   @doc "Everything the account security page shows."
   @spec status(User.t()) :: status()
@@ -2850,8 +2853,8 @@ end
   );
 
 const add_auth_password_json_controller = async ({
-  ApiNameCamel,
   AppNameCamel,
+  ApiNameCamel,
   ApiNameSnake,
   AppDir,
   AppNameSnake,
@@ -2870,7 +2873,9 @@ const add_auth_password_json_controller = async ({
   ## Examples
 
       post("/users/reset_password", PasswordJSONController, :request_reset)
-      put("/users/password", PasswordJSONController, :update)  The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
+      put("/users/password", PasswordJSONController, :update)
+
+  The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
   """
   use ${ApiNameCamel}, :controller
   use TypedApi.Utils.DeclareAuth
@@ -2895,7 +2900,8 @@ const add_auth_password_json_controller = async ({
           }
         },
         responses: %{200 => ApiSchemas.status("reset")}
-      }    }
+      }
+    }
 
   @doc "POST /api/users/reset_password: emails reset instructions when the email has an account; always answers ok. Always answers the same way so the endpoint does not reveal which emails have accounts."
   @auth :public
@@ -2907,18 +2913,21 @@ const add_auth_password_json_controller = async ({
   end
 
   @doc "PUT /api/users/reset_password/:token: sets a new password for the reset token."
-  @auth :public
+@auth :public
   def reset(conn, %{"token" => token} = params) do
     with %Accounts.User{} = user <- Accounts.get_user_by_reset_password_token(token),
-         {:ok, _user} <- Accounts.reset_user_password(user, Map.take(params, ["password", "password_confirmation"])) do      json(conn, ${ApiNameCamel}.ResponseBodies.status("reset"))
-    else      nil -> conn |> put_status(:not_found) |> json(${AppNameCamel}.Utils.ErrorBody.error("invalid_token"))
+         {:ok, _user} <- Accounts.reset_user_password(user, Map.take(params, ["password", "password_confirmation"])) do
+      json(conn, ${ApiNameCamel}.ResponseBodies.status("reset"))
+    else
+      nil -> conn |> put_status(:not_found) |> json(${AppNameCamel}.Utils.ErrorBody.error("invalid_token"))
       {:error, changeset} -> errors(conn, changeset)
     end
   end
 
   @doc "PUT /api/users/password: changes the current user password after checking the current one. Passkey-only accounts have no password yet, so they set one without the current password."
   def update(conn, params) do
-    case Accounts.set_user_password(conn.assigns.current_user, params["current_password"], params) do      {:ok, _user} -> json(conn, ${ApiNameCamel}.ResponseBodies.status("updated"))
+    case Accounts.set_user_password(conn.assigns.current_user, params["current_password"], params) do
+      {:ok, _user} -> json(conn, ${ApiNameCamel}.ResponseBodies.status("updated"))
       {:error, changeset} -> errors(conn, changeset)
     end
   end
@@ -2955,7 +2964,9 @@ const add_auth_security_json_controller = async ({
   ## Examples
 
       get("/users/security", SecurityJSONController, :show)
-      post("/users/security/totp", SecurityJSONController, :new_totp)  The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
+      post("/users/security/totp", SecurityJSONController, :new_totp)
+
+  The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
   """
   use ${ApiNameCamel}, :controller
   use TypedApi.Utils.DeclareAuth
@@ -3020,7 +3031,8 @@ const add_auth_security_json_controller = async ({
             }
           }
         }
-      }    }
+      }
+    }
 
   @doc "GET /api/users/security: answers the account security status."
   @auth :user
@@ -3073,7 +3085,8 @@ const add_auth_security_json_controller = async ({
   def disable_email(conn, _params),
     do: conn |> respond(TwoFactor.disable_email(conn.assigns.current_user))
 
-  @doc """  PUT /api/accounts/:id/require_2fa: requires two-factor for an account and every account
+  @doc """
+  PUT /api/accounts/:id/require_2fa: requires two-factor for an account and every account
   below it, or stops requiring it. Owners of it or an account above it, and its admins.
   """
   @auth role: :admin, owner: [account: {:param, "id"}]
@@ -3099,7 +3112,8 @@ const add_auth_security_json_controller = async ({
     end
   end
 
-  @doc """  PUT /api/accounts/:id/security: sets \`require_2fa\` and/or \`allow_email_codes\` on an account,
+  @doc """
+  PUT /api/accounts/:id/security: sets \`require_2fa\` and/or \`allow_email_codes\` on an account,
   covering it and every account below it.
   """
   @auth role: :admin, owner: [account: {:param, "id"}]
@@ -3121,15 +3135,19 @@ const add_auth_security_json_controller = async ({
          else: (_ -> {:error, :not_found})
   end
 
-  defp account_error(conn, {:error, :forbidden}),    do: conn |> put_status(:forbidden) |> json(${AppNameCamel}.Utils.ErrorBody.error("forbidden"))
+  defp account_error(conn, {:error, :forbidden}),
+    do: conn |> put_status(:forbidden) |> json(${AppNameCamel}.Utils.ErrorBody.error("forbidden"))
 
-  defp account_error(conn, _error),    do: conn |> put_status(:not_found) |> json(${AppNameCamel}.Utils.ErrorBody.error("not_found"))
+  defp account_error(conn, _error),
+    do: conn |> put_status(:not_found) |> json(${AppNameCamel}.Utils.ErrorBody.error("not_found"))
 
   defp respond(conn, {:ok, user}), do: render_status(conn, user)
 
-  defp respond(conn, {:error, reason}) when is_atom(reason),    do: conn |> put_status(:unprocessable_entity) |> json(${AppNameCamel}.Utils.ErrorBody.error(to_string(reason)))
+  defp respond(conn, {:error, reason}) when is_atom(reason),
+    do: conn |> put_status(:unprocessable_entity) |> json(${AppNameCamel}.Utils.ErrorBody.error(to_string(reason)))
 
-  defp respond(conn, {:error, _changeset}),    do: conn |> put_status(:unprocessable_entity) |> json(${AppNameCamel}.Utils.ErrorBody.error("invalid"))
+  defp respond(conn, {:error, _changeset}),
+    do: conn |> put_status(:unprocessable_entity) |> json(${AppNameCamel}.Utils.ErrorBody.error("invalid"))
 
   defp render_status(conn, user),
     do: json(conn, ${ApiNameCamel}.ResponseBodies.data(Map.put(TwoFactor.status(user), :recovery_codes_remaining, RecoveryCodes.remaining(user))))
@@ -3164,7 +3182,9 @@ const add_auth_two_factor_json_controller = async ({
 
   When two-factor is required and the user has no method it accepts, the challenge says
   \`setup_required\`: the user scans a new authenticator secret (new_totp) and signs in with
-  method "totp_setup", that secret and a code from it.  The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
+  method "totp_setup", that secret and a code from it.
+
+  The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
   """
   use ${ApiNameCamel}, :controller
   use TypedApi.Utils.DeclareAuth
@@ -3208,7 +3228,8 @@ const add_auth_two_factor_json_controller = async ({
       send_code: %{
         request: %{type: "object", required: ["challenge"], properties: %{challenge: %{type: "string"}}},
         responses: %{200 => ApiSchemas.status("sent")}
-      }    }
+      }
+    }
 
   @doc "POST /api/users/log_in/two_factor/totp: a new authenticator secret for a sign-in that must set one up."
   @auth :public
@@ -3235,7 +3256,9 @@ const add_auth_two_factor_json_controller = async ({
   end
 
   @doc """
-  POST /api/users/log_in/two_factor: checks the second-factor code for the challenge and answers the signed-in user.  A sign-up that had to verify its email gets its recovery codes in this response, once.
+  POST /api/users/log_in/two_factor: checks the second-factor code for the challenge and answers the signed-in user.
+
+  A sign-up that had to verify its email gets its recovery codes in this response, once.
   """
   @auth :public
   def create(conn, %{"challenge" => challenge, "method" => method, "code" => code} = params) do
@@ -3255,7 +3278,8 @@ const add_auth_two_factor_json_controller = async ({
 
   def create(conn, _params), do: error(conn, :invalid_request)
 
-  defp sign_in_or_set_up(conn, user, verifying_email) do    extra = first_sign_in_extras(user, verifying_email)
+  defp sign_in_or_set_up(conn, user, verifying_email) do
+    extra = first_sign_in_extras(user, verifying_email)
 
     case TwoFactor.setup_required?(user) do
       true -> json(conn, AuthWeb.ResponseBodies.two_factor(TwoFactor.challenge_payload(user), extra))
@@ -3280,7 +3304,9 @@ const add_auth_two_factor_json_controller = async ({
     end
   end
 
-  defp check(user, method, code, _secret), do: TwoFactor.verify(user, method, code)  defp error(conn, :locked), do: UserSessionJSONController.locked(conn)
+  defp check(user, method, code, _secret), do: TwoFactor.verify(user, method, code)
+
+  defp error(conn, :locked), do: UserSessionJSONController.locked(conn)
 
   defp error(conn, reason),
     do: conn |> put_status(:unauthorized) |> json(TypedApi.Utils.ErrorBody.error(to_string(reason)))

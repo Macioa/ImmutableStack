@@ -629,7 +629,9 @@ const add_auth_user_json = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
   @moduledoc """
   Renders a user as JSON for the UI.
 
-  ## Examples      ${ApiNameCamel}.UserJSON.show(%{user: user})
+  ## Examples
+
+      ${ApiNameCamel}.UserJSON.show(%{user: user})
       # => %{data: %{id: ..., email: "ada@example.com", ...}}
   """
   alias ${ApiNameCamel}.Accounts.User
@@ -668,7 +670,8 @@ const add_auth_user_json = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
   def show(%{user: user, account: account}),
     do: %{data: Map.merge(transform(user), current_account(account))}
 
-  def show(%{user: user}) do    %{data: transform(user)}
+  def show(%{user: user}) do
+    %{data: transform(user)}
   end
 
   def show(%{users: users}) when is_list(users) do
@@ -697,13 +700,15 @@ const add_auth_user_json = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
       access_tags: access_tags,
       accounts: transform_accounts(accounts),
       inserted_at: Map.get(user, :inserted_at),
-      updated_at: Map.get(user, :updated_at)    }
+      updated_at: Map.get(user, :updated_at)
+    }
   end
 
   @spec transform_accounts(term()) :: [AuthWeb.Accounts.account_entry() | nil]
   defp transform_accounts(%Ecto.Association.NotLoaded{}), do: []
   defp transform_accounts(nil), do: []
-  defp transform_accounts(accounts) when is_list(accounts), do: Enum.map(accounts, &transform_account/1)  defp transform_accounts(_), do: []
+  defp transform_accounts(accounts) when is_list(accounts), do: Enum.map(accounts, &transform_account/1)
+  defp transform_accounts(_), do: []
 
   @spec transform_account(term()) :: AuthWeb.Accounts.account_entry() | nil
   defp transform_account(account) when is_map(account) do
@@ -781,7 +786,9 @@ const add_auth_user_confirmation_json_controller = async ({
   Confirms an account from the ?confirm=<token> link in the confirmation email. The token
   is in the path and the body is empty.
 
-  ## Examples      post("/users/confirm/:token", UserConfirmationJSONController, :update)
+  ## Examples
+
+      post("/users/confirm/:token", UserConfirmationJSONController, :update)
   """
   use ${ApiNameCamel}, :controller
   use TypedApi.Utils.DeclareAuth
@@ -793,7 +800,9 @@ const add_auth_user_confirmation_json_controller = async ({
         request: ${ApiNameCamel}.ApiSchemas.empty(),
         responses: %{200 => ${ApiNameCamel}.ApiSchemas.status("confirmed")}
       }
-    }  alias ${ApiNameCamel}.Accounts
+    }
+
+  alias ${ApiNameCamel}.Accounts
 
   @doc "POST /api/users/confirm/:token: confirms the account the token belongs to."
   @auth :public
@@ -833,7 +842,8 @@ const add_auth_account_email_json_controller = async ({
 
   ## Examples
 
-      post("/users/email", AccountEmailJSONController, :create)      put("/users/email", AccountEmailJSONController, :update)
+      post("/users/email", AccountEmailJSONController, :create)
+      put("/users/email", AccountEmailJSONController, :update)
   """
   use ${ApiNameCamel}, :controller
   use TypedApi.Utils.DeclareAuth
@@ -859,7 +869,9 @@ const add_auth_account_email_json_controller = async ({
         },
         responses: %{200 => @email_status}
       }
-    }  alias ${ApiNameCamel}.Accounts.EmailChange
+    }
+
+  alias ${ApiNameCamel}.Accounts.EmailChange
 
   @doc "POST /api/users/email: saves the new email, or emails a verification code to it first."
   @auth :user
@@ -917,7 +929,8 @@ const add_auth_oauth_account_json_controller = async ({
 
   ## Examples
 
-      get("/users/oauth", OAuthAccountJSONController, :index)      post("/oauth/signup", OAuthAccountJSONController, :signup)
+      get("/users/oauth", OAuthAccountJSONController, :index)
+      post("/oauth/signup", OAuthAccountJSONController, :signup)
   """
   use ${ApiNameCamel}, :controller
   use TypedApi.Utils.DeclareAuth
@@ -975,7 +988,8 @@ const add_auth_oauth_account_json_controller = async ({
           ApiSchemas.pending_signup()
           |> put_in([:properties, :code], %{type: "string", description: "The code emailed by signup_code"}),
         responses: %{201 => ApiSchemas.signed_in(%{recovery_codes: ApiSchemas.recovery_codes()})}
-      }    }
+      }
+    }
 
   @doc "GET /api/users/oauth: lists the provider accounts linked to the current user."
   @auth :user
@@ -1018,7 +1032,9 @@ const add_auth_oauth_account_json_controller = async ({
         |> put_status(:created)
         |> ${ApiNameCamel}.UserSessionJSONController.signed_in(user, %{}, %{
           recovery_codes: Recovery.issue(user)
-        })      {:error, %Ecto.Changeset{} = changeset} ->
+        })
+
+      {:error, %Ecto.Changeset{} = changeset} ->
         conn
         |> put_status(:unprocessable_entity)
         |> json(TypedApi.Utils.ErrorBody.field_errors(changeset))
@@ -1046,7 +1062,9 @@ const add_auth_user_registration_json_controller = async ({
   @moduledoc """
   Registers a user from the UI and signs them in.
 
-  ## Examples      post("/users/register", UserRegistrationJSONController, :create)
+  ## Examples
+
+      post("/users/register", UserRegistrationJSONController, :create)
   """
   use ${ApiNameCamel}, :controller
   use TypedApi.Utils.DeclareAuth
@@ -1057,7 +1075,9 @@ const add_auth_user_registration_json_controller = async ({
   action_fallback(${ApiNameCamel}.FallbackController)
 
   @doc """
-  POST /api/users/register: registers the user and answers them signed in, or with the changeset errors.  Every new account gets recovery codes, shown once in the registration response.
+  POST /api/users/register: registers the user and answers them signed in, or with the changeset errors.
+
+  Every new account gets recovery codes, shown once in the registration response.
   """
   @auth :public
   def create(conn, params) do
@@ -1072,7 +1092,9 @@ const add_auth_user_registration_json_controller = async ({
       {:error, %Ecto.Changeset{} = changeset} ->
         {:error, changeset}
     end
-  end  defp verify_email_first(conn, user) do
+  end
+
+  defp verify_email_first(conn, user) do
     TwoFactor.deliver_email_code(user)
     conn |> put_status(:created) |> json(AuthWeb.ResponseBodies.two_factor(TwoFactor.challenge_payload(user)))
   end
@@ -1108,7 +1130,8 @@ const add_auth_user_session_json_controller = async ({ AuthLibDir, ApiNameCamel 
       delete("/users/log_out", UserSessionJSONController, :delete)
       delete("/users/sessions", UserSessionJSONController, :delete_all)
 
-  Log in takes email and password, at the top level or under "user"; a 200 is the signed-in  user, or the second-factor challenge when 2FA is on.
+  Log in takes email and password, at the top level or under "user"; a 200 is the signed-in
+  user, or the second-factor challenge when 2FA is on.
   """
   use ${ApiNameCamel}, :controller
   use TypedApi.Utils.DeclareAuth
@@ -1158,7 +1181,9 @@ const add_auth_user_session_json_controller = async ({ AuthLibDir, ApiNameCamel 
         }
       },
       delete_all: %{responses: %{200 => ${ApiNameCamel}.ApiSchemas.status("revoked")}}
-    }  defp two_factor_challenge(conn, user) do
+    }
+
+  defp two_factor_challenge(conn, user) do
     if TwoFactor.email_unverified?(user), do: TwoFactor.deliver_email_code(user)
     json(conn, AuthWeb.ResponseBodies.two_factor(TwoFactor.challenge_payload(user)))
   end
@@ -1172,7 +1197,8 @@ const add_auth_user_session_json_controller = async ({ AuthLibDir, ApiNameCamel 
 
     lock_keys = SignInLockout.keys(email, conn.remote_ip)
 
-    cond do      !(email && password) ->
+    cond do
+      !(email && password) ->
         conn
         |> put_status(:unprocessable_entity)
         |> json(TypedApi.Utils.ErrorBody.error("Email and password are required"))
@@ -1186,14 +1212,17 @@ const add_auth_user_session_json_controller = async ({ AuthLibDir, ApiNameCamel 
           else: signed_in(conn, user, user_params)
 
       true ->
-        SignInLockout.failed(lock_keys)        conn
+        SignInLockout.failed(lock_keys)
+
+        conn
         |> put_status(:unauthorized)
         |> json(TypedApi.Utils.ErrorBody.error("Invalid email or password"))
     end
   end
 
   @doc "Answers a sign-in refused while its email or IP is locked out."
-  def locked(conn),    do:
+  def locked(conn),
+    do:
       conn
       |> put_status(:too_many_requests)
       |> json(TypedApi.Utils.ErrorBody.error("Too many failed sign-ins. Try again later."))
@@ -1202,17 +1231,19 @@ const add_auth_user_session_json_controller = async ({ AuthLibDir, ApiNameCamel 
   def signed_in(conn, user, params \\\\ %{}, extra \\\\ %{}) do
     SignInLockout.succeeded(SignInLockout.keys(user.email, conn.remote_ip))
     conn = UserAuth.log_in_user_json(conn, user, params)
-    user_json = ${ApiNameCamel}.UserJSON.show(%{user: Accounts.put_accounts(user), account: Accounts.ApiToken.default_account(user)})    json(conn, ${ApiNameCamel}.ResponseBodies.signed_in(user_json, extra))
+    user_json = ${ApiNameCamel}.UserJSON.show(%{user: Accounts.put_accounts(user), account: Accounts.ApiToken.default_account(user)})
+    json(conn, ${ApiNameCamel}.ResponseBodies.signed_in(user_json, extra))
   end
 
   @doc "DELETE /api/users/sessions: revokes every session of the current user."
-  @auth :user
+@auth :user
   def delete_all(conn, _params) do
-    Accounts.revoke_all_user_sessions(conn.assigns.current_user)    json(conn, ${ApiNameCamel}.ResponseBodies.status("revoked"))
+    Accounts.revoke_all_user_sessions(conn.assigns.current_user)
+    json(conn, ${ApiNameCamel}.ResponseBodies.status("revoked"))
   end
 
   @doc "DELETE /api/users/log_out: ends the current session."
-  @auth :public
+@auth :public
   def delete(conn, _params) do
     conn
     |> UserAuth.log_out_user_json()
@@ -1226,10 +1257,7 @@ end
 };
 
 const add_auth_user_settings_json_controller = async ({
-  AuthLibDir,
-  AppNameCamel,
-  ApiNameCamel,
-}: ApiAppData) => {
+  AppNameCamel, AuthLibDir, ApiNameCamel }: ApiAppData) => {
   const dir = buildControllersDir(AuthLibDir),
     filename = "user_settings_json_controller.ex",
     content = `defmodule ${ApiNameCamel}.UserSettingsJSONController do
@@ -1256,7 +1284,8 @@ const add_auth_user_settings_json_controller = async ({
       update: %{
         request: ${ApiNameCamel}.ApiSchemas.empty(),
         responses: %{200 => ${ApiNameCamel}.ApiSchemas.settings()}
-      }    }
+      }
+    }
 
   @doc "GET /api/users/settings: answers the current user."
   @auth :user
@@ -1265,7 +1294,8 @@ const add_auth_user_settings_json_controller = async ({
 
     conn
     |> put_view(json: ${ApiNameCamel}.UserJSON)
-    |> render(:show, user: user, account: token_account(conn))  end
+    |> render(:show, user: user, account: token_account(conn))
+  end
 
   @doc "PUT /api/users/settings: updates the current user settings."
   @auth :user

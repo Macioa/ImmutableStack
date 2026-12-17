@@ -235,7 +235,9 @@ const api_token_controller = ({
 
   ## Examples
 
-      post("/users/token", ApiTokenJSONController, :create)  The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
+      post("/users/token", ApiTokenJSONController, :create)
+
+  The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
   """
   use ${ApiNameCamel}, :controller
   use TypedApi.Utils.DeclareAuth
@@ -271,7 +273,8 @@ const api_token_controller = ({
 
   A browser sends the HttpOnly refresh cookie: it is rotated, and the response sets the new one.
   A parallel refresh with an already rotated cookie answers 409 so the client retries with the
-  cookie the first response set. A body with account_id (and scope "self" or "subtree") first  switches the session's account: 403 when the user is not a member, null clears it. Scripts without the cookie may still send a session token as a
+  cookie the first response set. A body with account_id (and scope "self" or "subtree") first
+  switches the session's account: 403 when the user is not a member, null clears it. Scripts without the cookie may still send a session token as a
   Bearer header; that token is not rotated.
   """
   @auth :public
@@ -285,7 +288,8 @@ const api_token_controller = ({
   defp refresh(conn) do
     case UserAuth.refresh_token(conn) do
       nil -> conn |> session_token() |> ApiToken.grant() |> answer(conn)
-      _cookie -> conn |> UserAuth.rotate_refresh_cookie() |> rotated()    end
+      _cookie -> conn |> UserAuth.rotate_refresh_cookie() |> rotated()
+    end
   end
 
   defp rotated({:ok, conn, _token}), do: json(conn, AuthWeb.ResponseBodies.expires_in(ApiToken.ttl()))

@@ -101,7 +101,8 @@ const add_auth_account_json_controller = async ({
       post("/accounts/:id/members", AccountJSONController, :add_member)
 
   The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
-  add_member only adds existing users, as plain members: ownership is transferred, and  ${ApiNameCamel}.AccountAccessController gives account_admin.
+  add_member only adds existing users, as plain members: ownership is transferred, and
+  ${ApiNameCamel}.AccountAccessController gives account_admin.
   """
   use ${ApiNameCamel}, :controller
   use TypedApi.Utils.DeclareAuth
@@ -142,7 +143,8 @@ const add_auth_account_json_controller = async ({
     }
   end
 
-  defp name, do: %{type: "string", minLength: 1, maxLength: 120}  defp uuid_or_null, do: %{type: ["string", "null"], format: "uuid"}
+  defp name, do: %{type: "string", minLength: 1, maxLength: 120}
+  defp uuid_or_null, do: %{type: ["string", "null"], format: "uuid"}
 
   @doc "GET /api/accounts: every account the user can act in."
   @auth :user
@@ -156,7 +158,8 @@ const add_auth_account_json_controller = async ({
       conn |> put_status(:created) |> show(account)
     else
       error -> fail(conn, error)
-    end  end
+    end
+  end
 
   @doc "PUT /api/accounts/:id: renames the account."
   @auth role: :admin, owner: [account: {:param, "id"}]
@@ -166,7 +169,8 @@ const add_auth_account_json_controller = async ({
       show(conn, account)
     else
       error -> fail(conn, error)
-    end  end
+    end
+  end
 
   @doc "DELETE /api/accounts/:id: deletes an account with no sub-accounts."
   @auth role: :owner, owner: [account: {:param, "id"}]
@@ -177,7 +181,8 @@ const add_auth_account_json_controller = async ({
       send_resp(conn, :no_content, "")
     else
       error -> fail(conn, error)
-    end  end
+    end
+  end
 
   @doc "PUT /api/accounts/:id/parent: moves the account; null makes it top-level."
   @auth role: :admin, owner: [account: {:param, "id"}]
@@ -188,7 +193,8 @@ const add_auth_account_json_controller = async ({
       show(conn, account)
     else
       error -> fail(conn, error)
-    end  end
+    end
+  end
 
   @doc "PUT /api/accounts/:id/owner: makes a member the owner."
   @auth role: :owner, owner: [account: {:param, "id"}]
@@ -199,7 +205,8 @@ const add_auth_account_json_controller = async ({
       show(conn, account)
     else
       error -> fail(conn, error)
-    end  end
+    end
+  end
 
   @doc "GET /api/accounts/:id/members: direct members, then inherited ones."
   @auth role: :member, owner: [account: {:param, "id"}]
@@ -257,7 +264,8 @@ const add_auth_account_json_controller = async ({
     end
   end
 
-  defp get_user_by_email(email) when is_binary(email), do: Accounts.get_user_by_email(email)  defp get_user_by_email(_email), do: nil
+  defp get_user_by_email(email) when is_binary(email), do: Accounts.get_user_by_email(email)
+  defp get_user_by_email(_email), do: nil
 
   defp show(conn, account),
     do: json(conn, AuthWeb.ResponseBodies.data(Accounts.describe_account(conn.assigns.current_user, account)))

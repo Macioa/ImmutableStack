@@ -567,7 +567,8 @@ const add_auth_accounts_context = async ({
       where: m.account_id == ^id,
       order_by: u.email,
       select: %{user_id: u.id, email: u.email, role: m.role}
-    )    |> Repo.all()
+    )
+    |> Repo.all()
   end
 
   @typedoc "An account member as \`list_members/1\` returns them."
@@ -729,7 +730,8 @@ const add_auth_accounts_context = async ({
   defp personal_account_name(%User{email: email}),
     do: email |> String.split("@") |> hd() |> String.slice(0, 120)
 
-  @doc """  Every account the user can act in: direct memberships and everything beneath them. Each
+  @doc """
+  Every account the user can act in: direct memberships and everything beneath them. Each
   account comes right before its own sub-accounts.
   """
   @spec list_accounts(User.t()) :: [account_entry()]
@@ -753,7 +755,7 @@ const add_auth_accounts_context = async ({
   defp tree_path(nil, _by_id), do: []
 
   defp tree_path(%{parent_account_id: parent_id} = entry, by_id),
-    do:      tree_path(by_id[parent_id], by_id) ++ [{entry.depth, String.downcase(entry.name), entry.id}]
+    do: tree_path(by_id[parent_id], by_id) ++ [{entry.depth, String.downcase(entry.name), entry.id}]
 
   @doc "The same fields as \`list_accounts/1\`, for one account."
   @spec describe_account(User.t(), Account.t()) :: account_entry()

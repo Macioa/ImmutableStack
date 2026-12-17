@@ -28,7 +28,9 @@ const swagger_oauth_controller = ({
       # POST /api/oauth/token grant_type=password&username=a@b.c&password=...
       # => {"access_token": "...", "token_type": "Bearer", "expires_in": 900}
 
-  The bodies are built inline and declared in __openapi__/0 for mix swagger.update.  Without PKCE there is nothing to check; with it, the verifier must hash to the challenge.
+  The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
+
+  Without PKCE there is nothing to check; with it, the verifier must hash to the challenge.
   """
   use ${ApiNameCamel}, :controller
   use TypedApi.Utils.DeclareAuth
@@ -96,7 +98,7 @@ const swagger_oauth_controller = ({
 
   @doc "True when a return URL is this endpoint's /oauth/authorize."
   def authorize_url?(nil), do: false
-  def authorize_url?(url),    do: String.starts_with?(url, ${ApiNameCamel}.Endpoint.url() <> "/oauth/authorize?")
+  def authorize_url?(url), do: String.starts_with?(url, ${ApiNameCamel}.Endpoint.url() <> "/oauth/authorize?")
 
   @doc "Trades a password or an authorization code for an access token."
   @auth :public
@@ -114,7 +116,9 @@ const swagger_oauth_controller = ({
     end
   end
 
-  def token(conn, _params), do: oauth_error(conn, "unsupported_grant_type")  defp code_grant(conn, %{redirect_uri: uri, challenge: challenge, token: token}, params) do
+  def token(conn, _params), do: oauth_error(conn, "unsupported_grant_type")
+
+  defp code_grant(conn, %{redirect_uri: uri, challenge: challenge, token: token}, params) do
     if uri == params["redirect_uri"] and pkce_ok?(challenge, params["code_verifier"]),
       do: conn |> json(token |> ApiToken.grant() |> AuthWeb.ResponseBodies.bearer()),
       else: oauth_error(conn, "invalid_grant", "redirect_uri or code_verifier does not match")
@@ -160,7 +164,8 @@ const swagger_oauth_controller = ({
   defp two_factor_error(conn),
     do: oauth_error(conn, "invalid_grant", "Two-factor sign-in is required: use the authorization code flow")
 
-  defp oauth_error(conn, error, description \\\\ nil) do    conn |> put_status(:bad_request) |> json(${ApiNameCamel}.ResponseBodies.oauth_error(error, description))
+  defp oauth_error(conn, error, description \\\\ nil) do
+    conn |> put_status(:bad_request) |> json(AuthWeb.ResponseBodies.oauth_error(error, description))
   end
 end
 `;
