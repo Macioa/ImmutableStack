@@ -77,6 +77,11 @@ const required = (fields: Field[]) => fields.filter(([, type]) => type !== "map"
 const timestamps = ({ timestampType }: SchemaOptions) =>
   `timestamps(${timestampType === "naive_datetime" ? "" : `type: :${timestampType}`})`;
 
+const embedded_fields = (fields: Field[]) => fields.filter(([, type]) => type === "embedded");
+
+const schema_use = (fields: Field[]) =>
+  embedded_fields(fields).length ? "ImmEmbed.Schema" : "Ecto.Schema";
+
 const atoms = (fields: Field[]) => fields.map(([name]) => `:${name}`).join(", ");
 
 /** A tenant entity's account: set from the request by the repo, never cast from its params */
@@ -105,6 +110,7 @@ const spec_type = (type: string): string => {
       return "Decimal.t()";
     case "string":
     case "text":
+    case "embedded":
       return "String.t()";
     case "binary":
       return "binary()";
@@ -161,7 +167,7 @@ const schema_content = (module: string, table: string, fields: Field[], options:
       ? `\n  @primary_key {:id, :binary_id, autogenerate: true}\n  @foreign_key_type :binary_id`
       : "";
   return `defmodule ${module} do
-  use Ecto.Schema
+  use ${schema_use(fields)}
   import Ecto.Changeset
 ${primaryKey}
 ${schema_typespec(fields, options)}
@@ -181,13 +187,20 @@ ${tenant.marker}end
 `;
 };
 
-const migration_fields = (fields: Field[]) =>
-  fields
-    .map(
-      ([name, type]) =>
-        `      add :${name}, ${migration_type(type)}${field_default(type, { migration: true })}`,
-    )
-    .join("\n");
+const migration_field = ([name, type]: Field) =>
+  type === "embedded"
+    ? `      add_embedded :${name}`
+    : `      add :${name}, ${migration_type(type)}${field_default(type, { migration: true })}`;
+
+const migration_fields = (fields: Field[]) => fields.map(migration_field).join("\n");
+
+const embedded_imports = (fields: Field[]) =>
+  embedded_fields(fields).length ? "\n  import ImmEmbed.Migration\n" : "";
+
+const embedded_indexes = (table: string, fields: Field[]) =>
+  embedded_fields(fields)
+    .map(([name]) => `\n\n    embedded_indexes(:${table}, :${name})`)
+    .join("");
 
 /** priv/templates/phx.gen.schema/migration.exs.eex */
 const migration_content = (
@@ -201,13 +214,13 @@ const migration_content = (
     accountIndex = options.tenantRepo ? `\n\n    create index(:${table}, [:account_id])` : "";
   return `defmodule ${repo}.Migrations.Create${camelize(table)} do
   use Ecto.Migration
-
+${embedded_imports(fields)}
   def change do
     create table(:${table}${options.binaryId ? ", primary_key: false" : ""}) do
 ${primaryKey}${migration_fields(fields)}${account}
 
       ${timestamps(options)}
-    end${accountIndex}
+    end${accountIndex}${embedded_indexes(table, fields)}
   end
 end
 `;
