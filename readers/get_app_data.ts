@@ -137,10 +137,7 @@ async function findPhoenixWebApis(appsDir: string): Promise<string[]> {
   return sortByBirthtime(results);
 }
 
-const getAuth = (
-  { AppDir, LibDir }: AppDirs,
-  { AppNameSnake, AppNameCamel }: AppNames,
-): AppAuth => {
+const getAuth = ({ AppDir, LibDir }: AppDirs, { AppNameSnake, AppNameCamel }: AppNames): AppAuth => {
   const AuthApp = `${AppNameSnake}_auth`,
     AuthAppDir = path.join(AppDir, AuthApp);
   return {

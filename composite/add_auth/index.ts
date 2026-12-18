@@ -181,10 +181,7 @@ const add_auth_modules = async (apiAppData: ApiAppData) => {
     base = await timed("base api", () => add_api(apiAppData, { movePackages: false })),
     authAppOnlyUserOfAuthDb = join(apiAppData.AppDir, `${AppNameSnake}_${ApiNameSnake}`),
     authDb = await timed("auth database (add_db)", () =>
-      add_db(apiAppData, "auth", {
-        usedBy: [authAppOnlyUserOfAuthDb],
-        movePackages: false,
-      }),
+      add_db(apiAppData, "auth", { usedBy: [authAppOnlyUserOfAuthDb], movePackages: false }),
     ),
     _modules = log({ level: 2, color: "BLUE" }, "\nAdding authentication modules..."),
     authGenerators = await timed("auth generators", () =>
@@ -392,8 +389,6 @@ const add_auth_system = async (apiAppData: ApiAppData) => {
 
   return [...modules, ...config];
 };
-
-/** The auth app exists once add_auth has ever run (works from plain AppData) */
 
 /** The auth app and the shared UserMenu exist only once add_auth has run */
 const has_auth_system = (apiAppData: ApiAppData) =>

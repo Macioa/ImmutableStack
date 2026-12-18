@@ -18,11 +18,7 @@ import { log } from "@/utils/logger";
 import { join } from "@/utils/path";
 
 type Field = [name: string, type: string];
-type SchemaOptions = {
-  binaryId: boolean;
-  timestampType: string;
-  tenantRepo?: string;
-};
+type SchemaOptions = { binaryId: boolean; timestampType: string; tenantRepo?: string };
 
 /** Phoenix's file name for a schema module: OrderItem -> order_item */
 const underscore = (schema: string) => schema.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();

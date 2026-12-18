@@ -169,7 +169,7 @@ const swaggerTask = ({
   """
   use Mix.Task
 
-  alias ${AppNameCamel}.Swagger.{Auth, Responses, Typespec}
+  alias ${AppNameCamel}.Swagger.{Auth, Docs, Responses, Typespec}
   alias ${AppNameCamel}.Utils.ErrorBody
 
   @impl Mix.Task
@@ -340,7 +340,7 @@ const swaggerTask = ({
   defp authorized(op, declaration), do: Auth.operation(op, declaration)
 
   defp documented(op, controller, action) do
-    case action_doc(controller, action) do
+    case Docs.doc(controller, {:function, action, 2}) do
       nil ->
         op
 
@@ -351,34 +351,16 @@ const swaggerTask = ({
     end
   end
 
-  defp action_doc(controller, action) do
-    with {:docs_v1, _, _, _, _, _, docs} <- Code.fetch_docs(controller),
-         {_, _, _, %{"en" => doc}, _} <-
-           Enum.find(docs, &match?({{:function, ^action, 2}, _, _, _, _}, &1)) do
-      doc
-    else
-      _ -> nil
-    end
-  end
-
   defp controller_tags(router) do
     router.__routes__()
     |> Enum.map(& &1.plug)
     |> Enum.uniq()
     |> Enum.filter(&String.starts_with?(to_string(&1), "Elixir."))
-    |> Enum.map(&%{name: tag(&1), description: moduledoc(&1)})
+    |> Enum.map(&%{name: tag(&1), description: Docs.moduledoc(&1)})
     |> Enum.reject(&is_nil(&1.description))
   end
 
-  defp tag(controller),
-    do: controller |> Module.split() |> List.last() |> String.replace_suffix("Controller", "")
-
-  defp moduledoc(controller) do
-    case Code.fetch_docs(controller) do
-      {:docs_v1, _, _, _, %{"en" => doc}, _, _} -> doc
-      _ -> nil
-    end
-  end
+  defp tag(controller), do: controller |> Docs.short_name() |> String.replace_suffix("Controller", "")
 
   defp write_all(files, spec) do
     json = Jason.encode_to_iodata!(spec, pretty: true)

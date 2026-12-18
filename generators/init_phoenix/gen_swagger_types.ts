@@ -1,7 +1,8 @@
 /**
  * Writes the core app's Swagger type modules: Typespec (typespecs to JSON Schema), Responses (what
  * each controller action answers with, from its source) and Auth (each action's @auth as security),
- * which swagger.update uses to type every response and show every route's auth.
+ * which swagger.update uses to type every response and show every route's auth, and Docs (module
+ * docs and short names they share).
  *
  * @module generators/init_phoenix/gen_swagger_types
  * @example
@@ -29,6 +30,8 @@ const swagger_typespec = ({
       schema
       # => %{"$ref" => "#/components/schemas/PostJSON.show_response"}
   """
+
+  alias ${AppNameCamel}.Swagger.Docs
 
   @known %{
     {String, :t} => %{type: "string"},
@@ -141,19 +144,9 @@ const swagger_typespec = ({
   defp named?(_type, _name), do: false
 
   defp with_doc(schema, module, type) do
-    case type_doc(module, type) do
+    case Docs.doc(module, {:type, type, 0}) do
       nil -> schema
       doc -> Map.put(schema, :description, doc)
-    end
-  end
-
-  defp type_doc(module, type) do
-    with {:docs_v1, _, _, _, _, _, docs} <- Code.fetch_docs(module),
-         {_, _, _, %{"en" => doc}, _} <-
-           Enum.find(docs, &match?({{:type, ^type, 0}, _, _, _, _}, &1)) do
-      doc
-    else
-      _ -> nil
     end
   end
 
@@ -250,8 +243,7 @@ const swagger_typespec = ({
   defp one_of({[schema], acc}), do: {schema, acc}
   defp one_of({schemas, acc}), do: {%{oneOf: Enum.uniq(schemas)}, acc}
 
-  defp component_name(module, type),
-    do: (module |> Module.split() |> List.last()) <> "." <> Atom.to_string(type)
+  defp component_name(module, type), do: Docs.short_name(module) <> "." <> Atom.to_string(type)
 
   defp ref(name), do: %{"$ref" => "#/components/schemas/" <> name}
 end
@@ -524,6 +516,8 @@ const swagger_auth = ({
       #      "x-auth": %{access: ["notes:read"], owner: %{account: "current"}}}
   """
 
+  alias ${AppNameCamel}.Swagger.Docs
+
   @doc "The declared auth of every routed action: %{{controller, action} => declaration}."
   @spec declarations(module()) :: %{{module(), atom()} => term()}
   def declarations(router) do
@@ -582,9 +576,7 @@ const swagger_auth = ({
   defp owned(kind, {:param, param}), do: "The #{kind} is the path's #{param}."
 
   defp owned(kind, {schema, field}),
-    do: "The #{kind} is the #{short(schema)}'s #{field}."
-
-  defp short(module), do: module |> Module.split() |> List.last()
+    do: "The #{kind} is the #{Docs.short_name(schema)}'s #{field}."
 
   defp filter(nil), do: nil
   defp filter(by), do: "Results are filtered by #{by}."
@@ -597,7 +589,7 @@ const swagger_auth = ({
 
   defp json({schema, field})
        when is_atom(schema) and is_atom(field) and schema not in [:param, :tag, :group],
-       do: short(schema) <> "." <> Atom.to_string(field)
+       do: Docs.short_name(schema) <> "." <> Atom.to_string(field)
 
   defp json({key, value}) when is_atom(key), do: %{key => json(value)}
   defp json({left, right}), do: [json(left), json(right)]
@@ -613,6 +605,46 @@ const swagger_auth = ({
 end
 `;
 
+const swagger_docs = ({
+  AppNameCamel,
+}: Pick<AppData, "AppNameCamel">) => `defmodule ${AppNameCamel}.Swagger.Docs do
+  @moduledoc """
+  Reads what the Swagger spec shows from compiled modules: their docs and short names.
+
+  ## Examples
+
+      ${AppNameCamel}.Swagger.Docs.doc(${AppNameCamel}Web.PostController, {:function, :create, 2})
+      # => "POST /api/post: creates a post."
+      ${AppNameCamel}.Swagger.Docs.short_name(${AppNameCamel}Web.PostJSON)
+      # => "PostJSON"
+  """
+
+  @doc "The last segment of a module's name."
+  @spec short_name(module()) :: String.t()
+  def short_name(module), do: module |> Module.split() |> List.last()
+
+  @doc "A module's @moduledoc, or nil when it has none."
+  @spec moduledoc(module()) :: String.t() | nil
+  def moduledoc(module) do
+    case Code.fetch_docs(module) do
+      {:docs_v1, _, _, _, %{"en" => doc}, _, _} -> doc
+      _ -> nil
+    end
+  end
+
+  @doc "The doc of one entry, e.g. \`{:function, :create, 2}\` or \`{:type, :t, 0}\`, or nil."
+  @spec doc(module(), {atom(), atom(), arity()}) :: String.t() | nil
+  def doc(module, entry) do
+    with {:docs_v1, _, _, _, _, _, docs} <- Code.fetch_docs(module),
+         {_, _, _, %{"en" => doc}, _} <- Enum.find(docs, &(elem(&1, 0) == entry)) do
+      doc
+    else
+      _ -> nil
+    end
+  end
+end
+`;
+
 /** The Swagger type modules, beside spec.ex in lib/<app>/swagger */
 const gen_swagger_types = ({ LibDir, AppNameSnake, AppNameCamel }: AppData) => {
   const dir = join(LibDir, "lib", AppNameSnake, "swagger");
@@ -621,6 +653,7 @@ const gen_swagger_types = ({ LibDir, AppNameSnake, AppNameCamel }: AppData) => {
       ["typespec.ex", swagger_typespec({ AppNameCamel })],
       ["responses.ex", swagger_responses({ AppNameCamel })],
       ["auth.ex", swagger_auth({ AppNameCamel })],
+      ["docs.ex", swagger_docs({ AppNameCamel })],
     ].map(([filename, content]) => generateFile({ dir, filename, content }, "gen_swagger_types")),
   );
 };

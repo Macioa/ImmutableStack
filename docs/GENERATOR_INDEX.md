@@ -1133,7 +1133,7 @@ dep or route.
 ## generators/init_phoenix/gen_swagger_types.ts
 
 - **Exports:** `gen_swagger_types`
-- **Elixir modules:** `Code.Typespec`, `Ecto.UUID`, `Plug.Conn.Status`, `Swagger.Auth`, `Swagger.Responses`, `Swagger.Typespec`, `Web.PostController`, `Web.PostJSON`
+- **Elixir modules:** `Code.Typespec`, `Ecto.UUID`, `Plug.Conn.Status`, `Swagger.Auth`, `Swagger.Docs`, `Swagger.Responses`, `Swagger.Typespec`, `Web.PostController`, `Web.PostJSON`
 
 ## generators/init_phoenix/gen_user_socket.ts
 
