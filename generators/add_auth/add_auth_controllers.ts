@@ -456,7 +456,7 @@ const api_schemas = (ApiNameCamel: string) => `defmodule ${ApiNameCamel}.ApiSche
       ApiSchemas.refusals(%{200 => ApiSchemas.empty()}, [401, 403])
   """
   def refusals(responses, statuses),
-    do: Map.merge(responses, Map.new(statuses, &{&1, %{"$ref": "#/components/schemas/Errors"}}))
+    do: Map.merge(responses, Map.new(statuses, &{&1, %{"$ref": "#/components/schemas/ErrorBody.t"}}))
 
   @doc "A response body that holds its result under data."
   def data(schema), do: %{type: "object", required: ["data"], properties: %{data: schema}}

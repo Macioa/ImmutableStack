@@ -20,7 +20,7 @@ dep or route.
 
 ## composite/add_auth/index.ts
 
-- **Exports:** `add_auth`, `has_auth_app`, `has_auth_system`
+- **Exports:** `add_auth`, `has_auth_system`
 
 ## composite/add_db/command.ts
 
@@ -775,10 +775,9 @@ dep or route.
 
 ## generators/gen_phoenix/phx_gen_schema.ts
 
-- **Exports:** `gen_schema`, `schema_exists`, `schema_options`, `spec_type`
+- **Exports:** `gen_schema`, `schema_exists`, `spec_type`
 - **Writes:** `${migration_timestamp()}_create_${table}.exs`, `${underscore(name)}.ex`
 - **Elixir modules:** `Ecto.Changeset`, `Ecto.Migration`, `Ecto.Schema`, `Migrations.Create`
-- **Config:** `:${webLib}`
 
 ## generators/gen_react/api_request_base.ts
 
@@ -1128,8 +1127,13 @@ dep or route.
 
 - **Exports:** `gen_swagger`, `gen_api_spec`, `webSwagger`, `apiSwagger`
 - **Writes:** `api_spec.ex`, `spec.ex`, `swagger.ex`, `swagger.update.ex`
-- **Elixir modules:** `Mix.Project`, `Mix.Task`, `Mix.Tasks.Swagger.Update`, `Phoenix.Router`, `PhoenixSpec.OpenAPI`, `Plug.Conn`, `Plug.Conn.Status`, `Swagger.Spec`, `Web.ApiSpec`
+- **Elixir modules:** `Mix.Project`, `Mix.Task`, `Mix.Tasks.Swagger.Update`, `Phoenix.Router`, `PhoenixSpec.OpenAPI`, `Plug.Conn`, `Plug.Conn.Status`, `Swagger.Spec`, `Utils.ErrorBody`, `Web.ApiSpec`
 - **Routes:** `/openapi.json`
+
+## generators/init_phoenix/gen_swagger_types.ts
+
+- **Exports:** `gen_swagger_types`
+- **Elixir modules:** `Code.Typespec`, `Ecto.UUID`, `Plug.Conn.Status`, `Swagger.Auth`, `Swagger.Responses`, `Swagger.Typespec`, `Web.PostController`, `Web.PostJSON`
 
 ## generators/init_phoenix/gen_user_socket.ts
 
