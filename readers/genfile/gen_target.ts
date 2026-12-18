@@ -113,5 +113,5 @@ const genTarget = (appData: AppData, options: GenTargetOptions = {}): GenTarget 
   StoreDirs: storeTargets(appData, options),
 });
 
-export { genTarget };
+export { apiTarget, genTarget };
 export type { GenTarget, GenTargetOptions };
