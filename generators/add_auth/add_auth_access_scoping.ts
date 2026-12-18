@@ -609,21 +609,21 @@ const account_access_controller = ({
   end
 
   @doc "PATCH /api/account_access/:id: changes applies_to and members."
-@auth access: [tag: :account_admin], owner: [account: {AccountAccess, :account_id}]
+  @auth access: [tag: :account_admin], owner: [account: {AccountAccess, :account_id}]
   def update(conn, %{"id" => id} = params) do
     offer = Repo.get!(AccountAccess, id)
     offer |> Offers.update(params) |> answer(conn, offer.account_id)
   end
 
   @doc "DELETE /api/account_access/:id: withdraws it from everyone."
-@auth access: [tag: :account_admin], owner: [account: {AccountAccess, :account_id}]
+  @auth access: [tag: :account_admin], owner: [account: {AccountAccess, :account_id}]
   def delete(conn, %{"id" => id}) do
     offer = Repo.get!(AccountAccess, id)
     offer |> Offers.remove() |> answer(conn, offer.account_id)
   end
 
   @doc "PUT /api/account_access/:id/users/:user_id: gives it to someone in the account."
-@auth access: [tag: :account_admin], owner: [account: {AccountAccess, :account_id}]
+  @auth access: [tag: :account_admin], owner: [account: {AccountAccess, :account_id}]
   def give(%{assigns: %{current_user: admin}} = conn, %{"id" => id, "user_id" => user_id} = params) do
     offer = Repo.get!(AccountAccess, id)
 

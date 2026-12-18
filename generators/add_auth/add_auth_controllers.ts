@@ -1242,14 +1242,14 @@ const add_auth_user_session_json_controller = async ({
   end
 
   @doc "DELETE /api/users/sessions: revokes every session of the current user."
-@auth :user
+  @auth :user
   def delete_all(conn, _params) do
     Accounts.revoke_all_user_sessions(conn.assigns.current_user)
     json(conn, ${ApiNameCamel}.ResponseBodies.status("revoked"))
   end
 
   @doc "DELETE /api/users/log_out: ends the current session."
-@auth :public
+  @auth :public
   def delete(conn, _params) do
     conn
     |> UserAuth.log_out_user_json()

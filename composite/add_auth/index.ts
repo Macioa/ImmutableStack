@@ -4,8 +4,7 @@
  * @module composite/add_auth/index
  * @example
  * ```ts
- * import { add_auth, has_auth_app, has_auth_system } from "@/composite/add_auth";
- * if (!has_auth_app(appData)) throw new Error("run add_auth first");
+ * import { add_auth, has_auth_system } from "@/composite/add_auth";
  * if (!has_auth_system(apiAppData)) await add_auth(apiAppData, { uiDirs: apiAppData.UiDirs });
  * ```
  */
@@ -395,7 +394,6 @@ const add_auth_system = async (apiAppData: ApiAppData) => {
 };
 
 /** The auth app exists once add_auth has ever run (works from plain AppData) */
-const has_auth_app = ({ AuthAppDir }: { AuthAppDir: string }) => existsSync(AuthAppDir);
 
 /** The auth app and the shared UserMenu exist only once add_auth has run */
 const has_auth_system = (apiAppData: ApiAppData) =>
@@ -438,4 +436,4 @@ const add_auth = async (
   return [...system, ...uiWiring];
 };
 
-export { add_auth, has_auth_app, has_auth_system };
+export { add_auth, has_auth_system };

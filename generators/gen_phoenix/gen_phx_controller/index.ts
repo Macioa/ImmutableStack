@@ -8,7 +8,7 @@
  * await gen_phx_controller(generator, typeDict);
  * ```
  */
-import { existsSync } from "fs";
+import { has_auth_app } from "@/utils/auth_app";
 import { join } from "@/utils/path";
 import { generateFile } from "@/generators/index";
 import {
@@ -68,18 +68,18 @@ const auth_declaration = ({
   }
 };
 
-/** Puts @spec and @auth above the first clause of each action in the controller's routes */
-const declare_actions = (code: string, auth: string) =>
-  [...new Set([...code.matchAll(/^[ \t]*def (\w+)\(conn/gm)].map(([, action]) => action))]
-    .filter((action) => action !== "routed_index")
-    .reduce(
-      (acc, action) =>
-        acc.replace(
-          new RegExp(`^([ \\t]*)def ${action}\\(conn`, "m"),
-          `$1@spec ${action}(Plug.Conn.t(), map() | list()) :: action_result()\n$1@auth ${auth}\n$1def ${action}(conn`,
-        ),
-      code,
-    );
+/** A route header's action name: "create(conn, post_list) when ..." -> "create" */
+const action_name = (header: string) => header.split("(")[0].trim();
+
+/** The @spec and @auth an action declares once, above its first clause */
+const action_declaration = (action: string, auth: string) =>
+  `@spec ${action}(Plug.Conn.t(), map() | list()) :: action_result()\n@auth ${auth}\n`;
+
+/** Only an action's first clause declares it; routed_index is private, so it declares nothing */
+const declares = (headers: string[], index: number) => {
+  const action = action_name(headers[index]);
+  return action !== "routed_index" && headers.findIndex((h) => action_name(h) === action) === index;
+};
 
 const route_data = [show_routes, index_routes, create_routes, update_routes, delete_routes].flat();
 
@@ -87,6 +87,7 @@ const gen_routes = (
   requested_routes: string[],
   route_data: ImmRoute[],
   gen_ref_data: StringOnlyMap,
+  { auth }: { auth: string },
 ) => {
   log({ level: 7 }, "Requested Routes: ", requested_routes);
   const route_data_computed: { [key: string]: string } = route_data.reduce((acc, route) => {
@@ -94,9 +95,13 @@ const gen_routes = (
   }, {});
   log({ level: 7 }, "Route Data Computed: ", route_data_computed);
   return requested_routes
-    .map((header) => {
+    .map((header, index) => {
+      const route = route_data_computed[header] || custom_route.fn({ header }),
+        declaration = declares(requested_routes, index)
+          ? action_declaration(action_name(header), auth)
+          : "";
       log({ level: 7 }, "Header: ", header);
-      return route_data_computed[header] || custom_route.fn({ header });
+      return declaration + route.replace(/^\s*\n/, "");
     })
     .map((route) =>
       mark({ str: route, type: "CONTROLLER", entity: gen_ref_data.genName }, "EX" as CommentType),
@@ -106,7 +111,7 @@ const gen_routes = (
 
 const gen_phx_controller = async (generator: ImmutableGenerator, _typeDict: any) => {
   const { AppData, generate, name: genNames, tenant } = generator,
-    { AppNameCamel, AuthAppDir } = AppData,
+    { AppNameCamel } = AppData,
     { WebDir, WebLib, WebModule } = generator.target,
     { http_controller, context } = generate,
     { singleSnake: genName, singleUpperCamel: camelName, pluralSnake } = genNames,
@@ -124,13 +129,12 @@ const gen_phx_controller = async (generator: ImmutableGenerator, _typeDict: any)
       camelUpperName: camelName || "",
     },
     auth = auth_declaration({
-      hasAuth: existsSync(AuthAppDir || ""),
+      hasAuth: has_auth_app(AppData),
       tags: auth_tags,
       tenant,
     }),
     _logged = log({ level: 7 }, "Generating controller: ", name, snakeController, dict),
-    content = declare_actions(
-      `
+    content = `
 defmodule ${WebModule}.${name} do
 @moduledoc """
 JSON endpoints for ${pluralSnake}: index, create, show, update and delete, one or many.
@@ -157,17 +161,15 @@ alias ${WebModule}.FallbackController
 @typedoc "Each action renders its JSON view (see its response types) or hands an error to the fallback."
 @type action_result :: Plug.Conn.t() | FallbackController.result()
 
-def index(conn, params) do
+${action_declaration("index", auth)}def index(conn, params) do
     {entity_queries, page_queries} = Paginate.split_page_opts(params)
     routed_index(conn, entity_queries, page_queries)
 end
 
-${gen_routes(routes, route_data, dict)}
+${gen_routes(routes, route_data, dict, { auth })}
 
 end
-`,
-      auth,
-    );
+`;
 
   return generateFile(
     {

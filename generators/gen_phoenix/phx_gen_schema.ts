@@ -10,7 +10,7 @@
  * await gen_schema(generator, genTypes);
  * ```
  */
-import { existsSync, readFileSync } from "fs";
+import { existsSync } from "fs";
 import { GenTypes, ImmutableGenerator } from "@/commands/immutable_gen";
 import { generateFile } from "@/generators/index";
 import { arrayInner } from "@/readers/genfile/typedict";
@@ -69,18 +69,6 @@ const schema_type = (type: string): string => {
 const migration_type = (type: string) => {
   const inner = arrayInner(type);
   return inner ? `{:array, :${inner}}` : `:${type}`;
-};
-
-/** The web app's `config :<web>, generators: [...]`, the options phx.gen.schema reads */
-const schema_options = (umbrellaDir: string, webLib: string): SchemaOptions => {
-  const file = join(umbrellaDir, "config/config.exs"),
-    config = existsSync(file) ? readFileSync(file, "utf8") : "",
-    generators =
-      config.match(new RegExp(`config :${webLib},\\s*generators: \\[([^\\]]*)\\]`))?.[1] || "";
-  return {
-    binaryId: /binary_id:\s*true/.test(generators),
-    timestampType: generators.match(/timestamp_type:\s*:(\w+)/)?.[1] || "naive_datetime",
-  };
 };
 
 /** Schema.schema_defaults and Schema.migration_defaults */
@@ -155,10 +143,16 @@ const schema_typespec = (
       ["id", binaryId ? "binary_id" : "id"],
       ...fields,
       ...(tenantRepo ? ([["account_id", "binary_id"]] as Field[]) : []),
-    ];
+    ],
+    members = [
+      ...typed.map(([name, type]) => `${name}: ${spec_type(type)} | nil`),
+      `inserted_at: ${stamp} | nil`,
+      `updated_at: ${stamp} | nil`,
+    ],
+    body = members.map((member) => `          ${member}`).join(",\n");
   return `
   @type t :: %__MODULE__{
-${[...typed.map(([name, type]) => `${name}: ${spec_type(type)} | nil`), `inserted_at: ${stamp} | nil`, `updated_at: ${stamp} | nil`].map((line) => `          ${line}`).join(",\n")}
+${body}
         }
 `;
 };
@@ -229,14 +223,14 @@ const migration_timestamp = () => new Date().toISOString().replace(/\D/g, "").sl
 const write_schema = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
   const { generate, AppData, target, tenant } = generator,
     { schema, databaseTable } = generate,
-    { AppNameCamel, UmbrellaDir } = AppData,
-    { WebLib, Db, MigrationDir } = target,
+    { AppNameCamel } = AppData,
+    { SchemaOptions: targetOptions, Db, MigrationDir } = target,
     name = schema || "",
     table = databaseTable || "",
     source = (genTypes.Schema || genTypes.ImmutableGlobal)?.["ex"] || {},
     fields: Field[] = Object.keys(source).map((k) => [k, ecto_type(String(source[k]))]),
     options: SchemaOptions = {
-      ...schema_options(UmbrellaDir, WebLib),
+      ...targetOptions,
       ...(tenant ? { tenantRepo: Db.Repo } : {}),
     },
     _logged = log({ level: 9 }, "Gen schema source: ", source),
@@ -280,4 +274,4 @@ const gen_schema = async (generator: ImmutableGenerator, genTypes: GenTypes) => 
   return write_schema(generator, genTypes);
 };
 
-export { gen_schema, schema_exists, schema_options, spec_type };
+export { gen_schema, schema_exists, spec_type };

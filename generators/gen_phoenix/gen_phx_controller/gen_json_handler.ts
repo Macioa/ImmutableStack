@@ -11,19 +11,19 @@
 import { join } from "@/utils/path";
 import { ImmutableGenerator, GenTypes } from "@/commands/immutable_gen";
 import { generateFile } from "@/generators/index";
-import { schema_options, spec_type } from "@/generators/gen_phoenix/phx_gen_schema";
+import { spec_type } from "@/generators/gen_phoenix/phx_gen_schema";
 import { CommentType, mark } from "@/utils/mark";
 
 const gen_json_handler = async (generator: ImmutableGenerator, typeDict: GenTypes) => {
   const { target, generate, name, AppData } = generator,
-    { AppNameCamel, UmbrellaDir } = AppData,
-    { WebDir, WebLib, WebModule } = target,
+    { AppNameCamel } = AppData,
+    { WebDir, WebLib, WebModule, SchemaOptions } = target,
     { http_controller, live, schema } = generate,
     { singleUpperCamel, pluralSnake, singleSnake } = name,
     { ImmutableGlobal, Schema } = typeDict,
     jsonHandlerPath = join(WebDir || ".", `lib/${WebLib}/controllers`),
     typeSource = (ImmutableGlobal || Schema)?.ex || {},
-    idType = spec_type(schema_options(UmbrellaDir, WebLib).binaryId ? "binary_id" : "id"),
+    idType = spec_type(SchemaOptions.binaryId ? "binary_id" : "id"),
     payloadTypes = [
       `id: ${idType} | nil`,
       ...Object.keys(typeSource).map(

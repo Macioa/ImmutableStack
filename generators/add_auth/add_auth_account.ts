@@ -2913,7 +2913,7 @@ const add_auth_password_json_controller = async ({
   end
 
   @doc "PUT /api/users/reset_password/:token: sets a new password for the reset token."
-@auth :public
+  @auth :public
   def reset(conn, %{"token" => token} = params) do
     with %Accounts.User{} = user <- Accounts.get_user_by_reset_password_token(token),
          {:ok, _user} <- Accounts.reset_user_password(user, Map.take(params, ["password", "password_confirmation"])) do
@@ -2925,7 +2925,7 @@ const add_auth_password_json_controller = async ({
   end
 
   @doc "PUT /api/users/password: changes the current user password after checking the current one. Passkey-only accounts have no password yet, so they set one without the current password."
-@auth :user
+  @auth :user
   def update(conn, params) do
     case Accounts.set_user_password(conn.assigns.current_user, params["current_password"], params) do
       {:ok, _user} -> json(conn, ${ApiNameCamel}.ResponseBodies.status("updated"))
