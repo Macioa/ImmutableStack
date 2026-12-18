@@ -15,11 +15,11 @@ import { generateFile } from "../index";
 
 /**
  * A web app's FallbackController: the main web app (MyAppWeb, with ErrorHTML) or an add_api app (BillingWeb, JSON only).
- * Generated controllers and JSON views rely on its error_transform/1.
+ * Error bodies come from the core app's ErrorBody.
  */
 const fallback_controller_content = (
   WebModule: string,
-  { html = true }: { html?: boolean } = {},
+  { AppNameCamel, html = true }: { AppNameCamel: string; html?: boolean },
 ) => {
   const views = html
     ? `html: ${WebModule}.ErrorHTML, json: ${WebModule}.ErrorJSON`
@@ -40,18 +40,27 @@ const fallback_controller_content = (
   use ${WebModule}, :controller
 
   alias Ecto.Changeset
+  alias ${AppNameCamel}.Utils.ErrorBody
+
+  @typedoc "The error results a controller action hands to this fallback."
+  @type result ::
+          {:error, Changeset.t()}
+          | {:error, [], [Changeset.t()]}
+          | {:error, :not_found}
+          | {:error, Plug.Conn.status(), atom()}
 
   @doc "Turns a controller's error result (changeset, not found, status atom or plug error) into a JSON error response."
+  @spec call(Plug.Conn.t(), result()) :: Plug.Conn.t()
   def call(conn, {:error, %Ecto.Changeset{} = changeset}) do
     conn
     |> put_status(:unprocessable_entity)
-    |> json(error_transform(changeset))
+    |> json(ErrorBody.changeset(changeset))
   end
 
   def call(conn, {:error, [], failed_changesets}) when is_list(failed_changesets) do
     conn
     |> put_status(:unprocessable_entity)
-    |> json(%{errors: error_transform(failed_changesets)})
+    |> json(ErrorBody.changesets(failed_changesets))
   end
 
   def call(conn, {:error, :not_found}) do
@@ -64,25 +73,15 @@ const fallback_controller_content = (
   def call(conn, {:error, status, error}) when is_atom(error) do
     conn
     |> put_status(status)
-    |> json(%{error: Atom.to_string(error)})
+    |> json(ErrorBody.error(Atom.to_string(error)))
   end
 
   @doc "Answers a plug error (status and message set by a plug in conn.private) as a JSON error."
+  @spec call(Plug.Conn.t()) :: Plug.Conn.t()
   def call(%Plug.Conn{private: %{plug_error: %{status: status, message: message}}} = conn) do
     conn
     |> put_status(status)
-    |> json(%{error: message})
-  end
-
-  @doc "Maps a changeset, or a list of them, to its changes plus an errors map of field => reason."
-  def error_transform(changesets) when is_list(changesets),
-    do: changesets |> Enum.map(&error_transform/1)
-
-  def error_transform(%Changeset{} = cs) do
-    errors =
-      Enum.reduce(cs.errors, %{}, fn {key, {reason, _}}, acc -> Map.put(acc, key, reason) end)
-
-    Map.put(cs.changes, :errors, errors)
+    |> json(ErrorBody.error(message))
   end
 end
 `;
@@ -95,7 +94,7 @@ const gen_fallback_controller = async (
   const WebDir = join(AppDir, `${AppNameSnake}_${webName}`),
     fallbackControllerPath = join(WebDir || ".", `lib/${AppNameSnake}_web/controllers`),
     contentInit = `
-${fallback_controller_content(`${AppNameCamel}Web`)}`,
+${fallback_controller_content(`${AppNameCamel}Web`, { AppNameCamel })}`,
     content = mark({ str: contentInit, type: "FALLBACK_CONTROLLER" }, "EX" as CommentType);
 
   return generateFile(

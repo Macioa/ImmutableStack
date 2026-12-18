@@ -8,7 +8,7 @@
  * await run_gen(".genfile_animal.ts", { quick: true });
  * ```
  */
-import { has_auth_app } from "@/composite/add_auth";
+import { has_auth_app } from "@/utils/auth_app";
 import { gen_phx } from "@/composite/gen_phoenix";
 import { ImmutableGenerator } from "@/commands/immutable_gen";
 import { gen_react } from "@/composite/gen_react";

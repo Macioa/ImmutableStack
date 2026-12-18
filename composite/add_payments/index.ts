@@ -11,7 +11,8 @@
 import { existsSync } from "fs";
 import { AppData } from "@/readers/get_app_data";
 import { ApiAppData } from "@/generators/add_api";
-import { add_auth, has_auth_app } from "@/composite/add_auth";
+import { add_auth } from "@/composite/add_auth";
+import { has_auth_app } from "@/utils/auth_app";
 import { add_api } from "@/composite/add_api";
 import { add_db } from "@/composite/add_db";
 import { resolve_api_port } from "@/injectors/add_api/inject_api_to_dev_config";

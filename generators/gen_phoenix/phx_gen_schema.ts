@@ -10,7 +10,7 @@
  * await gen_schema(generator, genTypes);
  * ```
  */
-import { existsSync, readFileSync } from "fs";
+import { existsSync } from "fs";
 import { GenTypes, ImmutableGenerator } from "@/commands/immutable_gen";
 import { generateFile } from "@/generators/index";
 import { arrayInner } from "@/readers/genfile/typedict";
@@ -67,18 +67,6 @@ const migration_type = (type: string) => {
   return inner ? `{:array, :${inner}}` : `:${type}`;
 };
 
-/** The web app's `config :<web>, generators: [...]`, the options phx.gen.schema reads */
-const schema_options = (umbrellaDir: string, webLib: string): SchemaOptions => {
-  const file = join(umbrellaDir, "config/config.exs"),
-    config = existsSync(file) ? readFileSync(file, "utf8") : "",
-    generators =
-      config.match(new RegExp(`config :${webLib},\\s*generators: \\[([^\\]]*)\\]`))?.[1] || "";
-  return {
-    binaryId: /binary_id:\s*true/.test(generators),
-    timestampType: generators.match(/timestamp_type:\s*:(\w+)/)?.[1] || "naive_datetime",
-  };
-};
-
 /** Schema.schema_defaults and Schema.migration_defaults */
 const field_default = (type: string, { migration = false } = {}) =>
   type === "boolean" ? `, default: false${migration ? ", null: false" : ""}` : "";
@@ -103,6 +91,68 @@ const tenant_schema = (singular: string, { tenantRepo }: SchemaOptions) =>
       }
     : { field: "", change: "", marker: "" };
 
+/** Genfile type -> the Elixir typespec of the value a schema field holds */
+const spec_type = (type: string): string => {
+  const inner = arrayInner(type);
+  if (inner) return `[${spec_type(inner)}]`;
+  switch (type) {
+    case "integer":
+    case "id":
+      return "integer()";
+    case "float":
+      return "float()";
+    case "decimal":
+      return "Decimal.t()";
+    case "string":
+    case "text":
+      return "String.t()";
+    case "binary":
+      return "binary()";
+    case "boolean":
+      return "boolean()";
+    case "date":
+      return "Date.t()";
+    case "time":
+      return "Time.t()";
+    case "naive_datetime":
+      return "NaiveDateTime.t()";
+    case "utc_datetime":
+      return "DateTime.t()";
+    case "uuid":
+    case "binary_id":
+      return "Ecto.UUID.t()";
+    case "map":
+    case "json":
+      return "map()";
+    default:
+      return "term()";
+  }
+};
+
+/** The schema's @type t: its id, fields, tenant account and timestamps, each nil until loaded */
+const schema_typespec = (
+  fields: Field[],
+  { binaryId, timestampType, tenantRepo }: SchemaOptions,
+) => {
+  const stamp = spec_type(timestampType.replace(/_usec$/, "")),
+    typed: Field[] = [
+      ["id", binaryId ? "binary_id" : "id"],
+      ...fields,
+      ...(tenantRepo ? ([["account_id", "binary_id"]] as Field[]) : []),
+    ],
+    members = [
+      ...typed.map(([name, type]) => `${name}: ${spec_type(type)} | nil`),
+      `inserted_at: ${stamp} | nil`,
+      `updated_at: ${stamp} | nil`,
+    ],
+    body = members.map((member) => `          ${member}`).join(",\n");
+  return `
+  @type t :: %__MODULE__{
+${body}
+        }
+`;
+};
+
 /** priv/templates/phx.gen.schema/schema.ex.eex */
 const schema_content = (module: string, table: string, fields: Field[], options: SchemaOptions) => {
   const singular = underscore(module.split(".").pop() || ""),
@@ -114,6 +164,7 @@ const schema_content = (module: string, table: string, fields: Field[], options:
   use Ecto.Schema
   import Ecto.Changeset
 ${primaryKey}
+${schema_typespec(fields, options)}
   schema "${table}" do
 ${fields.map(([name, type]) => `    field :${name}, ${schema_type(type)}${field_default(type)}`).join("\n")}${tenant.field}
 
@@ -168,14 +219,14 @@ const migration_timestamp = () => new Date().toISOString().replace(/\D/g, "").sl
 const write_schema = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
   const { generate, AppData, target, tenant } = generator,
     { schema, databaseTable } = generate,
-    { AppNameCamel, UmbrellaDir } = AppData,
-    { WebLib, Db, MigrationDir } = target,
+    { AppNameCamel } = AppData,
+    { SchemaOptions: targetOptions, Db, MigrationDir } = target,
     name = schema || "",
     table = databaseTable || "",
     source = (genTypes.Schema || genTypes.ImmutableGlobal)?.["ex"] || {},
     fields: Field[] = Object.keys(source).map((k) => [k, ecto_type(String(source[k]))]),
     options: SchemaOptions = {
-      ...schema_options(UmbrellaDir, WebLib),
+      ...targetOptions,
       ...(tenant ? { tenantRepo: Db.Repo } : {}),
     },
     _logged = log({ level: 9 }, "Gen schema source: ", source),
@@ -219,4 +270,4 @@ const gen_schema = async (generator: ImmutableGenerator, genTypes: GenTypes) => 
   return write_schema(generator, genTypes);
 };
 
-export { gen_schema, schema_exists };
+export { gen_schema, schema_exists, spec_type };

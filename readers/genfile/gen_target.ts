@@ -10,7 +10,7 @@
  * const target = genTarget(appData, { api: "billing", db: "metrics", ui: ["admin"] });
  * ```
  */
-import { existsSync } from "fs";
+import { existsSync, readFileSync } from "fs";
 import path from "path";
 import { join } from "@/utils/path";
 import { dbNames, DbNames, mainMigrationDir } from "@/utils/db_names";
@@ -31,6 +31,9 @@ type GenTarget = {
   /** MyAppWeb or BillingWeb
    */
   WebModule: string;
+  /** the web app's `generators:` config, the options phx.gen.schema reads
+   */
+  SchemaOptions: { binaryId: boolean; timestampType: string };
   Db: DbNames;
   /** the db's migrations folder: apps/<db>/priv/<repo>/migrations
    */
@@ -46,8 +49,20 @@ const missing = (kind: string, name: string, dir: string) => {
   throw new Error(`genfile ${kind}: "${name}" not found (${dir}). Add it first or fix the name.`);
 };
 
+/** The web app's `config :<web>, generators: [...]`: binary ids and the timestamp type */
+const schemaOptions = (UmbrellaDir: string, WebLib: string) => {
+  const file = join(UmbrellaDir, "config/config.exs"),
+    config = existsSync(file) ? readFileSync(file, "utf8") : "",
+    generators =
+      config.match(new RegExp(`config :${WebLib},\\s*generators: \\[([^\\]]*)\\]`))?.[1] || "";
+  return {
+    binaryId: /binary_id:\s*true/.test(generators),
+    timestampType: generators.match(/timestamp_type:\s*:(\w+)/)?.[1] || "naive_datetime",
+  };
+};
+
 /** "web" is the main web app (MyAppWeb); any other name is an add_api app (<Name>Web) */
-const apiTarget = ({ AppDir, AppNameSnake, AppNameCamel }: AppData, api: string) => {
+const apiTarget = ({ AppDir, AppNameSnake, AppNameCamel, UmbrellaDir }: AppData, api: string) => {
   const WebLib = `${AppNameSnake}_${api}`,
     WebDir = join(AppDir, WebLib);
   if (!existsSync(WebDir)) missing("api", api, WebDir);
@@ -56,6 +71,7 @@ const apiTarget = ({ AppDir, AppNameSnake, AppNameCamel }: AppData, api: string)
     WebDir,
     WebLib,
     WebModule: api === "web" ? `${AppNameCamel}Web` : `${camel(api)}Web`,
+    SchemaOptions: schemaOptions(UmbrellaDir, WebLib),
   };
 };
 

@@ -4,11 +4,11 @@
  * @module composite/add_auth/index
  * @example
  * ```ts
- * import { add_auth, has_auth_app, has_auth_system } from "@/composite/add_auth";
- * if (!has_auth_app(appData)) throw new Error("run add_auth first");
+ * import { add_auth, has_auth_system } from "@/composite/add_auth";
  * if (!has_auth_system(apiAppData)) await add_auth(apiAppData, { uiDirs: apiAppData.UiDirs });
  * ```
  */
+import { add_auth_response_bodies } from "../../generators/add_auth/add_auth_response_bodies";
 import { add_api } from "../add_api";
 import { inject_packages_to_dep_manager } from "@/injectors/release";
 import { ApiAppData } from "../../generators/add_api";
@@ -210,6 +210,7 @@ const add_auth_modules = async (apiAppData: ApiAppData) => {
         add_auth_user_session_json_controller(apiAppData),
         add_auth_user_settings_json_controller(apiAppData),
         add_auth_changeset_json(apiAppData),
+        add_auth_response_bodies(apiAppData),
         add_auth_oauth_controller(apiAppData),
         add_auth_oauth_adapter(apiAppData),
         add_auth_oauth_provider_behaviour(apiAppData),
@@ -389,9 +390,6 @@ const add_auth_system = async (apiAppData: ApiAppData) => {
   return [...modules, ...config];
 };
 
-/** The auth app exists once add_auth has ever run (works from plain AppData) */
-const has_auth_app = ({ AuthAppDir }: { AuthAppDir: string }) => existsSync(AuthAppDir);
-
 /** The auth app and the shared UserMenu exist only once add_auth has run */
 const has_auth_system = (apiAppData: ApiAppData) =>
   existsSync(join(apiAppData.AppDir, `${apiAppData.AppNameSnake}_${apiAppData.ApiNameSnake}`)) &&
@@ -433,4 +431,4 @@ const add_auth = async (
   return [...system, ...uiWiring];
 };
 
-export { add_auth, has_auth_app, has_auth_system };
+export { add_auth, has_auth_system };

@@ -54,7 +54,11 @@ ${providerList()}
   @doc "Providers whose keys are configured, with their credentials attached."
   def enabled_providers, do: @providers |> Enum.map(&with_credentials/1) |> Enum.filter(&enabled?/1)
 
+  @typedoc "A provider the UI renders a button for."
+  @type public_provider :: %{name: atom() | String.t(), label: String.t()}
+
   @doc "Name and label of each enabled provider, for the UI to render buttons."
+  @spec public_providers() :: [public_provider()]
   def public_providers, do: Enum.map(enabled_providers(), &Map.take(&1, [:name, :label]))
 
   @doc "Finds an enabled provider by its name, e.g. \\"google\\"."
