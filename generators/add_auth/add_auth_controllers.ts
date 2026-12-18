@@ -996,7 +996,7 @@ const add_auth_oauth_account_json_controller = async ({
   @auth :user
   def index(conn, _params),
     do:
-      json(conn, ${ApiNameCamel}.ResponseBodies.data(conn.assigns.current_user |> OAuthAccounts.list() |> Enum.map(&show/1)))
+      json(conn, ${ApiNameCamel}.ResponseBodies.data(conn.assigns.current_user |> OAuthAccounts.list() |> Enum.map(&${ApiNameCamel}.ResponseBodies.oauth_account/1)))
 
   @doc "DELETE /api/users/oauth/:id: unlinks a provider account from the current user."
   @auth :user
@@ -1044,9 +1044,6 @@ const add_auth_oauth_account_json_controller = async ({
         conn |> put_status(:unprocessable_entity) |> json(${AppNameCamel}.Utils.ErrorBody.error(to_string(reason)))
     end
   end
-
-  defp show(token),
-    do: Map.take(token, [:id, :provider, :provider_email, :inserted_at])
 end
 `,
     },

@@ -42,6 +42,42 @@ const add_auth_response_bodies = async ({ AuthLibDir, AppNameCamel, ApiNameCamel
   @type recovery_codes_body :: %{recovery_codes: [String.t()]}
   @type expires_in_body :: %{expires_in: pos_integer()}
 
+  @typedoc "A passkey as the API shows it."
+  @type passkey_body :: %{
+          id: Ecto.UUID.t(),
+          label: String.t() | nil,
+          last_used_at: DateTime.t() | nil,
+          inserted_at: DateTime.t()
+        }
+
+  @typedoc "A pending invitation as the API shows it."
+  @type invitation_body :: %{
+          id: Ecto.UUID.t(),
+          email: String.t() | nil,
+          note: String.t() | nil,
+          expires_at: DateTime.t()
+        }
+
+  @typedoc "A new invitation, with the token its link carries."
+  @type created_invitation_body :: %{
+          id: Ecto.UUID.t(),
+          email: String.t() | nil,
+          note: String.t() | nil,
+          expires_at: DateTime.t(),
+          token: String.t()
+        }
+
+  @typedoc "A provider account linked to the user."
+  @type oauth_account_body :: %{
+          id: Ecto.UUID.t(),
+          provider: String.t(),
+          provider_email: String.t() | nil,
+          inserted_at: DateTime.t()
+        }
+
+  @typedoc "An account's own second-factor requirement."
+  @type account_two_factor_body :: %{id: Ecto.UUID.t(), require_2fa: boolean()}
+
   @typedoc "Extra fields a first sign-in adds, such as freshly issued recovery codes."
   @type sign_in_extra :: %{optional(:recovery_codes) => [String.t()]}
 
@@ -117,6 +153,27 @@ const add_auth_response_bodies = async ({ AuthLibDir, AppNameCamel, ApiNameCamel
   @doc "How long the rotated access cookie lives."
   @spec expires_in(pos_integer()) :: expires_in_body()
   def expires_in(seconds), do: %{expires_in: seconds}
+
+  @doc "The fields of a passkey the API shows."
+  @spec passkey(map()) :: passkey_body()
+  def passkey(key), do: Map.take(key, [:id, :label, :last_used_at, :inserted_at])
+
+  @doc "The fields of an invitation the API shows."
+  @spec invitation(map()) :: invitation_body()
+  def invitation(invitation), do: Map.take(invitation, [:id, :email, :note, :expires_at])
+
+  @doc "A new invitation with its link token."
+  @spec created_invitation(map()) :: created_invitation_body()
+  def created_invitation(invitation),
+    do: Map.take(invitation, [:id, :email, :note, :expires_at, :token])
+
+  @doc "The fields of a linked provider account the API shows."
+  @spec oauth_account(map()) :: oauth_account_body()
+  def oauth_account(token), do: Map.take(token, [:id, :provider, :provider_email, :inserted_at])
+
+  @doc "An account's own second-factor requirement."
+  @spec account_two_factor(map()) :: account_two_factor_body()
+  def account_two_factor(account), do: Map.take(account, [:id, :require_2fa])
 
   @doc "An OAuth error body, with a description when given."
   @spec oauth_error(String.t(), String.t() | nil) :: oauth_error_body()

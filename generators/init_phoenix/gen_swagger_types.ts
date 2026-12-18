@@ -274,16 +274,22 @@ const swagger_responses = ({
       # => [%{status: 201, body: {:render, ${AppNameCamel}Web.PostJSON, :show}, headers: ["location"]}, ...]
 
   A body function given another typed call (\`Offers.describe(account) |> ResponseBodies.data()\`)
-  records it as the inner call, whose type fills the outer body's untyped (term) value.
+  records it as the inner call, whose type fills the outer body's untyped (term) value;
+  \`Enum.map(values, &Mod.fun/1)\` records \`Mod.fun\`'s type as a list. A view set with
+  \`put_view(json: View)\` replaces the controller's default view.
   """
 
   @typedoc "One answer an action can send: its status, where its body's type is declared, its headers."
   @type answer :: %{
           status: pos_integer(),
           body:
-            {:render, module(), atom()} | {:call, {module(), atom()}, {module(), atom()} | nil},
+            {:render, module(), atom()}
+            | {:call, {module(), atom()}, inner()},
           headers: [String.t()]
         }
+
+  @typedoc "The typed call a body function wraps: one value, or \`Enum.map(values, &Mod.fun/1)\` as a list."
+  @type inner :: {module(), atom()} | {:list, {module(), atom()}} | nil
 
   @doc "Every typed answer the controller's action sends, as found in its source."
   @spec of(module(), atom()) :: [answer()]
@@ -414,6 +420,7 @@ const swagger_responses = ({
   defp passed_status(_arg), do: nil
 
   defp chain(calls, aliases) do
+    aliases = with_view(aliases, Enum.find_value(calls, &put_view(&1, aliases)))
     status = Enum.find_value(calls, 200, &status/1)
     headers = for {:put_resp_header, _, args} <- calls, name = header_name(args), do: name
 
@@ -422,6 +429,19 @@ const swagger_responses = ({
         body != nil,
         do: %{status: status, body: body, headers: Enum.uniq(headers)}
   end
+
+  defp with_view(aliases, nil), do: aliases
+  defp with_view(aliases, view), do: Map.put(aliases, :__view__, view)
+
+  defp put_view({:put_view, _, args}, aliases) do
+    case List.last(args) do
+      [json: {:__aliases__, _, parts}] -> resolve(parts, aliases)
+      {:__aliases__, _, parts} -> resolve(parts, aliases)
+      _ -> nil
+    end
+  end
+
+  defp put_view(_call, _aliases), do: nil
 
   defp header_name([name, _value]) when is_binary(name), do: name
   defp header_name([_conn, name, _value]) when is_binary(name), do: name
@@ -461,6 +481,9 @@ const swagger_responses = ({
   defp with_inner({:call, outer, nil}, inner), do: {:call, outer, inner}
   defp with_inner(body, _inner), do: body
 
+  defp remote({{:., _, [{:__aliases__, _, [:Enum]}, :map]}, _, args}, aliases),
+    do: args |> List.last() |> captured(aliases)
+
   defp remote({{:., _, [{:__aliases__, _, parts}, fun]}, _, _args}, aliases),
     do: {resolve(parts, aliases), fun}
 
@@ -468,6 +491,11 @@ const swagger_responses = ({
     do: pipe |> Macro.unpipe() |> List.last() |> elem(0) |> remote(aliases)
 
   defp remote(_expression, _aliases), do: nil
+
+  defp captured({:&, _, [{:/, _, [{{:., _, [{:__aliases__, _, parts}, fun]}, _, _}, 1]}]}, aliases),
+    do: {:list, {resolve(parts, aliases), fun}}
+
+  defp captured(_expression, _aliases), do: nil
 
   defp resolve([first | rest], aliases) do
     case Map.fetch(aliases, first) do

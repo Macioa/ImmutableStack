@@ -303,6 +303,11 @@ const swaggerTask = ({
   end
 
   defp inner_schema(nil, acc), do: {nil, acc}
+  defp inner_schema({:list, call}, acc) do
+    {items, acc} = inner_schema(call, acc)
+    {items && %{type: "array", items: items}, acc}
+  end
+
   defp inner_schema({module, fun}, acc), do: Typespec.return_schema(module, fun, acc)
 
   defp put_typed({status, group, schemas}, responses) do

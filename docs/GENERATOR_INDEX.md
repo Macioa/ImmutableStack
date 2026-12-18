@@ -419,7 +419,7 @@ dep or route.
 
 - **Exports:** `add_auth_response_bodies`
 - **Writes:** `response_bodies.ex`
-- **Elixir modules:** `Accounts.TwoFactor`
+- **Elixir modules:** `Accounts.TwoFactor`, `Ecto.UUID`
 
 ## generators/add_auth/add_auth_router.ts
 
@@ -762,7 +762,7 @@ dep or route.
 
 - **Exports:** `gen_tenant_runtime`
 - **Writes:** `tenancy.ex`, `tenancy_controller.ex`, `tenancy_test.exs`, `tenant_required_error.ex`, `${AppNameSnake}.purge_account.ex`
-- **Elixir modules:** `Accounts.ApiToken`, `Accounts.SessionRotation`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Query`, `Ecto.UUID`, `Ithibati.Identity.Sessions`, `Mix.Task`, `Mix.Tasks`, `Utils.DeclareAuth`, `Web.ConnCase`, `Web.TenancyController`, `Web.TenancyTest`
+- **Elixir modules:** `Accounts.ApiToken`, `Accounts.SessionRotation`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Query`, `Ecto.UUID`, `Ithibati.Identity.Sessions`, `Mix.Task`, `Mix.Tasks`, `Utils.DeclareAuth`, `Utils.ErrorBody`, `Web.ConnCase`, `Web.TenancyController`, `Web.TenancyTest`
 - **Routes:** `/api/tenancy/#{id}`, `/tenancy/:id`
 
 ## generators/gen_phoenix/phx_gen_context.ts

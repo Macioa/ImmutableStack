@@ -56,7 +56,16 @@ const gen_tenancy = ({ LibDir, AppNameSnake, AppNameCamel }: AppData) => {
     |> Enum.filter(&(Code.ensure_loaded?(&1) and function_exported?(&1, :__tenant__, 0)))
   end
 
+  @typedoc "Rows deleted per tenant schema, keyed by the schema's module name."
+  @type purge_counts :: %{optional(String.t()) => non_neg_integer()}
+
+  @doc "Purges the account's rows and answers the counts as the API's data envelope."
+  @spec purged(Ecto.UUID.t()) :: %{data: purge_counts()}
+  def purged(account_id),
+    do: %{data: Map.new(purge_account(account_id), fn {schema, count} -> {inspect(schema), count} end)}
+
   @doc "Deletes the account's rows in every tenant schema. Returns \`%{schema => count}\`."
+  @spec purge_account(Ecto.UUID.t()) :: %{optional(module()) => non_neg_integer()}
   def purge_account(account_id) do
     Map.new(tenant_schemas(), fn schema ->
       {count, _} =
@@ -161,42 +170,22 @@ const gen_tenancy_controller = ({ WebDir, AppNameSnake, AppNameCamel }: AppData)
   use ${AppNameCamel}.Utils.DeclareAuth
 
   alias ${AppNameCamel}.Tenancy
+  alias ${AppNameCamel}.Utils.ErrorBody
   alias ${auth}.Accounts
-
-  @doc false
-  def __openapi__,
-    do: %{
-      delete: %{
-        responses: %{
-          200 => %{
-            type: "object",
-            required: ["data"],
-            properties: %{
-              data: %{type: "object", additionalProperties: %{type: "integer"}}
-            }
-          }
-        }
-      }
-    }
 
   @doc "DELETE /api/tenancy/:id: deletes the rows of an account that no longer exists."
   @auth :user
   def delete(conn, %{"id" => id}) do
     case Ecto.UUID.cast(id) do
       {:ok, id} -> purge(conn, id, Accounts.account_exists?(id))
-      :error -> conn |> put_status(:bad_request) |> json(%{error: "Invalid account"})
+      :error -> conn |> put_status(:bad_request) |> json(ErrorBody.error("Invalid account"))
     end
   end
 
   defp purge(conn, _id, true),
-    do: conn |> put_status(:conflict) |> json(%{error: "account_exists"})
+    do: conn |> put_status(:conflict) |> json(ErrorBody.error("account_exists"))
 
-  defp purge(conn, id, false) do
-    counts =
-      Map.new(Tenancy.purge_account(id), fn {schema, count} -> {inspect(schema), count} end)
-
-    json(conn, %{data: counts})
-  end
+  defp purge(conn, id, false), do: json(conn, Tenancy.purged(id))
 end
 `;
 

@@ -264,7 +264,7 @@ const add_auth_passkey_json_controller = async ({
   @auth :user
   def index(conn, _params),
     do:
-      json(conn, ${ApiNameCamel}.ResponseBodies.data(conn.assigns.current_user |> Passkeys.list_keys() |> Enum.map(&show/1)))
+      json(conn, ${ApiNameCamel}.ResponseBodies.data(conn.assigns.current_user |> Passkeys.list_keys() |> Enum.map(&${ApiNameCamel}.ResponseBodies.passkey/1)))
 
   @doc "PUT /api/users/passkeys/:id: renames a passkey."
   @auth :user
@@ -279,12 +279,10 @@ const add_auth_passkey_json_controller = async ({
       |> Passkeys.delete_key(id, last: if(user.hashed_password, do: :allow, else: :refuse))
       |> reply(conn)
 
-  defp reply({:ok, key}, conn), do: json(conn, ${ApiNameCamel}.ResponseBodies.data(show(key)))
+  defp reply({:ok, key}, conn), do: json(conn, ${ApiNameCamel}.ResponseBodies.data(${ApiNameCamel}.ResponseBodies.passkey(key)))
 
   defp reply({:error, reason}, conn),
     do: conn |> put_status(:unprocessable_entity) |> json(${AppNameCamel}.Utils.ErrorBody.error(reason))
-
-  defp show(key), do: Map.take(key, [:id, :label, :last_used_at, :inserted_at])
 end
 `,
     },
@@ -420,7 +418,7 @@ const add_auth_invitation_json_controller = async ({
 
   @doc "GET /api/invitations: lists invitations."
   @auth access: ["invitations"]
-  def index(conn, _params), do: json(conn, ${ApiNameCamel}.ResponseBodies.data(Enum.map(Invitations.pending(), &show/1)))
+  def index(conn, _params), do: json(conn, ${ApiNameCamel}.ResponseBodies.data(Enum.map(Invitations.pending(), &${ApiNameCamel}.ResponseBodies.invitation/1)))
 
   @doc "POST /api/invitations: creates an invitation and emails its link."
   @auth access: ["invitations"]
@@ -431,7 +429,7 @@ const add_auth_invitation_json_controller = async ({
     |> case do
       {:ok, invitation} ->
         email_invitation(conn, invitation)
-        json(conn, ${ApiNameCamel}.ResponseBodies.data(Map.put(show(invitation), :token, invitation.token)))
+        json(conn, ${ApiNameCamel}.ResponseBodies.data(${ApiNameCamel}.ResponseBodies.created_invitation(invitation)))
 
       {:error, changeset} ->
         conn |> put_status(:unprocessable_entity) |> json(${AppNameCamel}.Utils.ErrorBody.field_errors(changeset))
@@ -455,8 +453,6 @@ const add_auth_invitation_json_controller = async ({
         conn.assigns.current_user.email,
         note
       )
-
-  defp show(invitation), do: Map.take(invitation, [:id, :email, :note, :expires_at])
 
 end
 `,

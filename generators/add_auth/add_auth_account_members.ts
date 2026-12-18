@@ -224,7 +224,7 @@ const add_auth_account_json_controller = async ({
     with {:ok, account} <- authorize(conn, id, :admin),
          %User{} = user <- get_user_by_email(params["email"]) || {:error, :user_not_found},
          {:ok, member} <- Accounts.add_account_member(account, user) do
-      conn |> put_status(:created) |> json(${ApiNameCamel}.ResponseBodies.data(show_member(member, user)))
+      conn |> put_status(:created) |> json(${ApiNameCamel}.ResponseBodies.data(Accounts.new_member_entry(member, user)))
     else
       error -> fail(conn, error)
     end
@@ -270,17 +270,6 @@ const add_auth_account_json_controller = async ({
 
   defp show(conn, account),
     do: json(conn, ${ApiNameCamel}.ResponseBodies.data(Accounts.describe_account(conn.assigns.current_user, account)))
-
-  defp show_member(member, user),
-    do: %{
-      user_id: user.id,
-      email: user.email,
-      role: member.role,
-      admin: false,
-      inherited: false,
-      from_account_id: nil,
-      from_account_name: nil
-    }
 end
 `;
 

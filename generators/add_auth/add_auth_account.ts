@@ -2578,6 +2578,26 @@ const add_auth_two_factor = async ({
           has_password: boolean()
         }
 
+  @typedoc "The user's second factors plus how many recovery codes are left."
+  @type security_status :: %{
+          two_factor_enabled: boolean(),
+          methods: [String.t()],
+          totp_enabled: boolean(),
+          email_otp_enabled: boolean(),
+          email_available: boolean(),
+          email_codes_allowed: boolean(),
+          setup_required: boolean(),
+          required_by_server: boolean(),
+          required_by_account: boolean(),
+          has_password: boolean(),
+          recovery_codes_remaining: non_neg_integer()
+        }
+
+  @doc "The user's second factors with the count of unused recovery codes."
+  @spec security_status(User.t(), non_neg_integer()) :: security_status()
+  def security_status(%User{} = user, remaining),
+    do: user |> status() |> Map.put(:recovery_codes_remaining, remaining)
+
   @doc """
   An account's security settings as the account page shows them: its own values, what the
   accounts above it and the server already set, and whether the user can change them.
@@ -3095,7 +3115,7 @@ const add_auth_security_json_controller = async ({
     with {:ok, account} <- fetch_account(id),
          {:ok, account} <-
            TwoFactor.set_account_required(conn.assigns.current_user, account, enabled == true) do
-      json(conn, ${ApiNameCamel}.ResponseBodies.data(%{id: account.id, require_2fa: account.require_2fa}))
+      json(conn, ${ApiNameCamel}.ResponseBodies.data(${ApiNameCamel}.ResponseBodies.account_two_factor(account)))
     else
       error -> account_error(conn, error)
     end
@@ -3151,7 +3171,7 @@ const add_auth_security_json_controller = async ({
     do: conn |> put_status(:unprocessable_entity) |> json(${AppNameCamel}.Utils.ErrorBody.error("invalid"))
 
   defp render_status(conn, user),
-    do: json(conn, ${ApiNameCamel}.ResponseBodies.data(Map.put(TwoFactor.status(user), :recovery_codes_remaining, RecoveryCodes.remaining(user))))
+    do: json(conn, ${ApiNameCamel}.ResponseBodies.data(TwoFactor.security_status(user, RecoveryCodes.remaining(user))))
 end
 `,
     },

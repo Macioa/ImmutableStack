@@ -596,6 +596,19 @@ const add_auth_accounts_context = async ({
           inherited: boolean()
         }
 
+  @doc "A user just added as a direct, non-admin member, shaped like a \`list_members/1\` entry."
+  @spec new_member_entry(%{role: String.t() | nil}, User.t()) :: member_entry()
+  def new_member_entry(member, %User{} = user),
+    do: %{
+      user_id: user.id,
+      email: user.email,
+      role: member.role,
+      admin: false,
+      inherited: false,
+      from_account_id: nil,
+      from_account_name: nil
+    }
+
   @doc """
   Direct members, then each ancestor's members who are not listed yet, with that ancestor's name. \`admin\` marks who holds
   account_admin here.
