@@ -53,7 +53,7 @@ const timeRow = (label, seconds) => `<tr><td>${label}</td><td>${duration(seconds
 /** Init's dependency step gets its own row, so the command's time is the generating alone */
 const commandRows = ({ command, seconds, dependencies = 0 }) =>
   timeRow(`<code>${escapeHtml(command)}</code>`, seconds - dependencies) +
-  (dependencies ? timeRow("↳ installing its dependencies", dependencies) : "");
+  (dependencies ? timeRow("↳ linking the bundled dependencies into the project", dependencies) : "");
 
 const commandTable = (commands) => `<section class="times"><h2>Time per immutable command</h2>
 <table><thead><tr><th>Command</th><th>Time</th></tr></thead>
