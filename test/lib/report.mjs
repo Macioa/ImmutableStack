@@ -50,9 +50,14 @@ const isSmall = ([_area, checks]) => checks.length < 4;
 
 const timeRow = (label, seconds) => `<tr><td>${label}</td><td>${duration(seconds)}</td></tr>`;
 
+/** Init's dependency step gets its own row, so the command's time is the generating alone */
+const commandRows = ({ command, seconds, dependencies = 0 }) =>
+  timeRow(`<code>${escapeHtml(command)}</code>`, seconds - dependencies) +
+  (dependencies ? timeRow("↳ installing its dependencies", dependencies) : "");
+
 const commandTable = (commands) => `<section class="times"><h2>Time per immutable command</h2>
 <table><thead><tr><th>Command</th><th>Time</th></tr></thead>
-<tbody>${commands.map(({ command, seconds }) => timeRow(`<code>${escapeHtml(command)}</code>`, seconds)).join("")}</tbody>
+<tbody>${commands.map(commandRows).join("")}</tbody>
 <tfoot>${timeRow("Total", total(commands))}</tfoot></table></section>`;
 
 const setupList = (setup) =>

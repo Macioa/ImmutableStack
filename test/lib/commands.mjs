@@ -11,7 +11,7 @@
  * const timings = await runStage("public", { onStep: console.log });
  * ```
  */
-import { rmSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { ENTITIES, fillGenfile } from "./entities.mjs";
 import { run } from "./exec.mjs";
 import { APP, PROJECT_DIR, WORK_DIR } from "./paths.mjs";
@@ -60,14 +60,20 @@ const commit = async (message) => {
   return git(["commit", "--quiet", "--allow-empty", "-m", message]);
 };
 
+const INIT_DEPENDENCIES = /\[time\] deps \(mix \+ pnpm\)\s+([\d.]+)s/;
+
+/** The part of a command's time that init spent on dependencies, from its own [time] line */
+const dependencySeconds = (file) =>
+  Number(readFileSync(file, "utf8").match(INIT_DEPENDENCIES)?.[1] || 0);
+
 const runCommand = async (step) => {
   const { command, args, cwd = PROJECT_DIR, after = () => null } = step,
     log = `${String(COMMANDS.indexOf(step) + 1).padStart(2, "0")}_${command}`,
-    { seconds } = await immutable(command, args, { cwd, log });
+    { seconds, file } = await immutable(command, args, { cwd, log });
   after();
   if (command === "init") await git(["init", "--quiet"]);
   await commit(label(step));
-  return { command: label(step), seconds, log: `logs/${log}.log` };
+  return { command: label(step), seconds, dependencies: dependencySeconds(file) };
 };
 
 /** A new home has no saved git domain, and init would stop to ask for one */
