@@ -290,7 +290,7 @@ const admin_dashboard_page = ({
   use Phoenix.LiveDashboard.PageBuilder
 
   alias ${ApiNameCamel}.{Accounts, Admin}
-  alias ${ApiNameCamel}.Admin.{AccountsTab, AccountTree, InvitationsTab, Locks, Roles, Theme, UsersTab}
+  alias ${ApiNameCamel}.Admin.{AccountsTab, AccountTree, InvitationsTab, Locks, Roles, UsersTab}
 
   @lists [:users, :accounts, :invitations]
 
@@ -493,8 +493,7 @@ const admin_dashboard_page = ({
 
   def render(assigns) do
     ~H"""
-    <style><%= Phoenix.HTML.raw(Theme.css()) %></style>
-    <div class="imm-admin">
+    <div>
       <div class="d-flex justify-content-between align-items-center mb-3">
         <span>Signed in as {@admin_user.email}</span>
         <form id="admin-sign-out" action="/users/log_out" method="post" phx-update="ignore">

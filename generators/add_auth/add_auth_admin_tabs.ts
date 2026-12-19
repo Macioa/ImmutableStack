@@ -1,6 +1,5 @@
 /**
- * Writes what the Admin page shows: the users, accounts and invitations tabs, the pieces they share and
- * their styles in the project's theme.
+ * Writes what the Admin page shows: the users, accounts and invitations tabs, and the pieces they share.
  *
  * @module generators/add_auth/add_auth_admin_tabs
  * @example
@@ -113,10 +112,10 @@ const admin_users_tab = ({
         <h5 class="card-title">Users</h5>
         <.search id="admin-user-search" event="search_users" value={@query} placeholder="Search by email" />
         <table class="table table-hover mt-2">
-          <tr :for={u <- @users} phx-click="select_user" phx-value-id={u.id} class="imm-row">
+          <tr :for={u <- @users} phx-click="select_user" phx-value-id={u.id} style="cursor: pointer">
             <td>{u.email}</td>
             <td>{if u.confirmed_at, do: "confirmed", else: "unconfirmed"}</td>
-            <td class="imm-off">{if u.locked_at, do: "locked"}</td>
+            <td class="text-danger">{if u.locked_at, do: "locked"}</td>
           </tr>
         </table>
         <.pager list="users" page={@page} total={@total} />
@@ -131,7 +130,7 @@ const admin_users_tab = ({
     <div class="card mb-4" id="admin-user">
       <div class="card-body">
         <h5 class="card-title">{@selected.user.email}</h5>
-        <p :if={@selected.user.locked_at} class="imm-off">Locked since {@selected.user.locked_at}</p>
+        <p :if={@selected.user.locked_at} class="text-danger">Locked since {@selected.user.locked_at}</p>
         <.action :if={!@selected.user.locked_at} click="lock_user" id={@selected.user.id} style="danger" confirm="Lock this user and sign them out everywhere?">
           Lock
         </.action>
@@ -142,7 +141,7 @@ const admin_users_tab = ({
           <tr :for={row <- @selected.accounts}>
             <td>{row.account.name}</td>
             <td>{row.role}</td>
-            <td class="imm-off">{if row.account.disabled_at, do: "disabled"}</td>
+            <td class="text-danger">{if row.account.disabled_at, do: "disabled"}</td>
           </tr>
         </table>
 
@@ -172,7 +171,7 @@ const admin_users_tab = ({
         <p class="text-muted">
           Access tokens are not stored: each lasts up to {Admin.access_token_ttl()}s and none is issued after its session is signed out.
         </p>
-        <div class="imm-scroll">
+        <div style="max-height: 490px; overflow-y: auto">
         <table class="table">
           <tr :for={s <- @selected.sessions}>
             <td>{s.inserted_at}</td>
@@ -190,7 +189,7 @@ const admin_users_tab = ({
         <button class="btn btn-outline-danger btn-sm" phx-click="reset_recovery_codes" phx-value-id={@selected.user.id} data-confirm="Invalidate this user's recovery codes? They will need to make a new set in settings.">
           Reset recovery codes
         </button>
-        <div class="imm-scroll">
+        <div style="max-height: 490px; overflow-y: auto">
         <table class="table">
           <tr :for={k <- @selected.passkeys}>
             <td>{k.name}</td>
@@ -204,7 +203,7 @@ const admin_users_tab = ({
         </div>
 
         <h6>Linked providers ({length(@selected.providers)})</h6>
-        <div class="imm-scroll">
+        <div style="max-height: 490px; overflow-y: auto">
         <table class="table">
           <tr :for={p <- @selected.providers}>
             <td>{p.provider}</td>
@@ -257,7 +256,7 @@ const admin_accounts_tab = ({
         <table class="table table-hover mt-2">
           <tr :for={a <- @accounts}>
             <td><.action click="select_account" id={a.id}>{a.name}</.action></td>
-            <td class="imm-off">{if a.disabled_at, do: "disabled"}</td>
+            <td class="text-danger">{if a.disabled_at, do: "disabled"}</td>
             <td>
               <.action click="toggle_policy" id={a.id} style="outline-primary" phx-value-field="require_2fa" phx-value-on={to_string(!a.require_2fa)}>
                 Require 2FA: {if a.require_2fa, do: "on", else: "off"}
@@ -285,8 +284,8 @@ const admin_accounts_tab = ({
           <span :for={a <- @selected.above}><.action click="select_account" id={a.id}>{a.name}</.action> /</span>
           <strong>{@selected.account.name}</strong>
         </p>
-        <p :if={@selected.account.disabled_at} class="imm-off">Disabled since {@selected.account.disabled_at}, with every account beneath it</p>
-        <p :if={@selected.disabled and !@selected.account.disabled_at} class="imm-off">Disabled by an account above it</p>
+        <p :if={@selected.account.disabled_at} class="text-danger">Disabled since {@selected.account.disabled_at}, with every account beneath it</p>
+        <p :if={@selected.disabled and !@selected.account.disabled_at} class="text-danger">Disabled by an account above it</p>
         <.action :if={!@selected.account.disabled_at} click="disable_account" id={@selected.account.id} style="danger" confirm="Disable this account and every account beneath it?">
           Disable
         </.action>
@@ -296,13 +295,13 @@ const admin_accounts_tab = ({
         <table class="table" id="admin-account-children">
           <tr :for={c <- @selected.children}>
             <td><.action click="select_account" id={c.id}>{c.name}</.action></td>
-            <td class="imm-off">{if c.disabled_at, do: "disabled"}</td>
+            <td class="text-danger">{if c.disabled_at, do: "disabled"}</td>
           </tr>
         </table>
         <.pager list="children" page={@selected.children_page} total={@selected.children_total} />
 
         <h6 class="mt-3">Members ({length(@selected.members)})</h6>
-        <div class="imm-scroll">
+        <div style="max-height: 490px; overflow-y: auto">
           <table class="table" id="admin-account-members">
             <tr :for={m <- @selected.members}>
               <td>{m.email}</td>
@@ -382,57 +381,7 @@ const admin_invitations_tab = ({
 end
 `;
 
-/** The shared theme's tokens and the page's rules, scoped to the Admin page */
-const admin_theme = ({
-  AppNameSnake,
-  ApiNameCamel,
-}: ApiAppData) => `defmodule ${ApiNameCamel}.Admin.Theme do
-  @moduledoc """
-  The Admin page's styles in the app's theme: the colors, fonts and corners of the theme that
-  \`THEME\` names in config/config.exs, read from the shared theme folder when this compiles.
-
-  ## Examples
-
-      ${ApiNameCamel}.Admin.Theme.css()
-  """
-  @theme Application.compile_env(:${AppNameSnake}, [:ui, :THEME], "default")
-  @dir Path.expand("../../../../${AppNameSnake}/lib/typescript/theme", __DIR__)
-  @files Enum.map(["base.css", "#{@theme}.css"], &Path.join(@dir, &1))
-
-  for file <- @files, do: @external_resource(file)
-
-  @tokens @files
-          |> Enum.filter(&File.exists?/1)
-          |> Enum.map_join("\\n", &File.read!/1)
-          |> String.replace(~r/@import[^;]+;/, "")
-          |> String.replace(":root", ".imm-admin")
-
-  @styles """
-  .imm-admin { background: var(--imm-ink, #fff); color: var(--imm-text, #212529); font-family: var(--imm-font-body, inherit); border-radius: var(--imm-radius, 8px); padding: 1.25rem; }
-  .imm-admin h5, .imm-admin h6 { font-family: var(--imm-font-display, inherit); color: var(--imm-text-strong, inherit); }
-  .imm-admin .card { background: var(--imm-surface, #fff); color: inherit; border: var(--imm-line-width, 1px) var(--imm-border-style, solid) var(--imm-line, #dee2e6); border-radius: var(--imm-radius, 8px); }
-  .imm-admin .table, .imm-admin .table td, .imm-admin .table-hover tbody tr:hover { color: inherit; border-color: var(--imm-line, #dee2e6); }
-  .imm-admin .table-hover tr:hover { background: var(--imm-surface-sunken, #f8f9fa); }
-  .imm-admin .form-control { background: var(--imm-surface-sunken, #fff); color: inherit; border-color: var(--imm-line-strong, #ced4da); border-radius: var(--imm-radius-sm, 4px); }
-  .imm-admin .form-control::placeholder, .imm-admin .text-muted { color: var(--imm-muted, #6c757d) !important; }
-  .imm-admin .btn { border-radius: var(--imm-radius-sm, 4px); }
-  .imm-admin .btn-link, .imm-admin .nav-link { color: var(--imm-cyan, #0d6efd); }
-  .imm-admin .btn-primary, .imm-admin .nav-link.active { background: var(--imm-cyan, #0d6efd); border-color: var(--imm-cyan, #0d6efd); color: var(--imm-on-accent, #fff); }
-  .imm-admin .btn-outline-primary, .imm-admin .btn-outline-secondary { border-color: var(--imm-line-strong, #6c757d); color: inherit; }
-  .imm-admin .btn-danger { background: var(--imm-danger, #dc3545); border-color: var(--imm-danger, #dc3545); color: var(--imm-on-accent, #fff); }
-  .imm-admin .btn-outline-danger { border-color: var(--imm-danger, #dc3545); color: var(--imm-danger, #dc3545); }
-  .imm-admin .imm-off, .imm-admin .table td.imm-off { color: var(--imm-danger, #dc3545); }
-  .imm-admin .alert-info { background: var(--imm-surface-sunken, #cff4fc); color: inherit; border-color: var(--imm-line-strong, #9eeaf9); }
-  .imm-admin .imm-scroll { max-height: 490px; overflow-y: auto; }
-  .imm-admin .imm-row { cursor: pointer; }
-  """
-
-  @doc "The theme's tokens and the page's rules, all scoped to .imm-admin."
-  def css, do: @tokens <> @styles
-end
-`;
-
-/** Writes the Admin page's tabs, shared components and theme */
+/** Writes the Admin page's tabs and shared components */
 const add_auth_admin_tabs = (appData: ApiAppData) => {
   const { AuthLibDir } = appData,
     AdminDir = join(AuthLibDir, "admin");
@@ -443,7 +392,6 @@ const add_auth_admin_tabs = (appData: ApiAppData) => {
       [AdminDir, "users_tab.ex", admin_users_tab(appData)],
       [AdminDir, "accounts_tab.ex", admin_accounts_tab(appData)],
       [AdminDir, "invitations_tab.ex", admin_invitations_tab(appData)],
-      [AdminDir, "theme.ex", admin_theme(appData)],
     ],
     "add_auth_admin_tabs",
   );

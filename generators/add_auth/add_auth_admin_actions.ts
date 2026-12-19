@@ -457,12 +457,6 @@ const admin_actions_test = ({
       render_hook(view, "lock_user", %{"id" => target.id})
       refute Repo.get(User, target.id).locked_at
     end
-
-    test "wears the app's theme", %{conn: conn, admin: admin} do
-      html = conn |> browser(admin) |> get(@path) |> html_response(200)
-      assert html =~ ~s(class="imm-admin")
-      assert html =~ "--imm-ink:"
-    end
   end
 
   describe "locking a user" do
