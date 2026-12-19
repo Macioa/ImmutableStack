@@ -10,13 +10,14 @@
  */
 import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
-import { CONTAINER_PORT, databases } from "@/generators/init_docker/docker_names";
+import { CONTAINER_PORT, databases, runnable } from "@/generators/init_docker/docker_names";
 import {
   SECRET_VARIABLES,
   INFISICAL_PROVIDER,
   infisical,
   dbPasswords,
   hasEndpoint,
+  clientIpVariables,
   releaseEnv,
   queueVariables,
   cloudName,
@@ -107,7 +108,8 @@ resource "google_service_networking_connection" "sql" {
 const tf_gcp = (appData: AppData, release: Release, name: string) => {
   const queues = releaseQueues(appData, release, "gcp"),
     dbs = databases(release.components),
-    servers = serverComponents(release, queues).map(service(appData, release, queues));
+    servers = serverComponents(release, queues).map(service(appData, release, queues)),
+    web = runnable(release.components).some((c) => hasEndpoint(appData, c));
   return `${header("gcp", name)}
 terraform {
   required_providers {
@@ -141,7 +143,7 @@ variable "subnetwork" {
   default = "default"
 }
 
-${SECRET_VARIABLES}
+${web ? `${clientIpVariables("gcp")}\n\n` : ""}${SECRET_VARIABLES}
 ${queues.length ? `\n${queueVariables(queues)}\n` : ""}
 ${infisical(release.env)}
 

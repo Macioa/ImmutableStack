@@ -33,6 +33,22 @@ const CLOUD_VALUES: Record<Cloud, string[]> = {
   azure: [`# location = "eastus"`, `# subscription_id = "..."`],
 };
 
+const PROXY_EXAMPLES: Record<Cloud, string> = {
+  aws: `# trusted_proxies  = ["10.0.1.0/24", "10.0.2.0/24"]  # your load balancer's subnets`,
+  gcp: `# trusted_proxies  = ["169.254.0.0/16", "203.0.113.10/32"]  # Cloud Run's own, your load balancer's IP`,
+  azure: `# trusted_proxies  = [...]  # keep main.tf's defaults, then add e.g. Front Door's ranges`,
+};
+
+// The proxies in front of the app, for its clients' IPs
+const clientIpValues = (cloud: Cloud) => [
+  ``,
+  `# A load balancer or CDN in front: list it, or its IP counts as every user's (sign-in lockout).`,
+  `# SECURITY WARNING: only your own proxies, or anyone can fake their IP. See main.tf.`,
+  PROXY_EXAMPLES[cloud],
+  `# client_ip_header = "x-forwarded-for"`,
+  `# client_ip_ranges = ["10.0.0.0/8"]  # private ranges users connect from`,
+];
+
 const CLOUDS_WITHOUT_INFISICAL: Cloud[] = ["azure"];
 
 const secretValues = (cloud: Cloud, { env }: Release) =>
@@ -66,6 +82,7 @@ const tfvars = (appData: AppData, release: Release, cloud: Cloud) => {
     `# ${terraformName(release, cloud)}: plain values, written once by immutable -release, then yours.`,
     `# image_tag = "<git sha>"  # set by the image pipeline`,
     ...CLOUD_VALUES[cloud].filter((line) => web || !line.includes("ingress_cidrs")),
+    ...(web ? clientIpValues(cloud) : []),
     ...secretValues(cloud, release),
     ...queueValues(queues),
     ``,

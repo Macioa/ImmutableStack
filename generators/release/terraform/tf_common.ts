@@ -40,6 +40,46 @@ const INGRESS_VARIABLE = `variable "ingress_cidrs" {
   description = "CIDR blocks allowed to reach the app containers, e.g. a load balancer's subnet"
 }`;
 
+/**
+ * The addresses each cloud's own proxy connects from, all unreachable from the internet. Neither cloud
+ * documents them as such: Cloud Run's is link-local; Container Apps' are its subnet and reserved ranges.
+ * AWS has no proxy until a load balancer is added.
+ */
+const TRUSTED_PROXIES: Record<Cloud, string[]> = {
+  aws: [],
+  gcp: ["169.254.0.0/16"],
+  azure: ["10.0.0.0/23", "100.100.0.0/17", "100.100.128.0/18", "100.100.192.0/19"],
+};
+
+const SPOOFING_WARNING = `# !! SECURITY WARNING: IP SPOOFING !!
+# The app believes client_ip_header from any trusted_proxies (<App>.Plugs.ClientIp). List only your own
+# proxies, and only a header they overwrite or append to: otherwise anyone can fake their IP and get
+# past the sign-in lockout, rate limiters and IP bans. Keep the containers reachable only through them.`;
+
+const clientIpVariables = (cloud: Cloud) => `${SPOOFING_WARNING}
+variable "trusted_proxies" {
+  type        = list(string)
+  description = "CIDR blocks of the proxies in front of the app. Empty: client IPs are the connections' own"
+  default     = [${TRUSTED_PROXIES[cloud].map((range) => `"${range}"`).join(", ")}]
+}
+
+variable "client_ip_header" {
+  type    = string
+  default = "x-forwarded-for"
+}
+
+variable "client_ip_ranges" {
+  type        = list(string)
+  description = "Private ranges users connect from (a VPN or peered network). Without them those users can fake their IP"
+  default     = []
+}`;
+
+const CLIENT_IP_ENV: [string, string][] = [
+  ["TRUSTED_PROXIES", `join(",", var.trusted_proxies)`],
+  ["CLIENT_IP_HEADER", "var.client_ip_header"],
+  ["CLIENT_IP_RANGES", `join(",", var.client_ip_ranges)`],
+];
+
 // prod-my-app-auth-db: cloud names take dashes
 const cloudName = (...parts: string[]) => parts.join("-").replace(/_/g, "-");
 
@@ -70,6 +110,7 @@ const appEnv = (
 ): [string, string][] => [
   ["DATABASE_USER", `"postgres"`],
   ["DATABASE_PASSWORD", "var.db_password"],
+  ...CLIENT_IP_ENV,
   ...portEnvs(component).map((env): [string, string] => [env, `"${CONTAINER_PORT}"`]),
   ...databases(components).map((db): [string, string] => [
     `${dbEnvPrefix(appData, db)}_DATABASE_HOST`,
@@ -169,7 +210,7 @@ const dbEnv =
     ];
   };
 
-/** PORT only for components that serve HTTP */
+/** PORT and the client IP settings only for components that serve HTTP */
 const releaseEnv = (
   appData: AppData,
   components: Component[],
@@ -181,6 +222,7 @@ const releaseEnv = (
     env,
     `"${CONTAINER_PORT}"`,
   ]),
+  ...(hasEndpoint(appData, component) ? CLIENT_IP_ENV : []),
   ...databases(components).flatMap(dbEnv(appData, dbHost)),
 ];
 
@@ -239,6 +281,7 @@ export {
   queueVariables,
   COMMON_VARIABLES,
   INGRESS_VARIABLE,
+  clientIpVariables,
   cloudName,
   releaseResource,
   appEnv,

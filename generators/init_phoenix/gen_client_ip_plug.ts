@@ -38,6 +38,7 @@ const plug = ({
   >   * CLIENT_IP_HEADER must be one that your proxy overwrites, or appends to (\`x-forwarded-for\`),
   >     on every request. Never one it passes through as the client sent it
   >   * A CDN's header (\`cf-connecting-ip\`) is safe only when nothing but the CDN can reach your proxy
+  >   * With \`x-forwarded-for\`, users on private IPs can fake theirs unless CLIENT_IP_RANGES lists them
   >   * Keep the app's own ports private, so all public traffic is forced through the proxy
 
   ## Examples
