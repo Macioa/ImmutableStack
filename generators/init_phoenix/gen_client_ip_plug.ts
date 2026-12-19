@@ -1,6 +1,6 @@
 /**
- * Writes the ClientIp plug and its test: behind the cluster's load balancer, conn.remote_ip is the client's IP
- * instead of the load balancer's.
+ * Writes the ClientIp plug and its test: behind trusted proxies, such as the cluster's load balancer,
+ * conn.remote_ip is the client's IP (remote_ip library) instead of the proxy's.
  *
  * @module generators/init_phoenix/gen_client_ip_plug
  * @example
@@ -18,44 +18,70 @@ const plug = ({
   AppNameSnake,
 }: AppData) => `defmodule ${AppNameCamel}.Plugs.ClientIp do
   @moduledoc """
-  Sets \`conn.remote_ip\` to the client's own IP when the app runs behind its load balancer, from the
-  \`x-real-ip\` header nginx writes over whatever the client sent.
+  Sets \`conn.remote_ip\` to the client's own IP when the app runs behind proxies: the \`RemoteIp\`
+  library reads it from a header, but only for connections that come from a trusted proxy. Every
+  other connection keeps its real IP, whatever headers it sends.
 
-  Off unless \`config :${AppNameSnake}, :trust_proxy\` is true (TRUST_PROXY=true, set by
-  compose.cluster.yaml).
+  Set in config/runtime.exs (\`config :${AppNameSnake}, :client_ip\`), from lists separated by commas:
+
+    * TRUSTED_PROXIES - IPs or CIDR ranges of the proxies. Empty by default: the plug is off
+    * CLIENT_IP_HEADER - the one header to read, \`x-real-ip\` by default
+    * CLIENT_IP_RANGES - private ranges that hold real users (a LAN or VPN). Private IPs are
+      otherwise taken for proxies and skipped
 
   > #### SECURITY WARNING: IP spoofing {: .error}
   >
-  > With TRUST_PROXY=true, the app believes any \`x-real-ip\` header it receives. Turn it on only when
-  > BOTH are true:
+  > A trusted proxy's header is believed. Get this wrong and anyone can fake their IP: get past the
+  > sign-in lockout, rate limiters and IP bans, or lock out someone else's IP.
   >
-  >   * the app can NOT be reached directly from the public internet: all traffic is forced through
-  >     the proxy, and the app's own ports are private
-  >   * the proxy overwrites \`x-real-ip\` on every request, as docker/nginx/cluster.conf does
-  >
-  > Otherwise anyone can send a fake \`x-real-ip\` and get past the sign-in lockout, rate limiters and
-  > IP bans, or lock out someone else's IP.
+  >   * List only your own proxies in TRUSTED_PROXIES, never a range that users connect from
+  >   * CLIENT_IP_HEADER must be one that your proxy overwrites, or appends to (\`x-forwarded-for\`),
+  >     on every request. Never one it passes through as the client sent it
+  >   * A CDN's header (\`cf-connecting-ip\`) is safe only when nothing but the CDN can reach your proxy
+  >   * Keep the app's own ports private, so all public traffic is forced through the proxy
 
   ## Examples
 
       plug(${AppNameCamel}.Plugs.ClientIp)
   """
   @behaviour Plug
-  import Plug.Conn
+
+  @everyone ["0.0.0.0/0", "::/0"]
 
   @impl true
   def init(opts), do: opts
 
   @impl true
   def call(conn, _opts) do
-    with true <- Application.get_env(:${AppNameSnake}, :trust_proxy, false),
-         [header] <- get_req_header(conn, "x-real-ip"),
-         {:ok, ip} <- header |> String.to_charlist() |> :inet.parse_strict_address() do
-      %{conn | remote_ip: ip}
-    else
-      _ -> conn
-    end
+    config = Application.get_env(:${AppNameSnake}, :client_ip, [])
+    proxies = Keyword.get(config, :trusted_proxies, [])
+
+    if trusted?(conn.remote_ip, proxies),
+      do: RemoteIp.call(conn, RemoteIp.init(options(config, proxies))),
+      else: conn
   end
+
+  defp options(config, proxies),
+    do: [
+      headers: [Keyword.get(config, :header, "x-real-ip")],
+      proxies: proxies,
+      clients: Keyword.get(config, :client_ranges, [])
+    ]
+
+  # RemoteIp trusts whoever connects, so the connection's own IP is matched first: with everyone else
+  # a proxy to skip, it finds the IP only when it is in the list
+  defp trusted?(_ip, []), do: false
+
+  defp trusted?(ip, proxies) do
+    peer = ip |> ipv4() |> :inet.ntoa() |> to_string()
+
+    nil !=
+      RemoteIp.from([{"peer", peer}], headers: ["peer"], proxies: @everyone, clients: proxies)
+  end
+
+  # An endpoint that listens on IPv6 sees an IPv4 proxy as ::ffff:a.b.c.d
+  defp ipv4({0, 0, 0, 0, 0, 0xFFFF, _, _} = ip), do: :inet.ipv4_mapped_ipv6_address(ip)
+  defp ipv4(ip), do: ip
 end
 `;
 
@@ -69,27 +95,55 @@ const plugTest = ({
 
   alias ${AppNameCamel}.Plugs.ClientIp
 
+  @proxy {10, 0, 0, 9}
+  @trusted [trusted_proxies: ["10.0.0.9", "203.0.113.0/24"]]
+
   setup do
-    trust = Application.get_env(:${AppNameSnake}, :trust_proxy, false)
-    on_exit(fn -> Application.put_env(:${AppNameSnake}, :trust_proxy, trust) end)
+    config = Application.get_env(:${AppNameSnake}, :client_ip, [])
+    on_exit(fn -> Application.put_env(:${AppNameSnake}, :client_ip, config) end)
   end
 
-  defp remote_ip(trust, header) do
-    Application.put_env(:${AppNameSnake}, :trust_proxy, trust)
-    (conn(:get, "/") |> put_req_header("x-real-ip", header) |> ClientIp.call([])).remote_ip
+  defp remote_ip(config, peer, {name, value}) do
+    Application.put_env(:${AppNameSnake}, :client_ip, config)
+    conn = :get |> conn("/") |> put_req_header(name, value) |> Map.put(:remote_ip, peer)
+    ClientIp.call(conn, []).remote_ip
   end
 
-  test "behind the load balancer, the client's IP is the one nginx sent" do
-    assert remote_ip(true, "10.1.2.3") == {10, 1, 2, 3}
-    assert remote_ip(true, "::1") == {0, 0, 0, 0, 0, 0, 0, 1}
+  test "a trusted proxy's header gives the client's IP" do
+    assert remote_ip(@trusted, @proxy, {"x-real-ip", "8.8.8.8"}) == {8, 8, 8, 8}
   end
 
-  test "without a load balancer the header is ignored, so a client can't fake its IP" do
-    assert remote_ip(false, "10.1.2.3") == {127, 0, 0, 1}
+  test "an IPv4 proxy is trusted on an IPv6 endpoint too" do
+    mapped = {0, 0, 0, 0, 0, 0xFFFF, 0x0A00, 0x0009}
+    assert remote_ip(@trusted, mapped, {"x-real-ip", "8.8.8.8"}) == {8, 8, 8, 8}
   end
 
-  test "a header that is no IP leaves the connection's own" do
-    assert remote_ip(true, "nonsense") == {127, 0, 0, 1}
+  test "a faked header sent straight to the app is ignored" do
+    for peer <- [{10, 0, 0, 8}, {127, 0, 0, 1}, {9, 9, 9, 9}],
+        do: assert(remote_ip(@trusted, peer, {"x-real-ip", "8.8.8.8"}) == peer)
+  end
+
+  test "no proxy is trusted by default" do
+    assert remote_ip([], @proxy, {"x-real-ip", "8.8.8.8"}) == @proxy
+  end
+
+  test "only the configured header is read, and a value that is no IP is ignored" do
+    assert remote_ip(@trusted, @proxy, {"x-forwarded-for", "8.8.8.8"}) == @proxy
+    assert remote_ip(@trusted, @proxy, {"x-real-ip", "nonsense"}) == @proxy
+  end
+
+  test "through several proxies, the client is the last IP that is no trusted proxy" do
+    config = [header: "x-forwarded-for"] ++ @trusted
+    faked_then_client_then_cdn = {"x-forwarded-for", "1.1.1.1, 8.8.8.8, 203.0.113.7"}
+    assert remote_ip(config, @proxy, faked_then_client_then_cdn) == {8, 8, 8, 8}
+  end
+
+  test "private IPs are users only in the client ranges" do
+    header = {"x-real-ip", "192.168.1.5"}
+    lan = [client_ranges: ["192.168.0.0/16"]] ++ @trusted
+
+    assert remote_ip(@trusted, @proxy, header) == @proxy
+    assert remote_ip(lan, @proxy, header) == {192, 168, 1, 5}
   end
 end
 `;

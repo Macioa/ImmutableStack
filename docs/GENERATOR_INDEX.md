@@ -1730,13 +1730,19 @@ dep or route.
 
 - **Exports:** `inject_phoenix_deps`
 - **Edits:** `mix.exs`
-- **Deps:** `cors_plug`, `dns_cluster`, `ecto_sql`, `jason`, `open_api_spex`, `phoenix`, `phoenix_live_dashboard`, `phoenix_live_view`, `phoenix_pubsub`, `phoenix_spec`, `postgrex`, `req`, `scrivener`, `scrivener_ecto`
+- **Deps:** `cors_plug`, `dns_cluster`, `ecto_sql`, `jason`, `open_api_spex`, `phoenix`, `phoenix_live_dashboard`, `phoenix_live_view`, `phoenix_pubsub`, `phoenix_spec`, `postgrex`, `remote_ip`, `req`, `scrivener`, `scrivener_ecto`
 
 ## injectors/init_phoenix/inject_phx_moduledocs.ts
 
 - **Exports:** `inject_phx_moduledocs`
 - **Elixir modules:** `Notes.Note`, `Phoenix.PubSub`
 - **Routes:** `/notes`
+
+## injectors/init_phoenix/inject_runtime_client_ip.ts
+
+- **Exports:** `inject_runtime_client_ip`
+- **Elixir modules:** `Plugs.ClientIp`
+- **Config:** `:${AppNameSnake}, :client_ip`
 
 ## injectors/init_phoenix/inject_runtime_cors.ts
 
@@ -1748,12 +1754,6 @@ dep or route.
 
 - **Exports:** `inject_runtime_keys`
 - **Edits:** `config`
-
-## injectors/init_phoenix/inject_runtime_trust_proxy.ts
-
-- **Exports:** `inject_runtime_trust_proxy`
-- **Elixir modules:** `Plugs.ClientIp`
-- **Config:** `:${AppNameSnake}, :trust_proxy`
 
 ## injectors/init_phoenix/inject_scrinever_to_repo.ts
 

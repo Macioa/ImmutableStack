@@ -48,15 +48,26 @@ const endpointUrls = (components: Component[]): [string, string][] =>
       `http://localhost:${port}`,
     ]);
 
-// The load balancer's IP would otherwise be every request's (<App>.Plugs.ClientIp)
-const TRUST_PROXY: [string, string] = ["TRUST_PROXY", "true"];
+// A fixed address, so the nodes can trust the load balancer's and no other
+const SUBNET = "10.213.77";
+const NGINX_IP = `${SUBNET}.250`;
+
+// The load balancer's IP would otherwise be every request's (<App>.Plugs.ClientIp). Docker and LAN
+// clients have private IPs
+const CLIENT_IP_ENV: [string, string][] = [
+  ["TRUSTED_PROXIES", `${NGINX_IP},\${TRUSTED_PROXIES:-}`],
+  ["CLIENT_IP_HEADER", "${CLIENT_IP_HEADER:-x-real-ip}"],
+  ["CLIENT_IP_RANGES", "${CLIENT_IP_RANGES-10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}"],
+];
 
 const SPOOFING_WARNING = `#
 # !! SECURITY WARNING: IP SPOOFING !!
-# The nodes run with TRUST_PROXY=true: they believe any x-real-ip header they receive. Their ports are
-# bound to 127.0.0.1 so that outside traffic can only come through nginx, which overwrites it.
-# Never publish a node's port publicly: anyone could then fake their IP and get past the sign-in
-# lockout, rate limiters and IP bans.
+# The nodes believe the client IP header of the load balancer (${NGINX_IP}) and of any TRUSTED_PROXIES
+# in .env. List only your own proxies there, and only a CLIENT_IP_HEADER they overwrite or append to:
+# otherwise anyone can fake their IP and get past the sign-in lockout, rate limiters and IP bans.
+# The nodes' own ports stay on 127.0.0.1, so all outside traffic is forced through nginx.
+# Behind a CDN or another load balancer, set in .env: TRUSTED_PROXIES=<its ranges>,
+# CLIENT_IP_HEADER=x-forwarded-for and CLIENT_IP_RANGES= (empty).
 `;
 
 // The single server as one node: every node gets the same endpoints
@@ -68,7 +79,7 @@ const nodeService = (app: string, db: string, components: Component[]) => (node:
   restart: unless-stopped
   command: elixir --sname app --cookie \${CLUSTER_COOKIE:-${DEFAULT_COOKIE}} -S mix phx.server --no-compile --no-deps-check
   environment:
-${indent(4)(yamlEnv([...serverEnv(db, components), ["CLUSTER_HOSTS", clusterHosts()], ...endpointUrls(components), TRUST_PROXY]))}
+${indent(4)(yamlEnv([...serverEnv(db, components), ["CLUSTER_HOSTS", clusterHosts()], ...endpointUrls(components), ...CLIENT_IP_ENV]))}
   ports:
 ${endpointPorts(components)
   .map(({ port }) => `    - "127.0.0.1:${hostPort(port, node)}:${port}"`)
@@ -88,7 +99,10 @@ ${endpointPorts(components)
   .map(({ port }) => `    - "${port}:${port}"`)
   .join("\n")}
   depends_on:
-${NODES.map((node) => `    - ${serviceName(app)(node)}`).join("\n")}`;
+${NODES.map((node) => `    - ${serviceName(app)(node)}`).join("\n")}
+  networks:
+    default:
+      ipv4_address: ${NGINX_IP}`;
 
 // Builds the server image once for every node, and migrates once before they start
 const migrateService = (app: string, db: string, components: Component[]) => `${app}_migrate:
@@ -114,6 +128,12 @@ const clusterCompose = (appData: AppData, components: Component[]) => {
   return `${HEADER(`Cluster: the single server as ${NODES.length} clustered nodes behind an nginx load balancer, one Postgres holding every database.`)}${SPOOFING_WARNING}
 services:
 ${services.map(indent(2)).join("\n\n")}
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${SUBNET}.0/24
 
 volumes:
   ${db}_data:

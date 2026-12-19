@@ -27,7 +27,7 @@ import { inject_dev_config } from "../../injectors/init_phoenix/inject_dev_confi
 import { inject_dynamic_port_config } from "../../injectors/init_phoenix/inject_dynamic_port_config";
 import { inject_env_config_folders } from "../../injectors/init_phoenix/inject_env_config_folders";
 import { inject_runtime_keys } from "../../injectors/init_phoenix/inject_runtime_keys";
-import { inject_runtime_trust_proxy } from "@/injectors/init_phoenix/inject_runtime_trust_proxy";
+import { inject_runtime_client_ip } from "@/injectors/init_phoenix/inject_runtime_client_ip";
 import { inject_runtime_cors } from "../../injectors/init_phoenix/inject_runtime_cors";
 import { inject_lib_source_paths } from "../../injectors/init_phoenix/inject_lib_source_paths";
 import { inject_phx_moduledocs } from "../../injectors/init_phoenix/inject_phx_moduledocs";
@@ -81,7 +81,7 @@ const init_phoenix_umbrella_app = async (
     envConfigs = await inject_env_config_folders(appdata),
     runtimeKeys = await inject_runtime_keys(appdata),
     runtimeCors = await inject_runtime_cors(appdata),
-    trustProxy = await inject_runtime_trust_proxy(appdata),
+    clientIp = await inject_runtime_client_ip(appdata),
     securityHeaders = await inject_security_headers_config(appdata),
     declarations = await inject_app_declarations(appdata),
     tasks = await Promise.all([
@@ -127,7 +127,7 @@ const init_phoenix_umbrella_app = async (
     envConfigs,
     runtimeKeys,
     runtimeCors,
-    trustProxy,
+    clientIp,
     securityHeaders,
     declarations,
     tasks,
