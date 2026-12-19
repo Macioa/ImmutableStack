@@ -11,14 +11,7 @@
 import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
 import { CONTAINER_PORT, runnable, databases } from "@/generators/init_docker/docker_names";
-import {
-  COMMON_VARIABLES,
-  INGRESS_VARIABLE,
-  clientIpVariables,
-  cloudName,
-  appEnv,
-  header,
-} from "./tf_common";
+import { COMMON_VARIABLES, INGRESS_VARIABLE, cloudName, appEnv, header } from "./tf_common";
 import { envBlocks } from "./hcl";
 import type { Release } from "../gen_release_dockerfile";
 
@@ -135,8 +128,6 @@ variable "location" {
 }
 
 ${INGRESS_VARIABLE}
-
-${clientIpVariables("azure")}
 
 ${COMMON_VARIABLES}
 

@@ -22,10 +22,12 @@ const plug = ({
   library reads it from a header, but only for connections that come from a trusted proxy. Every
   other connection keeps its real IP, whatever headers it sends.
 
-  Set in config/runtime.exs (\`config :${AppNameSnake}, :client_ip\`), from lists separated by commas:
+  Set in config/<env>/connections/proxies.exs, Infisical or the container's env, as lists separated
+  by commas (\`${AppNameCamel}.ClientIpEnv\` combines them for config/runtime.exs):
 
-    * TRUSTED_PROXIES - IPs or CIDR ranges of the proxies. Empty by default: the plug is off
-    * CLIENT_IP_HEADER - the one header to read, \`x-real-ip\` by default
+    * TRUSTED_PROXIES - IPs or CIDR ranges of the proxies. Empty by default: the plug is off, except
+      in prod on Cloud Run and Azure Container Apps, whose own proxies are trusted
+    * CLIENT_IP_HEADER - the one header to read, \`x-real-ip\` by default (\`x-forwarded-for\` on those)
     * CLIENT_IP_RANGES - private ranges that hold real users (a LAN or VPN). Private IPs are
       otherwise taken for proxies and skipped
 

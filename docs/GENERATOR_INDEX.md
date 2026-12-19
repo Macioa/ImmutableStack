@@ -1032,6 +1032,11 @@ dep or route.
 
 - **Exports:** `elixirRunCmd`, `elixirLinkDir`
 
+## generators/init_phoenix/gen_client_ip_env.ts
+
+- **Exports:** `gen_client_ip_env`
+- **Elixir modules:** `ExUnit.Case`, `RemoteIp.Block`
+
 ## generators/init_phoenix/gen_client_ip_plug.ts
 
 - **Exports:** `gen_client_ip_plug`
@@ -1364,8 +1369,7 @@ dep or route.
 
 ## generators/release/terraform/tf_common.ts
 
-- **Exports:** `CLOUDS`, `SECRET_VARIABLES`, `INFISICAL_PROVIDER`, `infisical`, `dbPasswords`, `hasEndpoint`, `releaseEnv`, `queueVariables`, `COMMON_VARIABLES`, `INGRESS_VARIABLE`, `clientIpVariables`, `cloudName`, `releaseResource`, `appEnv`, `header`, `timeSeriesUnsupported`, `timeSeriesWarning`, `timeSeriesComment`
-- **Elixir modules:** `Plugs.ClientIp`
+- **Exports:** `CLOUDS`, `SECRET_VARIABLES`, `INFISICAL_PROVIDER`, `infisical`, `dbPasswords`, `hasEndpoint`, `releaseEnv`, `queueVariables`, `COMMON_VARIABLES`, `INGRESS_VARIABLE`, `cloudName`, `releaseResource`, `appEnv`, `header`, `timeSeriesUnsupported`, `timeSeriesWarning`, `timeSeriesComment`
 
 ## generators/release/terraform/tf_gcp.ts
 

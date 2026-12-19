@@ -17,7 +17,6 @@ import {
   infisical,
   dbPasswords,
   hasEndpoint,
-  clientIpVariables,
   releaseEnv,
   queueVariables,
   cloudName,
@@ -187,7 +186,7 @@ variable "assign_public_ip" {
   default = false
 }
 
-${web ? `${WEB_INGRESS_VARIABLE}\n\n${clientIpVariables("aws")}\n\n` : ""}${SECRET_VARIABLES}
+${web ? `${WEB_INGRESS_VARIABLE}\n\n` : ""}${SECRET_VARIABLES}
 ${queues.length ? `\n${queueVariables(queues)}\n` : ""}
 ${infisical(release.env)}
 

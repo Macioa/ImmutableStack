@@ -44,6 +44,7 @@ import { inject_test_helper_exclusions } from "../../injectors/init_phoenix/inje
 import { inject_test_config } from "../../injectors/init_phoenix/inject_test_config";
 import { inject_web_endpoint } from "../../injectors/init_phoenix/inject_web_endpoint";
 import { inject_security_headers_config } from "../../injectors/init_phoenix/inject_security_headers_config";
+import { gen_client_ip_env } from "@/generators/init_phoenix/gen_client_ip_env";
 import { gen_client_ip_plug } from "@/generators/init_phoenix/gen_client_ip_plug";
 import { gen_security_headers_plug } from "../../generators/init_phoenix/gen_security_headers_plug";
 import { inject_web_prod_config } from "../../injectors/init_phoenix/inject_web_prod_config";
@@ -96,6 +97,7 @@ const init_phoenix_umbrella_app = async (
       gen_swagger(appdata),
       gen_api_spec(appdata, webSwagger(appdata, webName)),
       gen_id_validation_plug(appdata),
+      gen_client_ip_env(appdata),
       gen_client_ip_plug(appdata),
       gen_security_headers_plug(appdata),
       gen_fallback_controller(appdata, webName),

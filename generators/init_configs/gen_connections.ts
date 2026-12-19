@@ -126,6 +126,44 @@ const CLUSTER: ConnectionType = {
   ],
 };
 
+/** The proxies in front of the app, for its clients' IPs (<App>.ClientIpEnv): TRUSTED_PROXIES, CLIENT_IP_HEADER, CLIENT_IP_RANGES */
+const PROXIES: ConnectionType = {
+  type: "proxies",
+  title: "Proxy",
+  groups: () => [
+    {
+      group: "trusted",
+      comment: [
+        "!! SECURITY WARNING: IP SPOOFING !!",
+        "The app believes client_ip's header from any proxy listed here: whoever can change these values,",
+        "here or in Infisical, can let anyone fake their IP past the sign-in lockout, rate limiters and",
+        "IP bans. List only your own proxies, never a range users connect from. In Infisical, keep",
+        "TRUSTED_PROXIES, CLIENT_IP_HEADER and CLIENT_IP_RANGES in a folder only admins can write to",
+        "(every folder is read).",
+        "",
+        "The exception to the order above: the same env vars on the running container win over",
+        "these values, so a wrong list is fixed by a restart. TRUSTED_PROXIES there is the exact list.",
+        "",
+        "IPs or CIDR ranges, comma separated: your load balancer or CDN. Cloud Run's and Azure Container",
+        "Apps' own proxies are added in prod when the app detects them.",
+      ],
+      keys: [["proxies", ""]],
+    },
+    {
+      group: "client_ip",
+      comment: [
+        "header: one your proxy overwrites or appends to. Blank: x-real-ip, or x-forwarded-for on",
+        "Cloud Run and Container Apps.",
+        "ranges: private ranges users connect from (a VPN), or those users can fake their IP",
+      ],
+      keys: [
+        ["header", ""],
+        ["ranges", ""],
+      ],
+    },
+  ],
+};
+
 /** The options ImmReleaseManager.Db reads, as DATABASE_<OPTION> or <NAME>_DATABASE_<OPTION> */
 const DATABASE_OPTIONS = [
   "host",
@@ -169,6 +207,7 @@ const gen_all_env_connections = (appData: AppData) =>
     CONFIG_ENVS.flatMap((env) => [
       gen_infisical_connection(appData, env),
       gen_connection_file(appData, env, CLUSTER),
+      gen_connection_file(appData, env, PROXIES),
     ]),
   );
 
