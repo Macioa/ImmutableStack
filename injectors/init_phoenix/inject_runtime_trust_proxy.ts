@@ -15,8 +15,14 @@ import { rewrite_file } from "../shared/whole_file";
 const PROD = "if config_env() == :prod do\n";
 
 const trustProxyConfig = ({ AppNameCamel, AppNameSnake }: AppData) =>
-  `# Behind a load balancer that sets x-real-ip (compose.cluster.yaml), requests carry the client's own
-# IP (${AppNameCamel}.Plugs.ClientIp). Never set it without one: clients could then fake their IP
+  `# Behind a load balancer (compose.cluster.yaml), TRUST_PROXY=true takes each client's IP from the
+# x-real-ip header (${AppNameCamel}.Plugs.ClientIp). Off by default.
+#
+# !! SECURITY WARNING: IP SPOOFING !!
+# Set TRUST_PROXY=true ONLY when the app can NOT be reached directly from the public internet (all
+# traffic is forced through the proxy) AND the proxy overwrites x-real-ip on every request.
+# Otherwise anyone can send a fake x-real-ip and get past the sign-in lockout, rate limiters and
+# IP bans, or lock out someone else's IP.
 config :${AppNameSnake}, :trust_proxy, System.get_env("TRUST_PROXY") == "true"
 `;
 

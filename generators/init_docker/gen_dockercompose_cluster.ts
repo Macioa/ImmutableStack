@@ -51,6 +51,14 @@ const endpointUrls = (components: Component[]): [string, string][] =>
 // The load balancer's IP would otherwise be every request's (<App>.Plugs.ClientIp)
 const TRUST_PROXY: [string, string] = ["TRUST_PROXY", "true"];
 
+const SPOOFING_WARNING = `#
+# !! SECURITY WARNING: IP SPOOFING !!
+# The nodes run with TRUST_PROXY=true: they believe any x-real-ip header they receive. Their ports are
+# bound to 127.0.0.1 so that outside traffic can only come through nginx, which overwrites it.
+# Never publish a node's port publicly: anyone could then fake their IP and get past the sign-in
+# lockout, rate limiters and IP bans.
+`;
+
 // The single server as one node: every node gets the same endpoints
 const nodeService = (app: string, db: string, components: Component[]) => (node: number) =>
   `${serviceName(app)(node)}:
@@ -103,7 +111,7 @@ const clusterCompose = (appData: AppData, components: Component[]) => {
       dbService(db, components),
       mailpitService(appData),
     ];
-  return `${HEADER(`Cluster: the single server as ${NODES.length} clustered nodes behind an nginx load balancer, one Postgres holding every database.`)}
+  return `${HEADER(`Cluster: the single server as ${NODES.length} clustered nodes behind an nginx load balancer, one Postgres holding every database.`)}${SPOOFING_WARNING}
 services:
 ${services.map(indent(2)).join("\n\n")}
 

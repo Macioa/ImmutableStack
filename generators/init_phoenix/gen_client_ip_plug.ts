@@ -22,7 +22,19 @@ const plug = ({
   \`x-real-ip\` header nginx writes over whatever the client sent.
 
   Off unless \`config :${AppNameSnake}, :trust_proxy\` is true (TRUST_PROXY=true, set by
-  compose.cluster.yaml): without a proxy in front, the header is whatever the client claims.
+  compose.cluster.yaml).
+
+  > #### SECURITY WARNING: IP spoofing {: .error}
+  >
+  > With TRUST_PROXY=true, the app believes any \`x-real-ip\` header it receives. Turn it on only when
+  > BOTH are true:
+  >
+  >   * the app can NOT be reached directly from the public internet: all traffic is forced through
+  >     the proxy, and the app's own ports are private
+  >   * the proxy overwrites \`x-real-ip\` on every request, as docker/nginx/cluster.conf does
+  >
+  > Otherwise anyone can send a fake \`x-real-ip\` and get past the sign-in lockout, rate limiters and
+  > IP bans, or lock out someone else's IP.
 
   ## Examples
 
