@@ -1,0 +1,101 @@
+/**
+ * Runs programs with the bundle's toolchain first on PATH and the run's own home folder.
+ *
+ * Windows names the variable Path, so the existing key is reused. Windows batch files (mix.bat)
+ * only start through a shell, so their arguments are quoted.
+ *
+ * @module test/lib/exec
+ * @example
+ * ```js
+ * import { run } from "./exec.mjs";
+ * await run("mix", ["ecto.migrate"], { cwd: PROJECT_DIR, log: "migrate" });
+ * ```
+ */
+import { spawn, spawnSync } from "node:child_process";
+import { createWriteStream, readFileSync, writeFileSync } from "node:fs";
+import { delimiter, join } from "node:path";
+import { BROWSERS_DIR, BUNDLE_DIR, HOME_DIR, LOGS_DIR } from "./paths.mjs";
+
+const isWindows = process.platform === "win32";
+
+const toolchain = (...parts) => join(BUNDLE_DIR, "toolchain", ...parts);
+
+const BINS = [
+  toolchain("erlang", "bin"),
+  toolchain("elixir", "bin"),
+  isWindows ? toolchain("node") : toolchain("node", "bin"),
+  toolchain("bin"),
+  toolchain("pnpm"),
+  toolchain("agentsync", "node_modules", ".bin"),
+];
+
+const PATH_KEY = Object.keys(process.env).find((key) => key.toUpperCase() === "PATH") || "PATH";
+
+const runEnv = (extra = {}) => ({
+  ...process.env,
+  [PATH_KEY]: [...BINS, process.env[PATH_KEY]].join(delimiter),
+  HOME: HOME_DIR,
+  USERPROFILE: HOME_DIR,
+  HEX_HOME: join(BUNDLE_DIR, "hex"),
+  MIX_HOME: join(BUNDLE_DIR, "mix"),
+  PLAYWRIGHT_BROWSERS_PATH: BROWSERS_DIR,
+  pnpm_config_minimum_release_age: "0",
+  pnpm_config_pm_on_fail: "ignore",
+  MIX_ENV: "dev",
+  ...extra,
+});
+
+const quote = (arg) => (/[\s"&|<>^]/.test(arg) ? `"${arg.replace(/"/g, '\\"')}"` : arg);
+
+/** The log exists as soon as this returns, so it can be read right away */
+const start = (command, args, { cwd, env, log = command, shell = isWindows } = {}) => {
+  const file = join(LOGS_DIR, `${log}.log`),
+    _created = writeFileSync(file, ""),
+    out = createWriteStream(file, { flags: "a" }),
+    line = shell ? [[command, ...args].map(quote).join(" "), []] : [command, args],
+    child = spawn(...line, {
+      cwd,
+      env: runEnv(env),
+      shell,
+      stdio: ["ignore", "pipe", "pipe"],
+      detached: !isWindows,
+    });
+  child.stdout.pipe(out, { end: false });
+  child.stderr.pipe(out, { end: false });
+  child.on("close", () => out.end());
+  return { child, file, closed: new Promise((resolve) => out.on("finish", resolve)) };
+};
+
+const tail = (file, lines = 25) =>
+  readFileSync(file, "utf8").trimEnd().split("\n").slice(-lines).join("\n");
+
+const killGroup = (pid) => {
+  try {
+    process.kill(-pid, "SIGTERM");
+  } catch {
+    return null;
+  }
+};
+
+/** Stops a program and everything it started */
+const stop = ({ pid }) =>
+  isWindows
+    ? spawnSync("taskkill", ["/pid", String(pid), "/T", "/F"], { stdio: "ignore" })
+    : killGroup(pid);
+
+/** Resolves with the log file and seconds taken; rejects with the end of the log on failure */
+const run = async (command, args, { timeout = 20 * 60_000, ...options } = {}) => {
+  const began = Date.now(),
+    { child, file, closed } = start(command, args, options),
+    timer = setTimeout(() => stop(child), timeout),
+    code = await new Promise((resolve) => {
+      child.on("error", ({ message }) => resolve(message));
+      child.on("close", resolve);
+    });
+  clearTimeout(timer);
+  if (code === 0) return { file, seconds: (Date.now() - began) / 1000 };
+  await Promise.race([closed, new Promise((resolve) => setTimeout(resolve, 1000))]);
+  throw new Error(`${[command, ...args].join(" ")} failed (${code})\n${tail(file)}`);
+};
+
+export { run, start, stop, isWindows, toolchain, tail };
