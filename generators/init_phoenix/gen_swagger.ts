@@ -13,6 +13,7 @@
  */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
+import { gen_swagger_requests } from "./gen_swagger_requests";
 import { gen_swagger_types } from "./gen_swagger_types";
 import { AppData } from "../../readers/get_app_data";
 
@@ -154,8 +155,10 @@ const swaggerTask = ({
   \`${AppNameCamel}.Utils.ErrorBody.t\`. A controller that builds a body inline keeps PhoenixSpec's
   inferred shape, or its __openapi__/0 declaration:
   %{action => %{request: schema, parameters: [parameter], responses: %{status => schema}}},
-  looked up by {OpenAPI path, verb}. Query parameters (PhoenixSpec lists path parameters only)
-  are added after the path ones.
+  looked up by {OpenAPI path, verb}.
+
+  Query parameters, request headers and body fields are what each action reads, found in its
+  source (\`${AppNameCamel}.Swagger.Requests\`); a declared request or parameter wins over a found one.
 
   Each action's @auth (\`__auth__/0\`, see \`${AppNameCamel}.Utils.DeclareAuth\`) sets its security, scopes
   and requirement text (\`${AppNameCamel}.Swagger.Auth\`); a controller with only auth_tags exports
@@ -169,7 +172,7 @@ const swaggerTask = ({
   """
   use Mix.Task
 
-  alias ${AppNameCamel}.Swagger.{Auth, Docs, Responses, Typespec}
+  alias ${AppNameCamel}.Swagger.{Auth, Docs, Requests, Responses, Typespec}
   alias ${AppNameCamel}.Utils.ErrorBody
 
   @impl Mix.Task
@@ -207,12 +210,13 @@ const swaggerTask = ({
     |> PhoenixSpec.OpenAPI.generate()
     |> Map.update!(:paths, &api_paths/1)
     |> Map.update!(:paths, &with_auth_tags(&1, router))
+    |> infer_requests(router)
     |> declare_types(router)
     |> typed(router)
   end
 
   defp typed(spec, router) do
-    routes = Enum.group_by(router.__routes__(), &{openapi_path(&1.path), to_string(&1.verb)})
+    routes = routes(router)
     auth = Auth.declarations(router)
     {_errors, components} = Typespec.type_ref(ErrorBody, :t, spec.components.schemas)
 
@@ -373,6 +377,25 @@ const swaggerTask = ({
     {:ok, map_size(spec.paths)}
   end
 
+  defp routes(router),
+    do: Enum.group_by(router.__routes__(), &{openapi_path(&1.path), to_string(&1.verb)})
+
+  defp infer_requests(spec, router) do
+    routes = routes(router)
+
+    Map.update!(spec, :paths, fn paths ->
+      Map.new(paths, fn {path, ops} ->
+        {path,
+         Map.new(ops, fn {verb, op} ->
+           {verb, infer_request(op, routes[{to_string(path), to_string(verb)}])}
+         end)}
+      end)
+    end)
+  end
+
+  defp infer_request(op, nil), do: op
+  defp infer_request(op, [route | _]), do: Requests.operation(op, route)
+
   defp declare_types(spec, router) do
     declared = declarations(router)
 
@@ -408,7 +431,14 @@ const swaggerTask = ({
   end
 
   defp declare_parameters(op, nil), do: op
-  defp declare_parameters(op, params), do: Map.update(op, :parameters, params, &(&1 ++ params))
+
+  defp declare_parameters(op, params) do
+    named = Enum.map(params, &{&1.name, to_string(&1.in)})
+
+    Map.update(op, :parameters, params, fn found ->
+      Enum.reject(found, &({&1.name, to_string(&1.in)} in named)) ++ params
+    end)
+  end
 
   defp declare_request(op, nil), do: op
 
@@ -553,6 +583,7 @@ const gen_swagger = (appData: AppData) => {
       "gen_swagger",
     ),
     gen_swagger_types(appData),
+    gen_swagger_requests(appData),
   ]);
 };
 

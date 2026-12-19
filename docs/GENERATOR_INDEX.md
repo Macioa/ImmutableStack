@@ -1167,6 +1167,11 @@ dep or route.
 - **Elixir modules:** `Mix.Project`, `Mix.Task`, `Mix.Tasks.Swagger.Update`, `Phoenix.Router`, `PhoenixSpec.OpenAPI`, `Plug.Conn`, `Plug.Conn.Status`, `Swagger.Spec`, `Utils.ErrorBody`, `Web.ApiSpec`
 - **Routes:** `/openapi.json`
 
+## generators/init_phoenix/gen_swagger_requests.ts
+
+- **Exports:** `gen_swagger_requests`
+- **Elixir modules:** `Ecto.Changeset`, `Ecto.Embedded`, `Ecto.Schema`, `ExUnit.Case`, `PhoenixSpec.TypeMapping`, `Plug.Conn`, `Swagger.Requests`, `Swagger.RequestsTest`, `Swagger.RequestsTest.Item`, `Swagger.Source`, `Web.PostController`
+
 ## generators/init_phoenix/gen_swagger_types.ts
 
 - **Exports:** `gen_swagger_types`
