@@ -8,7 +8,7 @@
  * ```ts
  * import { devCorsConfig } from "@/utils/cors";
  * const config = devCorsConfig("my_app_web", { mobile: true });
- * const prod = prodCorsConfig("my_app");
+ * const prod = prodCorsConfig("my_app", "MyApp");
  * ```
  */
 const EXPO_PORT = 8081;
@@ -25,11 +25,11 @@ const devCorsConfig = (app: string, { mobile = false }: { mobile?: boolean } = {
   credentials: true`;
 
 /** Prod (config/runtime.exs): only the UI origins named in CORS_ORIGINS */
-const prodCorsConfig = (app: string) => `if config_env() == :prod do
+const prodCorsConfig = (app: string, camel: string) => `if config_env() == :prod do
   # Credentialed requests (the refresh cookie) need exact origins, never "*".
   # Set CORS_ORIGINS to a comma-separated list of the UI origins.
   config :${app}, CORSPlug,
-    origin: String.split(System.get_env("CORS_ORIGINS", "${PROD_ORIGIN}"), ",", trim: true),
+    origin: "CORS_ORIGINS" |> System.get_env("${PROD_ORIGIN}") |> ${camel}.Utils.Env.list(),
     credentials: true
 end
 `;

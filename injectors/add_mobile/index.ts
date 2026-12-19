@@ -1,5 +1,7 @@
 /**
  * Injectors for add_mobile: Expo packages and scripts in package.json, the dockerignore and dev CORS for the Expo port.
+ * The generated dev CORS config is swapped for its mobile form; one reformatted since gets the Expo port
+ * spliced in after the last node port (4300, or 4200 in older projects).
  *
  * @module injectors/add_mobile/index
  * @example
@@ -79,8 +81,6 @@ const inject_mobile_dockerignore = ({ UmbrellaDir }: AppData) => {
   );
 };
 
-// The generated dev CORS config, swapped for its mobile form; a config reformatted since gets the
-// Expo port spliced in after the last node port (4200 in older projects)
 const withExpoOrigin = (app: string) => (content: string) => {
   const generated = devCorsConfig(app);
   if (content.includes(`${EXPO_PORT}`)) return content;

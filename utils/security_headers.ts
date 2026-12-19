@@ -50,11 +50,11 @@ config :${app}, :security_headers,
   ]`;
 
 /** Runtime (config/runtime.exs, every env): more connect-src origins from CSP_CONNECT_SRC */
-const runtimeSecurityHeadersConfig = (app: string) =>
+const runtimeSecurityHeadersConfig = (app: string, camel: string) =>
   `# More connect-src origins for the security headers' CSP, comma-separated: the API and socket
 # origins the UI calls in prod (other envs take them from config :${app}, :ui)
 config :${app}, :security_headers,
-  extra_connect_src: String.split(System.get_env("CSP_CONNECT_SRC", ""), ",", trim: true)
+  extra_connect_src: "CSP_CONNECT_SRC" |> System.get_env() |> ${camel}.Utils.Env.list()
 `;
 
 export { securityHeadersConfig, relaxedSecurityHeadersConfig, runtimeSecurityHeadersConfig };

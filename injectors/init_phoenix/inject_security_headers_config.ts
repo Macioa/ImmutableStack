@@ -12,32 +12,25 @@
 import { join } from "@/utils/path";
 import { AppData } from "@/readers/get_app_data";
 import { runtimeSecurityHeadersConfig, securityHeadersConfig } from "@/utils/security_headers";
+import { inject_before_prod, insert_once_before } from "../shared/runtime_config";
 import { rewrite_file } from "../shared/whole_file";
 
 const JASON = "# Use Jason for JSON parsing in Phoenix\n";
 
-const PROD = "if config_env() == :prod do\n";
-
 const MARKER = ":security_headers,";
 
-/** Inserts block before anchor once, and leaves a file without the anchor alone */
-const insertBefore = (anchor: string, block: string) => (content: string) =>
-  content.includes(MARKER) || !content.includes(anchor)
-    ? content
-    : content.replace(anchor, `${block}\n${anchor}`);
-
-const inject_security_headers_config = ({ UmbrellaDir, AppNameSnake }: AppData) => {
-  const configDir = join(UmbrellaDir, "config");
+const inject_security_headers_config = (appData: AppData) => {
+  const { UmbrellaDir, AppNameSnake, AppNameCamel } = appData;
 
   return Promise.all([
     rewrite_file(
-      join(configDir, "config.exs"),
-      insertBefore(JASON, securityHeadersConfig(AppNameSnake)),
+      join(UmbrellaDir, "config", "config.exs"),
+      insert_once_before(JASON, { marker: MARKER, block: securityHeadersConfig(AppNameSnake) }),
       "inject_security_headers_config",
     ),
-    rewrite_file(
-      join(configDir, "runtime.exs"),
-      insertBefore(PROD, runtimeSecurityHeadersConfig(AppNameSnake)),
+    inject_before_prod(
+      appData,
+      { marker: MARKER, block: runtimeSecurityHeadersConfig(AppNameSnake, AppNameCamel) },
       "inject_security_headers_config",
     ),
   ]);

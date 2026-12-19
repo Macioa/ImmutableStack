@@ -10,11 +10,13 @@
  */
 const SETTINGS = `# Load balancer of compose.cluster.yaml: one server per endpoint, spread over every node in turn.
 # Rewritten with compose.cluster.yaml each time immutable adds a component.
+# - resolver is Docker's DNS: a recreated node is found at its new address
+# - a node that is down is skipped after 2 seconds, and its request goes to the next one
+# - websockets are upgraded; live streams (SSE) are sent as they come and may be quiet for an hour
+# - the app sets the upload limit, not nginx
 
-# Docker's DNS: a node that is recreated is found at its new address
 resolver 127.0.0.11 valid=5s ipv6=off;
 
-# Websockets ask for an upgrade; every other request leaves the connection to the node open or closed
 map $http_upgrade $connection_upgrade {
   default upgrade;
   '' '';
@@ -28,12 +30,9 @@ proxy_set_header X-Real-IP $remote_addr;
 proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
 proxy_set_header X-Forwarded-Proto $scheme;
 
-# A node that is down is skipped after 2 seconds, and its request goes to the next one
 proxy_connect_timeout 2s;
-# Live streams (SSE) reach the browser as they are sent, and may be quiet for long
 proxy_buffering off;
 proxy_read_timeout 1h;
-# The app sets the upload limit
 client_max_body_size 0;
 `;
 

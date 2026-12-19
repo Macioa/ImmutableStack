@@ -8,11 +8,8 @@
  * await add_auth_security_runtime(apiAppData);
  * ```
  */
-import { join } from "@/utils/path";
 import { ApiAppData } from "@/generators/add_api";
-import { rewrite_file } from "../shared/whole_file";
-
-const PROD = "if config_env() == :prod do\n";
+import { inject_before_prod } from "../shared/runtime_config";
 
 const securityConfig = (AppNameCamel: string) => `System.get_env()
 |> Map.put(
@@ -25,16 +22,13 @@ const securityConfig = (AppNameCamel: string) => `System.get_env()
 |> Enum.each(fn {app, settings} -> config(app, settings) end)
 `;
 
-/** Placed before phx.new's prod block, which the release injectors rewrite */
-const securityBeforeProd = (AppNameCamel: string) => (content: string) =>
-  content.includes(`${AppNameCamel}.SecurityEnv.config(`) || !content.includes(PROD)
-    ? content
-    : content.replace(PROD, `${securityConfig(AppNameCamel)}\n${PROD}`);
-
-const add_auth_security_runtime = ({ UmbrellaDir, AppNameCamel }: ApiAppData) =>
-  rewrite_file(
-    join(UmbrellaDir, "config", "runtime.exs"),
-    securityBeforeProd(AppNameCamel),
+const add_auth_security_runtime = (appData: ApiAppData) =>
+  inject_before_prod(
+    appData,
+    {
+      marker: `${appData.AppNameCamel}.SecurityEnv.config(`,
+      block: securityConfig(appData.AppNameCamel),
+    },
     "add_auth_security_runtime",
   );
 

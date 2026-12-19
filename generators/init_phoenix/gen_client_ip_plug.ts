@@ -43,11 +43,16 @@ const plug = ({
   >   * With \`x-forwarded-for\`, users on private IPs can fake theirs unless CLIENT_IP_RANGES lists them
   >   * Keep the app's own ports private, so all public traffic is forced through the proxy
 
+  \`RemoteIp\` itself trusts whoever connects, so the connection's own IP is matched against the list
+  first: it is looked up with everyone else counted as a proxy to skip, and found only when listed.
+
   ## Examples
 
       plug(${AppNameCamel}.Plugs.ClientIp)
   """
   @behaviour Plug
+
+  alias ${AppNameCamel}.Utils
 
   @everyone ["0.0.0.0/0", "::/0"]
 
@@ -71,20 +76,14 @@ const plug = ({
       clients: Keyword.get(config, :client_ranges, [])
     ]
 
-  # RemoteIp trusts whoever connects, so the connection's own IP is matched first: with everyone else
-  # a proxy to skip, it finds the IP only when it is in the list
   defp trusted?(_ip, []), do: false
 
   defp trusted?(ip, proxies) do
-    peer = ip |> ipv4() |> :inet.ntoa() |> to_string()
+    peer = ip |> Utils.RemoteIp.ipv4() |> Utils.RemoteIp.to_string()
 
     nil !=
       RemoteIp.from([{"peer", peer}], headers: ["peer"], proxies: @everyone, clients: proxies)
   end
-
-  # An endpoint that listens on IPv6 sees an IPv4 proxy as ::ffff:a.b.c.d
-  defp ipv4({0, 0, 0, 0, 0, 0xFFFF, _, _} = ip), do: :inet.ipv4_mapped_ipv6_address(ip)
-  defp ipv4(ip), do: ip
 end
 `;
 

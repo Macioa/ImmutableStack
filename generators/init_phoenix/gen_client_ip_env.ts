@@ -24,21 +24,31 @@ const settings = ({ AppNameCamel }: AppData) => `defmodule ${AppNameCamel}.Clien
   | \`CLIENT_IP_HEADER\` | Used unless empty | connections/proxies.exs or Infisical, then \`x-forwarded-for\` on a detected platform, else \`x-real-ip\` |
   | \`CLIENT_IP_RANGES\` | The exact list, even when empty | connections/proxies.exs or Infisical |
 
-  The container's env wins, so a wrong list is fixed by a restart, without a rebuild.
+  The container's env wins, so a wrong list is fixed by a restart, without a rebuild. An entry that
+  is no IP or CIDR range stops the boot, since RemoteIp would otherwise raise on every request.
 
   > #### SECURITY WARNING: IP spoofing {: .error}
   >
-  > Whatever is trusted here can name any client IP (see \`${AppNameCamel}.Plugs.ClientIp\`). A platform adds
-  > its proxies only with \`detect_platform: true\` (runtime.exs: prod only) and when every one of
-  > its env vars is set. Setting TRUSTED_PROXIES on the container turns that off.
+  > Whatever is trusted here can name any client IP. Read the rules in \`${AppNameCamel}.Plugs.ClientIp\`
+  > before setting any of these.
+  >
+  >   * Whoever can change these values, in config/ or in Infisical, decides who can fake an IP. In
+  >     Infisical, keep the three in a folder only admins can write to (every folder is read)
+  >   * A platform's proxies are trusted only with \`detect_platform: true\` (runtime.exs: prod only)
+  >     and when every one of its env vars is set. TRUSTED_PROXIES on the container turns that off
+  >   * On a platform the header defaults to \`x-forwarded-for\`, because platforms pass \`x-real-ip\`
+  >     on as the client sent it
+
+  In compose.cluster.yaml the nodes trust nginx's fixed address, plus any TRUSTED_PROXIES in
+  docker/.env. Behind a CDN or another load balancer, set there \`TRUSTED_PROXIES=<its ranges>\`,
+  \`CLIENT_IP_HEADER=x-forwarded-for\` and \`CLIENT_IP_RANGES=\` (empty). The nodes' own ports stay on
+  127.0.0.1, so all outside traffic goes through nginx.
 
   ## Examples
 
       ${AppNameCamel}.ClientIpEnv.config(System.get_env(), ${AppNameCamel}.Secrets.connection_env(), detect_platform: true)
-
-  On a platform the header defaults to \`x-forwarded-for\`: platforms pass \`x-real-ip\` on as the client
-  sent it. Entries are checked here, since RemoteIp would raise on every request instead.
   """
+  alias ${AppNameCamel}.Utils.Env
 
   @platforms [
     %{
@@ -54,17 +64,14 @@ const settings = ({ AppNameCamel }: AppData) => `defmodule ${AppNameCamel}.Clien
   ]
   @no_platform %{name: nil, proxies: []}
 
-  @doc """
-  The \`:client_ip\` settings, from the running env and the compiled-in connection settings.
-  Raises on an entry that is no IP or CIDR range.
-  """
+  @doc "The \`:client_ip\` settings, from the running env and the compiled-in connection settings."
   def config(env, built_in, opts \\\\ []) do
     platform = platform(env, Keyword.get(opts, :detect_platform, false))
 
     [
       trusted_proxies: proxies(env, built_in, platform),
       header: header(env, built_in, platform),
-      client_ranges: list(env["CLIENT_IP_RANGES"] || built_in["CLIENT_IP_RANGES"])
+      client_ranges: Env.list(env["CLIENT_IP_RANGES"] || built_in["CLIENT_IP_RANGES"])
     ]
     |> validate!()
   end
@@ -81,25 +88,23 @@ const settings = ({ AppNameCamel }: AppData) => `defmodule ${AppNameCamel}.Clien
 
   defp platform(env, true) do
     Enum.find(@platforms, @no_platform, fn %{markers: markers} ->
-      Enum.all?(markers, &(env[&1] not in [nil, ""]))
+      Enum.all?(markers, &Env.present(env, &1))
     end)
   end
 
-  defp proxies(%{"TRUSTED_PROXIES" => exact}, _built_in, _platform), do: list(exact)
+  defp proxies(%{"TRUSTED_PROXIES" => exact}, _built_in, _platform), do: Env.list(exact)
 
   defp proxies(_env, built_in, platform),
-    do: Enum.uniq(list(built_in["TRUSTED_PROXIES"]) ++ platform.proxies)
+    do: Enum.uniq(Env.list(built_in["TRUSTED_PROXIES"]) ++ platform.proxies)
 
   defp header(env, built_in, platform) do
-    [env["CLIENT_IP_HEADER"], built_in["CLIENT_IP_HEADER"], default_header(platform)]
-    |> Enum.find(&(&1 not in [nil, ""]))
+    [env, built_in]
+    |> Enum.find_value(default_header(platform), &Env.present(&1, "CLIENT_IP_HEADER"))
     |> String.downcase()
   end
 
   defp default_header(%{name: nil}), do: "x-real-ip"
   defp default_header(_platform), do: "x-forwarded-for"
-
-  defp list(value), do: String.split(value || "", [",", " "], trim: true)
 
   defp validate!(settings) do
     Enum.each(settings[:trusted_proxies] ++ settings[:client_ranges], &RemoteIp.Block.parse!/1)

@@ -126,36 +126,20 @@ const CLUSTER: ConnectionType = {
   ],
 };
 
-/** The proxies in front of the app, for its clients' IPs (<App>.ClientIpEnv): TRUSTED_PROXIES, CLIENT_IP_HEADER, CLIENT_IP_RANGES */
 const PROXIES: ConnectionType = {
   type: "proxies",
   title: "Proxy",
-  groups: () => [
+  groups: ({ AppNameCamel }) => [
     {
       group: "trusted",
       comment: [
-        "!! SECURITY WARNING: IP SPOOFING !!",
-        "The app believes client_ip's header from any proxy listed here: whoever can change these values,",
-        "here or in Infisical, can let anyone fake their IP past the sign-in lockout, rate limiters and",
-        "IP bans. List only your own proxies, never a range users connect from. In Infisical, keep",
-        "TRUSTED_PROXIES, CLIENT_IP_HEADER and CLIENT_IP_RANGES in a folder only admins can write to",
-        "(every folder is read).",
-        "",
-        "The exception to the order above: the same env vars on the running container win over",
-        "these values, so a wrong list is fixed by a restart. TRUSTED_PROXIES there is the exact list.",
-        "",
-        "IPs or CIDR ranges, comma separated: your load balancer or CDN. Cloud Run's and Azure Container",
-        "Apps' own proxies are added in prod when the app detects them.",
+        `SECURITY WARNING: IP spoofing. Read ${AppNameCamel}.Plugs.ClientIp and ${AppNameCamel}.ClientIpEnv first.`,
       ],
       keys: [["proxies", ""]],
     },
     {
       group: "client_ip",
-      comment: [
-        "header: one your proxy overwrites or appends to. Blank: x-real-ip, or x-forwarded-for on",
-        "Cloud Run and Container Apps.",
-        "ranges: private ranges users connect from (a VPN), or those users can fake their IP",
-      ],
+      comment: [],
       keys: [
         ["header", ""],
         ["ranges", ""],
