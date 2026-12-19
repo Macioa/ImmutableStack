@@ -49,6 +49,7 @@ const inputForExType = (exType: string): FieldInput => {
     case "json":
       return { tag: "textarea", type: "", kind: "json" };
     case "text":
+    case "embedded":
       return { tag: "textarea", type: "", kind: "text" };
     default:
       return { tag: "input", type: "text", kind: "text" };
