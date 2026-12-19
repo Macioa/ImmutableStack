@@ -1,5 +1,5 @@
 /**
- * Writes the web app's `LiveSSE`: runs any LiveView mount/handle_info callbacks in one process per
+ * Writes a web or API app's `LiveSSE` unless the app already has one: runs any LiveView mount/handle_info callbacks in one process per
  * Server-Sent Events connection and sends each change of one stream as JSON, where LiveView would
  * send a DOM diff. An entity's `<Entity>Live.SSE` plug only names its callbacks, stream and JSON.
  *
@@ -7,14 +7,16 @@
  * @example
  * ```ts
  * import { gen_live_sse } from "@/generators/init_phoenix/gen_live_sse";
- * await gen_live_sse(appData, "web");
+ * await gen_live_sse({ WebDir: "apps/my_app_web", WebLib: "my_app_web", WebModule: "MyAppWeb" });
  * ```
  */
 import { join } from "../../utils/path";
-import { generateFile } from "../index";
-import { AppData } from "../../readers/get_app_data";
+import { generateFileOnce } from "../index";
+import { GenTarget } from "../../readers/genfile/gen_target";
 
-const live_sse = ({ AppNameCamel }: AppData) => `defmodule ${AppNameCamel}Web.LiveSSE do
+type LiveSseTarget = Pick<GenTarget, "WebDir" | "WebLib" | "WebModule">;
+
+const live_sse = (WebModule: string) => `defmodule ${WebModule}.LiveSSE do
   @moduledoc """
   Runs LiveView callbacks for a React UI: one process per Server-Sent Events connection, like a
   LiveView process. After each callback it sends the stream's changes as JSON ops
@@ -105,11 +107,14 @@ const live_sse = ({ AppNameCamel }: AppData) => `defmodule ${AppNameCamel}Web.Li
 end
 `;
 
-const gen_live_sse = async (appData: AppData, webName: string = "web") => {
-  const { AppNameSnake, AppDir } = appData,
-    dir = join(AppDir, `${AppNameSnake}_${webName}`, `lib/${AppNameSnake}_web/live`);
-
-  return generateFile({ dir, filename: "live_sse.ex", content: live_sse(appData) }, "gen_live_sse");
-};
+const gen_live_sse = async ({ WebDir, WebLib, WebModule }: LiveSseTarget) =>
+  generateFileOnce(
+    {
+      dir: join(WebDir, `lib/${WebLib}/live`),
+      filename: "live_sse.ex",
+      content: live_sse(WebModule),
+    },
+    "gen_live_sse",
+  );
 
 export { gen_live_sse };

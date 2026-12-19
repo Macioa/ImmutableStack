@@ -21,6 +21,14 @@ import { inject_tenant } from "@/injectors/gen_phoenix/inject_tenant";
 import { gen_phx_live } from "@/generators/gen_phoenix/gen_phx_live";
 import { gen_phx_live_access_tests } from "@/generators/gen_phoenix/gen_phx_live/access_tests";
 import { inject_live_router } from "@/injectors/gen_phoenix/inject_live_router";
+import { inject_embedded } from "@/injectors/gen_phoenix/inject_embedded";
+import { gen_embedded_setup } from "@/generators/gen_phoenix/gen_embedded_setup";
+
+const has_embedded = ({ Schema, ImmutableGlobal }: GenTypes) =>
+  Object.values((Schema || ImmutableGlobal)?.ex || {}).includes("embedded");
+
+const gen_embedded = (generator: ImmutableGenerator) =>
+  Promise.all([gen_embedded_setup(generator), inject_embedded(generator)]);
 
 /**
  * The LiveView stream, run after inject_router since both edit the router.
@@ -40,6 +48,8 @@ const gen_phx = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
 
   if (generator.tenant)
     res.push(await gen_tenant_runtime(generator), await inject_tenant(generator));
+
+  if (gen.schema && has_embedded(genTypes)) res.push(await gen_embedded(generator));
 
   if (gen.schema) {
     const keptSchemaMarkedWhenFirstGenerated = schema_exists(generator),

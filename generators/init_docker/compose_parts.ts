@@ -30,6 +30,9 @@ const indent = (spaces: number) => (text: string) =>
 const yamlEnv = (pairs: [string, string][]) =>
   pairs.map(([key, value]) => `${key}: "${value}"`).join("\n");
 
+const portMappings = (mappings: string[]) =>
+  mappings.map((mapping) => `    - "${mapping}"`).join("\n");
+
 // The build of one shared stage, from the umbrella root
 const sharedBuild = (file: string, target: string, args: string = "") => `build:
   context: ..
@@ -81,6 +84,7 @@ export {
   HEADER,
   indent,
   yamlEnv,
+  portMappings,
   sharedBuild,
   MIX_ENV_ARG,
   BUILD_SECRETS,

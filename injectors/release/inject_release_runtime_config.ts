@@ -11,8 +11,8 @@
 import { join } from "@/utils/path";
 import { inject_file, Injection, InjectType as T } from "..";
 import { AppData } from "@/readers/get_app_data";
+import { PROD_BLOCK } from "../shared/runtime_config";
 
-const PROD = "if config_env() == :prod do\n";
 const IPV6 = `  maybe_ipv6 = if System.get_env("ECTO_IPV6") in ~w(true 1), do: [:inet6], else: []\n`;
 
 const phxServer = (app: string, camel: string) => `if System.get_env("PHX_SERVER") do
@@ -25,7 +25,7 @@ end
 const withPhxServer = (app: string, camel: string) => (content: string) =>
   content.includes(`System.get_env("PHX_SERVER")`)
     ? content
-    : content.replace(PROD, `${phxServer(app, camel)}${PROD}`);
+    : content.replace(PROD_BLOCK, `${phxServer(app, camel)}${PROD_BLOCK}`);
 
 // A component release without the Repo (tree shaken out) needs no DATABASE_URL
 const withRepoGuard = (camel: string) => (content: string) =>
@@ -34,8 +34,8 @@ const withRepoGuard = (camel: string) => (content: string) =>
     : content
         .replace(`\n${IPV6}`, "")
         .replace(
-          `${PROD}  database_url =`,
-          `${PROD}${IPV6}\n  # Only releases that hold the Repo need a database\n  if Code.ensure_loaded?(${camel}.Repo) do\n  database_url =`,
+          `${PROD_BLOCK}  database_url =`,
+          `${PROD_BLOCK}${IPV6}\n  # Only releases that hold the Repo need a database\n  if Code.ensure_loaded?(${camel}.Repo) do\n  database_url =`,
         )
         .replace(/(socket_options: maybe_ipv6\n)/, "$1  end\n");
 

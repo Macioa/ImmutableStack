@@ -30,12 +30,10 @@ const clusterChildren = (camel: string) =>
  * build) first, then the env var at start, then the two local nodes
  */
 const topologies = (app: string) => `    cluster_hosts =
-      [
-        ${toUpperCamel(app)}.Secrets.connection(:cluster, :cluster, :hosts),
-        System.get_env("CLUSTER_HOSTS")
-      ]
-      |> Enum.find("a@localhost,b@localhost", &(&1 not in [nil, ""]))
-      |> String.split(",", trim: true)
+      (${toUpperCamel(app)}.Secrets.connection(:cluster, :cluster, :hosts) ||
+         ${toUpperCamel(app)}.Utils.Env.present(System.get_env(), "CLUSTER_HOSTS") ||
+         "a@localhost,b@localhost")
+      |> ${toUpperCamel(app)}.Utils.Env.list()
       |> Enum.map(&String.to_atom/1)
 
     topologies = [

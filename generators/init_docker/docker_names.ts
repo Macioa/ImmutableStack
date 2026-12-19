@@ -22,6 +22,7 @@ const IMAGES = {
   postgres: "postgres:17-alpine",
   timescale: "timescale/timescaledb:latest-pg17",
   pgvector: "0.8.0",
+  nginx: "nginx:1.28-alpine",
   android: "reactnativecommunity/react-native-android:v22.0",
 };
 

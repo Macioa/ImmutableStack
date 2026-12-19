@@ -25,7 +25,7 @@ const inject_web_endpoint = async (
       [
         InjectType.BEFORE,
         /# Serve at "\/" the static files/,
-        `plug(${AppNameCamel}.Plugs.SecurityHeaders)\n\n  `,
+        `plug(${AppNameCamel}.Plugs.ClientIp)\n  plug(${AppNameCamel}.Plugs.SecurityHeaders)\n\n  `,
       ],
       [
         InjectType.AFTER,
