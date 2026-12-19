@@ -23,6 +23,7 @@ const clientIpConfig = ({ AppNameCamel, AppNameSnake }: AppData) =>
 # or append to on every request; keep the app's own ports private, so all public traffic is forced
 # through the proxy. Otherwise anyone can fake their IP and get past the sign-in lockout, rate
 # limiters and IP bans, or lock out someone else's IP.
+# A CDN's header (cf-connecting-ip) is safe only when nothing but the CDN can reach your proxy.
 env_list = &(&1 |> System.get_env("") |> String.split([",", " "], trim: true))
 
 config :${AppNameSnake}, :client_ip,
