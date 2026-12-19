@@ -42,9 +42,9 @@ const admin_components = ({
       )
 
     ~H"""
-    <div :if={@total > 0} class="d-flex align-items-center gap-2">
+    <div :if={@total > 0} class="d-flex align-items-center">
       <button class="btn btn-outline-secondary btn-sm" disabled={@page == 0} phx-click="page" phx-value-list={@list} phx-value-to={@page - 1}>Prev</button>
-      <span>{@first}–{@last} of {@total}</span>
+      <span class="mx-2">{@first}–{@last} of {@total}</span>
       <button class="btn btn-outline-secondary btn-sm" disabled={@last >= @total} phx-click="page" phx-value-list={@list} phx-value-to={@page + 1}>Next</button>
     </div>
     """
@@ -420,7 +420,8 @@ const admin_theme = ({
   .imm-admin .btn-primary, .imm-admin .nav-link.active { background: var(--imm-cyan, #0d6efd); border-color: var(--imm-cyan, #0d6efd); color: var(--imm-on-accent, #fff); }
   .imm-admin .btn-outline-primary, .imm-admin .btn-outline-secondary { border-color: var(--imm-line-strong, #6c757d); color: inherit; }
   .imm-admin .btn-danger { background: var(--imm-danger, #dc3545); border-color: var(--imm-danger, #dc3545); color: var(--imm-on-accent, #fff); }
-  .imm-admin .btn-outline-danger, .imm-admin .imm-off, .imm-admin .table td.imm-off { border-color: var(--imm-danger, #dc3545); color: var(--imm-danger, #dc3545); }
+  .imm-admin .btn-outline-danger { border-color: var(--imm-danger, #dc3545); color: var(--imm-danger, #dc3545); }
+  .imm-admin .imm-off, .imm-admin .table td.imm-off { color: var(--imm-danger, #dc3545); }
   .imm-admin .alert-info { background: var(--imm-surface-sunken, #cff4fc); color: inherit; border-color: var(--imm-line-strong, #9eeaf9); }
   .imm-admin .imm-scroll { max-height: 490px; overflow-y: auto; }
   .imm-admin .imm-row { cursor: pointer; }
