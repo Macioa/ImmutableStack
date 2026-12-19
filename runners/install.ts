@@ -1,6 +1,7 @@
 /**
  * Installs a project's dependencies from the known-good locks: seeds mix.lock or apps/pnpm-lock.yaml
- * (utils/known_good_locks), then runs mix deps.get or pnpm install.
+ * (utils/known_good_locks), then runs mix deps.get or pnpm install. Both skip pnpm's recheck of its
+ * stored files (mix deps.get runs pnpm install too); the project's own pnpm settings keep it on.
  *
  * @module runners/install
  * @example
@@ -16,6 +17,8 @@ import { seed_mix_lock, seed_pnpm_lock } from "@/utils/known_good_locks";
 
 type MixDepsGetOptions = { skipUi?: boolean; env?: NodeJS.ProcessEnv };
 
+const SKIP_STORE_RECHECK = { pnpm_config_verify_store_integrity: "false" };
+
 const mix_deps_get = (
   UmbrellaDir: string,
   caller: string,
@@ -27,7 +30,7 @@ const mix_deps_get = (
     {
       command: "mix deps.get",
       dir: UmbrellaDir,
-      env: skipUi ? { ...env, SKIP_UI_INSTALL: "1" } : env,
+      env: { ...env, ...SKIP_STORE_RECHECK, ...(skipUi ? { SKIP_UI_INSTALL: "1" } : {}) },
     },
     caller,
   );
@@ -35,7 +38,10 @@ const mix_deps_get = (
 
 const pnpm_install = (appsDir: string, caller: string) => {
   const _seeded = seed_pnpm_lock(appsDir);
-  return execute({ command: "pnpm install", dir: appsDir }, caller);
+  return execute(
+    { command: "pnpm install", dir: appsDir, env: { ...process.env, ...SKIP_STORE_RECHECK } },
+    caller,
+  );
 };
 
 export { mix_deps_get, pnpm_install };
