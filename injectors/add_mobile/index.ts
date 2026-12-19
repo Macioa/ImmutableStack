@@ -80,13 +80,13 @@ const inject_mobile_dockerignore = ({ UmbrellaDir }: AppData) => {
 };
 
 // The generated dev CORS config, swapped for its mobile form; a config reformatted since gets the
-// Expo port spliced in after 4200
+// Expo port spliced in after the last node port (4200 in older projects)
 const withExpoOrigin = (app: string) => (content: string) => {
   const generated = devCorsConfig(app);
   if (content.includes(`${EXPO_PORT}`)) return content;
   if (content.includes(generated))
     return content.replace(generated, devCorsConfig(app, { mobile: true }));
-  return content.replace(/(\b4200)(\s*\|)/, `$1, ${EXPO_PORT}$2`);
+  return content.replace(/(\b4[23]00)(\s*\|)/, `$1, ${EXPO_PORT}$2`);
 };
 
 const inject_mobile_cors = ({ UmbrellaDir, AppNameSnake }: AppData) => {

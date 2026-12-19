@@ -209,7 +209,7 @@ dep or route.
 
 - **Exports:** `add_api_endpoint`
 - **Writes:** `endpoint.ex`
-- **Elixir modules:** `Phoenix.CodeReloader`, `Phoenix.Ecto.CheckRepoStatus`, `Phoenix.Endpoint`, `Phoenix.LiveDashboard.RequestLogger`, `Phoenix.LiveView.Socket`, `Plug.Head`, `Plug.MethodOverride`, `Plug.Parsers`, `Plug.RequestId`, `Plug.Session`, `Plug.Static`, `Plug.Telemetry`, `Plugs.SecurityHeaders`
+- **Elixir modules:** `Phoenix.CodeReloader`, `Phoenix.Ecto.CheckRepoStatus`, `Phoenix.Endpoint`, `Phoenix.LiveDashboard.RequestLogger`, `Phoenix.LiveView.Socket`, `Plug.Head`, `Plug.MethodOverride`, `Plug.Parsers`, `Plug.RequestId`, `Plug.Session`, `Plug.Static`, `Plug.Telemetry`, `Plugs.ClientIp`, `Plugs.SecurityHeaders`
 
 ## generators/add_api/add_api_gettext.ts
 
@@ -1002,7 +1002,6 @@ dep or route.
 ## generators/init_docker/gen_dockercompose_cluster.ts
 
 - **Exports:** `gen_docker_compose_cluster`
-- **Writes:** `compose.cluster.yaml`
 
 ## generators/init_docker/gen_dockercompose_isolated.ts
 
@@ -1025,9 +1024,18 @@ dep or route.
 - **Writes:** `release.component.ex`
 - **Elixir modules:** `Mix.Task`, `Mix.Tasks.Release.Component`
 
+## generators/init_docker/nginx_conf.ts
+
+- **Exports:** `nginxConf`
+
 ## generators/init_phoenix/elixir_os_helpers.ts
 
 - **Exports:** `elixirRunCmd`, `elixirLinkDir`
+
+## generators/init_phoenix/gen_client_ip_plug.ts
+
+- **Exports:** `gen_client_ip_plug`
+- **Elixir modules:** `ExUnit.Case`, `Plug.Conn`, `Plug.Test`, `Plugs.ClientIp`, `Plugs.ClientIpTest`
 
 ## generators/init_phoenix/gen_cluster_monitor.ts
 
@@ -1741,6 +1749,12 @@ dep or route.
 - **Exports:** `inject_runtime_keys`
 - **Edits:** `config`
 
+## injectors/init_phoenix/inject_runtime_trust_proxy.ts
+
+- **Exports:** `inject_runtime_trust_proxy`
+- **Elixir modules:** `Plugs.ClientIp`
+- **Config:** `:${AppNameSnake}, :trust_proxy`
+
 ## injectors/init_phoenix/inject_scrinever_to_repo.ts
 
 - **Exports:** `inject_scrinever`
@@ -1807,7 +1821,7 @@ dep or route.
 ## injectors/init_phoenix/inject_web_endpoint.ts
 
 - **Exports:** `inject_web_endpoint`
-- **Elixir modules:** `Plugs.SecurityHeaders`
+- **Elixir modules:** `Plugs.ClientIp`, `Plugs.SecurityHeaders`
 
 ## injectors/init_phoenix/inject_web_prod_config.ts
 
