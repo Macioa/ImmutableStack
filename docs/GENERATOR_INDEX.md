@@ -209,7 +209,7 @@ dep or route.
 
 - **Exports:** `add_api_endpoint`
 - **Writes:** `endpoint.ex`
-- **Elixir modules:** `Phoenix.CodeReloader`, `Phoenix.Ecto.CheckRepoStatus`, `Phoenix.Endpoint`, `Phoenix.LiveDashboard.RequestLogger`, `Phoenix.LiveView.Socket`, `Plug.Head`, `Plug.MethodOverride`, `Plug.Parsers`, `Plug.RequestId`, `Plug.Session`, `Plug.Static`, `Plug.Telemetry`, `Plugs.SecurityHeaders`
+- **Elixir modules:** `Phoenix.CodeReloader`, `Phoenix.Ecto.CheckRepoStatus`, `Phoenix.Endpoint`, `Phoenix.LiveDashboard.RequestLogger`, `Phoenix.LiveView.Socket`, `Plug.Head`, `Plug.MethodOverride`, `Plug.Parsers`, `Plug.RequestId`, `Plug.Session`, `Plug.Static`, `Plug.Telemetry`, `Plugs.ClientIp`, `Plugs.SecurityHeaders`
 
 ## generators/add_api/add_api_gettext.ts
 
@@ -482,7 +482,7 @@ dep or route.
 ## generators/add_auth/add_auth_utils.ts
 
 - **Exports:** `add_auth_utils`
-- **Elixir modules:** `Ecto.Query`, `Utils.Env`, `Utils.Expiry`, `Utils.RemoteIp`
+- **Elixir modules:** `Ecto.Query`, `Utils.Expiry`
 
 ## generators/add_auth/email_providers.ts
 
@@ -886,6 +886,7 @@ dep or route.
 
 - **Exports:** `ConnectionType`, `connectionsFile`, `databaseGroup`, `databasesConnection`, `gen_all_env_connections`, `gen_connection_file`, `SHARED_DATABASE_GROUP`, `withConnectionGroup`
 - **Writes:** `infisical.exs`, `${type}.exs`
+- **Elixir modules:** `Plugs.ClientIp`
 - **Config:** `:${AppNameSnake}, :infisical`, `:${appName}, :connections`
 
 ## generators/init_configs/gen_cursorrules.ts
@@ -972,7 +973,7 @@ dep or route.
 
 ## generators/init_docker/compose_parts.ts
 
-- **Exports:** `HEADER`, `indent`, `yamlEnv`, `sharedBuild`, `MIX_ENV_ARG`, `BUILD_SECRETS`, `APP_ENV`, `POSTGRES_ENV`, `portEnv`, `mailpitService`, `healthy`
+- **Exports:** `HEADER`, `indent`, `yamlEnv`, `portMappings`, `sharedBuild`, `MIX_ENV_ARG`, `BUILD_SECRETS`, `APP_ENV`, `POSTGRES_ENV`, `portEnv`, `mailpitService`, `healthy`
 - **Config:** `:imm_release_manager`
 
 ## generators/init_docker/docker_names.ts
@@ -996,13 +997,13 @@ dep or route.
 
 ## generators/init_docker/gen_dockercompose.ts
 
-- **Exports:** `gen_docker_compose`, `serverEnv`, `endpointPorts`, `dbService`
+- **Exports:** `gen_docker_compose`, `serverEnv`, `endpointPorts`, `publishedPorts`, `dbService`
 - **Writes:** `compose.yaml`
 
 ## generators/init_docker/gen_dockercompose_cluster.ts
 
 - **Exports:** `gen_docker_compose_cluster`
-- **Writes:** `compose.cluster.yaml`
+- **Elixir modules:** `Plugs.ClientIp`
 
 ## generators/init_docker/gen_dockercompose_isolated.ts
 
@@ -1025,9 +1026,23 @@ dep or route.
 - **Writes:** `release.component.ex`
 - **Elixir modules:** `Mix.Task`, `Mix.Tasks.Release.Component`
 
+## generators/init_docker/nginx_conf.ts
+
+- **Exports:** `nginxConf`
+
 ## generators/init_phoenix/elixir_os_helpers.ts
 
 - **Exports:** `elixirRunCmd`, `elixirLinkDir`
+
+## generators/init_phoenix/gen_client_ip_env.ts
+
+- **Exports:** `gen_client_ip_env`
+- **Elixir modules:** `ExUnit.Case`, `RemoteIp.Block`, `Utils.Env`
+
+## generators/init_phoenix/gen_client_ip_plug.ts
+
+- **Exports:** `gen_client_ip_plug`
+- **Elixir modules:** `ExUnit.Case`, `Plug.Conn`, `Plug.Test`, `Plugs.ClientIp`, `Plugs.ClientIpTest`, `Utils.RemoteIp`
 
 ## generators/init_phoenix/gen_cluster_monitor.ts
 
@@ -1062,6 +1077,11 @@ dep or route.
 
 - **Exports:** `MIX_FORMAT_AND_LINT`, `CODE_EXTENSIONS`
 - **Elixir modules:** `Mix.Task`, `Mix.Tasks.Format`
+
+## generators/init_phoenix/gen_env_utils.ts
+
+- **Exports:** `gen_env_utils`
+- **Elixir modules:** `ExUnit.Case`, `Utils.Env`, `Utils.EnvTest`, `Utils.RemoteIp`
 
 ## generators/init_phoenix/gen_fallback_controller.ts
 
@@ -1499,7 +1519,6 @@ dep or route.
 ## injectors/add_auth/add_auth_security_runtime.ts
 
 - **Exports:** `add_auth_security_runtime`
-- **Edits:** `config`
 
 ## injectors/add_auth/add_auth_test_config.ts
 
@@ -1671,7 +1690,7 @@ dep or route.
 ## injectors/init_phoenix/inject_cluster_to_application.ts
 
 - **Exports:** `inject_cluster_to_application`
-- **Elixir modules:** `Cluster.Strategy.Epmd`, `Cluster.Supervisor`
+- **Elixir modules:** `Cluster.Strategy.Epmd`, `Cluster.Supervisor`, `Utils.Env`
 
 ## injectors/init_phoenix/inject_custom_compile_to_mix_exs.ts
 
@@ -1722,7 +1741,7 @@ dep or route.
 
 - **Exports:** `inject_phoenix_deps`
 - **Edits:** `mix.exs`
-- **Deps:** `cors_plug`, `dns_cluster`, `ecto_sql`, `jason`, `open_api_spex`, `phoenix`, `phoenix_live_dashboard`, `phoenix_live_view`, `phoenix_pubsub`, `phoenix_spec`, `postgrex`, `req`, `scrivener`, `scrivener_ecto`
+- **Deps:** `cors_plug`, `dns_cluster`, `ecto_sql`, `jason`, `open_api_spex`, `phoenix`, `phoenix_live_dashboard`, `phoenix_live_view`, `phoenix_pubsub`, `phoenix_spec`, `postgrex`, `remote_ip`, `req`, `scrivener`, `scrivener_ecto`
 
 ## injectors/init_phoenix/inject_phx_moduledocs.ts
 
@@ -1730,11 +1749,16 @@ dep or route.
 - **Elixir modules:** `Notes.Note`, `Phoenix.PubSub`
 - **Routes:** `/notes`
 
+## injectors/init_phoenix/inject_runtime_client_ip.ts
+
+- **Exports:** `inject_runtime_client_ip`
+- **Elixir modules:** `Plugs.ClientIp`
+- **Config:** `:${AppNameSnake}, :client_ip`
+
 ## injectors/init_phoenix/inject_runtime_cors.ts
 
 - **Exports:** `inject_runtime_cors`
-- **Edits:** `config`
-- **Config:** `:${app}, CORSPlug`
+- **Config:** `:${appData`
 
 ## injectors/init_phoenix/inject_runtime_keys.ts
 
@@ -1807,7 +1831,7 @@ dep or route.
 ## injectors/init_phoenix/inject_web_endpoint.ts
 
 - **Exports:** `inject_web_endpoint`
-- **Elixir modules:** `Plugs.SecurityHeaders`
+- **Elixir modules:** `Plugs.ClientIp`, `Plugs.SecurityHeaders`
 
 ## injectors/init_phoenix/inject_web_prod_config.ts
 
@@ -1916,6 +1940,12 @@ dep or route.
 ## injectors/shared/mix_deps.ts
 
 - **Exports:** `with_mix_dep`
+
+## injectors/shared/runtime_config.ts
+
+- **Exports:** `PROD_BLOCK`, `inject_before_prod`, `insert_once_before`
+- **Edits:** `config`
+- **Config:** `:my_app, :limit`
 
 ## injectors/shared/whole_file.ts
 

@@ -16,6 +16,7 @@ import {
   HEADER,
   indent,
   yamlEnv,
+  portMappings,
   sharedBuild,
   BUILD_SECRETS,
   MIX_ENV_ARG,
@@ -43,17 +44,16 @@ const serverEnv = (db: string, components: Component[]): [string, string][] => [
   ...endpointPortEnvsButPortSinceOneServerHoldsAll(components),
 ];
 
+const publishedPorts = (components: Component[]) =>
+  portMappings(endpointPorts(components).map(({ port }) => `${port}:${port}`));
+
 const serverService = (app: string, db: string, components: Component[]) => `${app}_server:
 ${indent(2)(sharedBuild("elixir.dockerfile", "elixir_server", MIX_ENV_ARG))}
   restart: unless-stopped
   environment:
 ${indent(4)(yamlEnv(serverEnv(db, components)))}
   ports:
-${
-  endpointPorts(components)
-    .map(({ port }) => `    - "${port}:${port}"`)
-    .join("\n") || `    - "${CONTAINER_PORT}:${CONTAINER_PORT}"`
-}
+${publishedPorts(components) || portMappings([`${CONTAINER_PORT}:${CONTAINER_PORT}`])}
   depends_on:
     ${db}:
       condition: service_healthy`;
@@ -127,4 +127,4 @@ const gen_docker_compose = (appData: AppData, components: Component[] = get_comp
     "gen_docker_compose",
   );
 
-export { gen_docker_compose, serverEnv, endpointPorts, dbService };
+export { gen_docker_compose, serverEnv, endpointPorts, publishedPorts, dbService };

@@ -126,6 +126,28 @@ const CLUSTER: ConnectionType = {
   ],
 };
 
+const PROXIES: ConnectionType = {
+  type: "proxies",
+  title: "Proxy",
+  groups: ({ AppNameCamel }) => [
+    {
+      group: "trusted",
+      comment: [
+        `SECURITY WARNING: IP spoofing. Read ${AppNameCamel}.Plugs.ClientIp and ${AppNameCamel}.ClientIpEnv first.`,
+      ],
+      keys: [["proxies", ""]],
+    },
+    {
+      group: "client_ip",
+      comment: [],
+      keys: [
+        ["header", ""],
+        ["ranges", ""],
+      ],
+    },
+  ],
+};
+
 /** The options ImmReleaseManager.Db reads, as DATABASE_<OPTION> or <NAME>_DATABASE_<OPTION> */
 const DATABASE_OPTIONS = [
   "host",
@@ -169,6 +191,7 @@ const gen_all_env_connections = (appData: AppData) =>
     CONFIG_ENVS.flatMap((env) => [
       gen_infisical_connection(appData, env),
       gen_connection_file(appData, env, CLUSTER),
+      gen_connection_file(appData, env, PROXIES),
     ]),
   );
 

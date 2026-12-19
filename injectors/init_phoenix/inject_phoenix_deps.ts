@@ -1,5 +1,5 @@
 /**
- * Adds the Phoenix, Ecto, Scrivener and database dependencies to the core app's mix.exs and CORSPlug, OpenApiSpex (Swagger UI) and LiveView (pinned) to the web app, PhoenixSpec (spec generation, build only) to the core app's mix.exs, and pins dns_cluster and phoenix_live_dashboard.
+ * Adds the Phoenix, Ecto, Scrivener, RemoteIp and database dependencies to the core app's mix.exs and CORSPlug, OpenApiSpex (Swagger UI) and LiveView (pinned) to the web app, PhoenixSpec (spec generation, build only) to the core app's mix.exs, and pins dns_cluster and phoenix_live_dashboard.
  *
  * @module injectors/init_phoenix/inject_phoenix_deps
  * @example
@@ -48,6 +48,7 @@ const inject_app_deps = async ({ LibDir, Database }: AppData) => {
       {:phoenix, "~> 1.8.17"},
       {:jason, "~> 1.2"},
       {:req, "~> 0.5"},
+      {:remote_ip, "~> 1.3"},
       {:phoenix_pubsub, "~> 2.4"},
       {:ecto_sql, "${ectoSql}"},
       {:postgrex, ">= 0.0.0"},

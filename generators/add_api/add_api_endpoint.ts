@@ -64,6 +64,7 @@ const add_api_endpoint = async ({
     longpoll: [connect_info: [session: @session_options]]
   )
 
+  plug(${AppNameCamel}.Plugs.ClientIp)
   plug(${AppNameCamel}.Plugs.SecurityHeaders)
 
   plug(Plug.Static,

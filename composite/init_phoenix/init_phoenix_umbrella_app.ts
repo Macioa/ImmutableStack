@@ -27,6 +27,7 @@ import { inject_dev_config } from "../../injectors/init_phoenix/inject_dev_confi
 import { inject_dynamic_port_config } from "../../injectors/init_phoenix/inject_dynamic_port_config";
 import { inject_env_config_folders } from "../../injectors/init_phoenix/inject_env_config_folders";
 import { inject_runtime_keys } from "../../injectors/init_phoenix/inject_runtime_keys";
+import { inject_runtime_client_ip } from "@/injectors/init_phoenix/inject_runtime_client_ip";
 import { inject_runtime_cors } from "../../injectors/init_phoenix/inject_runtime_cors";
 import { inject_lib_source_paths } from "../../injectors/init_phoenix/inject_lib_source_paths";
 import { inject_phx_moduledocs } from "../../injectors/init_phoenix/inject_phx_moduledocs";
@@ -43,6 +44,9 @@ import { inject_test_helper_exclusions } from "../../injectors/init_phoenix/inje
 import { inject_test_config } from "../../injectors/init_phoenix/inject_test_config";
 import { inject_web_endpoint } from "../../injectors/init_phoenix/inject_web_endpoint";
 import { inject_security_headers_config } from "../../injectors/init_phoenix/inject_security_headers_config";
+import { gen_client_ip_env } from "@/generators/init_phoenix/gen_client_ip_env";
+import { gen_env_utils } from "@/generators/init_phoenix/gen_env_utils";
+import { gen_client_ip_plug } from "@/generators/init_phoenix/gen_client_ip_plug";
 import { gen_security_headers_plug } from "../../generators/init_phoenix/gen_security_headers_plug";
 import { inject_web_prod_config } from "../../injectors/init_phoenix/inject_web_prod_config";
 import { mark_router } from "../../injectors/init_phoenix/mark_router";
@@ -79,6 +83,7 @@ const init_phoenix_umbrella_app = async (
     envConfigs = await inject_env_config_folders(appdata),
     runtimeKeys = await inject_runtime_keys(appdata),
     runtimeCors = await inject_runtime_cors(appdata),
+    clientIp = await inject_runtime_client_ip(appdata),
     securityHeaders = await inject_security_headers_config(appdata),
     declarations = await inject_app_declarations(appdata),
     tasks = await Promise.all([
@@ -93,6 +98,9 @@ const init_phoenix_umbrella_app = async (
       gen_swagger(appdata),
       gen_api_spec(appdata, webSwagger(appdata, webName)),
       gen_id_validation_plug(appdata),
+      gen_env_utils(appdata),
+      gen_client_ip_env(appdata),
+      gen_client_ip_plug(appdata),
       gen_security_headers_plug(appdata),
       gen_fallback_controller(appdata, webName),
       gen_status_controller(appdata, webName),
@@ -123,6 +131,7 @@ const init_phoenix_umbrella_app = async (
     envConfigs,
     runtimeKeys,
     runtimeCors,
+    clientIp,
     securityHeaders,
     declarations,
     tasks,

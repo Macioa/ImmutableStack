@@ -8,25 +8,18 @@
  * await inject_runtime_cors(appData);
  * ```
  */
-import { join } from "@/utils/path";
 import { AppData } from "@/readers/get_app_data";
 import { prodCorsConfig } from "@/utils/cors";
-import { rewrite_file } from "../shared/whole_file";
+import { inject_before_prod } from "../shared/runtime_config";
 
-const PROD = "if config_env() == :prod do\n";
-
-/** Placed before phx.new's prod block, which the release injectors rewrite */
-const corsBeforeProd = (app: string) => (content: string) =>
-  content.includes(`config :${app}, CORSPlug`) || !content.includes(PROD)
-    ? content
-    : content.replace(PROD, `${prodCorsConfig(app)}\n${PROD}`);
-
-const inject_runtime_cors = ({ UmbrellaDir, AppNameSnake }: AppData) => {
-  return rewrite_file(
-    join(UmbrellaDir, "config", "runtime.exs"),
-    corsBeforeProd(AppNameSnake),
+const inject_runtime_cors = (appData: AppData) =>
+  inject_before_prod(
+    appData,
+    {
+      marker: `config :${appData.AppNameSnake}, CORSPlug`,
+      block: prodCorsConfig(appData.AppNameSnake, appData.AppNameCamel),
+    },
     "inject_runtime_cors",
   );
-};
 
 export { inject_runtime_cors };
