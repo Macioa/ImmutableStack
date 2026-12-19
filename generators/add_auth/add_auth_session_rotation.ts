@@ -49,6 +49,7 @@ const add_auth_session_rotation = async ({
   import Ecto.Query
 
   alias ${AppNameCamel}.AuthRepo, as: Repo
+  alias ${ApiNameCamel}.Accounts
   alias Ithibati.Identity.Sessions
 
   @primary_key {:id, :binary_id, autogenerate: true}
@@ -136,7 +137,7 @@ const add_auth_session_rotation = async ({
 
   defp find(hash), do: Repo.one(from(r in __MODULE__, where: r.token_hash == ^hash))
 
-  defp trade(nil, token), do: token |> Sessions.get_user_by_session_token() |> adopt(token)
+  defp trade(nil, token), do: token |> Accounts.get_user_by_session_token() |> adopt(token)
 
   defp trade(%__MODULE__{consumed_at: nil} = row, token) do
     case expired_family?(row.family_id) do
@@ -145,7 +146,7 @@ const add_auth_session_rotation = async ({
         :error
 
       false ->
-        token |> Sessions.get_user_by_session_token() |> swap(row, token)
+        token |> Accounts.get_user_by_session_token() |> swap(row, token)
     end
   end
 

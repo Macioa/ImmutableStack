@@ -37,7 +37,7 @@ const swagger_oauth_controller = ({
   use ${AppNameCamel}.Utils.DeclareAuth
 
   alias ${ApiNameCamel}.Accounts
-  alias ${ApiNameCamel}.Accounts.{ApiToken, TwoFactor}
+  alias ${ApiNameCamel}.Accounts.{ApiToken, SignInLockout, TwoFactor}
 
   @code_salt "swagger oauth code"
   @code_max_age 60
@@ -104,9 +104,18 @@ const swagger_oauth_controller = ({
   @doc "Trades a password or an authorization code for an access token."
   @auth :public
   def token(conn, %{"grant_type" => "password", "username" => email, "password" => password}) do
-    case Accounts.get_user_by_email_and_password(email, password) do
-      nil -> oauth_error(conn, "invalid_grant", "Invalid email or password")
-      user -> if TwoFactor.required?(user), do: two_factor_error(conn), else: grant(conn, user)
+    lock_keys = SignInLockout.keys(email, conn.remote_ip)
+
+    cond do
+      SignInLockout.locked?(lock_keys) ->
+        oauth_error(conn, "invalid_grant", "Too many failed sign-ins. Try again later.")
+
+      user = Accounts.get_user_by_email_and_password(email, password) ->
+        password_grant(conn, user, lock_keys)
+
+      true ->
+        SignInLockout.failed(lock_keys)
+        oauth_error(conn, "invalid_grant", "Invalid email or password")
     end
   end
 
@@ -118,6 +127,18 @@ const swagger_oauth_controller = ({
   end
 
   def token(conn, _params), do: oauth_error(conn, "unsupported_grant_type")
+
+  defp password_grant(conn, %{locked_at: %DateTime{}}, _lock_keys),
+    do: oauth_error(conn, "invalid_grant", "This user is locked")
+
+  defp password_grant(conn, user, lock_keys) do
+    if TwoFactor.challenge?(user) do
+      two_factor_error(conn)
+    else
+      SignInLockout.succeeded(lock_keys)
+      grant(conn, user)
+    end
+  end
 
   defp code_grant(conn, %{redirect_uri: uri, challenge: challenge, token: token}, params) do
     if uri == params["redirect_uri"] and pkce_ok?(challenge, params["code_verifier"]),

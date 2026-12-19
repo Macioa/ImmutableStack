@@ -232,6 +232,7 @@ const add_auth_user_session_controller = async ({ AuthLibDir, ApiNameCamel }: Ap
   use ${ApiNameCamel}, :controller
 
   alias ${ApiNameCamel}.Accounts
+  alias ${ApiNameCamel}.Accounts.{SignInLockout, TwoFactor}
   alias ${ApiNameCamel}.UserAuth
 
   @doc "GET /users/log_in: renders the log-in form."
@@ -242,19 +243,40 @@ const add_auth_user_session_controller = async ({ AuthLibDir, ApiNameCamel }: Ap
   @doc """
   POST /users/log_in: logs the user in with email and password, or re-renders the form with an error.
 
-  The error never discloses whether the email is registered, to prevent user enumeration.
+  The error never discloses whether the email is registered, to prevent user enumeration. A locked
+  out email or IP is refused, and a sign-in that needs a second factor continues in the UI.
   """
   def create(conn, %{"user" => user_params}) do
     %{"email" => email, "password" => password} = user_params
 
-    if user = Accounts.get_user_by_email_and_password(email, password) do
-      conn
-      |> put_flash(:info, "Welcome back!")
-      |> UserAuth.log_in_user(user, user_params)
-    else
-      render(conn, :new, error_message: "Invalid email or password")
+    lock_keys = SignInLockout.keys(email, conn.remote_ip)
+
+    cond do
+      SignInLockout.locked?(lock_keys) ->
+        refuse(conn, :too_many_requests, "Too many failed sign-ins. Try again later.")
+
+      user = Accounts.get_user_by_email_and_password(email, password) ->
+        password_accepted(conn, user, user_params, lock_keys)
+
+      true ->
+        SignInLockout.failed(lock_keys)
+        render(conn, :new, error_message: "Invalid email or password")
     end
   end
+
+  defp password_accepted(conn, %{locked_at: %DateTime{}}, _params, _lock_keys),
+    do: refuse(conn, :forbidden, "This user is locked")
+
+  defp password_accepted(conn, user, params, lock_keys) do
+    if TwoFactor.challenge?(user) do
+      redirect(conn, external: ${ApiNameCamel}.UIUrl.origin(conn))
+    else
+      SignInLockout.succeeded(lock_keys)
+      conn |> put_flash(:info, "Welcome back!") |> UserAuth.log_in_user(user, params)
+    end
+  end
+
+  defp refuse(conn, status, message), do: conn |> put_status(status) |> text(message)
 
   @doc "DELETE /users/log_out: logs the user out."
   def delete(conn, _params) do
@@ -1210,9 +1232,7 @@ const add_auth_user_session_json_controller = async ({
         locked(conn)
 
       user = Accounts.get_user_by_email_and_password(email, password) ->
-        if TwoFactor.challenge?(user),
-          do: two_factor_challenge(conn, user),
-          else: signed_in(conn, user, user_params)
+        password_accepted(conn, user, user_params)
 
       true ->
         SignInLockout.failed(lock_keys)
@@ -1221,6 +1241,18 @@ const add_auth_user_session_json_controller = async ({
         |> put_status(:unauthorized)
         |> json(${AppNameCamel}.Utils.ErrorBody.error("Invalid email or password"))
     end
+  end
+
+  defp password_accepted(conn, %{locked_at: %DateTime{}}, _params),
+    do:
+      conn
+      |> put_status(:forbidden)
+      |> json(${AppNameCamel}.Utils.ErrorBody.error("This user is locked"))
+
+  defp password_accepted(conn, user, params) do
+    if TwoFactor.challenge?(user),
+      do: two_factor_challenge(conn, user),
+      else: signed_in(conn, user, params)
   end
 
   @doc "Answers a sign-in refused while its email or IP is locked out."

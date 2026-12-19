@@ -56,6 +56,7 @@ defmodule ${ApiNameCamel}.Router do
 
     get("/nodes", StatusController, :index)
     get("/", PageController, :index)
+    get("/admin", AdminController, :index)
   end
 
   import Ithibati.Web.Router
@@ -165,16 +166,28 @@ defmodule ${ApiNameCamel}.Router do
     delete("/invitations/:id", InvitationJSONController, :delete)
   end
 
-  if Application.compile_env(:${apiAppName}, :dev_routes) do
-    import Phoenix.LiveDashboard.Router
+  import Phoenix.LiveDashboard.Router
 
+  @dashboard [
+    metrics: ${ApiNameCamel}.Telemetry,
+    additional_pages: [admin: ${ApiNameCamel}.Admin.DashboardPage]
+  ]
+
+  if Application.compile_env(:${apiAppName}, :dev_routes) do
     scope "/dev" do
       pipe_through([:browser, ${ApiNameCamel}.Admin.OnMount])
+      live_dashboard("/dashboard", [on_mount: [${ApiNameCamel}.Admin.OnMount]] ++ @dashboard)
+    end
+  else
+    scope "/admin" do
+      pipe_through([:browser, ${ApiNameCamel}.Admin.OnMount, ${ApiNameCamel}.Admin.Gate])
 
-      live_dashboard("/dashboard",
-        metrics: ${ApiNameCamel}.Telemetry,
-        on_mount: [${ApiNameCamel}.Admin.OnMount],
-        additional_pages: [admin: ${ApiNameCamel}.Admin.DashboardPage]
+      live_dashboard(
+        "/dashboard",
+        [
+          on_mount: [{${ApiNameCamel}.Admin.OnMount, :admins_only}],
+          csp_nonce_assign_key: %{script: :csp_nonce}
+        ] ++ @dashboard
       )
     end
   end

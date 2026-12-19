@@ -585,6 +585,9 @@ const add_auth_oauth_controller = async ({
         {:pending, OAuthAccounts.pending(spec.name, user_info, token_data),
          OAuthAccounts.provider_email(user_info)}
 
+      {:error, %{locked_at: %DateTime{}}} ->
+        {:error, "This user is locked"}
+
       {:error, user} ->
         with {:ok, _token} <- OAuthAccounts.link(user, spec.name, user_info, token_data),
              do: {:ok, user}

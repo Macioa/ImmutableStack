@@ -73,6 +73,24 @@ const offers = ({
          do: give(offer, user)
   end
 
+  @doc "Takes account_admin in the account from the user. The owner keeps it, and so does who holds it from above."
+  def remove_admin(%Account{id: id}, %User{} = user) do
+    from(a in AccountAccess, where: a.account_id == ^id and a.tag_id == ^@admin)
+    |> Repo.all()
+    |> Enum.map(&take(&1, user))
+    |> removed()
+  end
+
+  defp removed(results) do
+    case Enum.find(results, &match?({:error, _reason}, &1)) do
+      nil -> results |> Enum.map(&elem(&1, 1)) |> Enum.sum() |> removed_count()
+      error -> error
+    end
+  end
+
+  defp removed_count(0), do: {:error, :not_held_here}
+  defp removed_count(count), do: {:ok, count}
+
   @typedoc "An account's offers, the tags and groups an admin may choose from, and its people."
   @type description :: %{
           access: [map()],
@@ -297,7 +315,7 @@ const reach = ({
   defp covered(%{account_id: id, applies_to: :account, members: members}), do: [{id, members}]
 
   defp covered(%{account_id: id, applies_to: :subaccounts, members: members}),
-    do: Enum.map([id | Accounts.descendant_ids(id)], &{&1, members})
+    do: [id | Accounts.descendant_ids(id)] |> Accounts.active_ids() |> Enum.map(&{&1, members})
 
   @doc """
   The \`{account_id, member_id}\` pairs in reach that match an owner. Empty means no access.

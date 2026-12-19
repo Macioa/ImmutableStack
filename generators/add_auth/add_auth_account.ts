@@ -2804,6 +2804,20 @@ const add_auth_two_factor = async ({
     end
   end
 
+  @doc """
+  Clears the user's authenticator, emailed codes and own two-factor requirement, whatever their
+  accounts enforce. Where two-factor is enforced, the next sign-in asks for it again.
+  """
+  def reset(%User{} = user),
+    do:
+      save(user,
+        totp_secret: nil,
+        totp_enabled_at: nil,
+        totp_last_used_at: nil,
+        email_otp_enabled_at: nil,
+        two_factor_enabled: false
+      )
+
   ## Sign-in challenge
 
   @doc "A short-lived token standing in for a correct password until the second factor arrives."
@@ -2815,9 +2829,10 @@ const add_auth_two_factor = async ({
            Phoenix.Token.verify(${ApiNameCamel}.Endpoint, @challenge_salt, challenge,
              max_age: @challenge_seconds
            ),
-         %User{} = user <- Repo.get(User, id) do
+         %User{locked_at: nil} = user <- Repo.get(User, id) do
       {:ok, user}
     else
+      %User{} -> {:error, :user_locked}
       _ -> {:error, :invalid_challenge}
     end
   end
@@ -2992,6 +3007,7 @@ const add_auth_security_json_controller = async ({
   use ${ApiNameCamel}, :controller
   use ${AppNameCamel}.Utils.DeclareAuth
 
+  alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.{Account, TwoFactor}
   alias Ithibati.Identity.RecoveryCodes
   alias ${ApiNameCamel}.ApiSchemas
@@ -3152,6 +3168,7 @@ const add_auth_security_json_controller = async ({
   defp fetch_account(id) do
     with {:ok, uuid} <- Ecto.UUID.cast(id),
          %Account{} = account <- Repo.get(Account, uuid),
+         false <- Accounts.account_disabled?(uuid),
          do: {:ok, account},
          else: (_ -> {:error, :not_found})
   end
