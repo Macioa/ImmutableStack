@@ -19,6 +19,7 @@ import { inject_theme_config } from "@/injectors/init_phoenix/inject_theme_confi
 import { inject_page_to_router } from "@/injectors/init_phoenix/inject_page_to_router";
 import { inject_static_output_to_endpoint } from "@/injectors/init_phoenix/inject_static_ouput_to_endpoint";
 import { AppData } from "@/readers/get_app_data";
+import { apiTarget } from "@/readers/genfile/gen_target";
 
 const configure_phoenix_to_serve_react = async (
   appdata: AppData,
@@ -30,7 +31,7 @@ const configure_phoenix_to_serve_react = async (
     router = await inject_page_to_router(appdata, webName),
     live_view = await inject_live_view_to_web(appdata, webName),
     live_layout = await gen_live_layout(appdata, webName),
-    live_sse = await gen_live_sse(appdata, webName),
+    live_sse = await gen_live_sse(apiTarget(appdata, webName)),
     custom_compile = await gen_custom_compiler(appdata, uiName),
     export_config = await gen_config_export(appdata),
     theme_config = await inject_theme_config(appdata),

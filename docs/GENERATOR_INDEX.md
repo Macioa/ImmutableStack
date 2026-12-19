@@ -1116,7 +1116,7 @@ dep or route.
 
 - **Exports:** `gen_live_sse`
 - **Writes:** `live_sse.ex`
-- **Elixir modules:** `Live.SSE`, `Phoenix.LiveView.Lifecycle`, `Phoenix.LiveView.LiveStream`, `Phoenix.LiveView.Socket`, `Plug.Conn`, `PostLive.Stream`, `Web.LiveSSE`
+- **Elixir modules:** `Live.SSE`, `Phoenix.LiveView.Lifecycle`, `Phoenix.LiveView.LiveStream`, `Phoenix.LiveView.Socket`, `Plug.Conn`, `PostLive.Stream`
 
 ## generators/init_phoenix/gen_os_adapter.ts
 

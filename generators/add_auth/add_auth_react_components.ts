@@ -22,7 +22,7 @@ const add_auth_user_menu = async ({
     filename = "UserMenu.tsx",
     content = `/**
  * The header's user menu: sign in and register when signed out; the account modal and sign out
- * when signed in.
+ * when signed in. The dialogs load in their own chunks after the menu.
  *
  * @module components/UserMenu
  * @example
@@ -31,7 +31,7 @@ const add_auth_user_menu = async ({
  * <UserMenu />;
  * \`\`\`
  */
-import React, { useState, useEffect, useCallback } from "react";
+import React, { lazy, Suspense, useState, useEffect, useCallback } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import type { Dispatch } from "redux";
 import { pipe } from "mincurrypipe";
@@ -43,12 +43,29 @@ import {
   type MenuProps,
 } from "antd";
 import { confirmAccount } from "../requests/Account";
-import { OAuthSignupModal, type OAuthSignup } from "./auth/OAuthSignupModal";
+import type { OAuthSignup } from "./auth/OAuthSignupModal";
 import { selectUserdata, setUserdata } from "../state/User";
 import { AUTH_URL, logoutUser, requestCurrentUser } from "../requests/User";
-import { LoginModal, RegisterModal, AccountModal, ResetPasswordModal } from "./auth";
 import { authTheme } from "./auth/AuthModal";
 import "./styles.css";
+
+const LoginModal = lazy(() =>
+  import("./auth/LoginModal").then(({ LoginModal }) => ({ default: LoginModal })),
+);
+const RegisterModal = lazy(() =>
+  import("./auth/RegisterModal").then(({ RegisterModal }) => ({ default: RegisterModal })),
+);
+const ResetPasswordModal = lazy(() =>
+  import("./auth/ResetPasswordModal").then(({ ResetPasswordModal }) => ({
+    default: ResetPasswordModal,
+  })),
+);
+const OAuthSignupModal = lazy(() =>
+  import("./auth/OAuthSignupModal").then(({ OAuthSignupModal }) => ({ default: OAuthSignupModal })),
+);
+const AccountModal = lazy(() =>
+  import("./auth/account/AccountModal").then(({ AccountModal }) => ({ default: AccountModal })),
+);
 
 /** Gradient person glyph in the theme colors (imm-stop-* / imm-stroke-* in styles.css); the signed-in glow comes from .user-menu-avatar.signed-in */
 const NeonUserIcon: React.FC = () => (
@@ -316,30 +333,32 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
           </Dropdown>
         </ConfigProvider>
       </div>
-      <LoginModal
-        visible={loginModalVisible}
-        onCancel={() => setLoginModalVisible(false)}
-      />
-      <AccountModal
-        visible={accountModalVisible}
-        onCancel={() => setAccountModalVisible(false)}
-      />
-      <OAuthSignupModal
-        signup={oauthSignup}
-        onCancel={() => setOAuthSignup(null)}
-      />
-      <ResetPasswordModal
-        token={resetToken}
-        onCancel={closeReset}
-        onDone={() => {
-          closeReset();
-          setLoginModalVisible(true);
-        }}
-      />
-      <RegisterModal
-        visible={registerModalVisible}
-        onCancel={() => setRegisterModalVisible(false)}
-      />
+      <Suspense fallback={null}>
+        <LoginModal
+          visible={loginModalVisible}
+          onCancel={() => setLoginModalVisible(false)}
+        />
+        <AccountModal
+          visible={accountModalVisible}
+          onCancel={() => setAccountModalVisible(false)}
+        />
+        <OAuthSignupModal
+          signup={oauthSignup}
+          onCancel={() => setOAuthSignup(null)}
+        />
+        <ResetPasswordModal
+          token={resetToken}
+          onCancel={closeReset}
+          onDone={() => {
+            closeReset();
+            setLoginModalVisible(true);
+          }}
+        />
+        <RegisterModal
+          visible={registerModalVisible}
+          onCancel={() => setRegisterModalVisible(false)}
+        />
+      </Suspense>
     </>
   );
 };
