@@ -625,6 +625,12 @@ dep or route.
 - **Exports:** `gen_react_channel`
 - **Writes:** `${singleUpperCamel}Channel.ts`
 
+## generators/gen_phoenix/gen_embedded_setup.ts
+
+- **Exports:** `gen_embedded_setup`, `postgrexTypesModule`
+- **Writes:** `postgrex_types.ex`, `${SETUP_VERSION}_setup_embedded.exs`
+- **Elixir modules:** `Ecto.Migration`, `ImmEmbed.Migration`, `ImmEmbed.PostgrexTypes`, `Migrations.SetupEmbedded`
+
 ## generators/gen_phoenix/gen_migration.ts
 
 - **Exports:** `createMigration`
@@ -777,7 +783,7 @@ dep or route.
 
 - **Exports:** `gen_schema`, `schema_exists`, `spec_type`
 - **Writes:** `${migration_timestamp()}_create_${table}.exs`, `${underscore(name)}.ex`
-- **Elixir modules:** `Ecto.Changeset`, `Ecto.Migration`, `Ecto.Schema`, `Migrations.Create`
+- **Elixir modules:** `Ecto.Changeset`, `Ecto.Migration`, `Migrations.Create`
 
 ## generators/gen_react/api_request_base.ts
 
@@ -1632,6 +1638,13 @@ dep or route.
 ## injectors/gen_channel/inject_channel_to_socket.ts
 
 - **Exports:** `inject_channel_to_socket`
+
+## injectors/gen_phoenix/inject_embedded.ts
+
+- **Exports:** `inject_embedded`
+- **Edits:** `config`
+- **Elixir modules:** `Torus.Embeddings.HuggingFace`
+- **Config:** `:${OtpApp}`
 
 ## injectors/gen_phoenix/inject_gen_db.ts
 

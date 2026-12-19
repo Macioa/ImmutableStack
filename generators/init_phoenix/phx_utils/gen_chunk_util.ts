@@ -113,7 +113,7 @@ defmodule ${AppNameCamel}.Utils.Chunk do
 
     Enum.map(changesets, fn changeset ->
       record = Ecto.Changeset.apply_changes(changeset)
-      fields = record.__struct__.__schema__(:fields)
+      {fields, _read_only} = record.__struct__.__schema__(:insertable_fields)
 
       record
       |> Map.take(fields)
