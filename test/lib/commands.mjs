@@ -14,6 +14,7 @@
  */
 import { mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { ENTITIES, fillGenfile } from "./entities.mjs";
 import { run } from "./exec.mjs";
 import { APP, PROJECT_DIR, WORK_DIR } from "./paths.mjs";
@@ -68,13 +69,16 @@ const INIT_DEPENDENCIES = /\[time\] deps \(mix \+ pnpm\)\s+([\d.]+)s/;
 const dependencySeconds = (file) =>
   Number(readFileSync(file, "utf8").match(INIT_DEPENDENCIES)?.[1] || 0);
 
+/** Migrations are numbered by the second, so two commands in one second could share a number */
+const NEXT_SECOND = 1000;
+
 const runCommand = async (step, number) => {
   const { command, args, cwd = PROJECT_DIR, after = () => null } = step,
     log = `${String(number).padStart(2, "0")}_${command}`,
     { seconds, file } = await immutable(command, args, { cwd, log });
   after();
   if (command === "init") await git(["init", "--quiet"]);
-  await commit(label(step));
+  await Promise.all([commit(label(step)), sleep(NEXT_SECOND)]);
   return { command: label(step), seconds, dependencies: dependencySeconds(file) };
 };
 
