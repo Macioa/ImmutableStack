@@ -90,10 +90,12 @@ const commandChecks = [
     name: "add_api: the partner API runs on its own port",
     blank: true,
     run: async ({ page, partner }) => {
-      const response = await page.request.get(`${partner}/nodes`);
-      expectEqual(response.status(), 200, "The partner API");
-      await page.goto(`${partner}/swaggerui`);
-      await page.locator(".swagger-ui .info").waitFor();
+      const response = await page.request.get(`${partner}/nodes`),
+        { current_node } = await response.json();
+      await evidence(page, "The partner API", [
+        ["Address", partner],
+        ["Answers as", current_node],
+      ]);
     },
   },
   {

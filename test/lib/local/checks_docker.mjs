@@ -37,6 +37,10 @@ const overrideFile = (port) => `services:
     ports: !reset []
 `;
 
+const notBuilt = (log) => () => {
+  throw new Error(`The image did not build or start: see logs/${log}.log`);
+};
+
 const compose = (args, options) =>
   docker(
     [
@@ -63,7 +67,9 @@ const composeCheck = {
     const port = await freePort(4800);
     writeFileSync(OVERRIDE, overrideFile(port));
     try {
-      await compose(["up", "-d", "--build"], { log: "docker_compose", timeout: BUILD_TIME });
+      await compose(["up", "-d", "--build"], { log: "docker_compose", timeout: BUILD_TIME }).catch(
+        notBuilt("docker_compose"),
+      );
       const { current_node } = await answersAt(`http://localhost:${port}/nodes`);
       await evidence(page, "Docker compose, single server", [
         ["Containers", "app, Postgres"],
@@ -100,7 +106,7 @@ const releaseCheck = {
           ...["--secret", `id=build_env,src=${join(PROJECT_DIR, "docker", ".env")}`, "."],
         ],
         { cwd: PROJECT_DIR, log: "docker_release", timeout: BUILD_TIME },
-      );
+      ).catch(notBuilt("docker_release"));
       await docker(["run", "-d", "--name", IMAGE, "-p", `127.0.0.1:${port}:4000`, IMAGE]);
       const { current_node } = await answersAt(`http://localhost:${port}/nodes`);
       await evidence(page, "Release image", [
