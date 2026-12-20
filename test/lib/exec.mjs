@@ -37,8 +37,11 @@ const windowsHome = (home) => {
   return { HOMEDRIVE: root.slice(0, 2), HOMEPATH: home.slice(2) };
 };
 
+/** GitHub sets CI, which makes pnpm refuse to update a lockfile; a person's computer has no CI */
+const { CI: _ci, ...HOST_ENV } = process.env;
+
 const runEnv = (extra = {}) => ({
-  ...process.env,
+  ...HOST_ENV,
   [PATH_KEY]: [...BINS, process.env[PATH_KEY]].join(delimiter),
   HOME: HOME_DIR,
   USERPROFILE: HOME_DIR,
