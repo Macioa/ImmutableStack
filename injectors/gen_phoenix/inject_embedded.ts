@@ -18,8 +18,9 @@ import { with_mix_dep } from "@/injectors/shared/mix_deps";
 import { ImmutableGenerator } from "@/commands/immutable_gen";
 import { gen_category_keys, KeyCategory } from "@/generators/init_configs/gen_keys";
 import { postgrexTypesModule } from "@/generators/gen_phoenix/gen_embedded_setup";
+import { immLibDep } from "@/utils/imm_libs";
 
-const IMM_EMBED_DEP = `{:imm_embed, github: "Macioa/imm_embed"}`;
+const IMM_EMBED_DEP = immLibDep("imm_embed");
 
 const embeddingKeys: KeyCategory = {
   category: "embedding",
