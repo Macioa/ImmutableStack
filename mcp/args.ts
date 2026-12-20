@@ -66,6 +66,7 @@ const ARGV: Record<string, (input: Input) => string[]> = {
   gen: ({ genfile_path }) => ["-gen", str(genfile_path)],
   genChannel: ({ channel_name }) => ["-gen_channel", str(channel_name)],
   addApi: ({ api_name, port }) => ["-add_api", str(api_name), ...argIfSet(port)],
+  addGraphql: ({ apis, port }) => ["-add_graphql", ...list(apis), ...argIfSet(port)],
   addUi: ({ ui_name }) => ["-add_ui", str(ui_name)],
   addAuth: ({ uis, port }) => ["-add_auth", ...list(uis), ...argIfSet(port)],
   addDb: ({ name, time_series, vector }) => [
