@@ -316,7 +316,12 @@ const add_auth_accounts_context = async ({
   @doc """
   Gets the user with the given signed token.
   """
-  def get_user_by_session_token(token), do: Ithibati.Identity.Sessions.get_user_by_session_token(token)
+  def get_user_by_session_token(token),
+    do: token |> Ithibati.Identity.Sessions.get_user_by_session_token() |> unlocked()
+
+  @doc "The user, or nil when there is none or an admin locked them."
+  def unlocked(%User{locked_at: nil} = user), do: user
+  def unlocked(_locked_or_missing), do: nil
 
   @doc """
   Deletes the signed token with the given context.
@@ -653,12 +658,22 @@ const add_auth_accounts_context = async ({
 
   @doc """
   The user's role in the account: its own, or the nearest one inherited from above. An account's
-  owner counts as its owner even without a member row.
+  owner counts as its owner even without a member row. Nobody has a role in a disabled account or
+  beneath one.
   """
   def effective_role(%User{} = user, account_id) do
     chain = [account_id | ancestor_ids(account_id)]
-    user |> memberships(chain) |> nearest_role(chain)
+    if any_disabled?(chain), do: nil, else: user |> memberships(chain) |> nearest_role(chain)
   end
+
+  @doc "Whether the account or one above it is disabled."
+  def account_disabled?(account_id), do: any_disabled?([account_id | ancestor_ids(account_id)])
+
+  defp any_disabled?(ids),
+    do: Repo.exists?(from(a in Account, where: a.id in ^ids and not is_nil(a.disabled_at)))
+
+  @doc "The given account ids without the disabled ones and those beneath them."
+  def active_ids(ids), do: ids -- Account.disabled_ids(max_account_depth())
 
   def account_member?(account_id, %User{} = user), do: effective_role(user, account_id) != nil
 
@@ -752,7 +767,7 @@ const add_auth_accounts_context = async ({
     roles = memberships(user)
     admin_of = Offers.admin_reach(user)
     direct_ids = Map.keys(roles)
-    ids = Enum.uniq(direct_ids ++ Enum.flat_map(direct_ids, &descendant_ids/1))
+    ids = active_ids(Enum.uniq(direct_ids ++ Enum.flat_map(direct_ids, &descendant_ids/1)))
 
     from(a in Account, where: a.id in ^ids)
     |> Repo.all()
@@ -1014,6 +1029,7 @@ const add_auth_user_schema = async ({ AuthLibDir, AppNameCamel, ApiNameCamel }: 
           email: String.t() | nil,
           hashed_password: String.t() | nil,
           confirmed_at: DateTime.t() | nil,
+          locked_at: DateTime.t() | nil,
           two_factor_enabled: boolean(),
           totp_secret: binary() | nil,
           totp_enabled_at: DateTime.t() | nil,
@@ -1032,6 +1048,7 @@ const add_auth_user_schema = async ({ AuthLibDir, AppNameCamel, ApiNameCamel }: 
     field :hashed_password, :string, redact: true
     field :current_password, :string, virtual: true, redact: true
     field :confirmed_at, :utc_datetime
+    field :locked_at, :utc_datetime
 
     field :two_factor_enabled, :boolean, default: false
     field :totp_secret, :binary, redact: true
@@ -2073,6 +2090,7 @@ const add_auth_account_schema = async ({ AuthLibDir, ApiNameCamel, AppNameCamel 
           parent_account_id: Ecto.UUID.t() | nil,
           owner_id: Ecto.UUID.t() | nil,
           require_2fa: boolean(),
+          disabled_at: DateTime.t() | nil,
           parent_account: Account.t() | nil,
           owner: %User{} | nil,
           master_account: Account.t() | nil,
@@ -2087,6 +2105,7 @@ const add_auth_account_schema = async ({ AuthLibDir, ApiNameCamel, AppNameCamel 
     belongs_to(:owner, User, foreign_key: :owner_id)
     field(:require_2fa, :boolean, default: false)
     field(:allow_email_codes, :boolean, default: true)
+    field(:disabled_at, :utc_datetime)
     field(:master_account, :any, virtual: true, default: nil)
     field(:parent_accounts, {:array, :map}, virtual: true, default: [])
     field(:access_tags, {:array, :map}, virtual: true, default: [])
@@ -2131,13 +2150,24 @@ const add_auth_account_schema = async ({ AuthLibDir, ApiNameCamel, AppNameCamel 
     |> Kernel.||(0)
   end
 
-  defp descendants_query(account_id, max_depth) do
-    base =
+  @doc "Ids of every disabled account and every account beneath one."
+  def disabled_ids(max_depth) do
+    from(a in Account, where: not is_nil(a.disabled_at), select: %{id: a.id, depth: 0})
+    |> tree_query(max_depth)
+    |> select([a, _t], a.id)
+    |> distinct(true)
+    |> AuthRepo.all()
+  end
+
+  defp descendants_query(account_id, max_depth),
+    do:
       from(a in Account,
         where: a.parent_account_id == ^account_id,
         select: %{id: a.id, depth: 1}
       )
+      |> tree_query(max_depth)
 
+  defp tree_query(base, max_depth) do
     step =
       from(a in Account,
         join: t in "account_tree",

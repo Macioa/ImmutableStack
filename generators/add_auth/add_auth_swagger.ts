@@ -37,7 +37,7 @@ const swagger_oauth_controller = ({
   use ${AppNameCamel}.Utils.DeclareAuth
 
   alias ${ApiNameCamel}.Accounts
-  alias ${ApiNameCamel}.Accounts.{ApiToken, TwoFactor}
+  alias ${ApiNameCamel}.Accounts.{ApiToken, PasswordSignIn}
 
   @code_salt "swagger oauth code"
   @code_max_age 60
@@ -104,9 +104,10 @@ const swagger_oauth_controller = ({
   @doc "Trades a password or an authorization code for an access token."
   @auth :public
   def token(conn, %{"grant_type" => "password", "username" => email, "password" => password}) do
-    case Accounts.get_user_by_email_and_password(email, password) do
-      nil -> oauth_error(conn, "invalid_grant", "Invalid email or password")
-      user -> if TwoFactor.required?(user), do: two_factor_error(conn), else: grant(conn, user)
+    case PasswordSignIn.check(email, password, conn.remote_ip) do
+      {:ok, user} -> grant(conn, user)
+      {:two_factor, _user} -> two_factor_error(conn)
+      {:error, _reason, message} -> oauth_error(conn, "invalid_grant", message)
     end
   end
 

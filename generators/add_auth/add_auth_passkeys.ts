@@ -121,6 +121,8 @@ const add_auth_passkey_handler = async ({
   end
 
   @impl true
+  def authenticate(_conn, %User{locked_at: %DateTime{}}), do: {:error, :user_locked}
+
   def authenticate(conn, user), do: {:ok, verify_email_or(conn, user, &signed_in(&1, user))}
 
   defp verify_email_or(conn, user, sign_in) do
@@ -133,6 +135,7 @@ const add_auth_passkey_handler = async ({
   end
 
   @impl true
+  def recovered(_conn, %User{locked_at: %DateTime{}}, _fresh), do: {:error, :user_locked}
   def recovered(conn, user, nil), do: authenticate(conn, user)
   def recovered(conn, user, fresh), do: {:ok, signed_in(conn, user, %{recovery_codes: fresh})}
 

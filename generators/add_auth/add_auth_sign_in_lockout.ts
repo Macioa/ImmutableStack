@@ -67,6 +67,9 @@ const sign_in_lockout_context = ({
       ]
       |> Enum.reject(&(&1 in ["email:", "ip:"]))
 
+  @doc "What a locked out sign-in is told."
+  def message, do: "Too many failed sign-ins. Try again later."
+
   @doc "Whether any key is locked right now."
   def locked?(keys) do
     now = now()

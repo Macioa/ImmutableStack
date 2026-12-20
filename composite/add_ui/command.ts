@@ -79,8 +79,8 @@ const pointToAdminDashboard = (AppData: UiAppData) =>
   log(
     { level: 1, color: "GREEN" },
     has_auth_ui(AppData)
-      ? "\n\n The admin UI is the Admin tab of the auth app's LiveDashboard: /dev/dashboard/admin\n\n"
-      : "\n\n The admin UI is the Admin tab of the auth app's LiveDashboard. Run immutable -add_auth, then open /dev/dashboard/admin\n\n",
+      ? "\n\n The admin UI is the Admin tab of the auth app's LiveDashboard: /admin\n\n"
+      : "\n\n The admin UI is the Admin tab of the auth app's LiveDashboard. Run immutable -add_auth, then open /admin\n\n",
   );
 
 /** Adds UI <app>_<uiName> to the umbrella and logs what was added */

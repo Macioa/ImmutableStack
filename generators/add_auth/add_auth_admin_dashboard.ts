@@ -1,7 +1,6 @@
 /**
- * Writes the Admin tab of the auth app's dev LiveDashboard (/dev/dashboard/admin): app admins (the admin
- * access tag) sign in there, page through users, accounts and invitations, sign users out, remove passkeys,
- * reset recovery codes, unlink providers, resend or withdraw invitations and set account 2FA policy.
+ * Writes the Admin page of the auth app's LiveDashboard, /dev/dashboard/admin in dev and /admin everywhere:
+ * the context behind it, the guard on every mount, and the page that holds its tabs' state and events.
  *
  * @module generators/add_auth/add_auth_admin_dashboard
  * @example
@@ -35,9 +34,11 @@ const admin_context = ({
 
   alias ${AppNameCamel}.AuthRepo, as: Repo
   alias ${ApiNameCamel}.Accounts
+  alias ${ApiNameCamel}.Admin.Roles
   alias ${ApiNameCamel}.UIUrl
 
   alias ${ApiNameCamel}.Accounts.{
+    AccessTag,
     Account,
     ApiToken,
     Invitation,
@@ -48,24 +49,45 @@ const admin_context = ({
     User,
     UserNotifier
   }
+
   alias Ithibati.Identity.{Invitations, Passkeys, RecoveryCodes}
+  alias Ithibati.Web.Gate
 
   @limit 10
 
-  @doc "True when the user holds the app-wide admin tag."
-  def admin?(%User{} = user), do: Accounts.user_has_access?(user, ["admin"], [])
+  @doc "True when the user holds the app-wide admin tag and is not locked."
+  def admin?(%User{locked_at: nil} = user), do: Accounts.user_has_access?(user, ["admin"], [])
   def admin?(_user), do: false
+
+  @doc """
+  Runs an action that could take admin rights away, unless the admin would do it to themselves. It
+  runs alone and only while the admin still is one, so at least one admin always remains.
+  """
+  def guarded(%User{id: id}, id, _action), do: {:error, :yourself}
+
+  def guarded(%User{id: admin_id}, user_id, action) do
+    Repo.transaction(fn ->
+      Repo.update_all(from(t in AccessTag, where: t.name == "admin"), set: [name: "admin"])
+
+      with true <- admin_id |> Accounts.find_user() |> admin?() || {:error, :not_an_admin},
+           {:ok, result} <- with_user(user_id, action) do
+        result
+      else
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
+  end
 
   @doc "The page size of every admin list."
   def page_size, do: @limit
 
   @doc "One page of users whose email contains the text, newest first, and how many match: {rows, total}."
   def search_users(text, page \\\\ 0),
-    do: from(u in User, where: like(u.email, ^"%#{text}%"), order_by: [desc: u.inserted_at]) |> paged(page)
+    do: User |> containing(:email, text) |> order_by(desc: :inserted_at) |> paged(page)
 
   @doc "A user with their sessions, passkeys, recovery codes, providers and 2FA status, or nil."
   def user_details(id) do
-    case Repo.get(User, id) do
+    case Accounts.find_user(id) do
       nil -> nil
       user -> details(user)
     end
@@ -74,6 +96,8 @@ const admin_context = ({
   defp details(user),
     do: %{
       user: user,
+      accounts: Roles.accounts(user),
+      app_tags: Roles.app_tags(user),
       two_factor: TwoFactor.status(user),
       sessions: sessions(user),
       passkeys: Passkeys.list_keys(user),
@@ -98,87 +122,111 @@ const admin_context = ({
   def revoke_session(family_id) do
     family_id
     |> SessionRotation.revoke_family()
-    |> then(&Ithibati.Web.Gate.disconnect_sessions(${ApiNameCamel}.Endpoint, &1))
+    |> then(&Gate.disconnect_sessions(${ApiNameCamel}.Endpoint, &1))
   end
 
   @doc "Removes a user's passkey, even the last one: they keep recovery codes and their password."
-  def remove_passkey(user_id, key_id), do: with_user(user_id, &Passkeys.delete_key(&1, key_id, last: :allow))
+  def remove_passkey(user_id, key_id),
+    do: with_user(user_id, &Passkeys.delete_key(&1, key_id, last: :allow))
 
   @doc "Unlinks one of a user's sign-in providers."
-  def unlink_provider(user_id, token_id), do: with_user(user_id, &OAuthAccounts.unlink(&1, token_id))
+  def unlink_provider(user_id, token_id),
+    do: with_user(user_id, &OAuthAccounts.unlink(&1, token_id))
 
   @doc "One page of invitations not yet accepted, newest first, and how many there are: {rows, total}."
   def pending_invitations(page \\\\ 0),
-    do: Invitations.pending_query() |> exclude(:order_by) |> order_by(desc: :inserted_at) |> paged(page)
+    do:
+      Invitations.pending_query()
+      |> exclude(:order_by)
+      |> order_by(desc: :inserted_at)
+      |> paged(page)
 
   @doc "Withdraws a pending invitation."
-  def withdraw_invitation(id) do
-    case Repo.get(Invitation, id) do
-      nil -> {:error, :not_found}
-      invitation -> Invitations.withdraw(invitation)
-    end
-  end
+  def withdraw_invitation(id), do: with_row(Invitation, id, &Invitations.withdraw/1)
 
   @doc "Withdraws a pending invitation and emails a fresh link to the same address, from the admin."
-  def resend_invitation(id, %User{} = admin) do
-    with %Invitation{email: email, note: note} = old when is_binary(email) <- Repo.get(Invitation, id),
-         {:ok, _withdrawn} <- Invitations.withdraw(old),
+  def resend_invitation(id, %User{} = admin), do: with_row(Invitation, id, &resend(&1, admin))
+
+  defp resend(%Invitation{email: nil}, _admin), do: {:error, :no_email}
+
+  defp resend(%Invitation{email: email, note: note} = old, admin) do
+    with {:ok, _withdrawn} <- Invitations.withdraw(old),
          {:ok, fresh} <-
            %Invitation{invited_by_id: admin.id}
            |> Invitation.changeset(%{"email" => email, "note" => note}, addressed: true)
            |> Repo.insert() do
-      UserNotifier.deliver_invitation(email, UIUrl.link(%Plug.Conn{}, "invite", fresh.token), admin.email, note)
-    else
-      nil -> {:error, :not_found}
-      %Invitation{} -> {:error, :no_email}
-      error -> error
+      UserNotifier.deliver_invitation(
+        email,
+        UIUrl.link(%Plug.Conn{}, "invite", fresh.token),
+        admin.email,
+        note
+      )
     end
   end
 
   @doc "Invalidates a user's recovery codes by issuing a new set nobody sees; the user makes their own set in settings."
-  def reset_recovery_codes(user_id), do: with_user(user_id, &RecoveryCodes.regenerate(&1, count: Recovery.count()))
+  def reset_recovery_codes(user_id),
+    do: with_user(user_id, &RecoveryCodes.regenerate(&1, count: Recovery.count()))
 
   @doc "How long an access token outlives a signed-out session, in seconds."
   def access_token_ttl, do: ApiToken.ttl()
 
   @doc "One page of accounts whose name contains the text, by name, and how many match: {rows, total}."
   def search_accounts(text, page \\\\ 0),
-    do: from(a in Account, where: like(a.name, ^"%#{text}%"), order_by: a.name) |> paged(page)
+    do: Account |> containing(:name, text) |> order_by(:name) |> paged(page)
 
-  defp paged(query, page) do
+  @doc "The schema's rows whose field contains the text."
+  def containing(schema, field, text),
+    do: from(r in schema, where: like(field(r, ^field), ^"%#{text}%"))
+
+  @doc "One page of a query's rows and how many rows it has: {rows, total}."
+  def paged(query, page) do
     rows = query |> limit(^@limit) |> offset(^(page * @limit)) |> Repo.all()
     total = query |> exclude(:order_by) |> select([q], count(q.id)) |> Repo.one()
     {rows, total}
   end
 
   @doc "Sets require_2fa or allow_email_codes on an account."
-  def set_account_policy(account_id, field, enabled) when field in [:require_2fa, :allow_email_codes] do
-    case Repo.get(Account, account_id) do
-      nil -> {:error, :not_found}
-      account -> account |> Account.changeset(%{field => enabled}) |> Repo.update()
+  def set_account_policy(account_id, field, enabled)
+      when field in [:require_2fa, :allow_email_codes],
+      do:
+        with_row(
+          Account,
+          account_id,
+          &(&1 |> Account.changeset(%{field => enabled}) |> Repo.update())
+        )
+
+  @doc "Clears the user's two-factor methods and requirement, then signs them out everywhere."
+  def reset_two_factor(user_id) do
+    with {:ok, user} <- with_user(user_id, &TwoFactor.reset/1) do
+      Accounts.revoke_all_user_sessions(user)
+      {:ok, user}
     end
   end
 
-  defp with_user(user_id, fun) do
-    case Repo.get(User, user_id) do
+  @doc "Runs the function with the user, or answers not_found."
+  def with_user(user_id, fun), do: with_row(User, user_id, fun)
+
+  @doc "Runs the function with the schema's row, or answers not_found."
+  def with_row(schema, id, fun) do
+    case Repo.get(schema, id) do
       nil -> {:error, :not_found}
-      user -> fun.(user)
+      row -> fun.(row)
     end
   end
 end
 `;
 
-/** The plug and on_mount hook that tell the Admin tab whether its viewer holds the admin tag */
-const admin_on_mount = ({
-  AppNameCamel,
-  ApiNameCamel,
-}: ApiAppData) => `defmodule ${ApiNameCamel}.Admin.OnMount do
+/** The plug and on_mount hooks that tell the Admin page whether its viewer holds the admin tag */
+const admin_on_mount = ({ ApiNameCamel }: ApiAppData) => `defmodule ${ApiNameCamel}.Admin.OnMount do
   @moduledoc """
   Guards the admin LiveDashboard on every mount, including the websocket reconnect the router
   plugs never see: only a user who still holds the app-wide admin tag stays.
 
   The UI signs in with the access cookie, which the websocket cannot read, so the router's
   \`:admin\` pipeline (as a plug) puts the checked user's id in the signed session for the mount.
+
+  \`:admins_only\` also refuses the mount of everyone else, for a dashboard that is admins' only.
 
   ## Examples
 
@@ -187,9 +235,8 @@ const admin_on_mount = ({
   """
   @behaviour Plug
 
-  alias ${AppNameCamel}.AuthRepo, as: Repo
+  alias ${ApiNameCamel}.{Accounts, Admin}
   alias ${ApiNameCamel}.Accounts.User
-  alias ${ApiNameCamel}.Admin
 
   @key "admin_user_id"
 
@@ -203,23 +250,31 @@ const admin_on_mount = ({
   def call(conn, _opts), do: Plug.Conn.delete_session(conn, @key)
 
   def on_mount(:default, _params, session, socket) do
-    user = session |> Map.get(@key) |> user()
+    user = session |> Map.get(@key) |> Accounts.find_user()
     {:cont, Phoenix.Component.assign(socket, admin?: Admin.admin?(user), admin_user: user)}
   end
 
-  defp user(nil), do: nil
-  defp user(id), do: Repo.get(User, id)
+  def on_mount(:admins_only, params, session, socket) do
+    case on_mount(:default, params, session, socket) do
+      {:cont, %{assigns: %{admin?: true}} = socket} -> {:cont, socket}
+      {:cont, socket} -> {:halt, Phoenix.LiveView.redirect(socket, to: "/admin")}
+    end
+  end
 end
 `;
 
-/** The LiveDashboard page that renders the Admin tab, or a sign-in form for anyone else */
+/** The LiveDashboard page that holds the tabs, or a sign-in form for anyone else */
 const admin_dashboard_page = ({
   ApiNameCamel,
 }: ApiAppData) => `defmodule ${ApiNameCamel}.Admin.DashboardPage do
   @moduledoc """
-  The Admin tab of the LiveDashboard: find a user and manage their sessions, passkeys and linked
-  providers, withdraw invitations and set each account's 2FA policy. The actions live in
-  \`${ApiNameCamel}.Admin\`; this page only renders them.
+  The Admin page of the LiveDashboard, with a tab each for users, accounts and invitations. This
+  page holds the state and answers the events; the tabs render below the nav bar, whose own slots do
+  not update after an event. The actions live in \`${ApiNameCamel}.Admin\`, \`${ApiNameCamel}.Admin.Locks\`,
+  \`${ApiNameCamel}.Admin.Roles\` and \`${ApiNameCamel}.Admin.AccountTree\`.
+
+  Every event checks again that the viewer still is an admin, so an open page stops working as
+  soon as they lose the tag or are locked.
 
   ## Examples
 
@@ -227,7 +282,10 @@ const admin_dashboard_page = ({
   """
   use Phoenix.LiveDashboard.PageBuilder
 
-  alias ${ApiNameCamel}.Admin
+  alias ${ApiNameCamel}.{Accounts, Admin}
+  alias ${ApiNameCamel}.Admin.{AccountsTab, AccountTree, InvitationsTab, Locks, Roles, SignIn, UsersTab}
+
+  @lists [:users, :accounts, :invitations]
 
   @impl true
   def menu_link(_session, _capabilities), do: {:ok, "Admin"}
@@ -239,6 +297,9 @@ const admin_dashboard_page = ({
         user_query: "",
         selected: nil,
         account_query: "",
+        account: nil,
+        parent_query: "",
+        parents: [],
         notice: nil,
         users: [],
         users_total: 0,
@@ -251,7 +312,8 @@ const admin_dashboard_page = ({
         invitations_page: 0
       )
 
-    {:ok, if(socket.assigns[:admin?], do: load(socket, :invitations), else: socket)}
+    {:ok,
+     if(socket.assigns[:admin?], do: Enum.reduce(@lists, socket, &load(&2, &1)), else: socket)}
   end
 
   defp load(socket, list) do
@@ -260,249 +322,205 @@ const admin_dashboard_page = ({
   end
 
   defp fetch(%{user_query: q, users_page: page}, :users), do: Admin.search_users(q, page)
-  defp fetch(%{account_query: q, accounts_page: page}, :accounts), do: Admin.search_accounts(q, page)
+
+  defp fetch(%{account_query: q, accounts_page: page}, :accounts),
+    do: Admin.search_accounts(q, page)
+
   defp fetch(%{invitations_page: page}, :invitations), do: Admin.pending_invitations(page)
 
-  defp list("users"), do: :users
-  defp list("accounts"), do: :accounts
-  defp list("invitations"), do: :invitations
-
   @impl true
-  def handle_event(_event, _params, %{assigns: %{admin?: false}} = socket), do: {:noreply, socket}
+  def handle_event(event, params, socket) do
+    viewer = socket.assigns[:admin_user]
+    admin = viewer && Accounts.find_user(viewer.id)
 
-  def handle_event("search_users", %{"q" => q}, socket),
-    do: {:noreply, socket |> assign(user_query: q, users_page: 0) |> load(:users)}
-
-  def handle_event("page", %{"list" => name, "to" => to}, socket) do
-    list = list(name)
-    {:noreply, socket |> assign(:"#{list}_page", String.to_integer(to)) |> load(list)}
+    if Admin.admin?(admin),
+      do: {:noreply, event(event, params, assign(socket, admin_user: admin))},
+      else: {:noreply, assign(socket, admin?: false)}
   end
 
-  def handle_event("select_user", %{"id" => id}, socket),
-    do: {:noreply, assign(socket, selected: Admin.user_details(id), notice: nil)}
+  defp event("search_users", %{"q" => q}, socket),
+    do: socket |> assign(user_query: q, users_page: 0) |> load(:users)
 
-  def handle_event("revoke_sessions", %{"id" => id}, socket),
-    do: id |> Admin.revoke_sessions() |> done(socket, id, "Signed out of every session")
+  defp event("search_accounts", %{"q" => q}, socket),
+    do: socket |> assign(account_query: q, accounts_page: 0) |> load(:accounts)
 
-  def handle_event("revoke_session", %{"family" => family, "id" => id}, socket),
-    do: family |> Admin.revoke_session() |> done(socket, id, "Session signed out")
+  defp event(
+         "search_parents",
+         %{"q" => q},
+         %{assigns: %{account: %{account: %{id: id}}}} = socket
+       ),
+       do: assign(socket, parent_query: q, parents: AccountTree.parents(id, q))
 
-  def handle_event("remove_passkey", %{"key" => key, "id" => id}, socket),
-    do: id |> Admin.remove_passkey(key) |> done(socket, id, "Passkey removed")
+  defp event("page", %{"list" => "children", "to" => to}, %{assigns: %{account: shown}} = socket),
+    do: assign(socket, account: AccountTree.details(shown.account.id, String.to_integer(to)))
 
-  def handle_event("unlink_provider", %{"token" => token, "id" => id}, socket),
-    do: id |> Admin.unlink_provider(token) |> done(socket, id, "Provider unlinked")
-
-  def handle_event("withdraw_invitation", %{"id" => id}, socket) do
-    _result = Admin.withdraw_invitation(id)
-    {:noreply, socket |> assign(notice: "Invitation withdrawn") |> load(:invitations)}
+  defp event("page", %{"list" => name, "to" => to}, socket) do
+    list = Enum.find(@lists, &(to_string(&1) == name))
+    socket |> assign(:"#{list}_page", String.to_integer(to)) |> load(list)
   end
 
-  def handle_event("resend_invitation", %{"id" => id}, socket) do
-    notice =
-      case Admin.resend_invitation(id, socket.assigns.admin_user) do
-        {:error, reason} -> "Failed: #{inspect(reason)}"
-        _sent -> "Invitation resent"
-      end
+  defp event("select_user", %{"id" => id}, socket),
+    do: socket |> assign(notice: nil) |> show_user(id)
 
-    {:noreply, socket |> assign(notice: notice) |> load(:invitations)}
-  end
+  defp event("select_account", %{"id" => id}, socket),
+    do: socket |> assign(notice: nil, parent_query: "", parents: []) |> show_account(id)
 
-  def handle_event("reset_recovery_codes", %{"id" => id}, socket),
-    do: id |> Admin.reset_recovery_codes() |> done(socket, id, "Recovery codes reset")
+  defp event("lock_user", %{"id" => id}, socket),
+    do: socket.assigns.admin_user |> Locks.lock_user(id) |> user_done(socket, id, "User locked")
 
-  def handle_event("search_accounts", %{"q" => q}, socket),
-    do: {:noreply, socket |> assign(account_query: q, accounts_page: 0) |> load(:accounts)}
+  defp event("unlock_user", %{"id" => id}, socket),
+    do: id |> Locks.unlock_user() |> user_done(socket, id, "User unlocked")
 
-  def handle_event("toggle_policy", %{"id" => id, "field" => field, "on" => on}, socket) do
-    _result = Admin.set_account_policy(id, policy(field), on == "true")
+  defp event("set_app_tag", %{"id" => id, "tag" => tag, "on" => on}, socket),
+    do:
+      socket.assigns.admin_user
+      |> Roles.set_app_tag(id, tag, on == "true")
+      |> user_done(socket, id, "Access saved")
 
-    {:noreply,
-     socket |> assign(notice: "Policy saved") |> load(:accounts)}
-  end
+  defp event("reset_two_factor", %{"id" => id}, socket),
+    do: id |> Admin.reset_two_factor() |> user_done(socket, id, "Two-factor reset")
+
+  defp event("revoke_sessions", %{"id" => id}, socket),
+    do: id |> Admin.revoke_sessions() |> user_done(socket, id, "Signed out of every session")
+
+  defp event("revoke_session", %{"family" => family, "id" => id}, socket),
+    do: family |> Admin.revoke_session() |> user_done(socket, id, "Session signed out")
+
+  defp event("remove_passkey", %{"key" => key, "id" => id}, socket),
+    do: id |> Admin.remove_passkey(key) |> user_done(socket, id, "Passkey removed")
+
+  defp event("unlink_provider", %{"token" => token, "id" => id}, socket),
+    do: id |> Admin.unlink_provider(token) |> user_done(socket, id, "Provider unlinked")
+
+  defp event("reset_recovery_codes", %{"id" => id}, socket),
+    do: id |> Admin.reset_recovery_codes() |> user_done(socket, id, "Recovery codes reset")
+
+  defp event("disable_account", %{"id" => id}, socket),
+    do: id |> Locks.set_account_disabled(true) |> account_done(socket, id, "Account disabled")
+
+  defp event("enable_account", %{"id" => id}, socket),
+    do: id |> Locks.set_account_disabled(false) |> account_done(socket, id, "Account enabled")
+
+  defp event("move_account", %{"id" => id} = params, socket),
+    do: id |> AccountTree.move(params["parent"]) |> account_done(socket, id, "Account moved")
+
+  defp event("set_account_admin", %{"id" => id, "user" => user_id, "on" => on}, socket),
+    do:
+      id
+      |> Roles.set_account_admin(user_id, on == "true")
+      |> account_done(socket, id, "Account admin saved")
+
+  defp event("transfer_account", %{"id" => id, "user" => user_id}, socket),
+    do: id |> Roles.transfer(user_id) |> account_done(socket, id, "Owner changed")
+
+  defp event("toggle_policy", %{"id" => id, "field" => field, "on" => on}, socket),
+    do:
+      id
+      |> Admin.set_account_policy(policy(field), on == "true")
+      |> noted(socket, "Policy saved")
+      |> load(:accounts)
+
+  defp event("withdraw_invitation", %{"id" => id}, socket),
+    do:
+      id
+      |> Admin.withdraw_invitation()
+      |> noted(socket, "Invitation withdrawn")
+      |> load(:invitations)
+
+  defp event("resend_invitation", %{"id" => id}, socket),
+    do:
+      id
+      |> Admin.resend_invitation(socket.assigns.admin_user)
+      |> noted(socket, "Invitation resent")
+      |> load(:invitations)
 
   defp policy("require_2fa"), do: :require_2fa
   defp policy("allow_email_codes"), do: :allow_email_codes
 
-  defp done(result, socket, id, message) do
-    notice =
-      case result do
-        {:error, reason} -> "Failed: #{inspect(reason)}"
-        _ok -> message
-      end
+  defp show_user(socket, id), do: assign(socket, selected: Admin.user_details(id))
+  defp show_account(socket, id), do: assign(socket, account: AccountTree.details(id))
 
-    {:noreply, assign(socket, selected: Admin.user_details(id), notice: notice)}
-  end
+  defp user_done(result, socket, id, message),
+    do: result |> noted(socket, message) |> load(:users) |> show_user(id)
+
+  defp account_done(result, socket, id, message),
+    do:
+      result
+      |> noted(socket, message)
+      |> assign(parent_query: "", parents: [])
+      |> load(:accounts)
+      |> show_account(id)
+
+  defp noted({:error, reason}, socket, _message),
+    do: assign(socket, notice: "Failed: " <> problem(reason))
+
+  defp noted(_result, socket, message), do: assign(socket, notice: message)
+
+  defp problem(:yourself), do: "you cannot do this to yourself"
+  defp problem(:not_an_admin), do: "you are not an admin any more"
+  defp problem(:owner), do: "the owner always is an admin"
+  defp problem(:not_held_here), do: "they hold it from an account above"
+  defp problem(:not_a_member), do: "they do not belong to this account, or it is disabled"
+  defp problem(:cycle), do: "an account cannot be beneath itself"
+  defp problem(:too_deep), do: "the account tree would get too deep"
+  defp problem(reason) when is_atom(reason), do: reason |> to_string() |> String.replace("_", " ")
+  defp problem(reason), do: inspect(reason)
 
   @impl true
-  def render(%{admin?: false} = assigns) do
-    ~H"""
-    <div class="card mb-4" id="admin-sign-in" phx-update="ignore">
-      <div class="card-body">
-        <h5 class="card-title">Sign in as an admin</h5>
-        <form onsubmit="event.preventDefault(); const f = new FormData(this), m = this.querySelector('.msg'); fetch('/api/users/log_in', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({email: f.get('email'), password: f.get('password')})}).then(r => r.json().then(b => r.ok && !b.challenge ? location.reload() : m.textContent = b.error || 'Sign-in needs another step or failed'))">
-          <input name="email" type="email" placeholder="Email" class="form-control mb-2" required />
-          <input name="password" type="password" placeholder="Password" class="form-control mb-2" required />
-          <button class="btn btn-primary btn-sm">Sign in</button>
-          <p class="msg text-danger mt-2"></p>
-        </form>
-        <p class="text-muted">Signed in already? This tab needs the admin tag.</p>
-      </div>
-    </div>
-    """
-  end
+  def render(%{admin?: false} = assigns), do: ~H"<SignIn.render />"
 
   def render(assigns) do
     ~H"""
-    <div class="admin-page">
+    <div>
       <div class="d-flex justify-content-between align-items-center mb-3">
         <span>Signed in as {@admin_user.email}</span>
-        <button id="admin-sign-out" class="btn btn-outline-secondary btn-sm" onclick="fetch('/api/users/log_out', {method: 'DELETE'}).then(() => location.reload())">
-          Sign out
-        </button>
+        <form id="admin-sign-out" action="/users/log_out" method="post" phx-update="ignore">
+          <input type="hidden" name="_method" value="delete" />
+          <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
+          <button class="btn btn-outline-secondary btn-sm">Sign out</button>
+        </form>
       </div>
       <p :if={@notice} class="alert alert-info">{@notice}</p>
 
-      <div class="card mb-4">
-        <div class="card-body">
-          <h5 class="card-title">Users</h5>
-          <form id="admin-user-search" phx-submit="search_users" phx-change="search_users">
-            <input name="q" value={@user_query} placeholder="Search by email" class="form-control" phx-debounce="300" />
-          </form>
-          <table class="table table-hover mt-2">
-            <tr :for={u <- @users} phx-click="select_user" phx-value-id={u.id} style="cursor: pointer">
-              <td>{u.email}</td>
-              <td>{if u.confirmed_at, do: "confirmed", else: "unconfirmed"}</td>
-            </tr>
-          </table>
-          <.pager list="users" page={@users_page} total={@users_total} />
-        </div>
-      </div>
-
-      <div :if={@selected} class="card mb-4" id="admin-user">
-        <div class="card-body">
-          <h5 class="card-title">{@selected.user.email}</h5>
-          <p>2FA: {if @selected.two_factor.two_factor_enabled, do: "on", else: "off"} · methods: {Enum.join(@selected.two_factor.methods, ", ")}</p>
-
-          <h6>Sessions ({length(@selected.sessions)})</h6>
-          <button class="btn btn-danger btn-sm" phx-click="revoke_sessions" phx-value-id={@selected.user.id}>
-            Sign out everywhere
-          </button>
-          <p class="text-muted">
-            Access tokens are not stored: each lasts up to {Admin.access_token_ttl()}s and none is issued after its session is signed out.
-          </p>
-          <div style="max-height: 490px; overflow-y: auto">
-          <table class="table">
-            <tr :for={s <- @selected.sessions}>
-              <td>{s.inserted_at}</td>
-              <td>{s.account_scope}</td>
-              <td>
-                <button class="btn btn-link btn-sm" phx-click="revoke_session" phx-value-family={s.family_id} phx-value-id={@selected.user.id}>
-                  Sign out
-                </button>
-              </td>
-            </tr>
-          </table>
-          </div>
-
-          <h6>Passkeys ({length(@selected.passkeys)}) · recovery codes left: {@selected.recovery_codes}</h6>
-          <button class="btn btn-outline-danger btn-sm" phx-click="reset_recovery_codes" phx-value-id={@selected.user.id} data-confirm="Invalidate this user's recovery codes? They will need to make a new set in settings.">
-            Reset recovery codes
-          </button>
-          <div style="max-height: 490px; overflow-y: auto">
-          <table class="table">
-            <tr :for={k <- @selected.passkeys}>
-              <td>{k.name}</td>
-              <td>
-                <button class="btn btn-link btn-sm" phx-click="remove_passkey" phx-value-key={k.id} phx-value-id={@selected.user.id}>
-                  Remove
-                </button>
-              </td>
-            </tr>
-          </table>
-          </div>
-
-          <h6>Linked providers ({length(@selected.providers)})</h6>
-          <div style="max-height: 490px; overflow-y: auto">
-          <table class="table">
-            <tr :for={p <- @selected.providers}>
-              <td>{p.provider}</td>
-              <td>{p.provider_email}</td>
-              <td>
-                <button class="btn btn-link btn-sm" phx-click="unlink_provider" phx-value-token={p.id} phx-value-id={@selected.user.id}>
-                  Unlink
-                </button>
-              </td>
-            </tr>
-          </table>
-          </div>
-        </div>
-      </div>
-
-      <div class="card mb-4">
-        <div class="card-body">
-          <h5 class="card-title">Pending invitations ({@invitations_total})</h5>
-          <table class="table">
-            <tr :for={i <- @invitations}>
-              <td>{i.email}</td>
-              <td>{i.inserted_at}</td>
-              <td>
-                <button :if={i.email} class="btn btn-link btn-sm" phx-click="resend_invitation" phx-value-id={i.id}>Resend</button>
-                <button class="btn btn-link btn-sm" phx-click="withdraw_invitation" phx-value-id={i.id}>Withdraw</button>
-              </td>
-            </tr>
-          </table>
-          <.pager list="invitations" page={@invitations_page} total={@invitations_total} />
-        </div>
-      </div>
-
-      <div class="card mb-4">
-        <div class="card-body">
-          <h5 class="card-title">Account 2FA policy</h5>
-          <form id="admin-account-search" phx-submit="search_accounts" phx-change="search_accounts">
-            <input name="q" value={@account_query} placeholder="Search by account name" class="form-control" phx-debounce="300" />
-          </form>
-          <table class="table mt-2">
-            <tr :for={a <- @accounts}>
-              <td>{a.name}</td>
-              <td>
-                <button class="btn btn-outline-primary btn-sm" phx-click="toggle_policy" phx-value-id={a.id} phx-value-field="require_2fa" phx-value-on={to_string(!a.require_2fa)}>
-                  Require 2FA: {if a.require_2fa, do: "on", else: "off"}
-                </button>
-              </td>
-              <td>
-                <button class="btn btn-outline-primary btn-sm" phx-click="toggle_policy" phx-value-id={a.id} phx-value-field="allow_email_codes" phx-value-on={to_string(!a.allow_email_codes)}>
-                  Email codes: {if a.allow_email_codes, do: "allowed", else: "blocked"}
-                </button>
-              </td>
-            </tr>
-          </table>
-          <.pager list="accounts" page={@accounts_page} total={@accounts_total} />
-        </div>
-      </div>
+      <.live_nav_bar id="admin-tabs" page={@page}>
+        <:item name="users" label="Users"></:item>
+        <:item name="accounts" label="Accounts"></:item>
+        <:item name="invitations" label="Invitations"></:item>
+      </.live_nav_bar>
+      {tab(@page.params["nav"], assigns)}
     </div>
     """
   end
 
-  defp pager(assigns) do
-    assigns =
-      assign(assigns,
-        first: assigns.page * Admin.page_size() + 1,
-        last: min((assigns.page + 1) * Admin.page_size(), assigns.total)
-      )
-
+  defp tab("accounts", assigns) do
     ~H"""
-    <div :if={@total > 0} class="d-flex align-items-center gap-2">
-      <button class="btn btn-outline-secondary btn-sm" disabled={@page == 0} phx-click="page" phx-value-list={@list} phx-value-to={@page - 1}>Prev</button>
-      <span>{@first}–{@last} of {@total}</span>
-      <button class="btn btn-outline-secondary btn-sm" disabled={@last >= @total} phx-click="page" phx-value-list={@list} phx-value-to={@page + 1}>Next</button>
-    </div>
+    <AccountsTab.render
+      accounts={@accounts}
+      page={@accounts_page}
+      total={@accounts_total}
+      query={@account_query}
+      selected={@account}
+      parents={@parents}
+      parent_query={@parent_query}
+    />
+    """
+  end
+
+  defp tab("invitations", assigns) do
+    ~H"""
+    <InvitationsTab.render invitations={@invitations} page={@invitations_page} total={@invitations_total} />
+    """
+  end
+
+  defp tab(_users, assigns) do
+    ~H"""
+    <UsersTab.render users={@users} page={@users_page} total={@users_total} query={@user_query} selected={@selected} />
     """
   end
 end
 `;
 
-/** Tests for the Admin tab: who sees it, paging and each action */
+/** Tests for the Admin page: who sees it, paging and each action */
 const admin_dashboard_test = ({
   AppNameCamel,
   ApiNameCamel,
@@ -512,25 +530,17 @@ const admin_dashboard_test = ({
   import ${ApiNameCamel}.AuthTestHelpers
   import Phoenix.LiveViewTest
 
-  alias ${ApiNameCamel}.{Accounts, Admin}
-  alias ${ApiNameCamel}.Accounts.{Invitation, SessionRotation}
+  alias ${ApiNameCamel}.{Accounts, Admin, IthibatiHelpers}
+  alias ${ApiNameCamel}.Accounts.{Invitation, OAuthAccounts, Recovery, SessionRotation}
+  alias Ecto.Adapters.SQL.Sandbox
 
   @path "/dev/dashboard/admin"
 
   setup do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(${AppNameCamel}.AuthRepo)
-    Ecto.Adapters.SQL.Sandbox.mode(${AppNameCamel}.AuthRepo, {:shared, self()})
-    ${ApiNameCamel}.IthibatiHelpers.claim_instance!()
+    :ok = Sandbox.checkout(${AppNameCamel}.AuthRepo)
+    Sandbox.mode(${AppNameCamel}.AuthRepo, {:shared, self()})
+    IthibatiHelpers.claim_instance!()
     :ok
-  end
-
-  defp browser(conn, user),
-    do: init_test_session(conn, user_token: Accounts.generate_user_session_token(user))
-
-  defp admin_user do
-    admin = user("admin")
-    {:ok, _grant} = Accounts.grant_access(admin, "admin")
-    admin
   end
 
   defp invitation(email) do
@@ -539,23 +549,38 @@ const admin_dashboard_test = ({
     |> ${AppNameCamel}.AuthRepo.insert!()
   end
 
+  test "each tab shows its own tools", %{conn: conn} do
+    conn = browser(conn, app_admin())
+
+    shows = %{
+      "users" => "Users",
+      "accounts" => "Accounts",
+      "invitations" => "Pending invitations"
+    }
+
+    for {tab, title} <- shows do
+      {:ok, _view, html} = live(conn, "#{@path}?nav=#{tab}")
+      assert html =~ ~s(<h5 class="card-title">#{title})
+    end
+  end
+
   test "a visitor gets the sign-in form, not the tools", %{conn: conn} do
     html = conn |> get(@path) |> html_response(200)
     assert html =~ "Sign in as an admin"
-    refute html =~ "Pending invitations"
+    refute html =~ "admin-tabs"
   end
 
   test "a signed-in user without the admin tag gets the sign-in form", %{conn: conn} do
     {:ok, _view, html} = conn |> browser(user()) |> live(@path)
     assert html =~ "Sign in as an admin"
-    refute html =~ "Pending invitations"
+    refute html =~ "admin-tabs"
   end
 
   test "account_admin in an account is not an app admin", %{conn: conn} do
     owner = user()
     account(owner, "Acme")
     {:ok, _view, html} = conn |> browser(owner) |> live(@path)
-    refute html =~ "Pending invitations"
+    refute html =~ "admin-tabs"
   end
 
   test "a non-admin's events change nothing", %{conn: conn} do
@@ -567,14 +592,14 @@ const admin_dashboard_test = ({
   end
 
   test "an admin signed in through the UI's access cookie reaches the live tab" do
-    conn = admin_user().email |> log_in() |> recycle() |> get(@path)
-    assert html_response(conn, 200) =~ "Pending invitations"
+    conn = app_admin().email |> log_in() |> recycle() |> get(@path)
+    assert html_response(conn, 200) =~ "admin-user-search"
     assert {:ok, _view, html} = conn |> recycle() |> live(@path)
     assert html =~ "Signed in as"
   end
 
   test "the rest of the dashboard keeps its own links", %{conn: conn} do
-    html = conn |> browser(admin_user()) |> get("/dev/dashboard/home") |> html_response(200)
+    html = conn |> browser(app_admin()) |> get("/dev/dashboard/home") |> html_response(200)
     assert html =~ ~s(href="/dev/dashboard/processes")
     refute html =~ "/admin/dashboard"
     assert conn |> get("/dev/dashboard") |> redirected_to() =~ "/dev/dashboard"
@@ -583,7 +608,7 @@ const admin_dashboard_test = ({
   test "an admin finds a user and signs them out everywhere", %{conn: conn} do
     target = user("target")
     _token = Accounts.generate_user_session_token(target)
-    {:ok, view, _html} = conn |> browser(admin_user()) |> live(@path)
+    {:ok, view, _html} = conn |> browser(app_admin()) |> live(@path)
 
     view |> element("#admin-user-search") |> render_change(%{q: target.email})
     view |> element("tr[phx-value-id='#{target.id}']") |> render_click()
@@ -603,7 +628,7 @@ const admin_dashboard_test = ({
 
   test "the live pager moves through users", %{conn: conn} do
     Enum.each(1..12, fn n -> user("pager#{n}x") end)
-    {:ok, view, _html} = conn |> browser(admin_user()) |> live(@path)
+    {:ok, view, _html} = conn |> browser(app_admin()) |> live(@path)
     view |> element("#admin-user-search") |> render_change(%{q: "pager"})
     assert render(view) =~ "1–10 of 12"
     view |> element("button[phx-value-list=users]", "Next") |> render_click()
@@ -611,7 +636,7 @@ const admin_dashboard_test = ({
   end
 
   test "resending an invitation replaces it and emails the new link" do
-    admin = admin_user()
+    admin = app_admin()
     old = invitation("guest@example.com")
     assert {:ok, _email} = Admin.resend_invitation(old.id, admin)
     {[fresh], 1} = Admin.pending_invitations()
@@ -622,7 +647,7 @@ const admin_dashboard_test = ({
   test "resetting recovery codes issues a fresh full set" do
     target = user()
     assert [_ | _] = Admin.reset_recovery_codes(target.id)
-    assert Admin.user_details(target.id).recovery_codes == ${ApiNameCamel}.Accounts.Recovery.count()
+    assert Admin.user_details(target.id).recovery_codes == Recovery.count()
   end
 
   test "revoke_session signs out one family" do
@@ -637,13 +662,18 @@ const admin_dashboard_test = ({
   test "an admin sets an account's 2FA policy" do
     account = account(user(), "Policy")
     assert {:ok, %{require_2fa: true}} = Admin.set_account_policy(account.id, :require_2fa, true)
-    assert {:ok, %{allow_email_codes: false}} = Admin.set_account_policy(account.id, :allow_email_codes, false)
+
+    assert {:ok, %{allow_email_codes: false}} =
+             Admin.set_account_policy(account.id, :allow_email_codes, false)
   end
 
   test "an admin unlinks a user's provider" do
     target = user()
     profile = %{"id" => 7, "email" => target.email}
-    {:ok, token} = ${ApiNameCamel}.Accounts.OAuthAccounts.link(target, "github", profile, %{"access_token" => "t"})
+
+    {:ok, token} =
+      OAuthAccounts.link(target, "github", profile, %{"access_token" => "t"})
+
     assert {:ok, _token} = Admin.unlink_provider(target.id, token.id)
     assert [] == Admin.user_details(target.id).providers
   end
@@ -652,14 +682,14 @@ const admin_dashboard_test = ({
     id = Ecto.UUID.generate()
     assert {:error, :not_found} = Admin.revoke_sessions(id)
     assert {:error, :not_found} = Admin.withdraw_invitation(id)
-    assert {:error, :not_found} = Admin.resend_invitation(id, admin_user())
+    assert {:error, :not_found} = Admin.resend_invitation(id, app_admin())
     assert {:error, :not_found} = Admin.reset_recovery_codes(id)
     assert {:error, :not_found} = Admin.set_account_policy(id, :require_2fa, true)
   end
 end
 `;
 
-/** Writes every file of the Admin tab */
+/** Writes the Admin context, its mount guard, the page and their tests */
 const add_auth_admin_dashboard = (appData: ApiAppData) => {
   const { AuthLibDir, AuthTestDir } = appData;
 

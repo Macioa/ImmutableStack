@@ -341,7 +341,7 @@ const add_auth_current_account_plug = async ({
   end
 
   defp put_account(conn, repo, id, :subtree) do
-    repo.put_account_id(id, include: Accounts.descendant_ids(id))
+    repo.put_account_id(id, include: id |> Accounts.descendant_ids() |> Accounts.active_ids())
     assign(conn, :current_account_id, id)
   end
 

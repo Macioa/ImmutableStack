@@ -220,7 +220,7 @@ const add_auth_user_auth = async ({
 
   defp access_user(["Bearer " <> token]) do
     case ${ApiNameCamel}.Accounts.ApiToken.user_from_token(token) do
-      %{id: id} -> {:access, ${AppNameCamel}.AuthRepo.get(${ApiNameCamel}.Accounts.User, id)}
+      %{id: id} -> {:access, id |> Accounts.find_user() |> Accounts.unlocked()}
       nil -> {:ok, nil}
     end
   end

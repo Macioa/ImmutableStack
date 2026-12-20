@@ -231,8 +231,8 @@ const add_auth_user_session_controller = async ({ AuthLibDir, ApiNameCamel }: Ap
   """
   use ${ApiNameCamel}, :controller
 
-  alias ${ApiNameCamel}.Accounts
-  alias ${ApiNameCamel}.UserAuth
+  alias ${ApiNameCamel}.Accounts.PasswordSignIn
+  alias ${ApiNameCamel}.{UIUrl, UserAuth}
 
   @doc "GET /users/log_in: renders the log-in form."
   def new(conn, _params) do
@@ -242,19 +242,31 @@ const add_auth_user_session_controller = async ({ AuthLibDir, ApiNameCamel }: Ap
   @doc """
   POST /users/log_in: logs the user in with email and password, or re-renders the form with an error.
 
-  The error never discloses whether the email is registered, to prevent user enumeration.
+  The error never discloses whether the email is registered, to prevent user enumeration. A locked
+  out email or IP is refused, and a sign-in that needs a second factor continues in the UI.
   """
   def create(conn, %{"user" => user_params}) do
     %{"email" => email, "password" => password} = user_params
 
-    if user = Accounts.get_user_by_email_and_password(email, password) do
-      conn
-      |> put_flash(:info, "Welcome back!")
-      |> UserAuth.log_in_user(user, user_params)
-    else
-      render(conn, :new, error_message: "Invalid email or password")
+    case PasswordSignIn.check(email, password, conn.remote_ip) do
+      {:ok, user} ->
+        conn |> put_flash(:info, "Welcome back!") |> UserAuth.log_in_user(user, user_params)
+
+      {:two_factor, _user} ->
+        redirect(conn, external: UIUrl.origin(conn))
+
+      {:error, :locked_out, message} ->
+        refuse(conn, :too_many_requests, message)
+
+      {:error, :user_locked, message} ->
+        refuse(conn, :forbidden, message)
+
+      {:error, :invalid_credentials, message} ->
+        render(conn, :new, error_message: message)
     end
   end
+
+  defp refuse(conn, status, message), do: conn |> put_status(status) |> text(message)
 
   @doc "DELETE /users/log_out: logs the user out."
   def delete(conn, _params) do
@@ -1139,8 +1151,9 @@ const add_auth_user_session_json_controller = async ({
   use ${ApiNameCamel}, :controller
   use ${AppNameCamel}.Utils.DeclareAuth
 
+  alias ${AppNameCamel}.Utils.ErrorBody
   alias ${ApiNameCamel}.Accounts
-  alias ${ApiNameCamel}.Accounts.{SignInLockout, TwoFactor}
+  alias ${ApiNameCamel}.Accounts.{PasswordSignIn, SignInLockout, TwoFactor}
   alias ${ApiNameCamel}.UserAuth
 
   action_fallback(${ApiNameCamel}.FallbackController)
@@ -1198,37 +1211,31 @@ const add_auth_user_session_json_controller = async ({
     email = user_params["email"]
     password = user_params["password"]
 
-    lock_keys = SignInLockout.keys(email, conn.remote_ip)
-
-    cond do
-      !(email && password) ->
-        conn
-        |> put_status(:unprocessable_entity)
-        |> json(${AppNameCamel}.Utils.ErrorBody.error("Email and password are required"))
-
-      SignInLockout.locked?(lock_keys) ->
-        locked(conn)
-
-      user = Accounts.get_user_by_email_and_password(email, password) ->
-        if TwoFactor.challenge?(user),
-          do: two_factor_challenge(conn, user),
-          else: signed_in(conn, user, user_params)
-
-      true ->
-        SignInLockout.failed(lock_keys)
-
-        conn
-        |> put_status(:unauthorized)
-        |> json(${AppNameCamel}.Utils.ErrorBody.error("Invalid email or password"))
+    if email && password do
+      email |> PasswordSignIn.check(password, conn.remote_ip) |> answer(conn, user_params)
+    else
+      conn
+      |> put_status(:unprocessable_entity)
+      |> json(ErrorBody.error("Email and password are required"))
     end
   end
+
+  defp answer({:two_factor, user}, conn, _params), do: two_factor_challenge(conn, user)
+  defp answer({:ok, user}, conn, params), do: signed_in(conn, user, params)
+  defp answer({:error, :locked_out, _message}, conn, _params), do: locked(conn)
+
+  defp answer({:error, :user_locked, message}, conn, _params),
+    do: conn |> put_status(:forbidden) |> json(ErrorBody.error(message))
+
+  defp answer({:error, :invalid_credentials, message}, conn, _params),
+    do: conn |> put_status(:unauthorized) |> json(ErrorBody.error(message))
 
   @doc "Answers a sign-in refused while its email or IP is locked out."
   def locked(conn),
     do:
       conn
       |> put_status(:too_many_requests)
-      |> json(${AppNameCamel}.Utils.ErrorBody.error("Too many failed sign-ins. Try again later."))
+      |> json(ErrorBody.error(SignInLockout.message()))
 
   @doc "Signs the user in with HttpOnly cookies and renders the user, as every sign-in path answers."
   def signed_in(conn, user, params \\\\ %{}, extra \\\\ %{}) do

@@ -2,7 +2,7 @@
  * Adds a React UI app <app>_<ui_name>_ui to the umbrella project (names always end in _ui),
  * registers it as a release component, syncs docker and installs its pnpm deps. Projects that
  * already ran add_auth get the sign in menu too. admin writes no UI: the admin UI is the Admin tab
- * of the auth app's LiveDashboard (/dev/dashboard/admin). Run from the umbrella root.
+ * of the auth app's LiveDashboard (/admin). Run from the umbrella root.
  *
  * Usage: immutable -add_ui <ui_name> [-quick]
  *
@@ -23,7 +23,7 @@ setLogLevel(5);
 applyPinnedVersions(__dirname);
 
 const USAGE = [
-  "Usage: immutable -add_ui <ui_name> [-quick]\n\nExample: immutable -add_ui billing (creates <app>_billing_ui)\n\nadmin writes no UI: the admin UI is the Admin tab at /dev/dashboard/admin (add_auth)",
+  "Usage: immutable -add_ui <ui_name> [-quick]\n\nExample: immutable -add_ui billing (creates <app>_billing_ui)\n\nadmin writes no UI: the admin UI is the Admin tab at /admin (add_auth)",
 ];
 
 // Args: flags can go anywhere on the command line
