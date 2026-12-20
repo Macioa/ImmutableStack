@@ -11,6 +11,7 @@
 import { StringOnlyMap, validate } from "@/utils/map";
 import { compute_header } from "@/utils/gen_header";
 import { ImmAPI, ApiIdMap, ApiGenFunction } from ".";
+import { requested_apis } from "./requested_apis";
 
 const comment_standard = ({ pluralNameSnake, genCamelName }: StringOnlyMap) => {
   validate({ pluralNameSnake, genCamelName }, "comment_standard");
@@ -78,15 +79,12 @@ const definition_map: ApiIdMap = {
 };
 
 const gen_list_apis: ApiGenFunction = (apis, dict) => {
-  const computed_apis = list_apis
-      .map(({ id, fn, header }) => ({ id, def: fn(dict), header: header(dict) }))
-      .filter(({ header }) => apis.includes(header)),
-    requested_ids = computed_apis.map(({ id }) => id || "");
+  const { requested_ids, remaining_apis } = requested_apis(list_apis, apis, dict);
   return {
     result: requested_ids
       .map((id) => comment_map[id](dict) + "\n" + definition_map[id](dict))
       .join("\n"),
-    remaining_apis: apis.filter((api) => !computed_apis.map(({ header }) => header).includes(api)),
+    remaining_apis,
   };
 };
 

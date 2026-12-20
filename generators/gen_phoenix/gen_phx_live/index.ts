@@ -100,7 +100,9 @@ const sse_module = (generator: ImmutableGenerator) => {
   use Plug.Builder
 
   alias ${AppNameCamel}.${contextName}
+
   alias ${WebModule}.LiveSSE
+
   alias ${WebModule}.${singleUpperCamel}JSON
   alias ${WebModule}.${singleUpperCamel}Live.Stream, as: Callbacks
 

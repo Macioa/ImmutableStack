@@ -40,6 +40,7 @@ const fallback_controller_content = (
   use ${WebModule}, :controller
 
   alias Ecto.Changeset
+
   alias ${AppNameCamel}.Utils.ErrorBody
 
   @typedoc "The error results a controller action hands to this fallback."

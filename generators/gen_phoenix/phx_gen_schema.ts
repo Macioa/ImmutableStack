@@ -16,16 +16,14 @@ import { generateFile } from "@/generators/index";
 import { arrayInner } from "@/readers/genfile/typedict";
 import { log } from "@/utils/logger";
 import { join } from "@/utils/path";
+import { migration_timestamp } from "@/utils/migration_timestamp";
+import { camelize } from "@/utils/string";
 
 type Field = [name: string, type: string];
 type SchemaOptions = { binaryId: boolean; timestampType: string; tenantRepo?: string };
 
 /** Phoenix's file name for a schema module: OrderItem -> order_item */
 const underscore = (schema: string) => schema.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
-
-/** Macro.camelize: order_items -> OrderItems */
-const camelize = (snake: string) =>
-  snake.replace(/(^|_)([a-z0-9])/g, (_, __, c) => c.toUpperCase());
 
 const schema_file = (schema: string, { LibDir, AppNameSnake }: ImmutableGenerator["AppData"]) =>
   join(LibDir, `lib/${AppNameSnake}/${underscore(schema)}.ex`);
@@ -227,7 +225,6 @@ end
 };
 
 /** phx.gen.schema's migration timestamp: UTC yyyyMMddHHmmss */
-const migration_timestamp = () => new Date().toISOString().replace(/\D/g, "").slice(0, 14);
 
 const write_schema = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
   const { generate, AppData, target, tenant } = generator,

@@ -16,8 +16,7 @@ import { AppData } from "../../readers/get_app_data";
 import type { SwaggerApp } from "../../generators/init_phoenix/gen_swagger";
 
 const swaggerRoutes = ({ AppNameCamel, AppNameSnake }: AppData, { app, spec }: SwaggerApp) =>
-  `  # Swagger UI for this app's /api: the spec its release wrote, with runtime URLs merged in
-  if Application.compile_env(:${AppNameSnake}, [:swagger, :serve_swagger], true) do
+  `  if Application.compile_env(:${AppNameSnake}, [:swagger, :serve_swagger], true) do
     scope "/" do
       get("/openapi.json", ${AppNameCamel}.Swagger.Spec, app: :${app}, spec: ${spec})
 

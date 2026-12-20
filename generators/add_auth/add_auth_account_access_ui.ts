@@ -449,8 +449,8 @@ test("a member's dropdown lists their access with add and remove", async () => {
     "PUT /account_access/o1/users/u2": () => withOffer({ holders: [{ ...ada, expires_at: null }] }),
     "DELETE /account_access/o1/users/u2": () => withOffer(),
     "GET /users/settings": signedOut,
-  });
-  const held = await openMember(/ada@example.com/);
+  }),
+    held = await openMember(/ada@example.com/);
   expect(held.getByText("No access")).toBeInTheDocument();
   await pick("Add access", /^reports$/);
   expect(server.called("PUT /account_access/o1/users/u2")).toHaveLength(1);
@@ -477,8 +477,8 @@ test("an admin who gives up their own admin access loses the panel", async () =>
           accounts: [{ id: "Acme", name: "Acme", role: "member", admin: false, depth: 0 }],
         },
       }),
-    });
-  const held = await openMember(/boss@example.com/),
+    }),
+    held = await openMember(/boss@example.com/),
     extra = (await held.findByText("extra")).closest("li") as HTMLElement;
   await userEvent.click(within(extra).getByRole("button", { name: "Remove" }));
   await waitFor(() => expect(screen.queryByRole("menuitem", { name: /Access/ })).toBeNull());
@@ -486,11 +486,11 @@ test("an admin who gives up their own admin access loses the panel", async () =>
 });
 
 test("expired access says so and can be added again", async () => {
-  await openAccess({
+  const _server = await openAccess({
     "GET /accounts/Acme/access": () =>
       withOffer({ holders: [{ ...ada, expires_at: "2000-01-01T00:00:00Z" }] }),
-  });
-  const held = await openMember(/ada@example.com/);
+  }),
+    held = await openMember(/ada@example.com/);
   expect(held.getByText(/reports \\(expired/)).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Add access" }));
   fireEvent.mouseDown(await screen.findByRole("combobox", { name: "Add access" }));

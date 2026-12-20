@@ -31,7 +31,8 @@ type ImmutableGenerator = {
   db?: string;
   tenant?: boolean;
   ui?: string[] | string;
-  ui_path?: string; // legacy: one UI dir
+  /** Legacy: one UI dir */
+  ui_path?: string;
   target: GenTarget;
   generate: {
     requests?: ImmutableRequests;
@@ -60,7 +61,7 @@ interface ImmutableContext {
 
 type ImmutableLiveInsert = "insert" | "insert_at_start" | "insert_at_end";
 
-// Server pushes for one entity: what each context broadcast does to the list
+/** Server pushes for one entity: what each context broadcast does to the list */
 interface ImmutableLive {
   auth_tags?: string[];
   created?: ImmutableLiveInsert;
@@ -110,7 +111,6 @@ enum GenTypesKey {
 
 type GenTypes = { [key in GenTypesKey]?: TypeDict };
 
-// Args: flags can go anywhere on the command line
 const argv = process.argv.slice(2),
   { quick } = parseFlags(argv),
   args = positionalArgs(argv);

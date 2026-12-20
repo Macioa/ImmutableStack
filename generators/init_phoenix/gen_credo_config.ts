@@ -79,13 +79,12 @@ const moduleDocExamplesCheck = ({
   end
 
   defp traverse({:defmodule, meta, [name, [do: body]]} = ast, issues, issue_meta),
-    do: {ast, issues_for(moduledoc(body), name, meta, issue_meta) ++ issues}
+    do: {ast, issues_for(own_moduledoc(body), name, meta, issue_meta) ++ issues}
 
   defp traverse(ast, issues, _issue_meta), do: {ast, issues}
 
-  # The module's own @moduledoc, not a nested module's
-  defp moduledoc({:__block__, _, exprs}), do: Enum.find_value(exprs, :missing, &moduledoc_attr/1)
-  defp moduledoc(expr), do: moduledoc_attr(expr) || :missing
+  defp own_moduledoc({:__block__, _, exprs}), do: Enum.find_value(exprs, :missing, &moduledoc_attr/1)
+  defp own_moduledoc(expr), do: moduledoc_attr(expr) || :missing
 
   defp moduledoc_attr({:@, _, [{:moduledoc, _, [value]}]}), do: {:doc, doc_text(value)}
   defp moduledoc_attr(_expr), do: nil

@@ -20,14 +20,16 @@ const PLATFORMS = ["android", "ios"] as const;
 type Platform = (typeof PLATFORMS)[number];
 type ReleaseOpts = { names?: string[]; cloud?: Cloud; platform?: Platform };
 
-// The named components, in declaration order. With none named: every component but the mobile
-// apps, which are only released on their own.
+/**
+ * The named components, in declaration order. With none named: every component but the mobile
+ * apps, which are only released on their own.
+ */
 const pick = (components: Component[], names: string[] = []) =>
   names.length
     ? components.filter(({ name }) => names.includes(name))
     : components.filter(({ kind }) => kind !== "mobile");
 
-// A mobile app is compiled alone, for one platform, and is never deployed to a cloud
+/** A mobile app is compiled alone, for one platform, and is never deployed to a cloud */
 const mobileError = (components: Component[], cloud?: Cloud) => {
   const mobile = components.filter(({ kind }) => kind === "mobile");
   if (!mobile.length) return "";
@@ -38,8 +40,8 @@ const mobileError = (components: Component[], cloud?: Cloud) => {
     : "";
 };
 
-// iOS needs macOS and Xcode, so no dockerfile: the steps to run on a Mac
-const iosSteps = (appData: AppData, { app }: Component) => [
+/** iOS needs macOS and Xcode, so no dockerfile: the steps to run on a Mac */
+const iosSteps = (_appData: AppData, { app }: Component) => [
   `iOS builds need macOS and Xcode; there is no dockerfile for them. On a Mac:`,
   `  cd apps/${app}`,
   `  npx expo prebuild --platform ios --clean`,
@@ -68,7 +70,7 @@ const releaseFiles = async (appData: AppData, releaseData: ReleaseData, cloud?: 
   return [...dockerfile, ...terraform];
 };
 
-// iOS gets the steps to run on a Mac; everything else gets its files
+/** iOS gets the steps to run on a Mac; everything else gets its files */
 const releaseFor = async (
   appData: AppData,
   releaseData: ReleaseData,

@@ -13,7 +13,7 @@ import { AppData } from "@/readers/get_app_data";
 import { MAILPIT_VERSION } from "@/generators/add_auth/add_auth_mailpit";
 import { IMAGES, CONTAINER_PORT, SYNTAX, buildEnvRun } from "./docker_names";
 
-// Built once and shared by every Elixir component: each one only adds `mix release <name>`
+/** Built once and shared by every Elixir component: each one only adds `mix release <name>` */
 const elixirShared = () => `${SYNTAX}
 # Shared Elixir stages (Alpine). Components build FROM elixir_build and elixir_runtime;
 # compose builds each stage once, and a release dockerfile inlines them.
@@ -64,7 +64,7 @@ ENV PHX_SERVER=true PORT=${CONTAINER_PORT}
 EXPOSE ${CONTAINER_PORT}
 `;
 
-// A UI release is a Node server-side rendering server (imm_release_manager)
+/** A UI release is a Node server-side rendering server (imm_release_manager) */
 const nodeShared = () => `${SYNTAX}
 # Shared Node runtime (Alpine) for UI components; their release is built in elixir_build
 FROM ${IMAGES.node} AS node_runtime
@@ -75,7 +75,7 @@ ENV NODE_ENV=production PORT=${CONTAINER_PORT}
 EXPOSE ${CONTAINER_PORT}
 `;
 
-// One stage per set of aspects: two vector databases share the one pg_vector image
+/** One stage per set of aspects: two vector databases share the one pg_vector image */
 const postgresShared = () => `${SYNTAX}
 # Shared Postgres stages (Alpine). Each database component builds FROM one of them, so every
 # database with the same aspects shares one image.
@@ -111,13 +111,15 @@ FROM pg_time_series AS pg_time_series_vector
 COPY --from=pg_vector_build /out/usr/local /usr/local
 `;
 
-// Local email inbox; compose runs it only with the dev profile, never in production
+/** Local email inbox; compose runs it only with the dev profile, never in production */
 const mailpitShared = () => `${SYNTAX}
 # Shared Mailpit (Alpine): web UI and send API on 8025, SMTP on 1025. Dev only.
 FROM axllent/mailpit:v${MAILPIT_VERSION} AS mailpit
 `;
 
-// Written when the first mobile app is added, never by init: Android needs a large Ubuntu image
+/**
+ * Written when the first mobile app is added, never by init: Android needs a large Ubuntu image
+ */
 const mobileShared = () => `${SYNTAX}
 # Shared mobile stages (${IMAGES.android}: Ubuntu, JDK, Android SDK, Node).
 # Mobile components build FROM mobile_deps; a release dockerfile inlines them.
@@ -152,7 +154,7 @@ const gen_docker_shared = (appData: AppData) =>
     ),
   ).then((files) => files.flat());
 
-// Once: a project's copy may hold changes
+/** Once: a project's copy may hold changes */
 const gen_docker_shared_mobile = (appData: AppData) =>
   generateFileOnce(
     { dir: appData.SharedDir, filename: MOBILE_SHARED[0], content: MOBILE_SHARED[1]() },

@@ -44,15 +44,16 @@ const context = ({ Web, Repo, AuthWeb, AuthRepo }: PaymentsAppData) => `defmodul
   """
   import Ecto.Query
 
-  alias ${AuthWeb}.Accounts.{Account, User}
-  alias ${Web}.Payments.{BillingAccount, Gateway, Payment, Purchase, PurchasePlan, Subscription, SubscriptionPlan}
   alias ${AuthRepo}, as: AuthRepo
+
+  alias ${AuthWeb}.Accounts.{Account, User}
+
   alias ${Repo}, as: Repo
+
+  alias ${Web}.Payments.{BillingAccount, Gateway, Payment, Purchase, PurchasePlan, Subscription, SubscriptionPlan}
 
   @plans %{"subscription" => SubscriptionPlan, "purchase" => PurchasePlan}
   @active_subscriptions ~w(active trialing)
-
-  ## Account tree (read from auth)
 
   @doc "The account and its ancestors, nearest first"
   def account_chain(nil), do: []
@@ -77,8 +78,6 @@ const context = ({ Web, Repo, AuthWeb, AuthRepo }: PaymentsAppData) => `defmodul
 
   def can_manage?(_user, _account_id), do: false
 
-  ## Billing accounts
-
   @doc "The account's billing account, created from the auth account on first use"
   def billing_account!(account_id) do
     Repo.get_by(BillingAccount, account_id: account_id) || create_billing_account!(account_id)
@@ -101,8 +100,6 @@ const context = ({ Web, Repo, AuthWeb, AuthRepo }: PaymentsAppData) => `defmodul
     ids = Repo.all(from b in BillingAccount, where: b.account_id in ^chain, select: {b.account_id, b.id}) |> Map.new()
     chain |> Enum.filter(&Map.has_key?(ids, &1)) |> Enum.map(&{&1, ids[&1]})
   end
-
-  ## Plans
 
   @doc "Active subscription plans offered to the account: global ones and those held by it or an ancestor"
   def list_subscription_plans(account_id), do: list_plans(SubscriptionPlan, account_id)
@@ -144,8 +141,6 @@ const context = ({ Web, Repo, AuthWeb, AuthRepo }: PaymentsAppData) => `defmodul
   end
 
   def create_plan(_kind, _account_id, _attrs), do: {:error, :unknown_plan_kind}
-
-  ## What an account has
 
   @doc """
   Subscriptions that give the account access now: held by the account, or by an ancestor whose
@@ -198,8 +193,6 @@ const context = ({ Web, Repo, AuthWeb, AuthRepo }: PaymentsAppData) => `defmodul
 
   @doc "The payment with this id, or nil"
   def get_payment(id), do: Repo.get(Payment, id)
-
-  ## Checkout
 
   @doc """
   Opens a checkout for a plan: records a pending subscription or purchase and its payment, asks
@@ -264,8 +257,6 @@ const context = ({ Web, Repo, AuthWeb, AuthRepo }: PaymentsAppData) => `defmodul
     origin = Map.get_lazy(params, "origin", &${Web}.Endpoint.url/0)
     "#{origin}/?payment=#{result}&checkout_id={CHECKOUT_SESSION_ID}"
   end
-
-  ## Sync: read provider state back
 
   @doc "Reads a payment's checkout again and stores what it reports, on the payment and what it paid for"
   def sync_payment(%Payment{checkout_id: nil} = payment), do: {:ok, payment}
@@ -340,8 +331,6 @@ const context = ({ Web, Repo, AuthWeb, AuthRepo }: PaymentsAppData) => `defmodul
   end
 
   defp payment_tenant(%Payment{billing_account_id: id}), do: id |> account_id() |> tenant()
-
-  ## Changes
 
   @doc "Refunds a paid payment through its provider; a refunded purchase no longer covers anything"
   def refund(%Payment{status: "paid", provider_payment_id: pi} = payment) when is_binary(pi) do

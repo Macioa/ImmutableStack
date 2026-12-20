@@ -11,8 +11,8 @@
 import { StringOnlyMap, validate } from "@/utils/map";
 import { ImmAPI, ApiIdMap, ApiGenFunction } from ".";
 import { compute_header } from "@/utils/gen_header";
-import { log } from "../../../utils/logger";
 import { broadcast } from "./live";
+import { requested_apis, render_apis } from "./requested_apis";
 
 const comment_main = ({ pluralNameSnake }: StringOnlyMap, examples: string) => {
   validate({ pluralNameSnake }, "comment_main");
@@ -103,22 +103,10 @@ const definition_map: ApiIdMap = {
 };
 
 const gen_create_apis: ApiGenFunction = (apis, dict) => {
-  const computed_apis = create_apis.map(({ id, fn, header }) => ({
-      id,
-      def: fn(dict),
-      header: header(dict),
-    })),
-    _logged = log({ level: 7 }, "Gen Create APIS", computed_apis),
-    filtered_apis = computed_apis.filter(({ header }) => apis.includes(header)),
-    requested_ids = filtered_apis.map(({ id }) => id || ""),
-    examples = requested_ids.map((id) => comment_map[id](dict)).join("\n"),
-    comments = comment_main(dict, examples),
-    definitions = requested_ids.map((id) => definition_map[id](dict)).join("\n");
-
-  return {
-    result: comments + "\n" + definitions,
-    remaining_apis: apis.filter((api) => !computed_apis.map(({ header }) => header).includes(api)),
-  };
+  const { requested_ids, remaining_apis } = requested_apis(create_apis, apis, dict),
+    comments = comment_main(dict, render_apis(requested_ids, comment_map, dict)),
+    definitions = render_apis(requested_ids, definition_map, dict);
+  return { result: comments + "\n" + definitions, remaining_apis };
 };
 
 export { gen_create_apis };

@@ -79,7 +79,7 @@ const publishGrant = (q: ReleaseQueue) => (publisher: Component) =>
 }`;
 
 const publisherAccount =
-  (appData: AppData, { env }: Release) =>
+  (_appData: AppData, { env }: Release) =>
   (publisher: Component) =>
     `resource "google_service_account" "${serviceAccountName(publisher)}" {
   account_id = "${accountId(env, publisher.name)}"

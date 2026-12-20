@@ -15,6 +15,7 @@ import path from "path";
 import { mkdir, writeFile } from "fs/promises";
 import { AppData } from "../../readers/get_app_data";
 import { log } from "../../utils/logger";
+import { asJson } from "@/utils/json";
 
 const OXFMT_CONFIG = {
   printWidth: 100,
@@ -201,8 +202,6 @@ export default {
   },
 };
 `;
-
-const asJson = (config: object) => `${JSON.stringify(config, null, 2)}\n`;
 
 const gen_apps_oxfmt_config = async ({ AppDir }: AppData) => {
   const oxfmtFile = path.join(AppDir, ".oxfmtrc.json"),

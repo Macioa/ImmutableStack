@@ -34,17 +34,16 @@ const USAGE = [
   "Example: immutable -add_worker order -queue orders -process_on lambda -env prod",
 ];
 
-// -queue <name>: the existing queue to work. Without it the worker gets its own queue
+/** -queue <name>: the existing queue to work. Without it the worker gets its own queue */
 const queueArg = (argv: string[]) => {
   const index = argv.indexOf("-queue");
   return index < 0 ? undefined : toSnakeName(argv[index + 1]) || undefined;
 };
 
-// The positional args, minus -queue and its value
+/** The positional args, minus -queue and its value */
 const withoutQueue = (args: string[]) =>
   args.filter((arg, index) => arg !== "-queue" && args[index - 1] !== "-queue");
 
-// Args: flags can go anywhere on the command line
 const argv = process.argv.slice(2),
   { quick, processOn, env } = parseFlags(argv),
   queue = queueArg(argv),

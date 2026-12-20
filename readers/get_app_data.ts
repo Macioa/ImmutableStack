@@ -52,9 +52,11 @@ type AppDb = {
 };
 type AppData = AppNames & AppDirs & AppAuth & AppDb;
 
-const sortByBirthtime = (results: Array<{ path: string; birthtime: Date } | null>): string[] =>
+type AppEntry = { path: string; birthtime: Date } | null;
+
+const sortByBirthtime = (results: AppEntry[]): string[] =>
   results
-    .filter((p): p is { path: string; birthtime: Date } => p !== null)
+    .filter((p): p is NonNullable<AppEntry> => p !== null)
     .sort((a, b) => a.birthtime.getTime() - b.birthtime.getTime())
     .map((p) => p.path);
 
@@ -72,7 +74,7 @@ const hasRouterIn = async (libPath: string) => {
 
 const webApiEntry = async (dirPath: string) => {
   const libPath = path.join(dirPath, "lib");
-  if (!existsSync(libPath)) return null;
+  if (!existsSync(path.join(dirPath, "mix.exs")) || !existsSync(libPath)) return null;
   if (!(await hasRouterIn(libPath))) return null;
   return birthtimeEntry(dirPath);
 };
@@ -80,23 +82,22 @@ const webApiEntry = async (dirPath: string) => {
 /** A UI is a Vite project; read from disk, since UIs are added after AppData is built (init, add_ui) */
 const isViteProject = (dir: string) => existsSync(path.join(dir, "vite.config.ts"));
 
-async function findViteProjects(appsDir: string): Promise<string[]> {
+/** The app folders toEntry accepts, oldest first */
+const findApps = async (appsDir: string, toEntry: (dirPath: string) => Promise<AppEntry>) => {
   if (!existsSync(appsDir)) return [];
-
   const entries = await readdir(appsDir, { withFileTypes: true }),
     results = await Promise.all(
       entries
         .filter((entry) => entry.isDirectory())
-        .map(async (entry) => {
-          const dirPath = path.join(appsDir, entry.name);
-          if (!isViteProject(dirPath)) return null;
-
-          return birthtimeEntry(dirPath);
-        }),
+        .map((entry) => toEntry(path.join(appsDir, entry.name))),
     );
-
   return sortByBirthtime(results);
-}
+};
+
+const viteEntry = async (dirPath: string) =>
+  isViteProject(dirPath) ? birthtimeEntry(dirPath) : null;
+
+const findViteProjects = (appsDir: string) => findApps(appsDir, viteEntry);
 
 /** A mobile (Expo) app sits beside the UIs in apps/: a folder whose app.json holds an expo config */
 const mobileEntry = async (dirPath: string) => {
@@ -106,38 +107,14 @@ const mobileEntry = async (dirPath: string) => {
   return birthtimeEntry(dirPath);
 };
 
-async function findMobileProjects(appsDir: string): Promise<string[]> {
-  if (!existsSync(appsDir)) return [];
+const findMobileProjects = (appsDir: string) => findApps(appsDir, mobileEntry);
 
-  const entries = await readdir(appsDir, { withFileTypes: true }),
-    results = await Promise.all(
-      entries
-        .filter((entry) => entry.isDirectory())
-        .map((entry) => mobileEntry(path.join(appsDir, entry.name))),
-    );
+const findPhoenixWebApis = (appsDir: string) => findApps(appsDir, webApiEntry);
 
-  return sortByBirthtime(results);
-}
-
-async function findPhoenixWebApis(appsDir: string): Promise<string[]> {
-  if (!existsSync(appsDir)) return [];
-
-  const entries = await readdir(appsDir, { withFileTypes: true }),
-    results = await Promise.all(
-      entries
-        .filter((entry) => entry.isDirectory())
-        .map(async (entry) => {
-          const dirPath = path.join(appsDir, entry.name);
-          if (!existsSync(path.join(dirPath, "mix.exs"))) return null;
-
-          return webApiEntry(dirPath);
-        }),
-    );
-
-  return sortByBirthtime(results);
-}
-
-const getAuth = ({ AppDir, LibDir }: AppDirs, { AppNameSnake, AppNameCamel }: AppNames): AppAuth => {
+const getAuth = (
+  { AppDir, LibDir }: AppDirs,
+  { AppNameSnake, AppNameCamel }: AppNames,
+): AppAuth => {
   const AuthApp = `${AppNameSnake}_auth`,
     AuthAppDir = path.join(AppDir, AuthApp);
   return {

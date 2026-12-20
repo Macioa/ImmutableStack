@@ -49,9 +49,7 @@ const inject_swagger_config = ({ UmbrellaDir, AppNameSnake }: AppData) =>
  * them when none is named). A compiler runs once for the whole umbrella, before some apps compile,
  * so the specs are written by an alias, after the compile.
  */
-const releaseSwagger = `  # mix release (imm.release) compiles with IMM_RELEASE_COMPONENTS: every app it holds, or all of
-  # them when no component is named. Each one with a router gets its spec, when auto_swagger is on.
-  defp release_swagger(_args) do
+const releaseSwagger = `  defp release_swagger(_args) do
     released = "IMM_RELEASE_COMPONENTS" |> System.get_env("") |> String.split(",", trim: true)
     if released != [], do: Mix.Task.run("swagger.update", ["--auto" | released])
   end
@@ -65,10 +63,7 @@ const withSwaggerAlias = (content: string) =>
   content.includes("release_swagger")
     ? content
     : content
-        .replace(
-          /(\n(\s*)setup: \[[^\]]*\],\n)/,
-          `$1$2# A release writes the Swagger spec of each app it holds, after they all compile\n$2compile: ["compile", &release_swagger/1],\n`,
-        )
+        .replace(/(\n(\s*)setup: \[[^\]]*\],\n)/, `$1$2compile: ["compile", &release_swagger/1],\n`)
         .replace(ALIASES_FN_ANY_INDENT, `\n${releaseSwagger.trimEnd()}\n$1`);
 
 const inject_swagger_alias = ({ UmbrellaDir }: AppData) =>

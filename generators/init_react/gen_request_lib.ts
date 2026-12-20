@@ -55,7 +55,9 @@ it("never sends account headers and refreshes nothing up front", async () => {
 });
 
 it("parallel 401s share one refresh", async () => {
-  const refresh = vi.fn(() => new Promise<boolean>((resolve) => setTimeout(() => resolve(true), 5))),
+  const refresh = vi.fn(
+      () => new Promise<boolean>((resolve) => setTimeout(resolve, 5, true)),
+    ),
     fetchMock = vi.fn(async () => json(200, {}));
   fetchMock.mockResolvedValueOnce(json(401, {})).mockResolvedValueOnce(json(401, {}));
   vi.stubGlobal("fetch", fetchMock);

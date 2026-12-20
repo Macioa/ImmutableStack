@@ -18,8 +18,10 @@ const header = ({ name, app }: Component, from: string) => `${SYNTAX}
 # ${name}: ${app} on its own, for every env. Builds FROM the shared stages in docker/shared
 # (${from}); compose supplies them as build contexts, a release dockerfile inlines them.`;
 
-// mix release.component adds the declared databases the component depends on (their repos start
-// with it) and puts the release in /release, so the runtime stage needs no MIX_ENV
+/**
+ * mix release.component adds the declared databases the component depends on (their repos start
+ * with it) and puts the release in /release, so the runtime stage needs no MIX_ENV
+ */
 const releaseStage = ({ name }: Component) => `FROM elixir_build AS ${name}_release
 ${buildEnvRun(`mix release.component ${name} /release`)}`;
 
@@ -49,7 +51,9 @@ FROM ${pgStage(component.aspects)} AS ${component.name}
 ENV POSTGRES_DB=${component.app}
 `;
 
-// Android signing keys: config/<env>/external_service_keys/mobile.exs names them, Infisical holds them
+/**
+ * Android signing keys: config/<env>/external_service_keys/mobile.exs names them, Infisical holds them
+ */
 const signingEnv = ({ name }: Component, key: string) => `${toCAPS(name)}_ANDROID_${key}`;
 const SIGNING_SECRETS: [string, string][] = [
   ["keystore", "KEYSTORE_BASE64"],
@@ -57,7 +61,7 @@ const SIGNING_SECRETS: [string, string][] = [
   ["key_alias", "KEY_ALIAS"],
   ["key_password", "KEY_PASSWORD"],
 ];
-// One to a line, in the build command comment and in the RUN
+/** One to a line, in the build command comment and in the RUN */
 const secretFlags = (component: Component) =>
   SIGNING_SECRETS.map(([id, key]) => `--secret id=${id},env=${signingEnv(component, key)}`).join(
     " \\\n#     ",
@@ -114,7 +118,7 @@ const componentDockerfile = (component: Component) => {
   }
 };
 
-// Written once: later runs keep what the user changed
+/** Written once: later runs keep what the user changed */
 const gen_docker_component = (appData: AppData, component: Component) =>
   generateFileOnce(
     {

@@ -1,6 +1,9 @@
 /**
  * Defines EMAIL_KEYS, the email provider key docs for external_service_keys/email.exs.
  *
+ * Single source of truth for email providers: drives external_service_keys/email.exs docs.
+ * Each provider name is a Swoosh adapter (Swoosh.Adapters.<Camelized name>), checked against Swoosh 1.30.
+ *
  * @module generators/add_auth/email_providers
  * @example
  * ```ts
@@ -9,9 +12,6 @@
  * ```
  */
 import { KeyCategory } from "@/generators/init_configs/gen_keys";
-
-// Single source of truth for email providers: drives external_service_keys/email.exs docs.
-// Each provider name is a Swoosh adapter (Swoosh.Adapters.<Camelized name>), checked against Swoosh 1.30.
 
 /** Numbered steps with a link under each, per email provider */
 const EMAIL_PROVIDERS: [string, string, [string, string][]][] = [

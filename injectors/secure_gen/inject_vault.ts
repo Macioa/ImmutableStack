@@ -29,12 +29,11 @@ import type { SecureGenerator } from "@/readers/secure_genfile";
 import { webLibDir, webModule } from "@/generators/secure_gen/gen_vault_controllers";
 import { with_child } from "@/injectors/shared/app_children";
 import { whole_file } from "@/injectors/shared/whole_file";
+import { API_SCOPE } from "@/injectors/shared/router_scopes";
 
 const VAULT_DEV_ORIGIN = "http://localhost:4100";
 
 const key = () => randomBytes(32).toString("base64url");
-
-const API_SCOPE = /^  scope "\/api", [\w.]+ do\n\s*pipe_through[\s(]{1,3}:api\)?(?=\s*\n)/m;
 
 const kindPath = ({ name }: SecureGenerator) => `/${name.singleSnake}_vault`;
 

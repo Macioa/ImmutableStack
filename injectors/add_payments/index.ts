@@ -112,13 +112,14 @@ const add_payments_application = ({ BillingDir, BillingApp, Web }: PaymentsAppDa
       (m) =>
         m.replace(
           `${Web}.Endpoint`,
-          `# Payments (immutable -add_payments)\n        MishkaPay.Registry,\n        ${Web}.Payments.Keys,\n        ${Web}.Payments.WebhookListener,\n        ${Web}.Endpoint`,
+          `MishkaPay.Registry,\n        ${Web}.Payments.Keys,\n        ${Web}.Payments.WebhookListener,\n        ${Web}.Endpoint`,
         ),
       "add_payments_application",
     ),
   );
 
-/** Webhooks need the raw body, so the plug goes before Plug.Parsers
+/** Webhooks need the raw body, so the plug goes before Plug.Parsers.
+ * They arrive at /pay/webhooks/<provider>/<master account id>, signed by the provider.
  */
 const add_payments_endpoint = ({ BillingDir, BillingApp }: PaymentsAppData) =>
   formatted(
@@ -129,15 +130,14 @@ const add_payments_endpoint = ({ BillingDir, BillingApp }: PaymentsAppData) =>
       (m) =>
         m.replace(
           /plug\(?Plug\.Parsers/,
-          (p) =>
-            `# Payment providers' signed webhooks: /pay/webhooks/<provider>/<master account id>\n  plug(MishkaPay.Webhook, at: "/pay/webhooks")\n\n  ${p}`,
+          (p) => `plug(MishkaPay.Webhook, at: "/pay/webhooks")\n\n  ${p}`,
         ),
       "add_payments_endpoint",
     ),
   );
 
+/** Plans, checkout, payments and entitlements, signed in with an auth token */
 const ROUTES = (Web: string) => `
-  # Plans, checkout, payments and entitlements (immutable -add_payments): signed in with an auth token
   pipeline :payments_api do
     plug(:accepts, ["json"])
     plug(${AUTH_API.ApiNameCamel}.Plugs.ApiAuth)

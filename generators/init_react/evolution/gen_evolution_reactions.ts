@@ -34,7 +34,8 @@ import type {
 } from "@rive-app/canvas-advanced-lite";
 
 const NAMES = ["lean_right", "lean_left", "lean_down", "lean_up", "excited"];
-const GAIN = 40; // the reactions are baked at this multiple of their real offset
+/** The reactions are baked at this multiple of their real offset */
+const GAIN = 40;
 
 export const makeReactions = (rive: RiveCanvas, artboard: Artboard) =>
   NAMES.map(

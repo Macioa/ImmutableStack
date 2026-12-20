@@ -11,6 +11,7 @@
 import { StringOnlyMap, validate } from "@/utils/map";
 
 import { ImmAPI, ApiIdMap, ApiGenFunction } from ".";
+import { requested_apis, render_apis } from "../requested_apis";
 
 const update_many_test = ({
   genLowerSnakePlural,
@@ -80,16 +81,8 @@ const definition_map: ApiIdMap = {
 };
 
 const gen_update_api_tests: ApiGenFunction = (apis, dict) => {
-  const computed_apis = update_api_tests
-      .map(({ id, fn, header }) => ({ id, def: fn(dict), header: header(dict) }))
-      .filter(({ header }) => apis.includes(header)),
-    requested_ids = computed_apis.map(({ id }) => id || ""),
-    definitions = requested_ids.map((id) => definition_map[id](dict)).join("\n");
-
-  return {
-    result: definitions,
-    remaining_apis: apis.filter((api) => !computed_apis.map(({ header }) => header).includes(api)),
-  };
+  const { requested_ids, remaining_apis } = requested_apis(update_api_tests, apis, dict);
+  return { result: render_apis(requested_ids, definition_map, dict), remaining_apis };
 };
 
 export { gen_update_api_tests };

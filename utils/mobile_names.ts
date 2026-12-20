@@ -12,10 +12,14 @@ import { AppData, appFolder } from "@/readers/get_app_data";
 import { toCleanSnake } from "@/utils/string";
 
 type MobileNames = {
-  name: string; // the component: mobile, driver_mobile
-  app: string; // its folder in apps/: my_app_mobile, my_app_driver_mobile
-  dir: string; // apps/my_app_mobile
-  appId: string; // Android package and iOS bundle id: com.my_app.driver_mobile
+  /** The component: mobile, driver_mobile */
+  name: string;
+  /** Its folder in apps/: my_app_mobile, my_app_driver_mobile */
+  app: string;
+  /** apps/my_app_mobile */
+  dir: string;
+  /** Android package and iOS bundle id: com.my_app.driver_mobile */
+  appId: string;
 };
 
 /** Every mobile app's name ends in mobile: add_mobile driver creates <app>_driver_mobile (component driver_mobile) */

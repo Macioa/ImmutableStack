@@ -31,7 +31,6 @@ const USAGE = [
   "Example: immutable -add_auth admin web 5001",
 ];
 
-// Args: flags can go anywhere on the command line
 const argv = process.argv.slice(2),
   { quick } = parseFlags(argv),
   args = positionalArgs(argv);

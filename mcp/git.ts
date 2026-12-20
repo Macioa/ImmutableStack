@@ -20,7 +20,7 @@ type GitOptions = { cwd: string; onLine?: (line: string) => void };
 const isUmbrella = (dir: string) =>
   existsSync(join(dir, "apps")) && existsSync(join(dir, "mix.exs"));
 
-// The nearest umbrella root at or above dir, or undefined at the filesystem root
+/** The nearest umbrella root at or above dir, or undefined at the filesystem root */
 const umbrellaAbove = (dir: string): string | undefined => {
   if (isUmbrella(dir)) return dir;
   return dirname(dir) === dir ? undefined : umbrellaAbove(dirname(dir));
@@ -28,7 +28,7 @@ const umbrellaAbove = (dir: string): string | undefined => {
 
 const projectHome = (cwd: string) => umbrellaAbove(resolve(cwd)) ?? resolve(cwd);
 
-// gitDom from `immutable -settings -get gitDom`, or "" when unset or false
+/** gitDom from `immutable -settings -get gitDom`, or "" when unset or false */
 const gitDomain = async () => {
   const { tail } = await runImmutable(["-settings", "-get", "gitDom"]),
     match = tail.match(/result: \[ '([^']*)' \]/);

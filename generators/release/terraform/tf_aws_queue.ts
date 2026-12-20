@@ -153,7 +153,7 @@ resource "aws_lambda_event_source_mapping" "${worker.name}" {
   };
 
 const dbProxy =
-  (appData: AppData, { env }: Release) =>
+  (_appData: AppData, { env }: Release) =>
   (db: Component) => {
     const name = cloudName(env, db.app, "proxy");
     return `resource "aws_secretsmanager_secret" "${db.app}_proxy" {

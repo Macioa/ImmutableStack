@@ -11,15 +11,14 @@
 import { existsSync, readdirSync } from "fs";
 import { generateFile } from "..";
 import type { PaymentsAppData } from "./payments_app_data";
+import { migration_timestamp } from "@/utils/migration_timestamp";
 
 const BASE_NAME = "create_billing_tables.exs";
-
-const version = () => new Date().toISOString().replace(/\D/g, "").slice(0, 14);
 
 /** A rerun keeps the migration's first version, so Ecto never sees it twice */
 const migrationFilename = (dir: string) =>
   (existsSync(dir) && readdirSync(dir).find((name) => name.endsWith(BASE_NAME))) ||
-  `${version()}_${BASE_NAME}`;
+  `${migration_timestamp()}_${BASE_NAME}`;
 
 const PLAN_COLUMNS = `      add :name, :string, null: false
       add :description, :text
@@ -178,11 +177,14 @@ const seeds = ({
   """
   import Ecto.Query
 
+  alias ${AuthRepo}, as: AuthRepo
+
   alias ${AuthWeb}.Accounts.{Account, User}
+
+  alias ${Repo}, as: Repo
+
   alias ${Web}.Payments
   alias ${Web}.Payments.{Payment, Purchase, PurchasePlan, Subscription, SubscriptionPlan}
-  alias ${AuthRepo}, as: AuthRepo
-  alias ${Repo}, as: Repo
 
   @cent Decimal.new("0.01")
   @email "demo@example.com"

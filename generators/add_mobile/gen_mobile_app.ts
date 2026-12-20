@@ -17,7 +17,7 @@ import { DEFAULT_THEME, THEME_NAMES } from "@/generators/gen_react/theme/gen_the
 
 type MobileFile = [dir: string, filename: string, content: string];
 
-// Scripts only, like a UI's: every package is in the centralized apps/package.json
+/** Scripts only, like a UI's: every package is in the centralized apps/package.json */
 const packageJson = ({ app }: MobileNames) =>
   JSON.stringify(
     {
@@ -50,7 +50,6 @@ const indexTs = () => `/**
 import { registerRootComponent } from "expo";
 import App from "./src/App";
 
-// AppRegistry.registerComponent('main', () => App), the same in a native build and on the web
 registerRootComponent(App);
 `;
 
@@ -82,15 +81,16 @@ const appJson = ({ app, appId }: MobileNames) =>
     2,
   ) + "\n";
 
-// "my_app", "lib", "typescript": the shared lib/typescript folder as path.join arguments
+/** "my_app", "lib", "typescript": the shared lib/typescript folder as path.join arguments */
 const quotedTsSegments = (appData: AppData) =>
   sharedTsSegments(appData)
     .map((segment) => `"${segment}"`)
     .join(", ");
 
-const metroConfig = (
-  appData: AppData,
-) => `// Metro sees the whole apps/ workspace: the shared lib/typescript code and the hoisted node_modules
+const metroConfig = (appData: AppData) => `/**
+ * Metro sees the whole apps/ workspace: the shared lib/typescript code and the hoisted node_modules.
+ * Hierarchical lookup is off, so the app and the shared code use one React, wherever a file sits.
+ */
 const fs = require("fs");
 const path = require("path");
 const { getDefaultConfig } = require("expo/metro-config");
@@ -100,16 +100,17 @@ const config = getDefaultConfig(__dirname);
 
 config.watchFolders = [path.join(appsDir, ${quotedTsSegments(appData)}), path.join(appsDir, "node_modules")];
 config.resolver.nodeModulesPaths = [path.join(__dirname, "node_modules"), path.join(appsDir, "node_modules")];
-// One React for the app and the shared code, wherever a file sits
 config.resolver.disableHierarchicalLookup = true;
 
-// @theme/active -> the one theme EXPO_PUBLIC_UI_THEME names (THEME in config/config.exs); only it is bundled
+/** @theme/active is the one theme EXPO_PUBLIC_UI_THEME names (THEME in config/config.exs); only it is bundled */
 const theme = process.env.EXPO_PUBLIC_UI_THEME || "${DEFAULT_THEME}";
 const themeFile = path.join(appsDir, ${quotedTsSegments(appData)}, "theme", \`\${theme}.ts\`);
-// A shared lib file with a .native sibling (components/Home.native.tsx) resolves to it on every platform,
-// the web export included: Home.tsx is the web UIs' version
 const sharedDir = path.join(appsDir, ${quotedTsSegments(appData)});
 const nativeSibling = (file) => file.replace(/(\\.[jt]sx?)$/, ".native$1");
+/**
+ * A shared lib file with a .native sibling (components/Home.native.tsx) resolves to it on every platform,
+ * the web export included: Home.tsx is the web UIs' version
+ */
 const preferNative = (resolved) => {
   const native = resolved.type === "sourceFile" && resolved.filePath.startsWith(sharedDir) && nativeSibling(resolved.filePath);
   return native && native !== resolved.filePath && fs.existsSync(native) ? { ...resolved, filePath: native } : resolved;
@@ -121,17 +122,19 @@ module.exports = config;
 `;
 
 const babelConfig =
-  () => `// The shared lib/typescript code reads import.meta.env (Vite). Here it reads the EXPO_PUBLIC_ variables.
+  () => `/** The shared lib/typescript code reads import.meta.env (Vite). Here it reads the EXPO_PUBLIC_ variables. */
 module.exports = (api) => {
   api.cache(true);
   return { presets: ["babel-preset-expo"], plugins: ["../babel_import_meta_env"] };
 };
 `;
 
-// One copy in apps/ for every mobile app: the Vite names the shared code reads (requests, PhoenixSocketContext), from EXPO_PUBLIC_ variables
+/**
+ * One copy in apps/ for every mobile app: the Vite names the shared code reads (requests, PhoenixSocketContext), from EXPO_PUBLIC_ variables
+ */
 const babelImportMetaEnv = () => `/**
  * Babel plugin, shared by every mobile app, that defines import.meta.env with the Vite variable names the shared code reads,
- * filled from the EXPO_PUBLIC_ variables Metro inlines.
+ * filled from the EXPO_PUBLIC_ variables Metro inlines. It runs on Program enter, before babel-preset-expo rewrites import.meta.
  *
  * @module babel_import_meta_env
  * @example
@@ -140,14 +143,12 @@ const babelImportMetaEnv = () => `/**
  * plugins: ["../babel_import_meta_env"]
  * \`\`\`
  */
-// import.meta.env -> the Vite names the shared code reads, from EXPO_PUBLIC_ variables Metro inlines.
-// Runs on Program enter, before babel-preset-expo rewrites import.meta.
 const ENV = \`({
   VITE_UI_API_URL: process.env.EXPO_PUBLIC_API_URL,
   VITE_UI_SOCKET_URL: process.env.EXPO_PUBLIC_SOCKET_URL,
 })\`;
 
-// (import.meta as any).env: the cast and parentheses wrap import.meta
+/** The expression inside casts and parentheses, as in (import.meta as any).env */
 const unwrap = (node) => (["TSAsExpression", "TSNonNullExpression", "ParenthesizedExpression", "TypeCastExpression"].includes(node.type) ? unwrap(node.expression) : node);
 
 const isImportMeta = (node) => node.type === "MetaProperty" && node.meta.name === "import" && node.property.name === "meta";
@@ -174,7 +175,10 @@ EXPO_PUBLIC_SOCKET_URL=ws://10.0.2.2:4000/socket
 EXPO_PUBLIC_UI_THEME=${DEFAULT_THEME}
 `;
 
-// The same aliases as a UI's tsconfig.app.json, to the same shared lib/typescript folders
+/**
+ * The same aliases as a UI's tsconfig.app.json, to the same shared lib/typescript folders.
+ * Shared lib files with a .native sibling type-check as the version Metro bundles (moduleSuffixes).
+ */
 const tsconfig = (appData: AppData) =>
   JSON.stringify(
     {
@@ -189,7 +193,6 @@ const tsconfig = (appData: AppData) =>
             [`../${sharedTsPath(appData)}/${dir}/*`],
           ]),
         ]),
-        // Shared lib files with a .native sibling type-check as the version Metro bundles
         moduleSuffixes: [".native", ""],
       },
       include: ["**/*.ts", "**/*.tsx", "expo-env.d.ts"],
@@ -238,7 +241,7 @@ import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { colors } from "@theme/active";
 
-// A feature panel: React Native primitives, so it renders on Android, iOS and (react-native-web) the web
+/** A feature panel: React Native primitives, so it renders on Android, iOS and (react-native-web) the web */
 const Panel = ({ title, children }: { title: string; children?: ReactNode }) => (
   <View style={styles.panel}>
     <Text style={styles.title}>{title}</Text>
@@ -262,7 +265,9 @@ const styles = StyleSheet.create({
 export { Panel };
 `;
 
-// The same providers as a UI's App.tsx: the shared socket and the app's own Redux store, around the shared Home
+/**
+ * The same providers as a UI's App.tsx: the shared socket and the app's own Redux store, around the shared Home
+ */
 const appTsx = ({ AppNameCamel }: AppData, { app }: MobileNames) => `/**
  * The mobile app's root component: its own store and the shared socket around the shared main screen.
  *
@@ -311,7 +316,7 @@ const Connection = () => {
   return <Text style={styles.text}>Socket: {connected ? "connected" : "offline"}</Text>;
 };
 
-// Feature panels go in the ScrollView
+/** Feature panels go in the ScrollView */
 const Home = () => (
   <SafeAreaView style={styles.screen}>
     <ScrollView contentContainerStyle={styles.content}>
@@ -349,15 +354,19 @@ const mobileFiles = (appData: AppData, names: MobileNames): MobileFile[] => {
   ];
 };
 
-// Shared by every mobile app: the Babel plugin in apps/, the main screen and its panel in lib/typescript, kept when there
+/**
+ * Shared by every mobile app: the Babel plugin in apps/, the main screen and its panel in lib/typescript, kept when there
+ */
 const sharedMobileFiles = ({ AppDir, TypescriptDir }: AppData): MobileFile[] => [
   [AppDir, "babel_import_meta_env.js", babelImportMetaEnv()],
   [join(TypescriptDir, "components", "mobile"), "Panel.tsx", panelTsx()],
   [join(TypescriptDir, "components"), "Home.native.tsx", homeNativeTsx()],
 ];
 
-// Every file of the app but its store (gen_store, as for a UI) and its assets (create-expo-app).
-// They replace the template's own (index.ts, tsconfig.json, package.json, app.json): the name is new, so nothing else is lost
+/**
+ * Every file of the app but its store (gen_store, as for a UI) and its assets (create-expo-app).
+ * They replace the template's own (index.ts, tsconfig.json, package.json, app.json): the name is new, so nothing else is lost
+ */
 const gen_mobile_app = (appData: AppData, names: MobileNames) =>
   Promise.all([
     ...mobileFiles(appData, names).map(([dir, filename, content]) =>

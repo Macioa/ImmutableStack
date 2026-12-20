@@ -15,11 +15,11 @@ import { AppData } from "../../readers/get_app_data";
 const DEFAULT_PATHS =
   /  defp elixirc_paths\(:test\), do: \["lib", "test\/support"\]\n  defp elixirc_paths\(_\), do: \["lib"\]\n/;
 
-const LIB_PATHS = `  defp elixirc_paths(:test), do: lib_paths() ++ ["test/support"]
-  defp elixirc_paths(_), do: lib_paths()
+const LIB_PATHS = `  defp elixirc_paths(:test), do: lib_paths_without_linked_typescript() ++ ["test/support"]
+  defp elixirc_paths(_), do: lib_paths_without_linked_typescript()
 
-  # lib/typescript links to node_modules, so Mix must not scan it for Elixir sources
-  defp lib_paths, do: "lib/*" |> Path.wildcard() |> Enum.reject(&(&1 == "lib/typescript"))
+  defp lib_paths_without_linked_typescript,
+    do: "lib/*" |> Path.wildcard() |> Enum.reject(&(&1 == "lib/typescript"))
 `;
 
 /** Scanning the linked node_modules made every dev reload take about a minute on Windows bind mounts */

@@ -21,6 +21,7 @@ import { gen_get_apis } from "./get";
 import { gen_list_apis } from "./list";
 import { gen_update_apis } from "./update";
 import { live_pubsub } from "./live";
+import { camelToSnake } from "@/utils/string";
 
 const gen_apis = (requested_apis: string[], gen_ref_data: StringOnlyMap) =>
   compose_apis(
@@ -41,10 +42,7 @@ const gen_phx_context = async (generator: ImmutableGenerator, _typeDict: any) =>
     } = name,
     { name: camelName, apiFunctions } = generate.context as ImmutableContext,
     contextPath = join(LibDir, `/lib/`),
-    snakeController = camelName
-      .replace(/([a-z0-9]|(?=[A-Z]))([A-Z])/g, "$1_$2")
-      .replace(/^_/, "")
-      .toLowerCase(),
+    snakeController = camelToSnake(camelName),
     dict: StringOnlyMap = {
       camelName: camelName || "",
       genName,
@@ -70,10 +68,10 @@ defmodule ${AppNameCamel}.${camelName} do
   import Ecto.Query, warn: false
 
   ${generator.target.Db.Main ? `alias ${generator.target.Db.Repo}` : `alias ${generator.target.Db.Repo}, as: Repo`}
-  alias ${AppNameCamel}.Utils.DynamicQuery
-  alias ${AppNameCamel}.Utils.Paginate
   alias ${AppNameCamel}.Utils.Chunk
+  alias ${AppNameCamel}.Utils.DynamicQuery
   alias ${AppNameCamel}.Utils.MapUtil
+  alias ${AppNameCamel}.Utils.Paginate
 
   alias ${AppNameCamel}.${genCamelName}
 ${live_pubsub(dict)}

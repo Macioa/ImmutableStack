@@ -16,13 +16,13 @@ const str = (value: unknown) => (value === undefined || value === null ? "" : St
 
 const list = (value: unknown) => (Array.isArray(value) ? value.map(str).filter(Boolean) : []);
 
-// [arg] when the value is set, [] otherwise
+/** [arg] when the value is set, [] otherwise */
 const opt = (value: unknown) => (str(value) ? [str(value)] : []);
 
-// [flag] when the value is true
+/** [flag] when the value is true */
 const flag = (value: unknown, name: string) => (value === true ? [name] : []);
 
-// [flag, value] when the value is set
+/** [flag, value] when the value is set */
 const valueFlag = (value: unknown, name: string) => (str(value) ? [name, str(value)] : []);
 
 const QUEUE_TYPES: Record<string, string> = {
@@ -31,7 +31,7 @@ const QUEUE_TYPES: Record<string, string> = {
   logstream: "-logstream",
 };
 
-// key: value pairs as -settings takes them: "key:" "value"
+/** key: value pairs as -settings takes them: "key:" "value" */
 const settingsSet = (values: unknown) =>
   Object.entries((values || {}) as Record<string, unknown>).flatMap(([key, value]) => [
     `${key}:`,
@@ -51,7 +51,9 @@ const settingsArgs = ({ action, key, values }: Input) => {
   }
 };
 
-// The release positionals: env, then components (empty when only a platform is given), then platform
+/**
+ * The release positionals: env, then components (empty when only a platform is given), then platform
+ */
 const releaseArgs = ({ env, components, platform, cloud }: Input) => {
   const names = list(components).join(","),
     positionals = str(platform) ? [names, str(platform)] : opt(names);
@@ -94,7 +96,7 @@ const ARGV: Record<string, (input: Input) => string[]> = {
   settings: (input) => ["-settings", ...settingsArgs(input)],
 };
 
-// The argv for a tool, or undefined for a tool the MCP does not run
+/** The argv for a tool, or undefined for a tool the MCP does not run */
 const toArgv = (tool: string, input: Input = {}) => ARGV[tool] && ARGV[tool](input);
 
 export { toArgv };

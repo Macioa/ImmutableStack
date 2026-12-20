@@ -171,6 +171,7 @@ const gen_tenancy_controller = ({ WebDir, AppNameSnake, AppNameCamel }: AppData)
 
   alias ${AppNameCamel}.Tenancy
   alias ${AppNameCamel}.Utils.ErrorBody
+
   alias ${auth}.Accounts
 
   @doc "DELETE /api/tenancy/:id: deletes the rows of an account that no longer exists."
@@ -204,14 +205,17 @@ const gen_tenancy_test = ({ WebDir, AppNameSnake, AppNameCamel }: AppData) => {
   const content = `defmodule ${AppNameCamel}Web.TenancyTest do
   use ${AppNameCamel}Web.ConnCase, async: false
 
+  alias Ecto.Adapters.SQL.Sandbox
+  alias Ithibati.Identity.Sessions
+
+  alias ${AppNameCamel}.Repo
+
   alias ${auth}.Accounts
   alias ${auth}.Accounts.ApiToken
   alias ${auth}.Accounts.SessionRotation
-  alias ${AppNameCamel}.Repo
-  alias Ithibati.Identity.Sessions
 
   setup do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(${AppNameCamel}.AuthRepo)
+    :ok = Sandbox.checkout(${AppNameCamel}.AuthRepo)
     user = user()
     {:ok, parent} = Accounts.create_account(user, %{name: "Parent"})
     {:ok, child} = Accounts.create_account(user, %{name: "Child", parent_account_id: parent.id})

@@ -49,19 +49,31 @@ const scaffold_react_app_with_vite = async (
   );
 };
 
-/** scaffold: false when create-vite already ran, e.g. in parallel with phx.new */
+/** The supervisor that runs Vite with the Phoenix server, started by the web application */
+const gen_supervisor = async (appdata: AppData, uiName: string) => [
+  await gen_vite_supervisor(appdata, uiName),
+  await inject_vite_supervisor_to_application_ex(appdata),
+];
+
+/**
+ * scaffold: false when create-vite already ran, e.g. in parallel with phx.new.
+ * supervise: false for a later UI, which joins the Vite supervisor the first one made.
+ */
 const init_react_app_with_vite = async (
   appdata: AppData,
   uiName: string = "ui",
-  { scaffold = true, offline = false }: { scaffold?: boolean; offline?: boolean } = {},
+  {
+    scaffold = true,
+    offline = false,
+    supervise = true,
+  }: { scaffold?: boolean; offline?: boolean; supervise?: boolean } = {},
 ) => {
   const _init = scaffold ? await scaffold_react_app_with_vite(appdata, uiName, { offline }) : null,
     _logged = log({ level: 1, color: "BLUE" }, "\nConfiguring Vite build output and aliases..."),
     tasks = [
       await inject_build_aliases(appdata, uiName),
       await inject_vite_build_output(appdata, uiName),
-      await gen_vite_supervisor(appdata, uiName),
-      await inject_vite_supervisor_to_application_ex(appdata),
+      ...(supervise ? await gen_supervisor(appdata, uiName) : []),
       await gen_app_tsx(appdata, uiName),
       await gen_home_tsx(appdata),
       await gen_app_css(appdata, uiName),

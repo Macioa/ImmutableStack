@@ -16,6 +16,10 @@ const gen_phx_channel_case = ({ WebDir, AppNameCamel }: AppData) => {
   const filename = "channel_case.ex",
     dir = join(WebDir, "test/support"),
     content = `defmodule ${AppNameCamel}Web.ChannelCase do
+  @moduledoc """
+  The test case for the web app's channels. Its tests are tagged :db, and use a sandboxed
+  connection, unless \`db: false\` is given.
+  """
   use ExUnit.CaseTemplate
 
   using opts do
@@ -31,10 +35,12 @@ const gen_phx_channel_case = ({ WebDir, AppNameCamel }: AppData) => {
     end
   end
 
+  alias Ecto.Adapters.SQL.Sandbox
+
   setup tags do
     if tags[:db] do
-      pid = Ecto.Adapters.SQL.Sandbox.start_owner!(${AppNameCamel}.Repo, shared: not tags[:async])
-      on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(pid) end)
+      pid = Sandbox.start_owner!(${AppNameCamel}.Repo, shared: not tags[:async])
+      on_exit(fn -> Sandbox.stop_owner(pid) end)
     end
 
     :ok

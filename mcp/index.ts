@@ -24,7 +24,7 @@ type Notify = (notification: { method: "notifications/progress"; params: object 
 
 const { tools: TOOLS } = TOOL_LIST as { tools: ToolDef[] };
 
-// template is for people, not part of the MCP tool shape
+/** template is for people, not part of the MCP tool shape */
 const listed = () =>
   TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema }));
 
@@ -33,7 +33,7 @@ const textResult = (text: string, isError = false) => ({
   isError,
 });
 
-// One progress notification per output line, when the client sent a progress token
+/** One progress notification per output line, when the client sent a progress token */
 const progressSender = (token: string | number | undefined, notify: Notify) => {
   const counter = { count: 0 };
   return (line: string) =>
@@ -44,13 +44,13 @@ const progressSender = (token: string | number | undefined, notify: Notify) => {
     }).catch(() => {});
 };
 
-// Runs the argv and reports the command, its exit code and the output's tail
+/** Runs the argv and reports the command, its exit code and the output's tail */
 const runTool = async (argv: string[], cwd: unknown, onLine: (line: string) => void) => {
   const { code, tail } = await runImmutable(argv, { cwd: cwd ? String(cwd) : undefined, onLine });
   return textResult(`$ immutable ${argv.join(" ")}\nexit code: ${code}\n\n${tail}`, code !== 0);
 };
 
-// Runs git (or immgit) from the project home and reports where it ran
+/** Runs git (or immgit) from the project home and reports where it ran */
 const gitReport = async (argv: string[], cwd: string, onLine: (line: string) => void) => {
   const { code, tail, home, bin } = await runGit(argv, { cwd, onLine });
   return textResult(

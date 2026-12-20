@@ -39,7 +39,7 @@ const themeAliases = (AppNameSnake: string) =>
     .join("\n");
 
 /** THEME in config/config.exs reaches the UI's .env as VITE_UI_THEME; a build's own env var wins */
-const THEME_CONST = `// The app's theme (THEME in config/config.exs, VITE_UI_THEME). Only this theme is bundled.
+const THEME_CONST = `/** The app's theme (THEME in config/config.exs, VITE_UI_THEME). Only this theme is bundled. */
 const THEME = loadEnv("", import.meta.dirname, "VITE_UI_").VITE_UI_THEME || "${DEFAULT_THEME}";
 
 `;
@@ -58,6 +58,10 @@ const includeSharedDeclarations = (AppNameSnake: string): Injection => [
   /"include":\s*\["src"\]/,
   `"include": ["src", "../${AppNameSnake}/lib/typescript/**/*.d.ts"]`,
 ];
+
+/** The config's export, with the docs link Vite's template puts above it */
+const CONFIG_EXPORT =
+  /(?:\/\/ https:\/\/vite\.dev\/config\/?[^\n]*\n)?export\s+default\s+defineConfig/;
 
 const inject_viteconfig = async (AppNameSnake: string, UiDir: string) => {
   const file = path.join(UiDir, "vite.config.ts"),
@@ -81,7 +85,7 @@ ${viteAliases(AppNameSnake)}
         /import\s+react/,
         `import path from 'path';\nimport { loadEnv } from 'vite';\nimport workspace from '../package.json' with { type: 'json' };\n`,
       ],
-      [InjectType.BEFORE, /export\s+default\s+defineConfig/, THEME_CONST],
+      [InjectType.REPLACE, CONFIG_EXPORT, `${THEME_CONST}export default defineConfig`],
     ];
 
   return inject_file({ file, injections }, "inject_viteconfig");

@@ -34,7 +34,7 @@
  * ```
  */
 
-import { spawn } from "child_process";
+import { spawn, type ChildProcessWithoutNullStreams } from "child_process";
 import { mkdirSync } from "fs";
 import { resolve as pathResolve } from "path";
 import { getAppData } from "../readers/get_app_data";
@@ -80,6 +80,21 @@ enum Arrow {
 
 type SpawnOptions = { shell: ReturnType<typeof resolveShell>; env?: NodeJS.ProcessEnv };
 
+type RejectOnError = { label: string; command: string; reject: (error: Error) => void };
+
+/** Logs and rejects when the command cannot start or its stderr breaks */
+const rejectOnError = (
+  child: ChildProcessWithoutNullStreams,
+  { label, command, reject }: RejectOnError,
+) => {
+  const rejectWith = (failure: string) => (error: Error) => {
+    console.error(`${label} ${failure}: ${command}`, error);
+    reject(error);
+  };
+  child.on("error", rejectWith("spawn failed"));
+  child.stderr.on("error", rejectWith("stderr error"));
+};
+
 /** Runs a prereq command and resolves with its exit code */
 const spawnPrereq = (command: string, dir: string, { shell, env }: SpawnOptions) =>
   new Promise<number>((resolve, reject) => {
@@ -89,14 +104,7 @@ const spawnPrereq = (command: string, dir: string, { shell, env }: SpawnOptions)
       child = spawn(cmd, args, { cwd: executedDir, shell, env });
 
     child.on("close", (exitcode) => resolve(exitcode || 0));
-    child.on("error", (error) => {
-      console.error(`Prereq spawn failed: ${command}`, error);
-      reject(error);
-    });
-    child.stderr.on("error", (error) => {
-      console.error(`Prereq stderr error: ${command}`, error);
-      reject(error);
-    });
+    rejectOnError(child, { label: "Prereq", command, reject });
   });
 
 /** Runs one recover command; rejects on a non-zero exit code */
@@ -111,14 +119,7 @@ const spawnRecover = (command: string, dir: string, { shell, env }: SpawnOptions
       console.error(`Recover command failed with exit code ${exitcode}: ${command}`);
       reject(new Error(`Recover command failed with exit code ${exitcode}`));
     });
-    child.on("error", (error) => {
-      console.error(`Recover spawn failed: ${command}`, error);
-      reject(error);
-    });
-    child.stderr.on("error", (error) => {
-      console.error(`Recover stderr error: ${command}`, error);
-      reject(error);
-    });
+    rejectOnError(child, { label: "Recover", command, reject });
   });
 
 /** Runs the recover commands one after another */

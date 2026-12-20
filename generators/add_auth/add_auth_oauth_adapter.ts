@@ -49,8 +49,6 @@ ${providerList()}
 
   @user_agent "${apiAppName}-oauth/1.0"
 
-  ## Providers
-
   @doc "Providers whose keys are configured, with their credentials attached."
   def enabled_providers, do: @providers |> Enum.map(&with_credentials/1) |> Enum.filter(&enabled?/1)
 
@@ -83,8 +81,6 @@ ${providerList()}
   defp resolve(_value), do: ""
 
   defp enabled?(%{client_id: id, client_secret: secret}), do: id != "" and secret != ""
-
-  ## Flow
 
   @doc "Stores a CSRF state and returns the provider's authorization URL."
   def authorization_url(spec, redirect_uri) do
@@ -128,8 +124,6 @@ ${providerList()}
     end
   end
 
-  ## Client authentication and PKCE
-
   defp client_credentials(%{token_auth: :basic, client_id: id}), do: %{client_id: id}
   defp client_credentials(%{client_id: id, client_secret: secret}), do: %{client_id: id, client_secret: secret}
 
@@ -147,8 +141,6 @@ ${providerList()}
   defp verifier(spec, state), do: :hmac |> :crypto.mac(:sha256, spec.client_secret, state) |> encode()
 
   defp sha256(value), do: :sha256 |> :crypto.hash(value) |> encode()
-
-  ## Profile normalization
 
   defp normalize(spec, profile, access_token) do
     id = profile |> field(spec.fields[:id]) |> stringify()
@@ -178,8 +170,6 @@ ${providerList()}
 
   defp placeholder_email(_spec, nil), do: nil
   defp placeholder_email(spec, id), do: "#{id}@#{spec.name}.oauth.invalid"
-
-  ## HTTP
 
   defp get(url, access_token),
     do: request(url: url, method: :get, headers: [{"authorization", "Bearer #{access_token}"} | headers()])

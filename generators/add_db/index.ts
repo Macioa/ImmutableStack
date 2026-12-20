@@ -162,7 +162,7 @@ const add_db_project_files = ({ DbDir, PrivDir }: DbAppData) =>
       {
         dir: join(DbDir, PrivDir),
         filename: "seeds.exs",
-        content: `# Script for populating the database. Run it with:\n#\n#     mix run priv/repo/seeds.exs\n`,
+        content: `# Script for populating the database. Run it with:\n#\n#     mix run ${PrivDir}/seeds.exs\n`,
       },
       "add_db_seeds",
     ),

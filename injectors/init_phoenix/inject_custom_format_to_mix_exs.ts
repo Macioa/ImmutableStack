@@ -16,6 +16,7 @@ import { inject_file, Injection, InjectType } from "../index";
 import {
   CODE_EXTENSIONS,
   MIX_FORMAT_AND_LINT,
+  MIX_PROJECT_DOC,
 } from "../../generators/init_phoenix/gen_custom_formatter";
 
 const LINT_AND_DOCS_DEPS = [
@@ -36,6 +37,7 @@ const withDeps = (content: string) =>
 const inject_custom_format_to_mix_exs = async ({ UmbrellaDir, AppNameCamel }: AppData) => {
   const file = path.join(UmbrellaDir, `mix.exs`),
     injections: Injection[] = [
+      [InjectType.BEFORE, /  use Mix\.Project\n/, MIX_PROJECT_DOC],
       [InjectType.AFTER, /use Mix\.Project\n/, `\n${CODE_EXTENSIONS}`],
       [
         InjectType.AFTER,

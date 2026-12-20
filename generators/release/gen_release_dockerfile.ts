@@ -19,7 +19,9 @@ import { SYNTAX, componentFile, baseStages } from "@/generators/init_docker/dock
 
 type Release = { env: string; components: Component[] };
 
-// prod__web-auth-auth_db: the env and its components, so each set of components is its own file
+/**
+ * prod__web-auth-auth_db: the env and its components, so each set of components is its own file
+ */
 const releaseName = ({ env, components }: Release) =>
   `${env}__${components.map(({ name }) => name).join("-")}`;
 const releaseDir = (appData: AppData, { env }: Release) => join(appData.BuildDir, env);
@@ -28,12 +30,14 @@ const terraformName = (release: Release, cloud: string) => `${releaseName(releas
 const terraformDir = (appData: AppData, release: Release, cloud: string) =>
   join(releaseDir(appData, release), terraformName(release, cloud));
 
-// The project's own copy when there is one, so changes made to it are released
+/** The project's own copy when there is one, so changes made to it are released */
 const readOr = (file: string, fallback: () => string) =>
   existsSync(file) ? readFileSync(file, "utf8") : fallback();
 const withoutSyntax = (dockerfile: string) => dockerfile.replace(`${SYNTAX}\n`, "").trim();
 
-// Shared files whose stages these components build FROM (Mailpit is dev only, never released)
+/**
+ * Shared files whose stages these components build FROM (Mailpit is dev only, never released)
+ */
 const sharedFiles = (components: Component[]) => {
   const stages = components.flatMap(baseStages),
     needs: Record<string, boolean> = {
@@ -45,7 +49,9 @@ const sharedFiles = (components: Component[]) => {
   return [...SHARED, MOBILE_SHARED].filter(([file]) => needs[file]);
 };
 
-// One self-contained file: the shared stages once, then a target per component built FROM them
+/**
+ * One self-contained file: the shared stages once, then a target per component built FROM them
+ */
 const releaseDockerfile = (appData: AppData, release: Release) => {
   const shared = sharedFiles(release.components).map(([file, template]) =>
       readOr(join(appData.SharedDir, file), template),

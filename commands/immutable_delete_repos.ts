@@ -21,7 +21,6 @@ const USAGE = [
   "Usage: node immutable_delete_repos.ts <app_name>\n   Or: immutable -delete_repos <app_name>",
 ];
 
-// Args: the app name is the first arg
 const argv = process.argv.slice(2),
   [appArg] = argv;
 

@@ -817,6 +817,8 @@ const add_auth_user_confirmation_json_controller = async ({
 
   alias ${ApiNameCamel}.Accounts
 
+  alias ${AppNameCamel}.Utils.ErrorBody
+
   @doc "POST /api/users/confirm/:token: confirms the account the token belongs to."
   @auth :public
   def update(conn, %{"token" => token}) do
@@ -827,7 +829,7 @@ const add_auth_user_confirmation_json_controller = async ({
       :error ->
         conn
         |> put_status(:unprocessable_entity)
-        |> json(${AppNameCamel}.Utils.ErrorBody.error("Confirmation link is invalid or it has expired."))
+        |> json(ErrorBody.error("Confirmation link is invalid or it has expired."))
     end
   end
 end
@@ -886,6 +888,8 @@ const add_auth_account_email_json_controller = async ({
 
   alias ${ApiNameCamel}.Accounts.EmailChange
 
+  alias ${AppNameCamel}.Utils.ErrorBody
+
   @doc "POST /api/users/email: saves the new email, or emails a verification code to it first."
   @auth :user
   def create(conn, %{"email" => email}) do
@@ -904,7 +908,7 @@ const add_auth_account_email_json_controller = async ({
         json(conn, ${ApiNameCamel}.ResponseBodies.email_status("changed", user.email))
 
       {:error, :invalid_code} ->
-        conn |> put_status(:unprocessable_entity) |> json(${AppNameCamel}.Utils.ErrorBody.error("invalid_code"))
+        conn |> put_status(:unprocessable_entity) |> json(ErrorBody.error("invalid_code"))
 
       {:error, changeset} ->
         errors(conn, changeset)
@@ -915,7 +919,7 @@ const add_auth_account_email_json_controller = async ({
     do:
       conn
       |> put_status(:unprocessable_entity)
-      |> json(${AppNameCamel}.Utils.ErrorBody.field_errors(changeset))
+      |> json(ErrorBody.field_errors(changeset))
 end
 `,
     },
@@ -951,6 +955,8 @@ const add_auth_oauth_account_json_controller = async ({
   alias ${ApiNameCamel}.Accounts.OAuthAccounts
   alias ${ApiNameCamel}.Accounts.Recovery
   alias ${ApiNameCamel}.ApiSchemas
+
+  alias ${AppNameCamel}.Utils.ErrorBody
 
   Module.register_attribute(__MODULE__, :field_types, persist: true)
   @field_types data: {:array, {:map, :string}}
@@ -1015,7 +1021,7 @@ const add_auth_oauth_account_json_controller = async ({
   def delete(conn, %{"id" => id}) do
     case OAuthAccounts.unlink(conn.assigns.current_user, id) do
       {:ok, _token} -> json(conn, ${ApiNameCamel}.ResponseBodies.status("removed"))
-      {:error, _reason} -> conn |> put_status(:not_found) |> json(${AppNameCamel}.Utils.ErrorBody.error("not_found"))
+      {:error, _reason} -> conn |> put_status(:not_found) |> json(ErrorBody.error("not_found"))
     end
   end
 
@@ -1032,7 +1038,7 @@ const add_auth_oauth_account_json_controller = async ({
         json(conn, ${ApiNameCamel}.ResponseBodies.status("sent"))
 
       {:error, reason} ->
-        conn |> put_status(:unprocessable_entity) |> json(${AppNameCamel}.Utils.ErrorBody.error(to_string(reason)))
+        conn |> put_status(:unprocessable_entity) |> json(ErrorBody.error(to_string(reason)))
     end
   end
 
@@ -1050,10 +1056,10 @@ const add_auth_oauth_account_json_controller = async ({
       {:error, %Ecto.Changeset{} = changeset} ->
         conn
         |> put_status(:unprocessable_entity)
-        |> json(${AppNameCamel}.Utils.ErrorBody.field_errors(changeset))
+        |> json(ErrorBody.field_errors(changeset))
 
       {:error, reason} ->
-        conn |> put_status(:unprocessable_entity) |> json(${AppNameCamel}.Utils.ErrorBody.error(to_string(reason)))
+        conn |> put_status(:unprocessable_entity) |> json(ErrorBody.error(to_string(reason)))
     end
   end
 end
@@ -1151,10 +1157,11 @@ const add_auth_user_session_json_controller = async ({
   use ${ApiNameCamel}, :controller
   use ${AppNameCamel}.Utils.DeclareAuth
 
-  alias ${AppNameCamel}.Utils.ErrorBody
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.{PasswordSignIn, SignInLockout, TwoFactor}
   alias ${ApiNameCamel}.UserAuth
+
+  alias ${AppNameCamel}.Utils.ErrorBody
 
   action_fallback(${ApiNameCamel}.FallbackController)
 
@@ -1288,6 +1295,8 @@ const add_auth_user_settings_json_controller = async ({
   use ${ApiNameCamel}, :controller
   use ${AppNameCamel}.Utils.DeclareAuth
 
+  alias ${ApiNameCamel}.Plugs.ApiAuth
+
   action_fallback ${ApiNameCamel}.FallbackController
 
   @doc false
@@ -1322,8 +1331,8 @@ const add_auth_user_settings_json_controller = async ({
 
   defp token_account(conn) do
     case get_req_header(conn, "authorization") do
-      ["Bearer " <> token] -> ${ApiNameCamel}.Plugs.ApiAuth.token_account(token)
-      _none -> ${ApiNameCamel}.Plugs.ApiAuth.token_account(conn.req_cookies[${ApiNameCamel}.UserAuth.access_cookie()])
+      ["Bearer " <> token] -> ApiAuth.token_account(token)
+      _none -> ApiAuth.token_account(conn.req_cookies[${ApiNameCamel}.UserAuth.access_cookie()])
     end
   end
 end`;

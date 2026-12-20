@@ -151,8 +151,8 @@ plug ${AppNameCamel}.Plugs.ValidateBinaryId, fallback: ${WebModule}.FallbackCont
 ${auth_plug(auth_tags)}
 alias ${AppNameCamel}.Utils.Paginate
 
-alias ${AppNameCamel}.${contextName}
 alias ${AppNameCamel}.${camelName}
+alias ${AppNameCamel}.${contextName}
 
 action_fallback ${WebModule}.FallbackController
 

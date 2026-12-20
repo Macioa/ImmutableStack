@@ -41,13 +41,13 @@ const STAGE_FILE: Record<string, string> = {
 };
 const stageFile = (stage: string) => STAGE_FILE[stage] || "postgres.dockerfile";
 
-// Each shared stage is one service, built once however many components build FROM it
+/** Each shared stage is one service, built once however many components build FROM it */
 const sharedService = (app: string) => (stage: string) =>
   `${app}_${stage}:
 ${indent(2)(sharedBuild(stageFile(stage), stage, stage === "elixir_build" ? MIX_ENV_ARG : ""))}
   scale: 0`;
 
-// The migrate service is the shared elixir_build, so the build is not repeated for it
+/** The migrate service is the shared elixir_build, so the build is not repeated for it */
 const stageService = (app: string, stage: string) =>
   stage === "elixir_build" ? `${app}_migrate` : `${app}_${stage}`;
 
@@ -63,12 +63,14 @@ const componentBuild = (app: string, component: Component) => `build:
   additional_contexts:
 ${indent(4)(contexts(app, component))}${component.kind === "db" ? "" : "\n  secrets:\n    - build_env"}`;
 
-// Every database is its own server: <PREFIX>_DATABASE_HOST points each repo at it
+/** Every database is its own server: <PREFIX>_DATABASE_HOST points each repo at it */
 const dbHosts = (appData: AppData, components: Component[]): [string, string][] =>
   databases(components).map((db) => [`${dbEnvPrefix(appData, db)}_DATABASE_HOST`, db.app]);
 
-// Web holds no UI here: its UI routes redirect to each UI's own container, and its Swagger signs
-// in on the auth container, each at its <NAME>_URL
+/**
+ * Web holds no UI here: its UI routes redirect to each UI's own container, and its Swagger signs
+ * in on the auth container, each at its <NAME>_URL
+ */
 const componentUrls = (components: Component[], { name }: Component): [string, string][] =>
   name !== "web"
     ? []
@@ -100,7 +102,9 @@ ${indent(4)(yamlEnv(POSTGRES_ENV))}
   ports:
     - "${5432 + i}:5432"`;
 
-// Releases hold no mix: migrations run once from the shared build before the components start
+/**
+ * Releases hold no mix: migrations run once from the shared build before the components start
+ */
 const migrateService = (
   appData: AppData,
   components: Component[],

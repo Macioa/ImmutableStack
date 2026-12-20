@@ -17,7 +17,9 @@ import type { Release } from "../gen_release_dockerfile";
 
 const dbHost = (db: Component) => `azurerm_postgresql_flexible_server.${db.app}.fqdn`;
 
-// Flexible Server allows pgvector (VECTOR) and TimescaleDB once they are on its extension list
+/**
+ * Flexible Server allows pgvector (VECTOR) and TimescaleDB once they are on its extension list
+ */
 const EXTENSIONS: Record<string, string> = { vector: "VECTOR", time_series: "TIMESCALEDB" };
 
 const extensions = (db: Component) =>

@@ -27,14 +27,20 @@ import {
 import { inject_component_to_config } from "@/injectors/release";
 import { sync_docker } from "@/composite/init_docker";
 
-// The Expo SDK every mobile app is made with: create-expo-app and its template, pinned together
+/**
+ * The Expo SDK every mobile app is made with: create-expo-app and its template, pinned together
+ */
 const CREATE_EXPO_APP = "create-expo-app@5.0.0";
 const EXPO_TEMPLATE = "blank-typescript@sdk-58";
 
-// Files the template brings that the project keeps elsewhere: agent rules (AgentSync) and the license
+/**
+ * Files the template brings that the project keeps elsewhere: agent rules (AgentSync) and the license
+ */
 const TEMPLATE_EXTRAS = [".claude", "AGENTS.md", "CLAUDE.md", "LICENSE", "App.tsx"];
 
-// create-expo-app writes the assets and the SDK's package versions; everything else is regenerated
+/**
+ * create-expo-app writes the assets and the SDK's package versions; everything else is regenerated
+ */
 const scaffold = async (
   { AppDir }: AppData,
   { app, dir }: MobileNames,
@@ -56,10 +62,12 @@ const scaffold = async (
 const pnpmInstall = ({ AppDir }: AppData) =>
   exec({ command: "pnpm install", dir: AppDir }, "add_mobile");
 
-// immutable -add_mobile [name]: an Expo (React Native) app at apps/<app>_<name>, beside the UIs. It shares
-// their Redux setup and the core app's lib/typescript code, renders on the web through react-native-web,
-// and is a component (mobile: {:app, mobile: [:android, :ios]}) released on its own for Android or iOS.
-// The first mobile app also adds the shared Android build stages (docker/shared/mobile.dockerfile).
+/**
+ * immutable -add_mobile [name]: an Expo (React Native) app at apps/<app>_<name>, beside the UIs. It shares
+ * their Redux setup and the core app's lib/typescript code, renders on the web through react-native-web,
+ * and is a component (mobile: {:app, mobile: [:android, :ios]}) released on its own for Android or iOS.
+ * The first mobile app also adds the shared Android build stages (docker/shared/mobile.dockerfile).
+ */
 const add_mobile = async (
   appData: AppData,
   raw?: string,

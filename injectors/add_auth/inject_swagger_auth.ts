@@ -23,10 +23,11 @@ const security = `,
       components: %{securitySchemes: %{"auth" => auth_scheme()}},
       security: [%{"auth" => []}]`;
 
-/** base: an Elixir expression for where the browser reaches the auth app ("" on the auth app itself)
+/**
+ * Swagger UI's Authorize button: email and password, or a configured OAuth provider (PKCE).
+ * base: an Elixir expression for where the browser reaches the auth app ("" on the auth app itself)
  */
 const authScheme = (base: string, description: string) => `
-  # Swagger UI's Authorize button: email and password, or a configured OAuth provider (PKCE)
   defp auth_scheme do
     auth_url = ${base}
     token_url = auth_url <> "/api/oauth/token"
@@ -42,11 +43,11 @@ const authScheme = (base: string, description: string) => `
   end
 `;
 
-/** The web app reaches auth on its own server
+/**
+ * The web app reaches auth on its own server: AUTH_URL when it runs on its own (compose isolated),
+ * the UI's AUTH_URL in development, else AUTH_PORT on this host (one server, or a cluster)
  */
 const webAuthUrl = (AppNameSnake: string) => `
-  # Where the browser reaches the auth app: AUTH_URL when it runs on its own (compose isolated),
-  # the UI's AUTH_URL in development, else AUTH_PORT on this host (one server, or a cluster)
   defp auth_url do
     System.get_env("AUTH_URL") || Application.get_env(:${AppNameSnake}, :ui, [])[:AUTH_URL] ||
       "http://localhost:#{System.get_env("AUTH_PORT", "4001")}"

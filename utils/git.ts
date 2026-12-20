@@ -48,9 +48,11 @@ const appRepoName = (dir: string, projectName: string) =>
 const repoVisibility = async () =>
   (await getSetting("gitPrivate")) === "false" ? "public" : "private";
 
-/** Repo on the owner (private by default), then a first commit on main pushed to it */
+/**
+ * Repo on the owner (private by default), then a first commit on main pushed to it.
+ * An existing repo is reused; a failed create (rate limit, auth) stops there with gh's message.
+ */
 const repoCommands = (gitDomain: string, repo: string, { visibility = "private" } = {}) => [
-  // Reuse an existing repo; a failed create (rate limit, auth) stops here with gh's message
   `gh repo view ${domainOwner(gitDomain)}/${repo} --json name || gh repo create ${domainOwner(gitDomain)}/${repo} --${visibility}`,
   "git init",
   "git config core.autocrlf false",
@@ -200,6 +202,10 @@ const initAppRepository = async (
   );
 };
 
+/**
+ * A repository per app, added to the umbrella as submodules. The apps push one at a time: parallel
+ * pushes collide in the credential helper (exit 128 on Windows).
+ */
 export const addGitSubmodules = async (projectDir: string, appsDir: string, gitDomain: string) => {
   log({ level: 1, color: "BLUE" }, "\nSetting up git submodules...");
 
@@ -221,7 +227,6 @@ export const addGitSubmodules = async (projectDir: string, appsDir: string, gitD
         `git push -u origin ${BRANCH}`,
       ];
 
-    // One app at a time: parallel pushes collide in the credential helper (exit 128 on Windows)
     await directories.reduce(
       (previous, dir) =>
         previous.then(() =>

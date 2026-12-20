@@ -31,7 +31,9 @@ import type { Release } from "../gen_release_dockerfile";
 
 const dbHost = (db: Component) => `google_sql_database_instance.${db.app}.private_ip_address`;
 
-// Cloud SQL has pgvector; TimescaleDB is not offered, so time series databases need another server
+/**
+ * Cloud SQL has pgvector; TimescaleDB is not offered, so time series databases need another server
+ */
 const database = (env: string) => (db: Component) =>
   `${timeSeriesComment("gcp", db)}resource "google_sql_database_instance" "${db.app}" {
   name                = "${cloudName(env, db.app)}"
@@ -67,7 +69,7 @@ const publisherServiceAccount = (component: Component, queues: ReleaseQueue[]) =
     ? `\n    service_account = google_service_account.${serviceAccountName(component)}.email`
     : "";
 
-// Workers and queues run without requests, so every service keeps one instance up
+/** Workers and queues run without requests, so every service keeps one instance up */
 const service =
   (appData: AppData, { env, components }: Release, queues: ReleaseQueue[]) =>
   (component: Component) =>
@@ -89,7 +91,7 @@ ${VPC_ACCESS}
   }
 }`;
 
-// Cloud SQL's private addresses come from a range peered into the VPC
+/** Cloud SQL's private addresses come from a range peered into the VPC */
 const privateSql = (name: string) => `resource "google_compute_global_address" "sql" {
   name          = "${name}-sql"
   purpose       = "VPC_PEERING"

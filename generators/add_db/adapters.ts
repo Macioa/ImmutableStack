@@ -17,7 +17,7 @@ import { DbAppData } from "@/utils/db_names";
  * The repo comes from the call (repo: MyApp.EventsRepo) or config :my_app, MyApp.TimeSeries, repo:
  */
 
-const IDENT = `  # Table names go into the SQL, so only plain identifiers
+const IDENT = `  @doc "The table name, raising unless it is a plain identifier: names go into the SQL as text."
   def ident!(table) do
     table = to_string(table)
     if Regex.match?(~r/^[a-z_][a-z0-9_]*$/, table), do: table, else: raise(ArgumentError, "invalid table name: #{inspect(table)}")
@@ -28,6 +28,7 @@ const facade = (
   camel: string,
   module: string,
   doc: string,
+  examples: string,
   callbacks: string,
   calls: string,
 ) => `defmodule ${camel}.${module} do
@@ -37,6 +38,10 @@ ${doc}
   Calls go to the adapter set in \`config :${app}, ${camel}.${module}, adapter: ...\`
   (${camel}.${module}.Postgres by default), on the repo set there or passed as \`repo:\`.
   Another store needs only another module with these callbacks.
+
+  ## Examples
+
+${examples}
   """
 
 ${callbacks}
@@ -59,6 +64,10 @@ const add_db_time_series_adapter = ({ LibDir, AppNameSnake, AppNameCamel }: DbAp
       "TimeSeries",
       `  Time series rows in a database added with \`immutable -add_db <name> -time_series\`:
   \`time\`, a numeric \`value\` and \`metadata\`, read back in time buckets.`,
+      `      alias ${AppNameCamel}.TimeSeries
+      TimeSeries.insert_all("readings", [%{time: DateTime.utc_now(), value: 21.5}])
+      TimeSeries.bucket("readings", "1 hour", from, to)
+      # => [%{bucket: ~U[2026-01-01 00:00:00Z], count: 1, avg: 21.5}]`,
       `  @type row :: %{required(:time) => DateTime.t(), optional(:value) => number(), optional(:metadata) => map()}
   @type bucket :: %{bucket: DateTime.t(), count: non_neg_integer(), avg: float() | nil}
 
@@ -68,7 +77,7 @@ const add_db_time_series_adapter = ({ LibDir, AppNameSnake, AppNameCamel }: DbAp
       `  def create_table(table, opts \\\\ []), do: adapter(opts).create_table(repo(opts), table)
   def insert_all(table, rows, opts \\\\ []), do: adapter(opts).insert_all(repo(opts), table, rows)
 
-  @doc "Counts and averages per interval (\\"1 hour\\", \\"15 minutes\\") from \`from\` up to \`to\`."
+  @doc ~s[Counts and averages per interval ("1 hour", "15 minutes") from \`from\` up to \`to\`.]
   def bucket(table, interval, from, to, opts \\\\ []), do: adapter(opts).bucket(repo(opts), table, interval, from, to)`,
     ),
     postgres = `defmodule ${AppNameCamel}.TimeSeries.Postgres do
@@ -76,6 +85,10 @@ const add_db_time_series_adapter = ({ LibDir, AppNameSnake, AppNameCamel }: DbAp
   TimeSeries on Postgres: a TimescaleDB hypertable when the extension is installed,
   a plain indexed table otherwise. Buckets use date_bin (Postgres 14+), so the same
   queries run with or without TimescaleDB.
+
+  ## Examples
+
+      config :${AppNameSnake}, ${AppNameCamel}.TimeSeries, adapter: ${AppNameCamel}.TimeSeries.Postgres, repo: ${AppNameCamel}.MetricsRepo
   """
   @behaviour ${AppNameCamel}.TimeSeries
   alias Ecto.Adapters.SQL
@@ -144,6 +157,10 @@ const add_db_vector_adapter = ({ LibDir, AppNameSnake, AppNameCamel }: DbAppData
       `  Vectors in a database added with \`immutable -add_db <name> -vector\`: each row an
   \`id\`, its \`embedding\` and \`metadata\`, searched by cosine distance. Turning text into
   vectors (embedding) is a separate step that hands its result here.`,
+      `      alias ${AppNameCamel}.Vector
+      Vector.upsert("notes", "n1", [0.1, 0.2, 0.3], %{"tenant" => "a"})
+      Vector.search("notes", [0.1, 0.2, 0.3], 5, %{"tenant" => "a"})
+      # => [%{id: "n1", distance: 0.0, metadata: %{"tenant" => "a"}}]`,
       `  @type hit :: %{id: String.t(), distance: float(), metadata: map()}
 
   @callback create_table(repo :: module(), table :: String.t(), dimensions :: pos_integer()) :: :ok
@@ -153,7 +170,7 @@ const add_db_vector_adapter = ({ LibDir, AppNameSnake, AppNameCamel }: DbAppData
       `  def create_table(table, dimensions, opts \\\\ []), do: adapter(opts).create_table(repo(opts), table, dimensions)
   def upsert(table, id, vector, metadata \\\\ %{}, opts \\\\ []), do: adapter(opts).upsert(repo(opts), table, id, vector, metadata)
 
-  @doc "The \`k\` nearest rows; \`filter\` keeps rows whose metadata contains it (%{\\"tenant\\" => \\"a\\"})."
+  @doc ~s[The \`k\` nearest rows; \`filter\` keeps rows whose metadata contains it (%{"tenant" => "a"}).]
   def search(table, vector, k \\\\ 10, filter \\\\ %{}, opts \\\\ []), do: adapter(opts).search(repo(opts), table, vector, k, filter)
 
   def delete(table, id, opts \\\\ []), do: adapter(opts).delete(repo(opts), table, id)`,
@@ -162,6 +179,10 @@ const add_db_vector_adapter = ({ LibDir, AppNameSnake, AppNameCamel }: DbAppData
   @moduledoc """
   Vector on Postgres with pgvector: an HNSW index on cosine distance. Vectors travel
   as text ('[1,2,3]') and are cast in SQL, so the repo needs no extra Postgrex types.
+
+  ## Examples
+
+      config :${AppNameSnake}, ${AppNameCamel}.Vector, adapter: ${AppNameCamel}.Vector.Postgres, repo: ${AppNameCamel}.SearchRepo
   """
   @behaviour ${AppNameCamel}.Vector
   alias Ecto.Adapters.SQL

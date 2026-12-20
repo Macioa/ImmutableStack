@@ -12,7 +12,7 @@ import { existsSync, readFileSync } from "fs";
 import { join } from "@/utils/path";
 import { AppData, isViteProject } from "@/readers/get_app_data";
 import type { DbAspect } from "@/utils/db_names";
-import { closing } from "@/injectors/release/inject_components_config";
+import { closingBracket } from "@/utils/brackets";
 
 /**
  * db: a Postgres instance; ui: a Node SSR release; elixir: a mix release (web, api, auth, queue, worker);
@@ -37,7 +37,7 @@ const ENTRY =
 const componentsList = (config: string) => {
   const start = config.indexOf("components:", config.indexOf("config :imm_release_manager")),
     open = config.indexOf("[", start);
-  return start < 0 || open < 0 ? "" : config.slice(open, closing(config, open) + 1);
+  return start < 0 || open < 0 ? "" : config.slice(open, closingBracket(config, open) + 1);
 };
 
 const aspectsOf = (list: string = "") =>

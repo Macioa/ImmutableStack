@@ -15,6 +15,7 @@ import path from "path";
 import { join } from "@/utils/path";
 import { dbNames, DbNames, mainMigrationDir } from "@/utils/db_names";
 import type { AppData } from "@/readers/get_app_data";
+import { camelize } from "@/utils/string";
 
 type GenTargetOptions = { api?: string; db?: string; ui?: string[] | string; ui_path?: string };
 
@@ -43,8 +44,6 @@ type GenTarget = {
   StoreDirs: string[];
 };
 
-const camel = (snake: string) => snake.replace(/(^|_)([a-z0-9])/g, (_, __, c) => c.toUpperCase());
-
 const missing = (kind: string, name: string, dir: string) => {
   throw new Error(`genfile ${kind}: "${name}" not found (${dir}). Add it first or fix the name.`);
 };
@@ -70,7 +69,7 @@ const apiTarget = ({ AppDir, AppNameSnake, AppNameCamel, UmbrellaDir }: AppData,
     Api: api,
     WebDir,
     WebLib,
-    WebModule: api === "web" ? `${AppNameCamel}Web` : `${camel(api)}Web`,
+    WebModule: api === "web" ? `${AppNameCamel}Web` : `${camelize(api)}Web`,
     SchemaOptions: schemaOptions(UmbrellaDir, WebLib),
   };
 };

@@ -15,7 +15,9 @@ import { AppData } from "@/readers/get_app_data";
 
 const DEP = immLibDep("imm_release_manager");
 
-// imm_release_manager builds the releases: `mix release` (every component) or `mix release <component>`
+/**
+ * imm_release_manager builds the releases: `mix release` (every component) or `mix release <component>`
+ */
 const withDep = (content: string) =>
   content.includes(":imm_release_manager")
     ? content

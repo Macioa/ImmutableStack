@@ -135,7 +135,7 @@ defmodule ${AppNameCamel}.ViteDevSupervisor do
     do: {:noreply, state}
 
   def handle_info(msg, state) do
-    IO.inspect(msg, label: :unhandled_info)
+    IO.puts("unhandled_info: #{inspect(msg, pretty: true)}")
     {:noreply, state}
   end
 
@@ -168,7 +168,7 @@ defmodule ${AppNameCamel}.ViteDevSupervisor do
     "http://localhost:#{port}"
   end
 
-  defp restart_timeout(state = %{timeout: timeout}) do
+  defp restart_timeout(%{timeout: timeout} = state) do
     alive_servers = filter_alive_servers(state.vite_servers)
     has_live_servers = map_size(alive_servers) > 0
 
@@ -217,7 +217,7 @@ defmodule ${AppNameCamel}.ViteDevSupervisor do
     ArgumentError -> :ok
   end
 
-  defp start_timeout(state = %{existing_vite_pids: pids, vite_servers: servers}) do
+  defp start_timeout(%{existing_vite_pids: pids, vite_servers: servers} = state) do
     new_pids =
       servers
       |> Map.values()
@@ -241,7 +241,7 @@ defmodule ${AppNameCamel}.ViteDevSupervisor do
     end
   end
 
-  defp cancel_timeout(state = %{timeout: timeout}) do
+  defp cancel_timeout(%{timeout: timeout} = state) do
     Task.shutdown(timeout)
 
     ${AppNameCamel}.OSAdapter.timer_pids() |> Enum.each(&kill/1)

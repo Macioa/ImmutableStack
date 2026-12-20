@@ -31,7 +31,9 @@ import type { Release } from "../gen_release_dockerfile";
 
 const dbHost = (db: Component) => `aws_db_instance.${db.app}.address`;
 
-// RDS has pgvector; TimescaleDB is not offered, so time series databases need another server
+/**
+ * RDS has pgvector; TimescaleDB is not offered, so time series databases need another server
+ */
 const database = (env: string) => (db: Component) =>
   `${timeSeriesComment("aws", db)}resource "aws_db_instance" "${db.app}" {
   identifier                = "${cloudName(env, db.app)}"

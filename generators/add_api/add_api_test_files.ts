@@ -23,6 +23,10 @@ const add_api_conn_case = async ({
     { testDir } = api_paths({ AppDir, AppNameSnake, ApiNameSnake }),
     dir = join(testDir, "support"),
     content = `defmodule ${ApiNameCamel}.ConnCase do
+  @moduledoc """
+  The test case for the API app's requests: a fresh conn per test. Its tests are tagged :db unless
+  \`db: false\` is given.
+  """
   use ExUnit.CaseTemplate
 
   using opts do

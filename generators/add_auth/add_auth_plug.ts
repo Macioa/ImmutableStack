@@ -78,6 +78,7 @@ const add_auth_require_access_plug = async ({
 
       defmodule MyAppWeb.NoteController do
         alias MyApp.Note
+
         alias ${ApiNameCamel}.Plugs.RequireAccess
 
         plug RequireAccess, [tag: "notes:read", through: [account: {Note, :account_id}]]
@@ -245,13 +246,16 @@ const add_auth_require_access_test = async ({
   import Plug.Conn
   import Phoenix.ConnTest, only: [build_conn: 0]
 
-  alias ${AppNameCamel}.AuthRepo, as: Repo
+  alias Ecto.Adapters.SQL.Sandbox
+
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.{AccessGroup, AccessTag, GroupTag, UserAccess}
   alias ${ApiNameCamel}.Plugs.RequireAccess
 
+  alias ${AppNameCamel}.AuthRepo, as: Repo
+
   setup do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
+    :ok = Sandbox.checkout(Repo)
     ["reports", "billing", "other"] |> Enum.each(&Repo.insert!(%AccessTag{name: &1}))
     Repo.insert!(%AccessGroup{name: "admins"})
     Repo.insert!(%GroupTag{group_id: "admins", tag_id: "billing"})

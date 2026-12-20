@@ -43,7 +43,7 @@ const baseName = (id: string) =>
   id.split(/[\\\\/]/).pop()!.slice(0, -QUERY.length);
 
 export const brotliAssets = (): Plugin => {
-  const files = new Map<string, string>(); // served name -> .br path on disk
+  const brPathByServedName = new Map<string, string>();
   let base = "/";
   let dev = false;
   return {
@@ -56,7 +56,7 @@ export const brotliAssets = (): Plugin => {
     load(id) {
       if (!id.endsWith(QUERY)) return null;
       const name = baseName(id);
-      files.set(name, filePath(id));
+      brPathByServedName.set(name, filePath(id));
       if (dev)
         return \`export default \${JSON.stringify(\`\${base}\${DEV_PREFIX}\${name}\`)}\`;
       return \`export default import.meta.ROLLUP_FILE_URL_\${this.emitFile({
@@ -68,7 +68,7 @@ export const brotliAssets = (): Plugin => {
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const name = req.url?.split(DEV_PREFIX)[1]?.split("?")[0] ?? "",
-          path = files.get(name),
+          path = brPathByServedName.get(name),
           bytes = path && readFileSync(path),
           accepts = /\\bbr\\b/.test(String(req.headers["accept-encoding"] ?? ""));
         if (!bytes) return next();
@@ -82,7 +82,7 @@ export const brotliAssets = (): Plugin => {
       Object.values(bundle).forEach((out) => {
         const path =
           out.type === "asset" &&
-          out.names.map((n) => files.get(n)).find(Boolean);
+          out.names.map((n) => brPathByServedName.get(n)).find(Boolean);
         if (!path) return;
         this.emitFile({
           type: "asset",

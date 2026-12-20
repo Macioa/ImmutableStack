@@ -306,7 +306,7 @@ const api = ({
     end
   end
 
-  @doc "Projects the user can see, as [%{\\"id\\" => _, \\"name\\" => _, \\"slug\\" => _}]."
+  @doc ~s(Projects the user can see, as [%{"id" => _, "name" => _, "slug" => _}].)
   def projects(%{base_url: base}, token) do
     "#{base}/api/v1/projects"
     |> Req.get(auth: {:bearer, token}, params: [type: "secret-manager"], retry: false)
@@ -717,8 +717,7 @@ const addLocalKeysTask = ({
       unchanged: "already up to date",
       kept: "kept as in Infisical"
     ]
-    |> Enum.map(fn {key, label} -> "#{Map.get(counts, key, 0)} #{label}" end)
-    |> Enum.join(", ")
+    |> Enum.map_join(", ", fn {key, label} -> "#{Map.get(counts, key, 0)} #{label}" end)
     |> then(&Mix.shell().info("[infisical] #{env}: #{&1}"))
   end
 end

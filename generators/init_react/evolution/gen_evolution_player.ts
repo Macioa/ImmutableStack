@@ -45,9 +45,12 @@ type Drag = {
 
 const { fps, fade, stages } = timeline;
 const LAST = stages.length - 1;
-const MOVE = (stages[1].arrive - stages[0].depart) / fps; // seconds per morph
-const IDLE = 4000; // ms without input before autoplay resumes
-const LOGO_LOOP = 60 / 18; // seconds for the logo's atom to repeat
+/** Seconds per morph */
+const MOVE = (stages[1].arrive - stages[0].depart) / fps;
+/** Milliseconds without input before autoplay resumes */
+const IDLE = 4000;
+/** Seconds for the logo's atom to repeat */
+const LOGO_LOOP = 60 / 18;
 const clamp = (v: number, lo: number, hi: number) =>
   Math.max(lo, Math.min(hi, v));
 const ease = (from: number, to: number, k: number) =>

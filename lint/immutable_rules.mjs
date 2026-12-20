@@ -10,8 +10,10 @@
 
 const PATTERNS = ["ObjectPattern", "ArrayPattern"];
 
-// The pattern a nested pattern sits in, looking through defaults (`{ a: { b } = {} }`)
-// and rest elements (`[...[a, b]]`)
+/**
+ * The pattern a nested pattern sits in, looking through defaults (`{ a: { b } = {} }`)
+ * and rest elements (`[...[a, b]]`)
+ */
 const outerPattern = ({ parent }) => {
   const holder = ["AssignmentPattern", "RestElement"].includes(parent?.type)
       ? parent.parent
@@ -20,8 +22,10 @@ const outerPattern = ({ parent }) => {
   return PATTERNS.includes(owner?.type) ? owner : null;
 };
 
-// One layer of destructuring per statement:
-//   const { a: { b } } = thing   ->   const { a } = thing; const { b } = a;
+/**
+ * One layer of destructuring per statement:
+ *   const { a: { b } } = thing   ->   const { a } = thing; const { b } = a;
+ */
 const noNestedDestructuring = {
   meta: {
     type: "suggestion",
@@ -36,8 +40,10 @@ const noNestedDestructuring = {
   },
 };
 
-// One `const` per function or block body: `const a = 1, b = 2;`. Module-level consts
-// (top-level helpers) keep a statement each.
+/**
+ * One `const` per function or block body: `const a = 1, b = 2;`. Module-level consts
+ * (top-level helpers) keep a statement each.
+ */
 const oneConstPerBlock = {
   meta: {
     type: "suggestion",
@@ -55,10 +61,10 @@ const oneConstPerBlock = {
   }),
 };
 
-// Exempt from module-doc: tests, declarations and config files
+/** Exempt from module-doc: tests, declarations and config files */
 const EXEMPT = [/\.(test|spec)\.[cm]?[jt]sx?$/, /(^|[\\/])test[\\/]/, /\.d\.ts$/, /\.config\./];
 
-// A barrel only imports and re-exports
+/** A barrel only imports and re-exports */
 const isBarrel = ({ body }) =>
   body.length > 0 &&
   body.every(
@@ -67,13 +73,13 @@ const isBarrel = ({ body }) =>
       (s.type === "ExportNamedDeclaration" && !s.declaration),
   );
 
-// The first block of a file, after any shebang: a `/** ... */` comment or null
+/** The first block of a file, after any shebang: a TypeDoc comment or null */
 const leadingDoc = (text) => {
   const rest = text.replace(/^﻿?(#![^\n]*\n)?\s*/, "");
   return rest.startsWith("/**") ? rest.slice(0, rest.indexOf("*/") + 2) : null;
 };
 
-// The doc's text without its tags: the purpose sentence
+/** The doc's text without its tags: the purpose sentence */
 const purpose = (doc) =>
   doc
     .replace(/^\/\*\*|\*\/$/g, "")
@@ -81,7 +87,7 @@ const purpose = (doc) =>
     .replace(/^\s*\*/gm, "")
     .trim();
 
-// What a header lacks, by name
+/** What a header lacks, by name */
 const missingParts = (doc) =>
   [
     [/@module\b/.test(doc), "`@module`"],
@@ -91,7 +97,7 @@ const missingParts = (doc) =>
     .filter(([ok]) => !ok)
     .map(([_, name]) => name);
 
-// Every module starts with a TypeDoc header: `@module`, a purpose and an `@example`
+/** Every module starts with a TypeDoc header: `@module`, a purpose and an `@example` */
 const moduleDoc = {
   meta: {
     type: "suggestion",

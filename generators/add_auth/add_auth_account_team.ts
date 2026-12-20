@@ -13,8 +13,8 @@ import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 
 /** Members of the current account and the changes a role allows */
-const add_auth_team_panel = async ({ LibDir }: ApiAppData) => {
-  const dir = join(LibDir, "lib/typescript/components/auth/account"),
+const add_auth_team_panel = async ({ AuthAccountUiDir }: ApiAppData) => {
+  const dir = AuthAccountUiDir,
     content = `/**
  * Profile panel: every account the user belongs to as a tree on the left, sub-accounts under their
  * parents, and the members of the account picked there on the right, each saying
@@ -295,8 +295,8 @@ export const TeamPanel: React.FC<PanelProps> = () => {
 };
 
 /** Creates an account and switches to it */
-const add_auth_new_account_modal = async ({ LibDir }: ApiAppData) => {
-  const dir = join(LibDir, "lib/typescript/components/auth/account"),
+const add_auth_new_account_modal = async ({ AuthAccountUiDir }: ApiAppData) => {
+  const dir = AuthAccountUiDir,
     content = `/**
  * Modal that creates an account, at the top level or beneath one the user administers, and
  * switches to it.
@@ -369,8 +369,8 @@ export const NewAccountModal: React.FC<NewAccountModalProps> = ({ visible, onCan
 };
 
 /** The accounts API's error codes as sentences */
-const add_auth_account_errors = async ({ LibDir }: ApiAppData) => {
-  const dir = join(LibDir, "lib/typescript/components/auth/account"),
+const add_auth_account_errors = async ({ AuthAccountUiDir }: ApiAppData) => {
+  const dir = AuthAccountUiDir,
     content = `/**
  * The accounts API's error codes as sentences, and a helper that shows them.
  *
@@ -411,8 +411,8 @@ export const attemptAccount = <T>(request: Promise<T>) =>
 };
 
 /** The switcher and the Team panel, as each role */
-const add_auth_team_panel_test = async ({ LibDir }: ApiAppData) => {
-  const dir = join(LibDir, "lib/typescript/components/auth/account"),
+const add_auth_team_panel_test = async ({ AuthAccountUiDir }: ApiAppData) => {
+  const dir = AuthAccountUiDir,
     content = `import React, { useEffect } from "react";
 import { useDispatch } from "react-redux";
 import { fireEvent, screen, waitFor } from "@testing-library/react";

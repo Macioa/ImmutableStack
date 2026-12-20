@@ -18,7 +18,6 @@
 import { elixirRunCmd } from "./elixir_os_helpers";
 
 const MIX_FORMAT_AND_LINT = `
-  # mix format: Elixir and every app's TypeScript at the same time, without compiling the project
   defp format_all(args) do
     {ts_paths, ex_paths} = Enum.split_with(args, &String.ends_with?(&1, @code_extensions))
 
@@ -29,8 +28,6 @@ const MIX_FORMAT_AND_LINT = `
     |> Task.await_many(:infinity)
   end
 
-  # mix lint: every app's TypeScript (oxlint, apps/.oxlintrc.json), then the Elixir (credo,
-  # .credo.exs). Both run; it fails if either fails.
   defp lint_all(_args) do
     typescript = lint_typescript()
     Mix.Task.run("credo", ["--strict"])
@@ -47,8 +44,6 @@ const MIX_FORMAT_AND_LINT = `
     end
   end
 
-  # mix docs: ExDoc for the umbrella apps into doc/, then TypeDoc (apps/typedoc.json) into
-  # doc/typescript, linked from the ExDoc sidebar
   defp docs do
     [
       main: "readme",
@@ -56,20 +51,18 @@ const MIX_FORMAT_AND_LINT = `
     ]
   end
 
-  # ExDoc pages load docs_config.js for their version list; one version, so an empty list
+  @exdoc_empty_version_list "var versionNodes = [];\\n"
+
   defp typedoc(_args) do
-    File.write!("doc/docs_config.js", "var versionNodes = [];\\n")
+    File.write!("doc/docs_config.js", @exdoc_empty_version_list)
     apps_tool("typedoc", [])
   end
 
-  # Every JS app (UIs, mobile) and each app's shared lib/typescript, relative to apps/
   defp typescript_dirs do
     (Path.wildcard("apps/*/package.json") ++ Path.wildcard("apps/*/lib/typescript"))
     |> Enum.map(&(&1 |> String.replace_suffix("/package.json", "") |> Path.relative_to("apps")))
   end
 
-  # Code only: JSON, CSS and Markdown in these dirs keep their own layout. Given paths are relative
-  # to the umbrella, while the tools run in apps/, so they are passed absolute.
   defp typescript_targets([]),
     do: Enum.map(typescript_dirs(), &"#{&1}/**/*.{ts,tsx,js,jsx,mjs,cjs}")
 
@@ -85,7 +78,26 @@ const MIX_FORMAT_AND_LINT = `
 ${elixirRunCmd}
 `;
 
+/** The umbrella mix.exs's doc: what each of its own mix commands does */
+const MIX_PROJECT_DOC = `  @moduledoc """
+  The umbrella project and its mix commands.
+
+  - \`mix format\`: Elixir and every app's TypeScript at the same time, without compiling the
+    project. In TypeScript folders it formats code only; JSON, CSS and Markdown keep their layout.
+  - \`mix lint\`: every app's TypeScript (oxlint, apps/.oxlintrc.json), then the Elixir (credo,
+    .credo.exs). Both run; it fails if either fails.
+  - \`mix docs\`: ExDoc for the umbrella apps into doc/, then TypeDoc (apps/typedoc.json) into
+    doc/typescript, linked from the ExDoc sidebar.
+  - \`mix setup\`: runs \`mix setup\` in every app.
+  - \`mix release\`: \`imm.release\`. Once every app it holds has compiled, each one with a router
+    gets its Swagger spec, when auto_swagger is on.
+
+  The TypeScript folders are every JS app (UIs, mobile) and each app's lib/typescript. The tools
+  run in apps/, so paths given relative to the umbrella are passed absolute.
+  """
+`;
+
 const CODE_EXTENSIONS = `  @code_extensions [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"]
 `;
 
-export { MIX_FORMAT_AND_LINT, CODE_EXTENSIONS };
+export { MIX_FORMAT_AND_LINT, MIX_PROJECT_DOC, CODE_EXTENSIONS };

@@ -31,7 +31,6 @@ const USAGE = [
   "Example: immutable -release prod mobile ios           # the steps to build it for iOS on a Mac",
 ];
 
-// Args: flags can go anywhere on the command line
 const argv = process.argv.slice(2),
   { cloud } = parseFlags(argv),
   [env, names = "", platform = "android"] = positionalArgs(argv).map((arg) => arg.toLowerCase());

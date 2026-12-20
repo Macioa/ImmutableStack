@@ -26,7 +26,6 @@ const USAGE = [
   "Usage: immutable -add_ui <ui_name> [-quick]\n\nExample: immutable -add_ui billing (creates <app>_billing_ui)\n\nadmin writes no UI: the admin UI is the Admin tab at /admin (add_auth)",
 ];
 
-// Args: flags can go anywhere on the command line
 const argv = process.argv.slice(2),
   { quick } = parseFlags(argv),
   [nameArg] = positionalArgs(argv);
