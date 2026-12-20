@@ -1,6 +1,10 @@
 /**
  * Creates the React UI app with Vite, then sets it up.
  *
+ * Pass `scaffold: false` when create-vite already ran, e.g. in parallel with phx.new, and
+ * `supervise: false` for a later UI, which joins the Vite supervisor the first one made. The web
+ * application starts that supervisor, so Vite runs with the Phoenix server.
+ *
  * @module composite/init_react/init_react_app_with_vite
  * @example
  * ```ts
@@ -49,16 +53,11 @@ const scaffold_react_app_with_vite = async (
   );
 };
 
-/** The supervisor that runs Vite with the Phoenix server, started by the web application */
 const gen_supervisor = async (appdata: AppData, uiName: string) => [
   await gen_vite_supervisor(appdata, uiName),
   await inject_vite_supervisor_to_application_ex(appdata),
 ];
 
-/**
- * scaffold: false when create-vite already ran, e.g. in parallel with phx.new.
- * supervise: false for a later UI, which joins the Vite supervisor the first one made.
- */
 const init_react_app_with_vite = async (
   appdata: AppData,
   uiName: string = "ui",

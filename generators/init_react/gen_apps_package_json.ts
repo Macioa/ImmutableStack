@@ -1,6 +1,8 @@
 /**
  * Writes the package.json shared by every app under apps/.
  *
+ * appsPackageJson is its content when it holds one UI.
+ *
  * @module generators/init_react/gen_apps_package_json
  * @example
  * ```ts
@@ -13,7 +15,6 @@ import { writeFile } from "fs/promises";
 import { AppData } from "../../readers/get_app_data";
 import { log } from "../../utils/logger";
 
-/** The scripts, dependencies and dev dependencies of apps/package.json when it holds one UI */
 const appsPackageJson = (AppNameSnake: string, uiName: string) => ({
   name: `${AppNameSnake}_ui_apps`,
   version: "1.0.0",

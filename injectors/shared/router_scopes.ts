@@ -1,6 +1,9 @@
 /**
  * Finds the scopes of a router.ex that routes are added to.
  *
+ * API_SCOPE matches the /api scope in the code, not the one in the moduledoc's example, with or
+ * without the formatter's parentheses.
+ *
  * @module injectors/shared/router_scopes
  * @example
  * ```ts
@@ -9,7 +12,6 @@
  * ```
  */
 
-/** The /api scope in the code, not the moduledoc's example, with or without the formatter's parens */
 const API_SCOPE = /^  scope "\/api", [\w.]+ do\n\s*pipe_through[\s(]{1,3}:api\)?(?=\s*\n)/m;
 
 export { API_SCOPE };

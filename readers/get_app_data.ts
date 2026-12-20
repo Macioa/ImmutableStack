@@ -82,8 +82,10 @@ const webApiEntry = async (dirPath: string) => {
 /** A UI is a Vite project; read from disk, since UIs are added after AppData is built (init, add_ui) */
 const isViteProject = (dir: string) => existsSync(path.join(dir, "vite.config.ts"));
 
-/** The app folders toEntry accepts, oldest first */
-const findApps = async (appsDir: string, toEntry: (dirPath: string) => Promise<AppEntry>) => {
+const findAppsOldestFirst = async (
+  appsDir: string,
+  toEntry: (dirPath: string) => Promise<AppEntry>,
+) => {
   if (!existsSync(appsDir)) return [];
   const entries = await readdir(appsDir, { withFileTypes: true }),
     results = await Promise.all(
@@ -97,7 +99,7 @@ const findApps = async (appsDir: string, toEntry: (dirPath: string) => Promise<A
 const viteEntry = async (dirPath: string) =>
   isViteProject(dirPath) ? birthtimeEntry(dirPath) : null;
 
-const findViteProjects = (appsDir: string) => findApps(appsDir, viteEntry);
+const findViteProjects = (appsDir: string) => findAppsOldestFirst(appsDir, viteEntry);
 
 /** A mobile (Expo) app sits beside the UIs in apps/: a folder whose app.json holds an expo config */
 const mobileEntry = async (dirPath: string) => {
@@ -107,9 +109,9 @@ const mobileEntry = async (dirPath: string) => {
   return birthtimeEntry(dirPath);
 };
 
-const findMobileProjects = (appsDir: string) => findApps(appsDir, mobileEntry);
+const findMobileProjects = (appsDir: string) => findAppsOldestFirst(appsDir, mobileEntry);
 
-const findPhoenixWebApis = (appsDir: string) => findApps(appsDir, webApiEntry);
+const findPhoenixWebApis = (appsDir: string) => findAppsOldestFirst(appsDir, webApiEntry);
 
 const getAuth = (
   { AppDir, LibDir }: AppDirs,

@@ -1,6 +1,8 @@
 /**
  * Builds the Azure Terraform for a release: Postgres flexible servers, containers and their env.
  *
+ * Flexible Server allows pgvector and TimescaleDB once they are on its extension list.
+ *
  * @module generators/release/terraform/tf_azure
  * @example
  * ```ts
@@ -17,10 +19,10 @@ import type { Release } from "../gen_release_dockerfile";
 
 const dbHost = (db: Component) => `azurerm_postgresql_flexible_server.${db.app}.fqdn`;
 
-/**
- * Flexible Server allows pgvector (VECTOR) and TimescaleDB once they are on its extension list
- */
-const EXTENSIONS: Record<string, string> = { vector: "VECTOR", time_series: "TIMESCALEDB" };
+const ALLOWED_EXTENSION_NAMES: Record<string, string> = {
+  vector: "VECTOR",
+  time_series: "TIMESCALEDB",
+};
 
 const extensions = (db: Component) =>
   db.aspects.length
@@ -29,7 +31,7 @@ const extensions = (db: Component) =>
 resource "azurerm_postgresql_flexible_server_configuration" "${db.app}_extensions" {
   name      = "azure.extensions"
   server_id = azurerm_postgresql_flexible_server.${db.app}.id
-  value     = "${db.aspects.map((a) => EXTENSIONS[a]).join(",")}"
+  value     = "${db.aspects.map((a) => ALLOWED_EXTENSION_NAMES[a]).join(",")}"
 }${
         db.aspects.includes("time_series")
           ? `

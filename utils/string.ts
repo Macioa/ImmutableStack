@@ -1,6 +1,9 @@
 /**
  * Name conversions: singular/plural snake, camel and caps names from a singular snake name, and clean snake names.
  *
+ * camelize works as Elixir's Macro.camelize (order_items to OrderItems), and camelToSnake gives a
+ * module's file name (OrderItems to order_items).
+ *
  * @module utils/string
  * @example
  * ```ts
@@ -61,11 +64,9 @@ const toLowerCamel = (upperCamel: string): string =>
 /** A snake name in capitals as typed, not singularized: auth_db -> AUTH_DB, orders -> ORDERS */
 const toCAPS = (snakeStr: string): string => snakeStr.toUpperCase();
 
-/** As Elixir's Macro.camelize: order_items -> OrderItems. Other characters keep their place */
 const camelize = (snake: string): string =>
   snake.replace(/(^|_)([a-z0-9])/g, (_, __, c) => c.toUpperCase());
 
-/** A module name's file name: OrderItems -> order_items */
 const camelToSnake = (camelName: string): string =>
   camelName
     .replace(/([a-z0-9]|(?=[A-Z]))([A-Z])/g, "$1_$2")

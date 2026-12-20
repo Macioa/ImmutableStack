@@ -1,6 +1,10 @@
 /**
  * Writes the auth migrations (users, OAuth tokens and states, accounts, access control, ithibati), reusing an existing migration's version.
  *
+ * Each migration runs after the tables it needs: ithibati checks the configured invitation table,
+ * session rotations reference users, and account grants and memberships start from the accounts'
+ * owners.
+ *
  * @module generators/add_auth/add_auth_migration
  * @example
  * ```ts
@@ -19,10 +23,6 @@ const accessTagExecute = (name: string, desc: string) => `execute(
       "DELETE FROM access_tags WHERE name = '${name}'"
     )`;
 
-/**
- * Each migration after the tables it needs: ithibati checks the configured invitation table, session
- * rotations reference users, and account grants and memberships start from the accounts' owners.
- */
 const MIGRATION_ORDER = [
   "create_users_auth_tables.exs",
   "create_accounts_table.exs",

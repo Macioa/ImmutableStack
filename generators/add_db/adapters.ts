@@ -17,8 +17,7 @@ import { DbAppData } from "@/utils/db_names";
  * The repo comes from the call (repo: MyApp.EventsRepo) or config :my_app, MyApp.TimeSeries, repo:
  */
 
-const IDENT = `  @doc "The table name, raising unless it is a plain identifier: names go into the SQL as text."
-  def ident!(table) do
+const IDENT = `  def ident!(table) do
     table = to_string(table)
     if Regex.match?(~r/^[a-z_][a-z0-9_]*$/, table), do: table, else: raise(ArgumentError, "invalid table name: #{inspect(table)}")
   end`;
@@ -84,7 +83,8 @@ const add_db_time_series_adapter = ({ LibDir, AppNameSnake, AppNameCamel }: DbAp
   @moduledoc """
   TimeSeries on Postgres: a TimescaleDB hypertable when the extension is installed,
   a plain indexed table otherwise. Buckets use date_bin (Postgres 14+), so the same
-  queries run with or without TimescaleDB.
+  queries run with or without TimescaleDB. Table names go into the SQL as text, so only
+  plain identifiers are accepted.
 
   ## Examples
 
@@ -179,6 +179,7 @@ const add_db_vector_adapter = ({ LibDir, AppNameSnake, AppNameCamel }: DbAppData
   @moduledoc """
   Vector on Postgres with pgvector: an HNSW index on cosine distance. Vectors travel
   as text ('[1,2,3]') and are cast in SQL, so the repo needs no extra Postgrex types.
+  Table names go into the SQL as text too, so only plain identifiers are accepted.
 
   ## Examples
 

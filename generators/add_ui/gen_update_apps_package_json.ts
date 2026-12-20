@@ -32,8 +32,7 @@ const withScripts = (existing: Record<string, string> = {}, scripts: Record<stri
   ...scripts,
 });
 
-/** One command running every UI's script of a kind: dev -> pnpm run dev:ui & pnpm run dev:admin */
-const runAll = (scripts: Record<string, string>, kind: string, separator: string) =>
+const runScriptOfEveryUi = (scripts: Record<string, string>, kind: string, separator: string) =>
   Object.keys(scripts)
     .filter((key) => key.startsWith(`${kind}:`))
     .map((key) => `pnpm run ${key}`)
@@ -57,9 +56,9 @@ const gen_update_apps_package_json = async (
       existingPackageJson = JSON.parse(existingContent),
       updatedScripts = {
         ...withScripts(existingPackageJson.scripts, scripts),
-        dev: runAll(existingPackageJson.scripts, "dev", " & "),
-        build: runAll(existingPackageJson.scripts, "build", " && "),
-        test: runAll(existingPackageJson.scripts, "test", " && "),
+        dev: runScriptOfEveryUi(existingPackageJson.scripts, "dev", " & "),
+        build: runScriptOfEveryUi(existingPackageJson.scripts, "build", " && "),
+        test: runScriptOfEveryUi(existingPackageJson.scripts, "test", " && "),
       },
       updatedPackageJson = {
         ...existingPackageJson,

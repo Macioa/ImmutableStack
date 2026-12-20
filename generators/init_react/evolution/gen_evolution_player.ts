@@ -45,12 +45,9 @@ type Drag = {
 
 const { fps, fade, stages } = timeline;
 const LAST = stages.length - 1;
-/** Seconds per morph */
-const MOVE = (stages[1].arrive - stages[0].depart) / fps;
-/** Milliseconds without input before autoplay resumes */
-const IDLE = 4000;
-/** Seconds for the logo's atom to repeat */
-const LOGO_LOOP = 60 / 18;
+const SECONDS_PER_MORPH = (stages[1].arrive - stages[0].depart) / fps;
+const AUTOPLAY_RESUMES_AFTER_MS = 4000;
+const LOGO_LOOP_SECONDS = 60 / 18;
 const clamp = (v: number, lo: number, hi: number) =>
   Math.max(lo, Math.min(hi, v));
 const ease = (from: number, to: number, k: number) =>
@@ -62,7 +59,7 @@ const timeAt = (pos: number, parked: number, still: boolean) => {
   const i = Math.round(pos),
     k = Math.floor(pos),
     lo = (stages[i].arrive + (i === 0 ? fade : 0)) / fps,
-    hi = i === LAST ? lo + LOGO_LOOP : stages[i].depart / fps;
+    hi = i === LAST ? lo + LOGO_LOOP_SECONDS : stages[i].depart / fps;
   if (Math.abs(pos - i) > 1e-6) {
     const { depart } = stages[k];
     return (depart + (pos - k) * (stages[k + 1].arrive - depart)) / fps;
@@ -165,12 +162,12 @@ export const startEvolution = (host: HTMLElement | null) => {
         if (s.hold <= 0 && s.pos >= LAST) restart();
         return;
       }
-      s.pos = Math.min(next, s.pos + dt / MOVE);
+      s.pos = Math.min(next, s.pos + dt / SECONDS_PER_MORPH);
       if (s.pos >= next - 1e-9) Object.assign(s, { pos: next, hold: holdOf(next) });
     },
     travel = (target: number, dt: number) => {
       const dir = Math.sign(target - s.pos);
-      s.pos += (dir * dt) / MOVE;
+      s.pos += (dir * dt) / SECONDS_PER_MORPH;
       if ((target - s.pos) * dir <= 0) Object.assign(s, { pos: target, target: null });
     },
     stirred = () => Math.max(s.hover || s.held ? 1 : 0, s.stir),
@@ -190,7 +187,7 @@ export const startEvolution = (host: HTMLElement | null) => {
         case s.auto:
           autoplay(dt);
           break;
-        case now - s.lastInput > IDLE:
+        case now - s.lastInput > AUTOPLAY_RESUMES_AFTER_MS:
           Object.assign(s, {
             auto: true,
             hold: Number.isInteger(s.pos) ? holdOf(s.pos) : 0,

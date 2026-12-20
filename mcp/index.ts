@@ -24,8 +24,7 @@ type Notify = (notification: { method: "notifications/progress"; params: object 
 
 const { tools: TOOLS } = TOOL_LIST as { tools: ToolDef[] };
 
-/** template is for people, not part of the MCP tool shape */
-const listed = () =>
+const toolsWithoutTemplate = () =>
   TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema }));
 
 const textResult = (text: string, isError = false) => ({
@@ -33,7 +32,6 @@ const textResult = (text: string, isError = false) => ({
   isError,
 });
 
-/** One progress notification per output line, when the client sent a progress token */
 const progressSender = (token: string | number | undefined, notify: Notify) => {
   const counter = { count: 0 };
   return (line: string) =>
@@ -44,13 +42,11 @@ const progressSender = (token: string | number | undefined, notify: Notify) => {
     }).catch(() => {});
 };
 
-/** Runs the argv and reports the command, its exit code and the output's tail */
 const runTool = async (argv: string[], cwd: unknown, onLine: (line: string) => void) => {
   const { code, tail } = await runImmutable(argv, { cwd: cwd ? String(cwd) : undefined, onLine });
   return textResult(`$ immutable ${argv.join(" ")}\nexit code: ${code}\n\n${tail}`, code !== 0);
 };
 
-/** Runs git (or immgit) from the project home and reports where it ran */
 const gitReport = async (argv: string[], cwd: string, onLine: (line: string) => void) => {
   const { code, tail, home, bin } = await runGit(argv, { cwd, onLine });
   return textResult(
@@ -80,7 +76,7 @@ const main = async () => {
     { name: "immutable", version: "0.1.0" },
     { capabilities: { tools: {} } },
   );
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: listed() }));
+  server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: toolsWithoutTemplate() }));
   server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     const { params } = request,
       { name, arguments: input = {} } = params,

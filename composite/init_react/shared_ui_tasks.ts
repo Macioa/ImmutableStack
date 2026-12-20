@@ -2,6 +2,9 @@
  * Starts the setup tasks every UI needs, whether made by init or by add_ui: its store, providers,
  * tests, demo components and the shared lib/typescript code.
  *
+ * It returns the started tasks, not their results. The socket provider is injected once the redux
+ * one is in.
+ *
  * @module composite/init_react/shared_ui_tasks
  * @example
  * ```ts
@@ -29,7 +32,6 @@ import { inject_redux_provider } from "../../injectors/init_react/inject_redux_p
 import { inject_socket_provider } from "../../injectors/init_react/inject_socket_provider";
 import { AppData } from "../../readers/get_app_data";
 
-/** The started tasks, not their results: the socket provider is injected once the redux one is in */
 const shared_ui_tasks = async (appdata: AppData, uiName: string) => [
   gen_store(appdata, uiName),
   await inject_redux_provider(appdata, uiName),

@@ -4,6 +4,8 @@
  * setting does stay, and so do the IMMUTABLE markers. It runs last, since earlier injectors use
  * some of the comments to find their place.
  *
+ * Docs are left alone, though their headings also start with #: the content is split on heredocs.
+ *
  * @module injectors/init_phoenix/strip_phx_new_comments
  * @example
  * ```ts
@@ -20,8 +22,7 @@ const COMMENT_LINE = /^[ \t]*#(?! \*\*).*\r?\n/gm;
 const CONFIG_HOW_TO =
   /^[ \t]*# (?:## (?:SSL Support|Using releases)|This file is responsible for configuring your umbrella).*\n(?:[ \t]*#.*\n)+/gm;
 
-/** Splitting on heredocs leaves docs, whose headings also start with #, in the odd parts */
-const withoutCommentLines = (content: string) =>
+const withoutCommentLinesOutsideHeredocs = (content: string) =>
   content
     .split(HEREDOC)
     .map((part, i) => (i % 2 ? part : part.replace(COMMENT_LINE, "")))
@@ -54,7 +55,7 @@ const phxNewConfigs = ({ UmbrellaDir }: AppData) =>
 const strip_phx_new_comments = (appData: AppData) =>
   Promise.all([
     ...phxNewModules(appData).map((file) =>
-      rewrite_if_exists(file, withoutCommentLines, "strip_phx_new_comments"),
+      rewrite_if_exists(file, withoutCommentLinesOutsideHeredocs, "strip_phx_new_comments"),
     ),
     ...phxNewConfigs(appData).map((file) =>
       rewrite_if_exists(file, withoutConfigHowTo, "strip_phx_new_comments"),

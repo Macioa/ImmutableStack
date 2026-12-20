@@ -1,6 +1,8 @@
 /**
  * Adds a UI action to the page controller, using serve_ui when the controller has it.
  *
+ * Older controllers have a comment above serve_ui, so it is found with or without one.
+ *
  * @module injectors/add_ui/inject_ui_to_page_controller
  * @example
  * ```ts
@@ -15,7 +17,6 @@ import { AppData } from "../../readers/get_app_data";
 import { log } from "../../utils/logger";
 import { uiAction, serveUi, SERVE_UI_MARKER } from "../../generators/init_phoenix/gen_page_handler";
 
-/** serve_ui, with the comment that controllers generated before its moduledoc described it have above it */
 const SERVE_UI_WITH_OLDER_COMMENT =
   /\n(?:  # The UI's build in priv\/static[^\n]*\n(?:  #[^\n]*\n)*)?  defp serve_ui\(conn, ui\) do/;
 

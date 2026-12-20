@@ -12,7 +12,6 @@ import crypto from "crypto";
 import { AppData } from "@/readers/get_app_data";
 import { generateFileOnce } from "@/generators/index";
 
-/** Compose settings for both compose files. Written once: values set here are kept. */
 const dockerEnv = ({ AppNameSnake }: AppData) => `COMPOSE_PROJECT_NAME=${AppNameSnake}
 # dev starts Mailpit; set COMPOSE_PROFILES= (empty) to run as production, without it
 COMPOSE_PROFILES=dev

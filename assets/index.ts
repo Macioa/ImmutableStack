@@ -20,9 +20,6 @@ import touchIcon from "./apple-touch-icon.png";
 
 type Asset = { name: string; dir: string; content: Uint8Array; shared: boolean };
 
-/**
- * Inlined by esbuild's binary loader. Shared assets land in lib/typescript, the rest in the UI folder.
- */
 const files: Asset[] = [
   { name: "logo3.webp", dir: "components/assets", content: logo, shared: true },
   {

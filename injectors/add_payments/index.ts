@@ -3,6 +3,10 @@
  * mishka_installer's Mnesia folder is set in config/runtime.exs, one per node name: Mnesia ties its
  * files to the node that made them, so a named node or a release never opens another node's files.
  *
+ * Webhooks arrive at /pay/webhooks/<provider>/<master account id>, signed by the provider. They
+ * need the raw body, so their plug goes before Plug.Parsers. The other routes are signed in with an
+ * auth token.
+ *
  * @module injectors/add_payments/index
  * @example
  * ```ts
@@ -118,9 +122,6 @@ const add_payments_application = ({ BillingDir, BillingApp, Web }: PaymentsAppDa
     ),
   );
 
-/** Webhooks need the raw body, so the plug goes before Plug.Parsers.
- * They arrive at /pay/webhooks/<provider>/<master account id>, signed by the provider.
- */
 const add_payments_endpoint = ({ BillingDir, BillingApp }: PaymentsAppData) =>
   formatted(
     edit_once(
@@ -136,8 +137,7 @@ const add_payments_endpoint = ({ BillingDir, BillingApp }: PaymentsAppData) =>
     ),
   );
 
-/** Plans, checkout, payments and entitlements, signed in with an auth token */
-const ROUTES = (Web: string) => `
+const signedInPaymentRoutes = (Web: string) => `
   pipeline :payments_api do
     plug(:accepts, ["json"])
     plug(${AUTH_API.ApiNameCamel}.Plugs.ApiAuth)
@@ -162,7 +162,7 @@ const add_payments_router = ({ BillingDir, BillingApp, Web }: PaymentsAppData) =
       join(BillingDir, `lib/${BillingApp}/router.ex`),
       "PaymentsJSONController",
       /(\n\s*if Application\.compile_env\(:\w+, :dev_routes\) do)/,
-      (m) => `${ROUTES(Web)}${m}`,
+      (m) => `${signedInPaymentRoutes(Web)}${m}`,
       "add_payments_router",
     ),
   );

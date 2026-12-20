@@ -1,6 +1,10 @@
 /**
  * Adds the imm_release_manager components and imm_dep_manager packages declarations to config/config.exs, and adds components to that list.
  *
+ * add_api and add_auth turn `components: [web: :app_web]` into `components: [web: :app_web, api:
+ * :app_api]`. add_db passes a value: `auth_db: {:app_auth_db, db: []}`. Entries may hold lists, so
+ * the list is read to its matching bracket.
+ *
  * @module injectors/release/inject_components_config
  * @example
  * ```ts
@@ -41,8 +45,7 @@ const inject_components_config = ({ UmbrellaDir, AppNameSnake }: AppData) => {
   );
 };
 
-/** Adds `name: value` to the components list starting at `at`, unless it is already there */
-const appendComponent = (
+const appendComponentOnce = (
   content: string,
   at: number,
   { name, app, value }: { name: string; app: string; value: string },
@@ -61,16 +64,12 @@ const appendComponent = (
   return `${content.slice(0, close).trimEnd()}${separator}${name}: ${value}${content.slice(close)}`;
 };
 
-/**
- * add_api / add_auth: `components: [web: :app_web]` becomes `components: [web: :app_web, api: :app_api]`;
- * add_db passes `value`: `auth_db: {:app_auth_db, db: []}`. Entries may hold lists, so the list end is matched.
- */
 const withComponent =
   (name: string, app: string, value: string = `:${app}`) =>
   (content: string) => {
     const at = content.indexOf("components:", content.indexOf(COMPONENTS));
     if (content.indexOf(COMPONENTS) < 0 || at < 0) return content;
-    return appendComponent(content, at, { name, app, value });
+    return appendComponentOnce(content, at, { name, app, value });
   };
 
 const inject_component_to_config = (

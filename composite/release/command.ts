@@ -25,7 +25,6 @@ import { log } from "@/utils/logger";
 
 type RunReleaseArgs = { env: string; names: string; cloud?: string; platform: string };
 
-/** Exits with a message when env, -cloud or the platform is not valid */
 const exit_if_bad_release_args = ({ env, cloud, platform }: RunReleaseArgs, usage: string[]) => {
   if (!isEnvName(env)) return exitWithUsage(usage);
   if (cloud && !CLOUDS.includes(cloud as Cloud))
@@ -35,8 +34,10 @@ const exit_if_bad_release_args = ({ env, cloud, platform }: RunReleaseArgs, usag
   return true;
 };
 
-/** Warns about each time series database the cloud can't host */
-const warn_time_series = (cloud: Cloud, components: Parameters<typeof timeSeriesUnsupported>[1]) =>
+const warn_unsupported_time_series = (
+  cloud: Cloud,
+  components: Parameters<typeof timeSeriesUnsupported>[1],
+) =>
   timeSeriesUnsupported(cloud, components).forEach((db) =>
     log({ level: 1, color: "YELLOW" }, `\nWARNING: ${timeSeriesWarning(cloud, db)}`),
   );
@@ -46,7 +47,6 @@ const warn_queues_missing_from_terraform = (appData: AppData, releaseData: Relea
     log({ level: 1, color: "YELLOW" }, `\nWARNING: ${warning}`),
   );
 
-/** Writes the release files for env and logs them */
 const run_release = async (appData: AppData, { env, names, cloud, platform }: RunReleaseArgs) => {
   const _cache = setUmbrellaDirCache(appData.UmbrellaDir),
     { releaseData, files, error, notes } = await release(appData, env, {
@@ -58,7 +58,7 @@ const run_release = async (appData: AppData, { env, names, cloud, platform }: Ru
   if (error) return fail(error);
   if (notes.length) return log({ level: 1, color: "GREEN" }, `\n${notes.join("\n")}\n`);
   writeLog(appData.UmbrellaDir, `release_${env}`);
-  warn_time_series(cloud as Cloud, releaseData.components);
+  warn_unsupported_time_series(cloud as Cloud, releaseData.components);
   if (cloud) warn_queues_missing_from_terraform(appData, releaseData, cloud as Cloud);
 
   log(

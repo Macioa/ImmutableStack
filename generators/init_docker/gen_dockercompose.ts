@@ -1,6 +1,10 @@
 /**
  * Writes the docker compose file for all components, with their servers, databases and Mailpit.
  *
+ * One server holds every endpoint, so each Elixir component gets its own port in the one container.
+ * One Postgres holds every database, with every aspect any of them needs. The dev service runs mix
+ * against the mounted source and starts only through `run`.
+ *
  * @module generators/init_docker/gen_dockercompose
  * @example
  * ```ts
@@ -25,9 +29,6 @@ import {
   mailpitService,
 } from "./compose_parts";
 
-/**
- * One server holds every endpoint: each Elixir component gets its own port in the one container
- */
 const endpointPorts = (components: Component[]) =>
   components
     .filter(({ kind }) => kind === "elixir")
@@ -60,7 +61,6 @@ ${publishedPorts(components) || portMappings([`${CONTAINER_PORT}:${CONTAINER_POR
     ${db}:
       condition: service_healthy`;
 
-/** One Postgres for every database: the image with every aspect any of them needs */
 const dbService = (db: string, components: Component[]) => `${db}:
 ${indent(2)(sharedBuild("postgres.dockerfile", pgStage(databases(components).flatMap(({ aspects }) => aspects))))}
   restart: unless-stopped
@@ -81,7 +81,6 @@ ${indent(4)(
   ports:
     - "5432:5432"`;
 
-/** Runs mix against the mounted source (yarn d.* scripts and nomix); started only by `run` */
 const devService = (app: string, db: string) => `${app}_dev:
 ${indent(2)(sharedBuild("elixir.dockerfile", "elixir_toolchain"))}
   profiles: [tools]

@@ -18,9 +18,6 @@ import { mobileNames } from "@/utils/mobile_names";
 import { exit_if_name_in_use } from "@/utils/name_in_use";
 import { add_auth_to_ui, has_auth_ui } from "@/injectors/add_auth";
 
-/**
- * Adds mobile app <app>_mobile (or <app>_<name>_mobile) to the umbrella and logs how to run it
- */
 const run_add_mobile = async (
   appData: AppData,
   nameArg: string,

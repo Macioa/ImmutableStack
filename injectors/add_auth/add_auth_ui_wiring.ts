@@ -88,7 +88,7 @@ const add_auth_ui_app = ({ TypescriptDir }: Pick<AppData, "TypescriptDir">) =>
       [
         InjectType.AFTER,
         /import ['"]\.\/Home\.css['"];?/,
-        `\nimport { lazy, Suspense } from "react";\n\n/** The account menu brings antd and the auth dialogs, so it loads after first paint */\nconst UserMenu = lazy(() => import("./UserMenu").then(({ UserMenu }) => ({ default: UserMenu })));`,
+        `\nimport { lazy, Suspense } from "react";\n\nconst UserMenu = lazy(() => import("./UserMenu").then(({ UserMenu }) => ({ default: UserMenu })));`,
       ],
       [
         InjectType.AFTER,

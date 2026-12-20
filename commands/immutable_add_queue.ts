@@ -34,8 +34,7 @@ const USAGE = [
   "Example: immutable -add_queue user_created -pubsub",
 ];
 
-/** The queue type flag given, -queue by default */
-const typeArg = (argv: string[]): QueueType =>
+const queueTypeOrDefault = (argv: string[]): QueueType =>
   argv.map((arg) => TYPES[arg]).find(Boolean) || "queue";
 
 const argv = process.argv.slice(2),
@@ -43,7 +42,7 @@ const argv = process.argv.slice(2),
   [nameArg] = positionalArgs(argv)
     .filter((arg) => !(arg in TYPES))
     .map(toSnakeName),
-  type = typeArg(argv);
+  type = queueTypeOrDefault(argv);
 
 const main = async () => {
   const name = requireArg(nameArg, USAGE),

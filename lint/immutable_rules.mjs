@@ -1,6 +1,10 @@
 /**
  * Custom oxlint rules for ImmutableStack, loaded through jsPlugins in .oxlintrc.json: no-nested-destructuring, one-const-per-block and module-doc.
  *
+ * no-nested-destructuring allows one layer per statement, looking through defaults (`{ a: { b } =
+ * {} }`) and rest elements (`[...[a, b]]`). one-const-per-block leaves module-level consts alone.
+ * module-doc skips tests, declarations, config files and barrels, which only import and re-export.
+ *
  * @module lint/immutable_rules
  * @example
  * ```json
@@ -10,11 +14,7 @@
 
 const PATTERNS = ["ObjectPattern", "ArrayPattern"];
 
-/**
- * The pattern a nested pattern sits in, looking through defaults (`{ a: { b } = {} }`)
- * and rest elements (`[...[a, b]]`)
- */
-const outerPattern = ({ parent }) => {
+const enclosingPattern = ({ parent }) => {
   const holder = ["AssignmentPattern", "RestElement"].includes(parent?.type)
       ? parent.parent
       : parent,
@@ -22,10 +22,6 @@ const outerPattern = ({ parent }) => {
   return PATTERNS.includes(owner?.type) ? owner : null;
 };
 
-/**
- * One layer of destructuring per statement:
- *   const { a: { b } } = thing   ->   const { a } = thing; const { b } = a;
- */
 const noNestedDestructuring = {
   meta: {
     type: "suggestion",
@@ -35,15 +31,11 @@ const noNestedDestructuring = {
     },
   },
   create: (context) => {
-    const check = (node) => outerPattern(node) && context.report({ node, messageId: "nested" });
+    const check = (node) => enclosingPattern(node) && context.report({ node, messageId: "nested" });
     return { ObjectPattern: check, ArrayPattern: check };
   },
 };
 
-/**
- * One `const` per function or block body: `const a = 1, b = 2;`. Module-level consts
- * (top-level helpers) keep a statement each.
- */
 const oneConstPerBlock = {
   meta: {
     type: "suggestion",
@@ -61,10 +53,13 @@ const oneConstPerBlock = {
   }),
 };
 
-/** Exempt from module-doc: tests, declarations and config files */
-const EXEMPT = [/\.(test|spec)\.[cm]?[jt]sx?$/, /(^|[\\/])test[\\/]/, /\.d\.ts$/, /\.config\./];
+const EXEMPT_FROM_MODULE_DOC = [
+  /\.(test|spec)\.[cm]?[jt]sx?$/,
+  /(^|[\\/])test[\\/]/,
+  /\.d\.ts$/,
+  /\.config\./,
+];
 
-/** A barrel only imports and re-exports */
 const isBarrel = ({ body }) =>
   body.length > 0 &&
   body.every(
@@ -73,25 +68,22 @@ const isBarrel = ({ body }) =>
       (s.type === "ExportNamedDeclaration" && !s.declaration),
   );
 
-/** The first block of a file, after any shebang: a TypeDoc comment or null */
-const leadingDoc = (text) => {
+const firstTypeDocBlock = (text) => {
   const rest = text.replace(/^﻿?(#![^\n]*\n)?\s*/, "");
   return rest.startsWith("/**") ? rest.slice(0, rest.indexOf("*/") + 2) : null;
 };
 
-/** The doc's text without its tags: the purpose sentence */
-const purpose = (doc) =>
+const purposeSentence = (doc) =>
   doc
     .replace(/^\/\*\*|\*\/$/g, "")
     .split(/\n\s*\*?\s?@/)[0]
     .replace(/^\s*\*/gm, "")
     .trim();
 
-/** What a header lacks, by name */
-const missingParts = (doc) =>
+const missingHeaderParts = (doc) =>
   [
     [/@module\b/.test(doc), "`@module`"],
-    [purpose(doc).length > 0, "a purpose sentence"],
+    [purposeSentence(doc).length > 0, "a purpose sentence"],
     [/@example\b/.test(doc), "an `@example`"],
   ]
     .filter(([ok]) => !ok)
@@ -111,10 +103,10 @@ const moduleDoc = {
   create: (context) => ({
     Program: (node) => {
       const filename = context.filename ?? context.getFilename(),
-        doc = leadingDoc(context.sourceCode.text),
-        missing = doc ? missingParts(doc) : [],
+        doc = firstTypeDocBlock(context.sourceCode.text),
+        missing = doc ? missingHeaderParts(doc) : [],
         loc = { line: 1, column: 0 };
-      if (EXEMPT.some((re) => re.test(filename)) || isBarrel(node)) return;
+      if (EXEMPT_FROM_MODULE_DOC.some((re) => re.test(filename)) || isBarrel(node)) return;
       if (!doc) return context.report({ node, loc, messageId: "missing" });
       missing.length &&
         context.report({

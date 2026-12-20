@@ -1,6 +1,8 @@
 /**
  * Adds the imm_release_manager dependency and a `release: "imm.release"` alias to the umbrella mix.exs.
  *
+ * `mix release` then builds every component, and `mix release <component>` one.
+ *
  * @module injectors/release/inject_release_manager_to_mix
  * @example
  * ```ts
@@ -15,9 +17,6 @@ import { AppData } from "@/readers/get_app_data";
 
 const DEP = immLibDep("imm_release_manager");
 
-/**
- * imm_release_manager builds the releases: `mix release` (every component) or `mix release <component>`
- */
 const withDep = (content: string) =>
   content.includes(":imm_release_manager")
     ? content

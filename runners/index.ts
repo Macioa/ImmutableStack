@@ -82,8 +82,7 @@ type SpawnOptions = { shell: ReturnType<typeof resolveShell>; env?: NodeJS.Proce
 
 type RejectOnError = { label: string; command: string; reject: (error: Error) => void };
 
-/** Logs and rejects when the command cannot start or its stderr breaks */
-const rejectOnError = (
+const rejectWhenStartOrStderrFails = (
   child: ChildProcessWithoutNullStreams,
   { label, command, reject }: RejectOnError,
 ) => {
@@ -104,7 +103,7 @@ const spawnPrereq = (command: string, dir: string, { shell, env }: SpawnOptions)
       child = spawn(cmd, args, { cwd: executedDir, shell, env });
 
     child.on("close", (exitcode) => resolve(exitcode || 0));
-    rejectOnError(child, { label: "Prereq", command, reject });
+    rejectWhenStartOrStderrFails(child, { label: "Prereq", command, reject });
   });
 
 /** Runs one recover command; rejects on a non-zero exit code */
@@ -119,7 +118,7 @@ const spawnRecover = (command: string, dir: string, { shell, env }: SpawnOptions
       console.error(`Recover command failed with exit code ${exitcode}: ${command}`);
       reject(new Error(`Recover command failed with exit code ${exitcode}`));
     });
-    rejectOnError(child, { label: "Recover", command, reject });
+    rejectWhenStartOrStderrFails(child, { label: "Recover", command, reject });
   });
 
 /** Runs the recover commands one after another */

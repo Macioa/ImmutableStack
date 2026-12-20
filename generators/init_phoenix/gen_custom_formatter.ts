@@ -78,7 +78,6 @@ const MIX_FORMAT_AND_LINT = `
 ${elixirRunCmd}
 `;
 
-/** The umbrella mix.exs's doc: what each of its own mix commands does */
 const MIX_PROJECT_DOC = `  @moduledoc """
   The umbrella project and its mix commands.
 

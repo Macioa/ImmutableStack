@@ -34,8 +34,7 @@ import type {
 } from "@rive-app/canvas-advanced-lite";
 
 const NAMES = ["lean_right", "lean_left", "lean_down", "lean_up", "excited"];
-/** The reactions are baked at this multiple of their real offset */
-const GAIN = 40;
+const BAKED_OFFSET_MULTIPLE = 40;
 
 export const makeReactions = (rive: RiveCanvas, artboard: Artboard) =>
   NAMES.map(
@@ -55,7 +54,7 @@ export const applyReactions = (
   time: number,
   { x, y, energy }: { x: number; y: number; energy: number },
 ) => {
-  const weights = [x, -x, y, -y, energy].map((v) => Math.max(0, Math.min(1, v)) / GAIN),
+  const weights = [x, -x, y, -y, energy].map((v) => Math.max(0, Math.min(1, v)) / BAKED_OFFSET_MULTIPLE),
     { mixes } = weights.reduceRight<{ left: number; mixes: number[] }>(
     (s, v) => ({ left: s.left - v, mixes: [v / s.left, ...s.mixes] }),
     { left: 1, mixes: [] },

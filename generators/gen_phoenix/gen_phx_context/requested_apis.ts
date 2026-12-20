@@ -1,6 +1,8 @@
 /**
  * Picks the context APIs a genfile asks for, for the context and its tests alike.
  *
+ * Headers asked for that none of the APIs has are returned separately.
+ *
  * @module generators/gen_phoenix/gen_phx_context/requested_apis
  * @example
  * ```ts
@@ -11,7 +13,6 @@
 import type { StringOnlyMap } from "@/utils/map";
 import type { ApiIdMap, ImmAPI } from "./compose_apis";
 
-/** The ids whose headers were asked for, and the asked-for headers none of these APIs has */
 const requested_apis = (available: ImmAPI[], apis: string[], dict: StringOnlyMap) => {
   const matching = available
       .map(({ id, header }) => ({ id: id || "", header: header(dict) }))
@@ -23,7 +24,6 @@ const requested_apis = (available: ImmAPI[], apis: string[], dict: StringOnlyMap
   };
 };
 
-/** Each id's text, one after another */
 const render_apis = (ids: string[], text_map: ApiIdMap, dict: StringOnlyMap) =>
   ids.map((id) => text_map[id](dict)).join("\n");
 

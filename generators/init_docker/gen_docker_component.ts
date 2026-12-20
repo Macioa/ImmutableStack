@@ -1,6 +1,10 @@
 /**
  * Writes a component's dockerfile in docker/components, built from the shared stages in docker/shared. Written once, never overwritten.
  *
+ * `mix release.component` adds the databases the component depends on and puts the release in
+ * /release, so the runtime stage needs no MIX_ENV. Android signing keys are named in
+ * config/<env>/external_service_keys/mobile.exs; Infisical holds their values.
+ *
  * @module generators/init_docker/gen_docker_component
  * @example
  * ```ts
@@ -18,10 +22,6 @@ const header = ({ name, app }: Component, from: string) => `${SYNTAX}
 # ${name}: ${app} on its own, for every env. Builds FROM the shared stages in docker/shared
 # (${from}); compose supplies them as build contexts, a release dockerfile inlines them.`;
 
-/**
- * mix release.component adds the declared databases the component depends on (their repos start
- * with it) and puts the release in /release, so the runtime stage needs no MIX_ENV
- */
 const releaseStage = ({ name }: Component) => `FROM elixir_build AS ${name}_release
 ${buildEnvRun(`mix release.component ${name} /release`)}`;
 
@@ -51,9 +51,6 @@ FROM ${pgStage(component.aspects)} AS ${component.name}
 ENV POSTGRES_DB=${component.app}
 `;
 
-/**
- * Android signing keys: config/<env>/external_service_keys/mobile.exs names them, Infisical holds them
- */
 const signingEnv = ({ name }: Component, key: string) => `${toCAPS(name)}_ANDROID_${key}`;
 const SIGNING_SECRETS: [string, string][] = [
   ["keystore", "KEYSTORE_BASE64"],
@@ -61,8 +58,7 @@ const SIGNING_SECRETS: [string, string][] = [
   ["key_alias", "KEY_ALIAS"],
   ["key_password", "KEY_PASSWORD"],
 ];
-/** One to a line, in the build command comment and in the RUN */
-const secretFlags = (component: Component) =>
+const secretFlagPerLine = (component: Component) =>
   SIGNING_SECRETS.map(([id, key]) => `--secret id=${id},env=${signingEnv(component, key)}`).join(
     " \\\n#     ",
   );
@@ -76,7 +72,7 @@ const mobileComponent = (component: Component) => `${SYNTAX}
 # (mobile_deps); a release dockerfile inlines them. Not a service: the last stage holds only the
 # .apk and .aab, so build it with --output, never in compose.
 #   infisical run --env=prod -- docker build -f docker/build/prod/prod__${component.name}.dockerfile --target ${component.name} \\
-#     ${secretFlags(component)} \\
+#     ${secretFlagPerLine(component)} \\
 #     --output type=local,dest=docker/build/prod/${component.name} .
 # Without the secrets the build is signed with the debug key: fine for testing, not for the stores.
 
@@ -118,7 +114,6 @@ const componentDockerfile = (component: Component) => {
   }
 };
 
-/** Written once: later runs keep what the user changed */
 const gen_docker_component = (appData: AppData, component: Component) =>
   generateFileOnce(
     {

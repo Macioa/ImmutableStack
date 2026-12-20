@@ -1,6 +1,8 @@
 /**
  * Writes the dev, staging and prod build env folders once, never overwriting them.
  *
+ * The folders are git tracked, so each keeps a .gitkeep until a release lands in it.
+ *
  * @module generators/release/gen_build_envs
  * @example
  * ```ts
@@ -14,9 +16,6 @@ import { join } from "@/utils/path";
 
 const BUILD_ENVS = ["dev", "staging", "prod"];
 
-/**
- * docker/build/<env>: git tracked, so each folder keeps a .gitkeep until a release lands in it
- */
 const gen_build_envs = (appData: AppData) =>
   Promise.all(
     BUILD_ENVS.map((env) =>
