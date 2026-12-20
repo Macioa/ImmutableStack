@@ -18,8 +18,8 @@ type Named = Pick<AppData, "AppNameCamel">;
 
 const swagger_source = ({ AppNameCamel }: Named) => `defmodule ${AppNameCamel}.Swagger.Source do
   @moduledoc """
-  Parses a compiled project module's source into what \`${AppNameCamel}.Swagger.Requests\` reads: its
-  functions' clauses, aliases and module attributes. A dependency's module is never parsed.
+  Parses a compiled module's source into what \`${AppNameCamel}.Swagger.Requests\` and
+  \`${AppNameCamel}.Swagger.Responses\` read: its functions' clauses, aliases and module attributes.
 
   ## Examples
 
@@ -28,8 +28,13 @@ const swagger_source = ({ AppNameCamel }: Named) => `defmodule ${AppNameCamel}.S
       # => [%{args: [conn, params], guards: [], body: ast}]
   """
 
-  @typedoc "One function clause: its argument patterns, its guards and its body."
-  @type clause :: %{args: [Macro.t()], guards: [Macro.t()], body: Macro.t()}
+  @typedoc "One function clause: its argument patterns, guards, body and the blocks after it (rescue, else, ...)."
+  @type clause :: %{
+          args: [Macro.t()],
+          guards: [Macro.t()],
+          body: Macro.t(),
+          handlers: [Macro.t()]
+        }
 
   @typedoc "A parsed module."
   @type t :: %{
@@ -39,18 +44,31 @@ const swagger_source = ({ AppNameCamel }: Named) => `defmodule ${AppNameCamel}.S
           attrs: %{atom() => Macro.t()}
         }
 
-  @doc "The parsed source of a project module, or nil for any other."
+  @doc "The parsed source of a project module, or nil for any other: a dependency's is never parsed."
   @spec of(module()) :: t() | nil
   def of(module) do
-    with true <- Code.ensure_loaded?(module),
-         path when is_list(path) <- module.module_info(:compile)[:source],
-         false <- path |> Path.split() |> Enum.member?("deps"),
-         {:ok, code} <- File.read(path),
+    case module |> path() |> Path.split() |> Enum.member?("deps") do
+      true -> nil
+      false -> parse(module)
+    end
+  end
+
+  @doc "The parsed source of any module, or nil when there is none to read."
+  @spec parse(module()) :: t() | nil
+  def parse(module) do
+    with {:ok, code} <- module |> path() |> File.read(),
          {:ok, ast} <- Code.string_to_quoted(code) do
       ast = module_ast(ast, module)
       %{module: module, defs: definitions(ast), aliases: aliases(ast), attrs: attributes(ast)}
     else
       _ -> nil
+    end
+  end
+
+  defp path(module) do
+    case Code.ensure_loaded?(module) do
+      true -> to_string(module.module_info(:compile)[:source])
+      false -> ""
     end
   end
 
@@ -107,9 +125,16 @@ const swagger_source = ({ AppNameCamel }: Named) => `defmodule ${AppNameCamel}.S
   defp definitions(ast) do
     {_, defs} =
       Macro.prewalk(ast, %{}, fn
-        {kind, _, [head, [{:do, body} | _]]} = node, acc when kind in [:def, :defp] ->
+        {kind, _, [head, [{:do, body} | handlers]]} = node, acc when kind in [:def, :defp] ->
           {name, args, guards} = head(head)
-          clause = %{args: args, guards: guards, body: body}
+
+          clause = %{
+            args: args,
+            guards: guards,
+            body: body,
+            handlers: Keyword.values(handlers)
+          }
+
           {node, Map.update(acc, name, [clause], &(&1 ++ [clause]))}
 
         node, acc ->

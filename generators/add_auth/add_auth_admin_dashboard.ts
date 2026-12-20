@@ -51,6 +51,7 @@ const admin_context = ({
   }
 
   alias Ithibati.Identity.{Invitations, Passkeys, RecoveryCodes}
+  alias Ithibati.Web.Gate
 
   @limit 10
 
@@ -68,7 +69,7 @@ const admin_context = ({
     Repo.transaction(fn ->
       Repo.update_all(from(t in AccessTag, where: t.name == "admin"), set: [name: "admin"])
 
-      with true <- User |> Repo.get(admin_id) |> admin?() || {:error, :not_an_admin},
+      with true <- admin_id |> Accounts.find_user() |> admin?() || {:error, :not_an_admin},
            {:ok, result} <- with_user(user_id, action) do
         result
       else
@@ -82,13 +83,11 @@ const admin_context = ({
 
   @doc "One page of users whose email contains the text, newest first, and how many match: {rows, total}."
   def search_users(text, page \\\\ 0),
-    do:
-      from(u in User, where: like(u.email, ^"%#{text}%"), order_by: [desc: u.inserted_at])
-      |> paged(page)
+    do: User |> containing(:email, text) |> order_by(desc: :inserted_at) |> paged(page)
 
   @doc "A user with their sessions, passkeys, recovery codes, providers and 2FA status, or nil."
   def user_details(id) do
-    case Repo.get(User, id) do
+    case Accounts.find_user(id) do
       nil -> nil
       user -> details(user)
     end
@@ -123,7 +122,7 @@ const admin_context = ({
   def revoke_session(family_id) do
     family_id
     |> SessionRotation.revoke_family()
-    |> then(&Ithibati.Web.Gate.disconnect_sessions(${ApiNameCamel}.Endpoint, &1))
+    |> then(&Gate.disconnect_sessions(${ApiNameCamel}.Endpoint, &1))
   end
 
   @doc "Removes a user's passkey, even the last one: they keep recovery codes and their password."
@@ -143,18 +142,15 @@ const admin_context = ({
       |> paged(page)
 
   @doc "Withdraws a pending invitation."
-  def withdraw_invitation(id) do
-    case Repo.get(Invitation, id) do
-      nil -> {:error, :not_found}
-      invitation -> Invitations.withdraw(invitation)
-    end
-  end
+  def withdraw_invitation(id), do: with_row(Invitation, id, &Invitations.withdraw/1)
 
   @doc "Withdraws a pending invitation and emails a fresh link to the same address, from the admin."
-  def resend_invitation(id, %User{} = admin) do
-    with %Invitation{email: email, note: note} = old when is_binary(email) <-
-           Repo.get(Invitation, id),
-         {:ok, _withdrawn} <- Invitations.withdraw(old),
+  def resend_invitation(id, %User{} = admin), do: with_row(Invitation, id, &resend(&1, admin))
+
+  defp resend(%Invitation{email: nil}, _admin), do: {:error, :no_email}
+
+  defp resend(%Invitation{email: email, note: note} = old, admin) do
+    with {:ok, _withdrawn} <- Invitations.withdraw(old),
          {:ok, fresh} <-
            %Invitation{invited_by_id: admin.id}
            |> Invitation.changeset(%{"email" => email, "note" => note}, addressed: true)
@@ -165,10 +161,6 @@ const admin_context = ({
         admin.email,
         note
       )
-    else
-      nil -> {:error, :not_found}
-      %Invitation{} -> {:error, :no_email}
-      error -> error
     end
   end
 
@@ -181,7 +173,11 @@ const admin_context = ({
 
   @doc "One page of accounts whose name contains the text, by name, and how many match: {rows, total}."
   def search_accounts(text, page \\\\ 0),
-    do: from(a in Account, where: like(a.name, ^"%#{text}%"), order_by: a.name) |> paged(page)
+    do: Account |> containing(:name, text) |> order_by(:name) |> paged(page)
+
+  @doc "The schema's rows whose field contains the text."
+  def containing(schema, field, text),
+    do: from(r in schema, where: like(field(r, ^field), ^"%#{text}%"))
 
   @doc "One page of a query's rows and how many rows it has: {rows, total}."
   def paged(query, page) do
@@ -192,12 +188,13 @@ const admin_context = ({
 
   @doc "Sets require_2fa or allow_email_codes on an account."
   def set_account_policy(account_id, field, enabled)
-      when field in [:require_2fa, :allow_email_codes] do
-    case Repo.get(Account, account_id) do
-      nil -> {:error, :not_found}
-      account -> account |> Account.changeset(%{field => enabled}) |> Repo.update()
-    end
-  end
+      when field in [:require_2fa, :allow_email_codes],
+      do:
+        with_row(
+          Account,
+          account_id,
+          &(&1 |> Account.changeset(%{field => enabled}) |> Repo.update())
+        )
 
   @doc "Clears the user's two-factor methods and requirement, then signs them out everywhere."
   def reset_two_factor(user_id) do
@@ -208,20 +205,20 @@ const admin_context = ({
   end
 
   @doc "Runs the function with the user, or answers not_found."
-  def with_user(user_id, fun) do
-    case Repo.get(User, user_id) do
+  def with_user(user_id, fun), do: with_row(User, user_id, fun)
+
+  @doc "Runs the function with the schema's row, or answers not_found."
+  def with_row(schema, id, fun) do
+    case Repo.get(schema, id) do
       nil -> {:error, :not_found}
-      user -> fun.(user)
+      row -> fun.(row)
     end
   end
 end
 `;
 
 /** The plug and on_mount hooks that tell the Admin page whether its viewer holds the admin tag */
-const admin_on_mount = ({
-  AppNameCamel,
-  ApiNameCamel,
-}: ApiAppData) => `defmodule ${ApiNameCamel}.Admin.OnMount do
+const admin_on_mount = ({ ApiNameCamel }: ApiAppData) => `defmodule ${ApiNameCamel}.Admin.OnMount do
   @moduledoc """
   Guards the admin LiveDashboard on every mount, including the websocket reconnect the router
   plugs never see: only a user who still holds the app-wide admin tag stays.
@@ -238,9 +235,8 @@ const admin_on_mount = ({
   """
   @behaviour Plug
 
-  alias ${AppNameCamel}.AuthRepo, as: Repo
+  alias ${ApiNameCamel}.{Accounts, Admin}
   alias ${ApiNameCamel}.Accounts.User
-  alias ${ApiNameCamel}.Admin
 
   @key "admin_user_id"
 
@@ -254,7 +250,7 @@ const admin_on_mount = ({
   def call(conn, _opts), do: Plug.Conn.delete_session(conn, @key)
 
   def on_mount(:default, _params, session, socket) do
-    user = session |> Map.get(@key) |> user()
+    user = session |> Map.get(@key) |> Accounts.find_user()
     {:cont, Phoenix.Component.assign(socket, admin?: Admin.admin?(user), admin_user: user)}
   end
 
@@ -264,9 +260,6 @@ const admin_on_mount = ({
       {:cont, socket} -> {:halt, Phoenix.LiveView.redirect(socket, to: "/admin")}
     end
   end
-
-  defp user(nil), do: nil
-  defp user(id), do: Repo.get(User, id)
 end
 `;
 
@@ -277,8 +270,8 @@ const admin_dashboard_page = ({
   @moduledoc """
   The Admin page of the LiveDashboard, with a tab each for users, accounts and invitations. This
   page holds the state and answers the events; the tabs render below the nav bar, whose own slots do
-  not update after an event. The actions live in
-  \`${ApiNameCamel}.Admin\`, \`${ApiNameCamel}.Admin.Locks\`, \`${ApiNameCamel}.Admin.Roles\` and \`${ApiNameCamel}.Admin.AccountTree\`.
+  not update after an event. The actions live in \`${ApiNameCamel}.Admin\`, \`${ApiNameCamel}.Admin.Locks\`,
+  \`${ApiNameCamel}.Admin.Roles\` and \`${ApiNameCamel}.Admin.AccountTree\`.
 
   Every event checks again that the viewer still is an admin, so an open page stops working as
   soon as they lose the tag or are locked.
@@ -290,7 +283,7 @@ const admin_dashboard_page = ({
   use Phoenix.LiveDashboard.PageBuilder
 
   alias ${ApiNameCamel}.{Accounts, Admin}
-  alias ${ApiNameCamel}.Admin.{AccountsTab, AccountTree, InvitationsTab, Locks, Roles, UsersTab}
+  alias ${ApiNameCamel}.Admin.{AccountsTab, AccountTree, InvitationsTab, Locks, Roles, SignIn, UsersTab}
 
   @lists [:users, :accounts, :invitations]
 
@@ -474,22 +467,7 @@ const admin_dashboard_page = ({
   defp problem(reason), do: inspect(reason)
 
   @impl true
-  def render(%{admin?: false} = assigns) do
-    ~H"""
-    <div class="card mb-4" id="admin-sign-in" phx-update="ignore">
-      <div class="card-body">
-        <h5 class="card-title">Sign in as an admin</h5>
-        <form onsubmit="event.preventDefault(); const f = new FormData(this), m = this.querySelector('.msg'); fetch('/api/users/log_in', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({email: f.get('email'), password: f.get('password')})}).then(r => r.json().then(b => r.ok && !b.two_factor ? location.reload() : m.textContent = b.error || 'Sign-in needs another step or failed'))">
-          <input name="email" type="email" placeholder="Email" class="form-control mb-2" required />
-          <input name="password" type="password" placeholder="Password" class="form-control mb-2" required />
-          <button class="btn btn-primary btn-sm">Sign in</button>
-          <p class="msg text-danger mt-2"></p>
-        </form>
-        <p class="text-muted">Signed in already? This tab needs the admin tag.</p>
-      </div>
-    </div>
-    """
-  end
+  def render(%{admin?: false} = assigns), do: ~H"<SignIn.render />"
 
   def render(assigns) do
     ~H"""
@@ -552,25 +530,17 @@ const admin_dashboard_test = ({
   import ${ApiNameCamel}.AuthTestHelpers
   import Phoenix.LiveViewTest
 
-  alias ${ApiNameCamel}.{Accounts, Admin}
-  alias ${ApiNameCamel}.Accounts.{Invitation, SessionRotation}
+  alias ${ApiNameCamel}.{Accounts, Admin, IthibatiHelpers}
+  alias ${ApiNameCamel}.Accounts.{Invitation, OAuthAccounts, Recovery, SessionRotation}
+  alias Ecto.Adapters.SQL.Sandbox
 
   @path "/dev/dashboard/admin"
 
   setup do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(${AppNameCamel}.AuthRepo)
-    Ecto.Adapters.SQL.Sandbox.mode(${AppNameCamel}.AuthRepo, {:shared, self()})
-    ${ApiNameCamel}.IthibatiHelpers.claim_instance!()
+    :ok = Sandbox.checkout(${AppNameCamel}.AuthRepo)
+    Sandbox.mode(${AppNameCamel}.AuthRepo, {:shared, self()})
+    IthibatiHelpers.claim_instance!()
     :ok
-  end
-
-  defp browser(conn, user),
-    do: init_test_session(conn, user_token: Accounts.generate_user_session_token(user))
-
-  defp admin_user do
-    admin = user("admin")
-    {:ok, _grant} = Accounts.grant_access(admin, "admin")
-    admin
   end
 
   defp invitation(email) do
@@ -580,8 +550,13 @@ const admin_dashboard_test = ({
   end
 
   test "each tab shows its own tools", %{conn: conn} do
-    conn = browser(conn, admin_user())
-    shows = %{"users" => "Users", "accounts" => "Accounts", "invitations" => "Pending invitations"}
+    conn = browser(conn, app_admin())
+
+    shows = %{
+      "users" => "Users",
+      "accounts" => "Accounts",
+      "invitations" => "Pending invitations"
+    }
 
     for {tab, title} <- shows do
       {:ok, _view, html} = live(conn, "#{@path}?nav=#{tab}")
@@ -617,14 +592,14 @@ const admin_dashboard_test = ({
   end
 
   test "an admin signed in through the UI's access cookie reaches the live tab" do
-    conn = admin_user().email |> log_in() |> recycle() |> get(@path)
+    conn = app_admin().email |> log_in() |> recycle() |> get(@path)
     assert html_response(conn, 200) =~ "admin-user-search"
     assert {:ok, _view, html} = conn |> recycle() |> live(@path)
     assert html =~ "Signed in as"
   end
 
   test "the rest of the dashboard keeps its own links", %{conn: conn} do
-    html = conn |> browser(admin_user()) |> get("/dev/dashboard/home") |> html_response(200)
+    html = conn |> browser(app_admin()) |> get("/dev/dashboard/home") |> html_response(200)
     assert html =~ ~s(href="/dev/dashboard/processes")
     refute html =~ "/admin/dashboard"
     assert conn |> get("/dev/dashboard") |> redirected_to() =~ "/dev/dashboard"
@@ -633,7 +608,7 @@ const admin_dashboard_test = ({
   test "an admin finds a user and signs them out everywhere", %{conn: conn} do
     target = user("target")
     _token = Accounts.generate_user_session_token(target)
-    {:ok, view, _html} = conn |> browser(admin_user()) |> live(@path)
+    {:ok, view, _html} = conn |> browser(app_admin()) |> live(@path)
 
     view |> element("#admin-user-search") |> render_change(%{q: target.email})
     view |> element("tr[phx-value-id='#{target.id}']") |> render_click()
@@ -653,7 +628,7 @@ const admin_dashboard_test = ({
 
   test "the live pager moves through users", %{conn: conn} do
     Enum.each(1..12, fn n -> user("pager#{n}x") end)
-    {:ok, view, _html} = conn |> browser(admin_user()) |> live(@path)
+    {:ok, view, _html} = conn |> browser(app_admin()) |> live(@path)
     view |> element("#admin-user-search") |> render_change(%{q: "pager"})
     assert render(view) =~ "1–10 of 12"
     view |> element("button[phx-value-list=users]", "Next") |> render_click()
@@ -661,7 +636,7 @@ const admin_dashboard_test = ({
   end
 
   test "resending an invitation replaces it and emails the new link" do
-    admin = admin_user()
+    admin = app_admin()
     old = invitation("guest@example.com")
     assert {:ok, _email} = Admin.resend_invitation(old.id, admin)
     {[fresh], 1} = Admin.pending_invitations()
@@ -672,7 +647,7 @@ const admin_dashboard_test = ({
   test "resetting recovery codes issues a fresh full set" do
     target = user()
     assert [_ | _] = Admin.reset_recovery_codes(target.id)
-    assert Admin.user_details(target.id).recovery_codes == ${ApiNameCamel}.Accounts.Recovery.count()
+    assert Admin.user_details(target.id).recovery_codes == Recovery.count()
   end
 
   test "revoke_session signs out one family" do
@@ -697,7 +672,7 @@ const admin_dashboard_test = ({
     profile = %{"id" => 7, "email" => target.email}
 
     {:ok, token} =
-      ${ApiNameCamel}.Accounts.OAuthAccounts.link(target, "github", profile, %{"access_token" => "t"})
+      OAuthAccounts.link(target, "github", profile, %{"access_token" => "t"})
 
     assert {:ok, _token} = Admin.unlink_provider(target.id, token.id)
     assert [] == Admin.user_details(target.id).providers
@@ -707,7 +682,7 @@ const admin_dashboard_test = ({
     id = Ecto.UUID.generate()
     assert {:error, :not_found} = Admin.revoke_sessions(id)
     assert {:error, :not_found} = Admin.withdraw_invitation(id)
-    assert {:error, :not_found} = Admin.resend_invitation(id, admin_user())
+    assert {:error, :not_found} = Admin.resend_invitation(id, app_admin())
     assert {:error, :not_found} = Admin.reset_recovery_codes(id)
     assert {:error, :not_found} = Admin.set_account_policy(id, :require_2fa, true)
   end

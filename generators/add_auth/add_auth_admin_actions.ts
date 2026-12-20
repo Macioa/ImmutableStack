@@ -46,18 +46,14 @@ const admin_locks = ({
   @doc "Unlocks the user, and clears the failed sign-ins counted against their email."
   def unlock_user(user_id) do
     with {:ok, user} <- Admin.with_user(user_id, &set(&1, :locked_at, nil)) do
-      SignInLockout.succeeded(["email:" <> String.downcase(to_string(user.email))])
+      user.email |> SignInLockout.keys(nil) |> SignInLockout.succeeded()
       {:ok, user}
     end
   end
 
   @doc "Disables the account and everything beneath it, or enables it again."
-  def set_account_disabled(account_id, disabled?) do
-    case Repo.get(Account, account_id) do
-      nil -> {:error, :not_found}
-      account -> set(account, :disabled_at, if(disabled?, do: now()))
-    end
-  end
+  def set_account_disabled(account_id, disabled?),
+    do: Admin.with_row(Account, account_id, &set(&1, :disabled_at, if(disabled?, do: now())))
 
   defp set(row, field, value),
     do: row |> Ecto.Changeset.change(%{field => value}) |> Repo.update()
@@ -142,10 +138,9 @@ const admin_roles = ({
     do: with_both(account_id, user_id, &Accounts.transfer_account_ownership/2)
 
   defp with_both(account_id, user_id, fun) do
-    case Repo.get(Account, account_id) do
-      nil -> {:error, :not_found}
-      account -> Admin.with_user(user_id, &fun.(account, &1))
-    end
+    Admin.with_row(Account, account_id, fn account ->
+      Admin.with_user(user_id, &fun.(account, &1))
+    end)
   end
 end
 `;
@@ -204,22 +199,22 @@ const admin_account_tree = ({
     taken = [id | Accounts.descendant_ids(id)]
 
     {rows, _total} =
-      from(a in Account,
-        where: like(a.name, ^"%#{text}%") and a.id not in ^taken,
-        order_by: a.name
-      )
+      Account
+      |> Admin.containing(:name, text)
+      |> where([a], a.id not in ^taken)
+      |> order_by(:name)
       |> Admin.paged(0)
 
     rows
   end
 
   @doc "Moves the account and everything beneath it; nil makes it top-level."
+  def move(id, nil), do: Admin.with_row(Account, id, &Accounts.move_account(&1, nil))
+
   def move(id, parent_id) do
-    case {Repo.get(Account, id), parent_id && Repo.get(Account, parent_id)} do
-      {nil, _parent} -> {:error, :not_found}
-      {_account, nil} when parent_id != nil -> {:error, :not_found}
-      {account, _parent} -> Accounts.move_account(account, parent_id)
-    end
+    Admin.with_row(Account, parent_id, fn _parent ->
+      Admin.with_row(Account, id, &Accounts.move_account(&1, parent_id))
+    end)
   end
 end
 `;
@@ -328,27 +323,20 @@ const admin_actions_test = ({
   import Phoenix.LiveViewTest
 
   alias ${AppNameCamel}.AuthRepo, as: Repo
-  alias ${ApiNameCamel}.{Accounts, Admin}
+  alias ${ApiNameCamel}.{Accounts, Admin, IthibatiHelpers}
   alias ${ApiNameCamel}.Accounts.{Account, Offers, SignInLockout, TwoFactor, User}
   alias ${ApiNameCamel}.Admin.{AccountTree, Gate, Locks, OnMount, Roles}
+
+  alias Ecto.Adapters.SQL.Sandbox
 
   @path "/dev/dashboard/admin"
 
   setup do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
-    Ecto.Adapters.SQL.Sandbox.mode(Repo, {:shared, self()})
-    ${ApiNameCamel}.IthibatiHelpers.claim_instance!()
+    :ok = Sandbox.checkout(Repo)
+    Sandbox.mode(Repo, {:shared, self()})
+    IthibatiHelpers.claim_instance!()
     {:ok, admin: app_admin()}
   end
-
-  defp app_admin do
-    admin = user("admin")
-    {:ok, _grant} = Accounts.grant_access(admin, "admin")
-    admin
-  end
-
-  defp browser(conn, user),
-    do: init_test_session(conn, user_token: Accounts.generate_user_session_token(user))
 
   defp open(conn, admin, tab \\\\ "users") do
     {:ok, view, _html} = conn |> browser(admin) |> live("#{@path}?nav=#{tab}")

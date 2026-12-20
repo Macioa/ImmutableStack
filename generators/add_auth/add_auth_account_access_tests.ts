@@ -938,6 +938,17 @@ const auth_test_helpers = ({
     user
   end
 
+  @doc "A user with the app-wide admin tag."
+  def app_admin do
+    admin = user("admin")
+    {:ok, _grant} = Accounts.grant_access(admin, "admin")
+    admin
+  end
+
+  @doc "The conn with the user's browser session."
+  def browser(conn, user),
+    do: init_test_session(conn, user_token: Accounts.generate_user_session_token(user))
+
   @doc "Marks the user's email confirmed."
   def confirmed(user),
     do: user |> Ecto.Changeset.change(confirmed_at: DateTime.utc_now(:second)) |> Repo.update!()

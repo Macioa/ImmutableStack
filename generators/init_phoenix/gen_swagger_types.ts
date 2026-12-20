@@ -271,6 +271,8 @@ const swagger_responses = ({
   \`put_view(json: View)\` replaces the controller's default view.
   """
 
+  alias ${AppNameCamel}.Swagger.Source
+
   @typedoc "One answer an action can send: its status, where its body's type is declared, its headers."
   @type answer :: %{
           status: pos_integer(),
@@ -286,58 +288,15 @@ const swagger_responses = ({
   @doc "Every typed answer the controller's action sends, as found in its source."
   @spec of(module(), atom()) :: [answer()]
   def of(controller, action) do
-    case source(controller) do
-      nil -> []
-      {defs, aliases} -> defs |> answers(action, aliases, controller, MapSet.new()) |> Enum.uniq()
+    case Source.parse(controller) do
+      nil ->
+        []
+
+      %{defs: defs, aliases: aliases} ->
+        aliases = Map.put(aliases, :__view__, view(controller))
+        defs |> answers(action, aliases, controller, MapSet.new()) |> Enum.uniq()
     end
   end
-
-  defp source(controller) do
-    with true <- Code.ensure_loaded?(controller),
-         path when is_list(path) <- controller.module_info(:compile)[:source],
-         {:ok, ast} <- path |> File.read!() |> Code.string_to_quoted() do
-      {definitions(ast), aliases(ast, controller)}
-    else
-      _ -> nil
-    end
-  end
-
-  defp definitions(ast) do
-    {_, defs} =
-      Macro.prewalk(ast, %{}, fn
-        {kind, _, [head, body]} = node, acc when kind in [:def, :defp] ->
-          {node, Map.update(acc, def_name(head), [body], &(&1 ++ [body]))}
-
-        node, acc ->
-          {node, acc}
-      end)
-
-    defs
-  end
-
-  defp def_name({:when, _, [head | _]}), do: def_name(head)
-  defp def_name({name, _, _args}), do: name
-
-  defp aliases(ast, controller) do
-    {_, found} =
-      Macro.prewalk(ast, %{}, fn
-        {:alias, _, [{:__aliases__, _, parts} | _]} = node, acc ->
-          {node, Map.put(acc, List.last(parts), Module.concat(parts))}
-
-        {:alias, _, [{{:., _, [{:__aliases__, _, base}, :{}]}, _, names}]} = node, acc ->
-          {node, Enum.reduce(names, acc, &put_alias(&1, base, &2))}
-
-        node, acc ->
-          {node, acc}
-      end)
-
-    Map.put(found, :__view__, view(controller))
-  end
-
-  defp put_alias({:__aliases__, _, parts}, base, acc),
-    do: Map.put(acc, List.last(parts), Module.concat(base ++ parts))
-
-  defp put_alias(_name, _base, acc), do: acc
 
   defp view(controller),
     do:
@@ -354,7 +313,8 @@ const swagger_responses = ({
       false ->
         defs
         |> Map.get(name, [])
-        |> Enum.flat_map(&walk(&1, defs, aliases, controller, MapSet.put(seen, name)))
+        |> Enum.flat_map(&[&1.body | &1.handlers])
+        |> walk(defs, aliases, controller, MapSet.put(seen, name))
     end
   end
 
@@ -427,8 +387,8 @@ const swagger_responses = ({
 
   defp put_view({:put_view, _, args}, aliases) do
     case List.last(args) do
-      [json: {:__aliases__, _, parts}] -> resolve(parts, aliases)
-      {:__aliases__, _, parts} -> resolve(parts, aliases)
+      [json: {:__aliases__, _, parts}] -> Source.resolve(parts, aliases)
+      {:__aliases__, _, parts} -> Source.resolve(parts, aliases)
       _ -> nil
     end
   end
@@ -477,7 +437,7 @@ const swagger_responses = ({
     do: args |> List.last() |> captured(aliases)
 
   defp remote({{:., _, [{:__aliases__, _, parts}, fun]}, _, _args}, aliases),
-    do: {resolve(parts, aliases), fun}
+    do: {Source.resolve(parts, aliases), fun}
 
   defp remote({:|>, _, _} = pipe, aliases),
     do: pipe |> Macro.unpipe() |> List.last() |> elem(0) |> remote(aliases)
@@ -485,16 +445,9 @@ const swagger_responses = ({
   defp remote(_expression, _aliases), do: nil
 
   defp captured({:&, _, [{:/, _, [{{:., _, [{:__aliases__, _, parts}, fun]}, _, _}, 1]}]}, aliases),
-    do: {:list, {resolve(parts, aliases), fun}}
+    do: {:list, {Source.resolve(parts, aliases), fun}}
 
   defp captured(_expression, _aliases), do: nil
-
-  defp resolve([first | rest], aliases) do
-    case Map.fetch(aliases, first) do
-      {:ok, module} -> Module.concat([module | rest])
-      :error -> Module.concat([first | rest])
-    end
-  end
 end
 `;
 
