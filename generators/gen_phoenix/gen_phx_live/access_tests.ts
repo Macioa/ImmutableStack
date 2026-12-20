@@ -75,14 +75,17 @@ const db_test = (generator: ImmutableGenerator, all: string[], tag: string) => {
   """
   use ${WebModule}.ConnCase, async: false
 
-  alias ${AuthRepo}
+  alias Ecto.Adapters.SQL.Sandbox
   alias Ithibati.Identity.Sessions
+
   alias ${Auth}.Accounts
   alias ${Auth}.Accounts.{AccessTag, ApiToken, UserAccess}
 
+  alias ${AuthRepo}
+
   setup do
-    pid = Ecto.Adapters.SQL.Sandbox.start_owner!(AuthRepo, shared: true)
-    on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(pid) end)
+    pid = Sandbox.start_owner!(AuthRepo, shared: true)
+    on_exit(fn -> Sandbox.stop_owner(pid) end)
     AuthRepo.insert!(%AccessTag{name: "${tag}"})
 
     {:ok, user} =

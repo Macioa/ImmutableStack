@@ -31,9 +31,10 @@ const admin_locks = ({
       ${ApiNameCamel}.Admin.Locks.unlock_user(user_id)
       ${ApiNameCamel}.Admin.Locks.set_account_disabled(account_id, true)
   """
-  alias ${AppNameCamel}.AuthRepo, as: Repo
   alias ${ApiNameCamel}.{Accounts, Admin}
   alias ${ApiNameCamel}.Accounts.{Account, SignInLockout, User}
+
+  alias ${AppNameCamel}.AuthRepo, as: Repo
 
   @doc "Locks the user and signs them out everywhere. Admins cannot lock themselves."
   def lock_user(%User{} = admin, user_id) do
@@ -79,9 +80,10 @@ const admin_roles = ({
   """
   import Ecto.Query
 
-  alias ${AppNameCamel}.AuthRepo, as: Repo
   alias ${ApiNameCamel}.{Accounts, Admin}
   alias ${ApiNameCamel}.Accounts.{AccessTag, Account, AccountMember, Offers, User, UserAccess}
+
+  alias ${AppNameCamel}.AuthRepo, as: Repo
 
   @doc "Every app tag, with whether the user holds it (\`held\`) and holds it directly (\`direct\`)."
   def app_tags(%User{id: id} = user) do
@@ -162,9 +164,10 @@ const admin_account_tree = ({
   """
   import Ecto.Query
 
-  alias ${AppNameCamel}.AuthRepo, as: Repo
   alias ${ApiNameCamel}.{Accounts, Admin}
   alias ${ApiNameCamel}.Accounts.Account
+
+  alias ${AppNameCamel}.AuthRepo, as: Repo
 
   @doc "The account, the accounts above it (top first), one page of those right beneath it, and its members; nil when missing."
   def details(id, page \\\\ 0) do
@@ -322,10 +325,11 @@ const admin_actions_test = ({
   import ${ApiNameCamel}.AuthTestHelpers
   import Phoenix.LiveViewTest
 
-  alias ${AppNameCamel}.AuthRepo, as: Repo
   alias ${ApiNameCamel}.{Accounts, Admin, IthibatiHelpers}
   alias ${ApiNameCamel}.Accounts.{Account, Offers, SignInLockout, TwoFactor, User}
   alias ${ApiNameCamel}.Admin.{AccountTree, Gate, Locks, OnMount, Roles}
+
+  alias ${AppNameCamel}.AuthRepo, as: Repo
 
   alias Ecto.Adapters.SQL.Sandbox
 

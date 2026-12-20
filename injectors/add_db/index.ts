@@ -25,7 +25,7 @@ import {
 import { db } from "@/utils/database";
 import { DbAppData } from "@/utils/db_names";
 
-import { ECTO_ERRORS_POT, ECTO_ERRORS_PO, ECTO_AGENTS_RULES, repoMetrics } from "./phx_ecto_extras";
+import { ECTO_ERRORS, ECTO_AGENTS_RULES, repoMetrics } from "./phx_ecto_extras";
 import { inject_component_to_config } from "@/injectors/release/inject_components_config";
 
 /**
@@ -331,7 +331,10 @@ const withEctoErrors =
 const withRepoMetrics = (app: string) => (content: string) =>
   content.includes(`"${app}.repo.query.`)
     ? content
-    : content.replace(/\n( *# VM Metrics\n)/, (_, vm) => `\n${repoMetrics(app)}${vm}`);
+    : content.replace(
+        /\n( *(?:# VM Metrics\n *)?summary\("vm\.memory\.total")/,
+        (_, vm) => `\n${repoMetrics(app)}${vm}`,
+      );
 
 const withEctoRules = (content: string) =>
   content.includes("<!-- phoenix:ecto-start -->")
@@ -364,10 +367,10 @@ const inject_main_db_extras = ({
       webUsesMainDbViaPhoenixEctoAndTestAliasNotAppDep,
       "inject_db_web_mix",
     ),
-    injectIf(join(gettext, "errors.pot"), withEctoErrors(ECTO_ERRORS_POT), "inject_db_gettext"),
+    injectIf(join(gettext, "errors.pot"), withEctoErrors(ECTO_ERRORS), "inject_db_gettext"),
     injectIf(
       join(gettext, "en/LC_MESSAGES/errors.po"),
-      withEctoErrors(ECTO_ERRORS_PO, "\n"),
+      withEctoErrors(ECTO_ERRORS, "\n"),
       "inject_db_gettext",
     ),
     injectIf(

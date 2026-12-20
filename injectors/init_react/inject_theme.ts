@@ -16,11 +16,7 @@ import { AppData } from "../../readers/get_app_data";
 const inject_theme = async ({ AppNameSnake, AppDir }: AppData, uiName: string = "ui") => {
   const file = path.join(ui_dir({ AppNameSnake, AppDir }, uiName), "src/main.tsx"),
     injections: Injection[] = [
-      [
-        InjectType.BEFORE,
-        /import\s+['"]\.\/index\.css['"]/,
-        `// The theme named by THEME in config/config.exs (VITE_UI_THEME); only this one is bundled.\nimport "@theme/active.css";\n`,
-      ],
+      [InjectType.BEFORE, /import\s+['"]\.\/index\.css['"]/, `import "@theme/active.css";\n`],
     ];
 
   return inject_file({ file, injections }, "inject_theme");

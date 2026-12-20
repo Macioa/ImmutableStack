@@ -15,7 +15,8 @@ import { AppData } from "@/readers/get_app_data";
 
 const content = `/**
  * The landing page every UI shows at /: the hero, the evolution animation and the feature panels.
- * Mobile apps get Home.native.tsx instead.
+ * Mobile apps get Home.native.tsx instead. styles.css holds the shared --imm-* tokens and primitives
+ * that Home.css depends on, so it is imported first.
  *
  * @module components/Home
  * @example
@@ -27,7 +28,6 @@ const content = `/**
 import reactLogo from "./assets/react.svg";
 import immutablelogo from "./assets/logo3.webp";
 import { Evolution } from "./evolution/Evolution";
-// Shared --imm-* tokens and primitives; the page styles depend on them
 import "./styles.css";
 import "./Home.css";
 

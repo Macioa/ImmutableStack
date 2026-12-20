@@ -18,7 +18,6 @@ import { run_gen_template } from "@/composite/gen_template/command";
 
 setLogLevel(5);
 
-// Args: the entity name and file path
 const args = process.argv.slice(2);
 
 const main = async () => {

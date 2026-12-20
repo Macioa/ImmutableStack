@@ -22,8 +22,11 @@ const account_access_test = ({
   import ${ApiNameCamel}.AuthTestHelpers
   import Ecto.Query
 
-  alias ${AppNameCamel}.AuthRepo, as: Repo
+  alias Ecto.Adapters.SQL.Sandbox
+
   alias ${ApiNameCamel}.Accounts
+
+  alias ${AppNameCamel}.AuthRepo, as: Repo
 
   alias ${ApiNameCamel}.Accounts.{
     AccessGroup,
@@ -37,7 +40,7 @@ const account_access_test = ({
   }
 
   setup do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
+    :ok = Sandbox.checkout(Repo)
     ${ApiNameCamel}.IthibatiHelpers.claim_instance!()
     Enum.each(["app_tag", "app_other"], &tag(&1, :app))
     Enum.each(["reports", "billing"], &tag(&1, :account))
@@ -357,12 +360,16 @@ const account_access_api_test = ({
   import ${ApiNameCamel}.AuthTestHelpers
   import Ecto.Query
 
-  alias ${AppNameCamel}.AuthRepo, as: Repo
+  alias Ecto.Adapters.SQL.Sandbox
+
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.{AccountAccess, AccountGroups, Offers}
+  alias ${ApiNameCamel}.Accounts.Reach
+
+  alias ${AppNameCamel}.AuthRepo, as: Repo
 
   setup do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
+    :ok = Sandbox.checkout(Repo)
     ${ApiNameCamel}.IthibatiHelpers.claim_instance!()
     tag("app_tag", :app)
     Enum.each(["reports", "billing"], &tag(&1, :account))
@@ -448,7 +455,7 @@ const account_access_api_test = ({
     assert %{"id" => id, "applies_to" => "subaccounts", "members" => false, "holders" => []} =
              Enum.find(access, &(&1["label"] == "Finance"))
 
-    reach = fn -> ${ApiNameCamel}.Accounts.Reach.of(person, ["billing"], []) end
+    reach = fn -> Reach.of(person, ["billing"], []) end
     assert reach.() == %{}
 
     admin |> call(:put, "/account_access/#{id}/users/#{person.id}", %{reason: "new"}) |> data()
@@ -521,15 +528,19 @@ const require_access_through_test = ({
 
   import ${ApiNameCamel}.AuthTestHelpers
 
-  alias ${AppNameCamel}.AuthRepo, as: Repo
+  alias Ecto.Adapters.SQL.Sandbox
+
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.{AccessGroup, AccountMember, UserAccountAccess}
+  alias ${ApiNameCamel}.Accounts.AccountGroups
   alias ${ApiNameCamel}.Plugs.RequireAccess
+
+  alias ${AppNameCamel}.AuthRepo, as: Repo
 
   @missing "601d74e4-a8d3-4b6e-8365-eddb4c893327"
 
   setup do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
+    :ok = Sandbox.checkout(Repo)
     ${ApiNameCamel}.IthibatiHelpers.claim_instance!()
     Enum.each(["app_tag", "app_inside"], &tag(&1, :app))
     Enum.each(["tag", "inside"], &tag(&1, :account))
@@ -807,7 +818,7 @@ const require_access_through_test = ({
 
     test "a row without an owner belongs to nobody", %{user: user, mine: mine} do
       shared = Repo.get!(AccessGroup, "group")
-      {:ok, own} = ${ApiNameCamel}.Accounts.AccountGroups.create(mine, "Own", ["tag"])
+      {:ok, own} = AccountGroups.create(mine, "Own", ["tag"])
       requirements = [tag: "tag", through: [account: {AccessGroup, :account_id}, repo: Repo]]
       assert user |> run(requirements, %{"id" => shared.name}) |> answer() == 404
       assert user |> run(requirements, %{"id" => own.name}) |> answer() == :passes
@@ -907,8 +918,9 @@ const auth_test_helpers = ({
   import Phoenix.ConnTest
   import Plug.Conn
 
-  alias ${AppNameCamel}.AuthRepo, as: Repo
   alias ${ApiNameCamel}.Accounts
+
+  alias ${AppNameCamel}.AuthRepo, as: Repo
 
   alias ${ApiNameCamel}.Accounts.{
     AccessGroup,

@@ -88,7 +88,7 @@ const getTypeEquivalents = (
   mem: { [key: string]: string } = {},
 ): { [key: string]: string } => {
   const type_reg = /type\s(\w+)\s=\s(\w+)\s&\s\{\s__brand\:/gs;
-  file.replace(type_reg, (f: string, ex: string, ts: string) => {
+  file.replace(type_reg, (_f: string, ex: string, ts: string) => {
     mem[ex] = ts;
     return "";
   });

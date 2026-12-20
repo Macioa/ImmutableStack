@@ -11,6 +11,7 @@
 import { existsSync, readFileSync } from "fs";
 import { join } from "@/utils/path";
 import type { AppData } from "@/readers/get_app_data";
+import { camelize } from "@/utils/string";
 
 type DbAspect = "time_series" | "vector";
 
@@ -53,8 +54,6 @@ type DbAppData = AppData & DbNames;
 
 const DB_ASPECTS: DbAspect[] = ["time_series", "vector"];
 
-const camel = (snake: string) => snake.replace(/(^|_)([a-z0-9])/g, (_, __, c) => c.toUpperCase());
-
 /** add_db auth -> my_app_auth_db holding MyApp.AuthRepo; add_db my_app (or main) -> my_app_db holding MyApp.Repo */
 const dbNames = (
   { AppNameSnake, AppNameCamel, AppDir }: AppData,
@@ -69,9 +68,9 @@ const dbNames = (
     Name: Main ? AppNameSnake : Name,
     Main,
     OtpApp,
-    OtpAppCamel: camel(OtpApp),
+    OtpAppCamel: camelize(OtpApp),
     Component: Main ? "db" : `${Name}_db`,
-    Repo: `${AppNameCamel}.${Main ? "" : camel(Name)}Repo`,
+    Repo: `${AppNameCamel}.${Main ? "" : camelize(Name)}Repo`,
     RepoFile: `${prefix}repo.ex`,
     EnvPrefix: (Main ? AppNameSnake : Name).toUpperCase(),
     UrlEnv: `${(Main ? AppNameSnake : Name).toUpperCase()}_DATABASE_URL`,

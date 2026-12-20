@@ -4,6 +4,9 @@
  * and in the auth app's own, and Swagger's routes in the auth app's router. Then runs
  * `mix swagger.update` so the specs are there before the first release.
  *
+ * The web app reaches auth on its own server: at AUTH_URL when auth runs on its own (compose
+ * isolated), at the UI's AUTH_URL in development, else at AUTH_PORT on this host.
+ *
  * @module injectors/add_auth/inject_swagger_auth
  * @example
  * ```ts
@@ -23,10 +26,7 @@ const security = `,
       components: %{securitySchemes: %{"auth" => auth_scheme()}},
       security: [%{"auth" => []}]`;
 
-/** base: an Elixir expression for where the browser reaches the auth app ("" on the auth app itself)
- */
 const authScheme = (base: string, description: string) => `
-  # Swagger UI's Authorize button: email and password, or a configured OAuth provider (PKCE)
   defp auth_scheme do
     auth_url = ${base}
     token_url = auth_url <> "/api/oauth/token"
@@ -42,11 +42,7 @@ const authScheme = (base: string, description: string) => `
   end
 `;
 
-/** The web app reaches auth on its own server
- */
 const webAuthUrl = (AppNameSnake: string) => `
-  # Where the browser reaches the auth app: AUTH_URL when it runs on its own (compose isolated),
-  # the UI's AUTH_URL in development, else AUTH_PORT on this host (one server, or a cluster)
   defp auth_url do
     System.get_env("AUTH_URL") || Application.get_env(:${AppNameSnake}, :ui, [])[:AUTH_URL] ||
       "http://localhost:#{System.get_env("AUTH_PORT", "4001")}"

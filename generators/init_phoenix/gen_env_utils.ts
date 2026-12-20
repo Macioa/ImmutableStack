@@ -39,7 +39,7 @@ const env = ({ AppNameCamel }: AppData) => `defmodule ${AppNameCamel}.Utils.Env 
     end
   end
 
-  @doc "true for \\"true\\", false for \\"false\\", otherwise the default."
+  @doc ~s(true for "true", false for "false", otherwise the default.)
   def bool(env, name, default) do
     case present(env, name) do
       "true" -> true

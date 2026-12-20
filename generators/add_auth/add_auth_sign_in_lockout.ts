@@ -172,11 +172,14 @@ const sign_in_lockout_test = ({
 
   import ${ApiNameCamel}.AuthTestHelpers
 
-  alias ${AppNameCamel}.AuthRepo, as: Repo
+  alias Ecto.Adapters.SQL.Sandbox
+
   alias ${ApiNameCamel}.Accounts.TwoFactor
 
+  alias ${AppNameCamel}.AuthRepo, as: Repo
+
   setup do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
+    :ok = Sandbox.checkout(Repo)
     ${ApiNameCamel}.IthibatiHelpers.claim_instance!()
     previous = Application.get_env(:${AppNameSnake}_${ApiNameSnake}, :sign_in_lockout)
 

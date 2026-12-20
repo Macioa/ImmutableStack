@@ -34,9 +34,10 @@ const offers = ({
   import Ecto.Query
   import ${AppNameCamel}.Utils.Expiry, only: [unexpired: 1]
 
-  alias ${AppNameCamel}.AuthRepo, as: Repo
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.{Account, AccountAccess, AccountGroups, Reach, User, UserAccountAccess}
+
+  alias ${AppNameCamel}.AuthRepo, as: Repo
 
   @admin "account_admin"
 
@@ -281,9 +282,10 @@ const reach = ({
   import Ecto.Query
   import ${AppNameCamel}.Utils.Expiry, only: [unexpired: 1]
 
-  alias ${AppNameCamel}.AuthRepo, as: Repo
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.{Account, AccountMember, GroupTag, User, UserAccountAccess}
+
+  alias ${AppNameCamel}.AuthRepo, as: Repo
 
   @doc """
   Every account where the user holds any of the tags or groups, as \`%{account_id => members?}\`.
@@ -434,8 +436,9 @@ const account_groups = ({
   """
   import Ecto.Query
 
-  alias ${AppNameCamel}.AuthRepo, as: Repo
   alias ${ApiNameCamel}.Accounts.{AccessGroup, AccessTag, Account, GroupTag}
+
+  alias ${AppNameCamel}.AuthRepo, as: Repo
 
   @doc "Every account-scoped tag, as name and desc."
   def tags do
@@ -547,10 +550,11 @@ const account_access_controller = ({
 
   import ${ApiNameCamel}.AccountErrors, only: [fail: 2]
 
-  alias ${AppNameCamel}.AuthRepo, as: Repo
   alias ${ApiNameCamel}.{Accounts, ApiSchemas}
   alias ${ApiNameCamel}.Accounts.{AccessGroup, Account, AccountAccess, AccountGroups, Offers, User}
   alias ${ApiNameCamel}.Plugs.RequireAccess
+
+  alias ${AppNameCamel}.AuthRepo, as: Repo
 
   action_fallback(${ApiNameCamel}.FallbackController)
 
@@ -718,6 +722,8 @@ const account_errors_json = ({
   import Plug.Conn, only: [put_status: 2]
   import Phoenix.Controller, only: [json: 2]
 
+  alias ${AppNameCamel}.Utils.ErrorBody
+
   @unprocessable [
     :cycle,
     :too_deep,
@@ -734,7 +740,7 @@ const account_errors_json = ({
 
   def fail(conn, {:error, reason}) do
     {status, message} = describe(reason)
-    conn |> put_status(status) |> json(${AppNameCamel}.Utils.ErrorBody.error(message))
+    conn |> put_status(status) |> json(ErrorBody.error(message))
   end
 
   @spec describe(atom()) :: {Plug.Conn.status(), String.t() | atom()}
@@ -760,6 +766,8 @@ const deny = ({
   import Plug.Conn
   import Phoenix.Controller, only: [get_format: 1, json: 2]
 
+  alias ${AppNameCamel}.Utils.ErrorBody
+
   @doc "Answers with the status and message, and halts."
   @spec deny(Plug.Conn.t(), Plug.Conn.status(), String.t()) :: Plug.Conn.t()
   def deny(conn, status, message),
@@ -769,7 +777,7 @@ const deny = ({
   defp respond(conn, "html", message),
     do: conn |> put_resp_content_type("text/plain") |> send_resp(conn.status, message)
 
-  defp respond(conn, _format, message), do: json(conn, ${AppNameCamel}.Utils.ErrorBody.error(message))
+  defp respond(conn, _format, message), do: json(conn, ErrorBody.error(message))
 end
 `;
 

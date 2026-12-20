@@ -18,7 +18,6 @@ import { run_settings } from "@/composite/settings/command";
 
 setLogLevel(5);
 
-// Args: everything after the -settings command
 const [, , , ...args] = process.argv;
 
 const main = async () => run_settings(args);

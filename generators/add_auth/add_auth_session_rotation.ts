@@ -48,9 +48,12 @@ const add_auth_session_rotation = async ({
 
   import Ecto.Query
 
-  alias ${AppNameCamel}.AuthRepo, as: Repo
-  alias ${ApiNameCamel}.Accounts
   alias Ithibati.Identity.Sessions
+  alias Ithibati.Web.Gate
+
+  alias ${ApiNameCamel}.Accounts
+
+  alias ${AppNameCamel}.AuthRepo, as: Repo
 
   @primary_key {:id, :binary_id, autogenerate: true}
   @foreign_key_type :binary_id
@@ -174,7 +177,7 @@ const add_auth_session_rotation = async ({
 
   defp reused(row) do
     digests = revoke_family(row.family_id)
-    Ithibati.Web.Gate.disconnect_sessions(${ApiNameCamel}.Endpoint, digests)
+    Gate.disconnect_sessions(${ApiNameCamel}.Endpoint, digests)
     {:error, :reused}
   end
 

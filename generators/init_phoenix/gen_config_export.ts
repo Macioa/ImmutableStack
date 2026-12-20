@@ -42,13 +42,12 @@ const gen_config_export = async ({ AppNameCamel, AppNameSnake, LibDir }: AppData
 
     env_content =
       configs
-      |> Enum.map(fn {group, key, value} ->
-        name_key = [group, key] |> Enum.map(fn s -> to_string(s) |> String.upcase() end) |> Enum.join("_")
+      |> Enum.map_join("\\n", fn {group, key, value} ->
+        name_key = Enum.map_join([group, key], "_", fn s -> to_string(s) |> String.upcase() end)
         env_key = ("VITE_" <> name_key)
         env_value = encode_value(value)
         "#{env_key}=#{env_value}"
       end)
-      |> Enum.join("\n")
 
     File.write!(env_path, env_content <> "\\n")
   end

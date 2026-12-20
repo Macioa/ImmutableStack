@@ -28,7 +28,6 @@ const USAGE = [
   "Example: immutable -add_mobile driver      # <app>_driver_mobile (component driver_mobile)",
 ];
 
-// Args: flags can go anywhere on the command line
 const argv = process.argv.slice(2),
   { quick } = parseFlags(argv),
   [nameArg] = positionalArgs(argv);

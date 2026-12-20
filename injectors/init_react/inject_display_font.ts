@@ -23,7 +23,7 @@ const inject_display_font = async ({ AppNameSnake, AppDir }: AppData, uiName: st
       [
         InjectType.BEFORE,
         /import\s+['"]\.\/index\.css['"]/,
-        `// Display font fallback for systems without Copperplate; only downloaded when used.\nimport "@fontsource/cinzel/latin-700.css";\n`,
+        `import "@fontsource/cinzel/latin-700.css";\n`,
       ],
     ];
 

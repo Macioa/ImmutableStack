@@ -1,6 +1,11 @@
 /**
  * Shared Terraform pieces for every cloud: common variables, names, app env and the file header.
  *
+ * INGRESS_VARIABLE has no default, so a release never opens the apps to the whole internet by
+ * accident. Cloud names take dashes (prod-my-app-auth-db). Each repo is pointed at its own managed
+ * database. Cloud SQL and RDS have no TimescaleDB, so a time series database there gets a warning
+ * above its resource.
+ *
  * @module generators/release/terraform/tf_common
  * @example
  * ```ts
@@ -23,7 +28,6 @@ import {
 type Cloud = "gcp" | "aws" | "azure";
 const CLOUDS: Cloud[] = ["gcp", "aws", "azure"];
 
-// Terraform input for every provider; the provider files add their own
 const COMMON_VARIABLES = `variable "image_tag" {
   type    = string
   default = "latest"
@@ -34,13 +38,11 @@ variable "db_password" {
   sensitive = true
 }`;
 
-// Who may reach the apps: no default, so a release never opens them to the whole internet by accident
 const INGRESS_VARIABLE = `variable "ingress_cidrs" {
   type        = list(string)
   description = "CIDR blocks allowed to reach the app containers, e.g. a load balancer's subnet"
 }`;
 
-// prod-my-app-auth-db: cloud names take dashes
 const cloudName = (...parts: string[]) => parts.join("-").replace(/_/g, "-");
 
 /** IAM roles take 64 characters, suffixes included */
@@ -61,7 +63,6 @@ const releaseResource = (
     : `${full.slice(0, MAX_RELEASE_NAME - 7).replace(/-+$/, "")}-${hash}`;
 };
 
-// A component's settings as [name, HCL expression]: each repo pointed at its own managed database
 const appEnv = (
   appData: AppData,
   components: Component[],
@@ -205,10 +206,9 @@ variable "${name}_max_concurrency" {
       ].join("\n\n")
     : "";
 
-// Cloud SQL and RDS have no TimescaleDB: a time series database there needs another server
-const NO_TIME_SERIES: Cloud[] = ["gcp", "aws"];
+const CLOUDS_WITHOUT_TIMESCALE: Cloud[] = ["gcp", "aws"];
 const timeSeriesUnsupported = (cloud: Cloud | undefined, components: Component[]) =>
-  cloud && NO_TIME_SERIES.includes(cloud)
+  cloud && CLOUDS_WITHOUT_TIMESCALE.includes(cloud)
     ? databases(components).filter(({ aspects }) => aspects.includes("time_series"))
     : [];
 
@@ -216,7 +216,6 @@ const timeSeriesWarning = (cloud: Cloud, db: Component) =>
   `${db.app} uses time series, but ${cloud.toUpperCase()}'s managed Postgres has no TimescaleDB: its migration will fail. ` +
   `Point ${db.app} at a server with TimescaleDB (Timescale Cloud, or the pg_time_series image on a VM).`;
 
-// The warning above the database's resource, for the reader of the .tf
 const timeSeriesComment = (cloud: Cloud, db: Component) =>
   db.aspects.includes("time_series") ? `# WARNING: ${timeSeriesWarning(cloud, db)}\n` : "";
 

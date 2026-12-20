@@ -160,6 +160,10 @@ dep or route.
 
 - **Exports:** `init_react_app_with_vite`, `scaffold_react_app_with_vite`
 
+## composite/init_react/shared_ui_tasks.ts
+
+- **Exports:** `shared_ui_tasks`
+
 ## composite/links/command.ts
 
 - **Exports:** `run_links`
@@ -370,7 +374,6 @@ dep or route.
 ## generators/add_auth/add_auth_migration.ts
 
 - **Exports:** `migrationFilename`, `add_auth_admin_tag_migration`, `add_auth_session_rotations_migration`, `add_auth_migration`, `add_auth_oauth_tokens_migration`, `add_auth_oauth_states_migration`, `add_auth_accounts_migration`, `add_auth_access_control_migration`, `add_auth_ithibati_migration`, `add_auth_invitations_migration`, `add_auth_two_factor_migration`
-- **Writes:** `${migrationVersion(baseName)}_${baseName}`
 - **Elixir modules:** `AuthRepo.Migrations.AddAdminAccessTag`, `AuthRepo.Migrations.AddIthibati`, `AuthRepo.Migrations.AddTwoFactorToUsers`, `AuthRepo.Migrations.CreateAccessControlTables`, `AuthRepo.Migrations.CreateAccountsTable`, `AuthRepo.Migrations.CreateInvitations`, `AuthRepo.Migrations.CreateOAuthStates`, `AuthRepo.Migrations.CreateOAuthTokens`, `AuthRepo.Migrations.CreateSessionRotations`, `AuthRepo.Migrations.CreateUsersAuthTables`, `Ecto.Adapters.Postgres`, `Ecto.Migration`, `Ithibati.Migration`
 
 ## generators/add_auth/add_auth_modal.ts
@@ -519,7 +522,7 @@ dep or route.
 - **Exports:** `add_db_time_series_adapter`, `add_db_vector_adapter`
 - **Writes:** `postgres.ex`, `time_series.ex`, `vector.ex`
 - **Elixir modules:** `Ecto.Adapters.SQL`, `TimeSeries.Postgres`, `Vector.Postgres`
-- **Config:** `:${app}`
+- **Config:** `:${AppNameSnake}`, `:${app}`
 
 ## generators/add_db/index.ts
 
@@ -689,6 +692,10 @@ dep or route.
 
 - **Exports:** `broadcast`, `broadcast_deleted`, `live_pubsub`
 - **Elixir modules:** `Utils.Broadcast`
+
+## generators/gen_phoenix/gen_phx_context/requested_apis.ts
+
+- **Exports:** `requested_apis`, `render_apis`
 
 ## generators/gen_phoenix/gen_phx_context/test/attrs.ts
 
@@ -1098,7 +1105,7 @@ dep or route.
 
 ## generators/init_phoenix/gen_custom_formatter.ts
 
-- **Exports:** `MIX_FORMAT_AND_LINT`, `CODE_EXTENSIONS`
+- **Exports:** `MIX_FORMAT_AND_LINT`, `MIX_PROJECT_DOC`, `CODE_EXTENSIONS`
 - **Elixir modules:** `Mix.Task`, `Mix.Tasks.Format`
 
 ## generators/init_phoenix/gen_env_utils.ts
@@ -1294,7 +1301,7 @@ dep or route.
 
 ## generators/init_react/gen_apps_package_json.ts
 
-- **Exports:** `gen_apps_package_json`
+- **Exports:** `gen_apps_package_json`, `appsPackageJson`
 
 ## generators/init_react/gen_apps_pnpm_workspace.ts
 
@@ -1576,7 +1583,7 @@ dep or route.
 
 ## injectors/add_db/phx_ecto_extras.ts
 
-- **Exports:** `ECTO_ERRORS_POT`, `ECTO_ERRORS_PO`, `ECTO_AGENTS_RULES`, `repoMetrics`
+- **Exports:** `ECTO_ERRORS`, `ECTO_AGENTS_RULES`, `repoMetrics`
 - **Elixir modules:** `Ecto.Changeset`
 
 ## injectors/add_mobile/index.ts
@@ -1631,7 +1638,7 @@ dep or route.
 
 ## injectors/add_ui/inject_ui_to_page_controller.ts
 
-- **Exports:** `inject_ui_to_page_controller`, `pageControllerInjection`
+- **Exports:** `inject_ui_to_page_controller`
 
 ## injectors/add_ui/inject_ui_to_page_controller_add_ui.ts
 
@@ -1877,6 +1884,11 @@ dep or route.
 
 - **Exports:** `mark_router`
 
+## injectors/init_phoenix/strip_phx_new_comments.ts
+
+- **Exports:** `strip_phx_new_comments`
+- **Edits:** `config`, `mix.exs`
+
 ## injectors/init_react/inject_build_aliases.ts
 
 - **Exports:** `inject_viteconfig`, `inject_tsconfig`, `inject_build_aliases`
@@ -1935,7 +1947,7 @@ dep or route.
 
 ## injectors/release/inject_components_config.ts
 
-- **Exports:** `inject_component_to_config`, `inject_components_config`, `PACKAGES`, `closing`
+- **Exports:** `inject_component_to_config`, `inject_components_config`, `PACKAGES`
 - **Edits:** `config/config.exs`
 
 ## injectors/release/inject_packages_to_dep_manager.ts
@@ -1974,7 +1986,12 @@ dep or route.
 
 ## injectors/shared/mix_deps.ts
 
-- **Exports:** `with_mix_dep`
+- **Exports:** `with_mix_dep`, `DEPS_LIST_START`
+
+## injectors/shared/router_scopes.ts
+
+- **Exports:** `API_SCOPE`
+- **Elixir modules:** `InjectType.AFTER`
 
 ## injectors/shared/runtime_config.ts
 

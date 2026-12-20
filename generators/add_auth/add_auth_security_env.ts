@@ -42,6 +42,8 @@ const security_env_module = ({
       |> ${AppNameCamel}.SecurityEnv.config(key_required: config_env() == :prod)
       |> Enum.each(fn {app, settings} -> config(app, settings) end)
   """
+  alias ${ApiNameCamel}.Accounts.SessionRotation
+
   alias ${AppNameCamel}.Utils.Env
 
   @doc """
@@ -53,7 +55,7 @@ const security_env_module = ({
       {:ithibati, session_validity: {Env.int(env, "SESSION_IDLE_MINUTES", 30), :minute}},
       {:${AppNameSnake},
        [
-         {${ApiNameCamel}.Accounts.SessionRotation, max_hours: Env.int(env, "SESSION_MAX_HOURS", 12)},
+         {SessionRotation, max_hours: Env.int(env, "SESSION_MAX_HOURS", 12)},
          allow_email_codes: Env.bool(env, "ALLOW_EMAIL_CODES", true)
        ] ++ require_2fa(env)}
     ] ++ oauth_token_key(env, Keyword.get(opts, :key_required, false))
@@ -91,6 +93,8 @@ const security_env_test = ({
 }: ApiAppData) => `defmodule ${AppNameCamel}.SecurityEnvTest do
   use ExUnit.Case, async: true
 
+  alias ${ApiNameCamel}.Accounts.SessionRotation
+
   alias ${AppNameCamel}.SecurityEnv
   alias ${AppNameCamel}.Utils.{Env, RemoteIp}
 
@@ -117,7 +121,7 @@ const security_env_test = ({
            ]
 
     assert config[:ithibati][:session_validity] == {30, :minute}
-    assert config[:${AppNameSnake}][${ApiNameCamel}.Accounts.SessionRotation] == [max_hours: 12]
+    assert config[:${AppNameSnake}][SessionRotation] == [max_hours: 12]
     assert config[:${AppNameSnake}][:allow_email_codes] == true
     refute Keyword.has_key?(config[:${AppNameSnake}], :require_2fa)
     refute Keyword.has_key?(config, :${AppNameSnake}_${ApiNameSnake}_db)

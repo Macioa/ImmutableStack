@@ -155,9 +155,8 @@ const add_auth_account_json_controller = async ({
   @doc "POST /api/accounts: creates an account, beneath parent_account_id when given."
   @auth :user
   def create(%{assigns: %{current_user: user}} = conn, params) do
-    with {:ok, account} <- Accounts.create_account(user, params) do
-      conn |> put_status(:created) |> show(account)
-    else
+    case Accounts.create_account(user, params) do
+      {:ok, account} -> conn |> put_status(:created) |> show(account)
       error -> fail(conn, error)
     end
   end

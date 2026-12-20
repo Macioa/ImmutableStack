@@ -16,7 +16,9 @@ import { rewrite_file } from "../shared/whole_file";
 /** The UI app (my_app_ui) names the module: every UI has a main.tsx
  */
 const mainTsxDoc = (app: string) => `/**
- * The UI's entry point: mounts App into the #root element of index.html.
+ * The UI's entry point: mounts App into the #root element of index.html. Loads the one bundled
+ * theme, named by THEME in config/config.exs (VITE_UI_THEME), and the Cinzel display font, a
+ * fallback for systems without Copperplate that is only downloaded when used.
  *
  * @module ${app}/main
  * @example

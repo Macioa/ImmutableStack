@@ -192,8 +192,6 @@ defmodule ${ApiNameCamel}.Router do
     end
   end
 
-  ## Authentication routes
-
   scope "/", ${ApiNameCamel} do
     pipe_through [:browser, :redirect_if_user_is_authenticated]
 
@@ -224,8 +222,6 @@ defmodule ${ApiNameCamel}.Router do
     get "/users/confirm/:token", UserConfirmationController, :edit
     post "/users/confirm/:token", UserConfirmationController, :update
   end
-
-  ## OAuth routes
 
   scope "/", ${ApiNameCamel} do
     pipe_through(:browser)

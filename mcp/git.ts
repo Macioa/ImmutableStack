@@ -20,16 +20,14 @@ type GitOptions = { cwd: string; onLine?: (line: string) => void };
 const isUmbrella = (dir: string) =>
   existsSync(join(dir, "apps")) && existsSync(join(dir, "mix.exs"));
 
-// The nearest umbrella root at or above dir, or undefined at the filesystem root
-const umbrellaAbove = (dir: string): string | undefined => {
+const nearestUmbrellaRoot = (dir: string): string | undefined => {
   if (isUmbrella(dir)) return dir;
-  return dirname(dir) === dir ? undefined : umbrellaAbove(dirname(dir));
+  return dirname(dir) === dir ? undefined : nearestUmbrellaRoot(dirname(dir));
 };
 
-const projectHome = (cwd: string) => umbrellaAbove(resolve(cwd)) ?? resolve(cwd);
+const projectHome = (cwd: string) => nearestUmbrellaRoot(resolve(cwd)) ?? resolve(cwd);
 
-// gitDom from `immutable -settings -get gitDom`, or "" when unset or false
-const gitDomain = async () => {
+const gitDomainOrEmpty = async () => {
   const { tail } = await runImmutable(["-settings", "-get", "gitDom"]),
     match = tail.match(/result: \[ '([^']*)' \]/);
   return match && match[1] !== "false" ? match[1] : "";
@@ -37,7 +35,7 @@ const gitDomain = async () => {
 
 const runGit = async (args: string[], { cwd, onLine }: GitOptions) => {
   const home = projectHome(cwd),
-    bin = (await gitDomain()) ? "immgit" : "git",
+    bin = (await gitDomainOrEmpty()) ? "immgit" : "git",
     { code, tail } = await runImmutable(args, { cwd: home, onLine, bin });
   return { code, tail, home, bin };
 };

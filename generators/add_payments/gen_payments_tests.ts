@@ -17,15 +17,20 @@ const setup = ({
   Repo,
   AuthWeb,
   AuthRepo,
-}: PaymentsAppData) => `  alias ${AuthWeb}.Accounts.{Account, User}
-  alias ${Web}.Payments
-  alias ${Web}.Payments.Gateway.Fake
+}: PaymentsAppData) => `  alias Ecto.Adapters.SQL.Sandbox
+
+  alias ${AuthWeb}.Accounts.{Account, User}
+
   alias ${AuthRepo}, as: AuthRepo
+
   alias ${Repo}, as: Repo
 
+  alias ${Web}.Payments
+  alias ${Web}.Payments.Gateway.Fake
+
   setup do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(AuthRepo)
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
+    :ok = Sandbox.checkout(AuthRepo)
+    :ok = Sandbox.checkout(Repo)
     plans = Payments.Seeds.seed_plans()
     owner = user()
     master = account("Master", owner)
@@ -177,6 +182,7 @@ const controller_test = (
   use ${data.Web}.ConnCase, async: false
 
   alias Ithibati.Identity.Sessions
+
 ${setup(data)}
   defp api(user) do
     token = user |> Sessions.generate_session_token() |> Base.url_encode64()

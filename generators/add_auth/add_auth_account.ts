@@ -1,5 +1,6 @@
 /**
  * Account page, two-factor (authenticator app, email codes), password reset and change.
+ * Templates mirror a verified sample app; app names are interpolated.
  *
  * @module generators/add_auth/add_auth_account
  * @example
@@ -11,9 +12,6 @@
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
-
-// Account page, two-factor (authenticator app, email codes), password reset and change.
-// Templates mirror a verified sample app; app names are interpolated.
 
 const add_auth_login_modal_test = async ({ LibDir }: ApiAppData) =>
   generateFile(
@@ -269,10 +267,10 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({ token, o
     "add_auth_reset_password_modal",
   );
 
-const add_auth_account_modal_test = async ({ AppNameCamel, LibDir }: ApiAppData) =>
+const add_auth_account_modal_test = async ({ AppNameCamel, AuthAccountUiDir }: ApiAppData) =>
   generateFile(
     {
-      dir: join(LibDir || "", "lib/typescript/components/auth/account"),
+      dir: AuthAccountUiDir,
       filename: "AccountModal.test.tsx",
       content: `import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -521,10 +519,10 @@ test("connected accounts lists each linked account, two from one provider too", 
     "add_auth_account_modal_test",
   );
 
-const add_auth_account_modal = async ({ LibDir }: ApiAppData) =>
+const add_auth_account_modal = async ({ AuthAccountUiDir }: ApiAppData) =>
   generateFile(
     {
-      dir: join(LibDir || "", "lib/typescript/components/auth/account"),
+      dir: AuthAccountUiDir,
       filename: "AccountModal.tsx",
       content: `/**
  * The signed-in user's profile modal: a menu of panels for the overview, email, password,
@@ -732,10 +730,10 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     "add_auth_account_modal",
   );
 
-const add_auth_authenticator_panel = async ({ LibDir }: ApiAppData) =>
+const add_auth_authenticator_panel = async ({ AuthAccountUiDir }: ApiAppData) =>
   generateFile(
     {
-      dir: join(LibDir || "", "lib/typescript/components/auth/account"),
+      dir: AuthAccountUiDir,
       filename: "AuthenticatorPanel.tsx",
       content: `/**
  * Account modal panel: sets up or removes an authenticator app (TOTP) as a second factor.
@@ -821,10 +819,10 @@ export const AuthenticatorPanel: React.FC<PanelProps> = ({ security, setSecurity
     "add_auth_authenticator_panel",
   );
 
-const add_auth_email_codes_panel = async ({ LibDir }: ApiAppData) =>
+const add_auth_email_codes_panel = async ({ AuthAccountUiDir }: ApiAppData) =>
   generateFile(
     {
-      dir: join(LibDir || "", "lib/typescript/components/auth/account"),
+      dir: AuthAccountUiDir,
       filename: "EmailCodesPanel.tsx",
       content: `/**
  * Account modal panel: turns sign-in codes sent by email on or off as a second factor.
@@ -940,10 +938,10 @@ export const EmailCodesPanel: React.FC<PanelProps> = ({
     "add_auth_email_codes_panel",
   );
 
-const add_auth_invitations_panel = async ({ LibDir }: ApiAppData) =>
+const add_auth_invitations_panel = async ({ AuthAccountUiDir }: ApiAppData) =>
   generateFile(
     {
-      dir: join(LibDir || "", "lib/typescript/components/auth/account"),
+      dir: AuthAccountUiDir,
       filename: "InvitationsPanel.tsx",
       content: `/**
  * Account modal panel: lists, sends and withdraws invitations to create an account.
@@ -1028,10 +1026,10 @@ export const InvitationsPanel: React.FC<PanelProps> = () => {
     "add_auth_invitations_panel",
   );
 
-const add_auth_overview_panel = async ({ LibDir }: ApiAppData) =>
+const add_auth_overview_panel = async ({ AuthAccountUiDir }: ApiAppData) =>
   generateFile(
     {
-      dir: join(LibDir || "", "lib/typescript/components/auth/account"),
+      dir: AuthAccountUiDir,
       filename: "OverviewPanel.tsx",
       content: `/**
  * Account modal panel: the user's email and when the account was created.
@@ -1090,10 +1088,10 @@ export const OverviewPanel: React.FC<PanelProps> = ({
     "add_auth_overview_panel",
   );
 
-const add_auth_passkeys_panel = async ({ LibDir }: ApiAppData) =>
+const add_auth_passkeys_panel = async ({ AuthAccountUiDir }: ApiAppData) =>
   generateFile(
     {
-      dir: join(LibDir || "", "lib/typescript/components/auth/account"),
+      dir: AuthAccountUiDir,
       filename: "PasskeysPanel.tsx",
       content: `/**
  * Account modal panel: lists, adds, renames and removes the user's passkeys.
@@ -1151,10 +1149,10 @@ export const PasskeysPanel: React.FC<PanelProps> = () => {
     "add_auth_passkeys_panel",
   );
 
-const add_auth_password_panel = async ({ LibDir }: ApiAppData) =>
+const add_auth_password_panel = async ({ AuthAccountUiDir }: ApiAppData) =>
   generateFile(
     {
-      dir: join(LibDir || "", "lib/typescript/components/auth/account"),
+      dir: AuthAccountUiDir,
       filename: "PasswordPanel.tsx",
       content: `/**
  * Account modal panel: changes or sets the user's password.
@@ -1233,10 +1231,10 @@ export const PasswordPanel: React.FC<PanelProps> = ({ email, security, refresh }
     "add_auth_password_panel",
   );
 
-const add_auth_recovery_codes_panel = async ({ LibDir }: ApiAppData) =>
+const add_auth_recovery_codes_panel = async ({ AuthAccountUiDir }: ApiAppData) =>
   generateFile(
     {
-      dir: join(LibDir || "", "lib/typescript/components/auth/account"),
+      dir: AuthAccountUiDir,
       filename: "RecoveryCodesPanel.tsx",
       content: `/**
  * Account modal panel: shows how many recovery codes are left and issues a new batch.
@@ -1299,10 +1297,10 @@ export const RecoveryCodesPanel: React.FC<PanelProps> = ({
     "add_auth_recovery_codes_panel",
   );
 
-const add_auth_sessions_panel = async ({ LibDir }: ApiAppData) =>
+const add_auth_sessions_panel = async ({ AuthAccountUiDir }: ApiAppData) =>
   generateFile(
     {
-      dir: join(LibDir || "", "lib/typescript/components/auth/account"),
+      dir: AuthAccountUiDir,
       filename: "SessionsPanel.tsx",
       content: `/**
  * Account modal panel: signs the user out of every other session.
@@ -1343,10 +1341,10 @@ export const SessionsPanel: React.FC<PanelProps> = () => {
     "add_auth_sessions_panel",
   );
 
-const add_auth_two_factor_panel = async ({ LibDir }: ApiAppData) =>
+const add_auth_two_factor_panel = async ({ AuthAccountUiDir }: ApiAppData) =>
   generateFile(
     {
-      dir: join(LibDir || "", "lib/typescript/components/auth/account"),
+      dir: AuthAccountUiDir,
       filename: "TwoFactorPanel.tsx",
       content: `/**
  * Account modal panel: requires a second factor at sign-in and shows the methods set up.
@@ -1459,10 +1457,10 @@ export const TwoFactorPanel: React.FC<PanelProps> = ({
     "add_auth_two_factor_panel",
   );
 
-const add_auth_account_styles = async ({ LibDir }: ApiAppData) =>
+const add_auth_account_styles = async ({ AuthAccountUiDir }: ApiAppData) =>
   generateFile(
     {
-      dir: join(LibDir || "", "lib/typescript/components/auth/account"),
+      dir: AuthAccountUiDir,
       filename: "account.css",
       content: `.account-modal .ant-modal-body {
   padding: 0;
@@ -1791,10 +1789,10 @@ const add_auth_account_styles = async ({ LibDir }: ApiAppData) =>
     "add_auth_account_styles",
   );
 
-const add_auth_panel = async ({ LibDir }: ApiAppData) =>
+const add_auth_panel = async ({ AuthAccountUiDir }: ApiAppData) =>
   generateFile(
     {
-      dir: join(LibDir || "", "lib/typescript/components/auth/account"),
+      dir: AuthAccountUiDir,
       filename: "panel.tsx",
       content: `/**
  * Shared pieces of the account panels: the panel header and attempt, which runs a request and
@@ -2451,7 +2449,10 @@ const add_auth_two_factor = async ({
   import Ecto.Query, warn: false
 
   alias Ecto.Changeset
+
   alias ${ApiNameCamel}.Accounts.{Account, User, UserNotifier, UserToken}
+  alias ${ApiNameCamel}.Accounts.Offers
+
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
   @issuer "${AppNameCamel}"
@@ -2459,8 +2460,6 @@ const add_auth_two_factor = async ({
   @email_code_minutes 10
   @challenge_salt "two_factor"
   @challenge_seconds 300
-
-  ## Status
 
   @doc "Whether email is set up (config/<env>/external_service_keys/email.exs), so email codes can be offered."
   def email_available?, do: Application.get_env(:${AppNameSnake}, :email, [])[:enabled] != false
@@ -2541,7 +2540,7 @@ const add_auth_two_factor = async ({
       from(a in Account, where: a.id == ^account_id)
       |> account_chain()
       |> where([a], a.owner_id == ^user_id)
-      |> Repo.exists?() or ${ApiNameCamel}.Accounts.Offers.admin?(user, account_id)
+      |> Repo.exists?() or Offers.admin?(user, account_id)
 
   @typedoc "Whether two-factor is required and email codes are allowed."
   @type requirement :: %{require_2fa: boolean(), allow_email_codes: boolean()}
@@ -2722,8 +2721,6 @@ const add_auth_two_factor = async ({
     end
   end
 
-  ## Authenticator app
-
   @doc "A fresh secret and the otpauth URI an authenticator app scans."
   def new_totp do
     secret = NimbleTOTP.secret()
@@ -2756,8 +2753,6 @@ const add_auth_two_factor = async ({
   end
 
   defp verify_totp(_user, _code), do: {:error, :invalid_code}
-
-  ## Email codes
 
   @doc "Emails a six digit code, replacing any code sent before."
   def deliver_email_code(%User{} = user) do
@@ -2818,8 +2813,6 @@ const add_auth_two_factor = async ({
         two_factor_enabled: false
       )
 
-  ## Sign-in challenge
-
   @doc "A short-lived token standing in for a correct password until the second factor arrives."
   def challenge(%User{id: id}), do: Phoenix.Token.sign(${ApiNameCamel}.Endpoint, @challenge_salt, id)
 
@@ -2845,8 +2838,6 @@ const add_auth_two_factor = async ({
       {"email", true} -> verify_email(user, code)
     end
   end
-
-  ## Helpers
 
   defp update_and_relax(user, changes) do
     with {:ok, user} <- save(user, changes) do
@@ -2918,6 +2909,8 @@ const add_auth_password_json_controller = async ({
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.ApiSchemas
 
+  alias ${AppNameCamel}.Utils.ErrorBody
+
   @doc false
   def __openapi__,
     do: %{
@@ -2954,7 +2947,7 @@ const add_auth_password_json_controller = async ({
          {:ok, _user} <- Accounts.reset_user_password(user, Map.take(params, ["password", "password_confirmation"])) do
       json(conn, ${ApiNameCamel}.ResponseBodies.status("reset"))
     else
-      nil -> conn |> put_status(:not_found) |> json(${AppNameCamel}.Utils.ErrorBody.error("invalid_token"))
+      nil -> conn |> put_status(:not_found) |> json(ErrorBody.error("invalid_token"))
       {:error, changeset} -> errors(conn, changeset)
     end
   end
@@ -2972,7 +2965,7 @@ const add_auth_password_json_controller = async ({
     do:
       conn
       |> put_status(:unprocessable_entity)
-      |> json(${AppNameCamel}.Utils.ErrorBody.field_errors(changeset))
+      |> json(ErrorBody.field_errors(changeset))
 end
 `,
     },
@@ -3007,11 +3000,14 @@ const add_auth_security_json_controller = async ({
   use ${ApiNameCamel}, :controller
   use ${AppNameCamel}.Utils.DeclareAuth
 
+  alias Ithibati.Identity.RecoveryCodes
+
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.{Account, TwoFactor}
-  alias Ithibati.Identity.RecoveryCodes
   alias ${ApiNameCamel}.ApiSchemas
+
   alias ${AppNameCamel}.AuthRepo, as: Repo
+  alias ${AppNameCamel}.Utils.ErrorBody
 
   @doc false
   def __openapi__,
@@ -3108,7 +3104,7 @@ const add_auth_security_json_controller = async ({
         json(conn, ${ApiNameCamel}.ResponseBodies.status("sent"))
 
       false ->
-        conn |> put_status(:unprocessable_entity) |> json(${AppNameCamel}.Utils.ErrorBody.error("email_codes_off"))
+        conn |> put_status(:unprocessable_entity) |> json(ErrorBody.error("email_codes_off"))
     end
   end
 
@@ -3174,18 +3170,18 @@ const add_auth_security_json_controller = async ({
   end
 
   defp account_error(conn, {:error, :forbidden}),
-    do: conn |> put_status(:forbidden) |> json(${AppNameCamel}.Utils.ErrorBody.error("forbidden"))
+    do: conn |> put_status(:forbidden) |> json(ErrorBody.error("forbidden"))
 
   defp account_error(conn, _error),
-    do: conn |> put_status(:not_found) |> json(${AppNameCamel}.Utils.ErrorBody.error("not_found"))
+    do: conn |> put_status(:not_found) |> json(ErrorBody.error("not_found"))
 
   defp respond(conn, {:ok, user}), do: render_status(conn, user)
 
   defp respond(conn, {:error, reason}) when is_atom(reason),
-    do: conn |> put_status(:unprocessable_entity) |> json(${AppNameCamel}.Utils.ErrorBody.error(to_string(reason)))
+    do: conn |> put_status(:unprocessable_entity) |> json(ErrorBody.error(to_string(reason)))
 
   defp respond(conn, {:error, _changeset}),
-    do: conn |> put_status(:unprocessable_entity) |> json(${AppNameCamel}.Utils.ErrorBody.error("invalid"))
+    do: conn |> put_status(:unprocessable_entity) |> json(ErrorBody.error("invalid"))
 
   defp render_status(conn, user),
     do: json(conn, ${ApiNameCamel}.ResponseBodies.data(TwoFactor.security_status(user, RecoveryCodes.remaining(user))))
@@ -3229,8 +3225,10 @@ const add_auth_two_factor_json_controller = async ({
   use ${AppNameCamel}.Utils.DeclareAuth
 
   alias ${ApiNameCamel}.Accounts.{Recovery, SignInLockout, TwoFactor}
-  alias ${ApiNameCamel}.UserSessionJSONController
   alias ${ApiNameCamel}.ApiSchemas
+  alias ${ApiNameCamel}.UserSessionJSONController
+
+  alias ${AppNameCamel}.Utils.ErrorBody
 
   @doc false
   def __openapi__,
@@ -3348,7 +3346,7 @@ const add_auth_two_factor_json_controller = async ({
   defp error(conn, :locked), do: UserSessionJSONController.locked(conn)
 
   defp error(conn, reason),
-    do: conn |> put_status(:unauthorized) |> json(${AppNameCamel}.Utils.ErrorBody.error(to_string(reason)))
+    do: conn |> put_status(:unauthorized) |> json(ErrorBody.error(to_string(reason)))
 end
 `,
     },
@@ -3372,15 +3370,18 @@ const add_auth_account_security_test = async ({
       content: `defmodule ${ApiNameCamel}.AccountSecurityTest do
   use ${ApiNameCamel}.ConnCase, async: false
 
+  alias Ecto.Adapters.SQL.Sandbox
   alias Ithibati.Identity.{RecoveryCodes, Sessions}
+
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.User
+
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
   @password "correct horse battery"
 
   setup do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
+    :ok = Sandbox.checkout(Repo)
     ${ApiNameCamel}.IthibatiHelpers.claim_instance!()
     {:ok, user} = Accounts.register_user(%{email: "user#{System.unique_integer([:positive])}@example.com", password: @password})
     {:ok, user: user}
@@ -3627,13 +3628,13 @@ const add_auth_fake_auth_server = async (
 
 /** Account page: change email, verified first while require_2fa is on */
 const add_auth_email_panel = async ({
-  LibDir,
   AppNameCamel: _AppNameCamel,
   AppNameSnake: _AppNameSnake,
+  AuthAccountUiDir,
 }: ApiAppData) =>
   generateFile(
     {
-      dir: join(LibDir || "", "lib/typescript/components/auth/account"),
+      dir: AuthAccountUiDir,
       filename: "EmailPanel.tsx",
       content: `/**
  * Account modal panel: changes the user's email, with a code sent to the new address when
@@ -3740,13 +3741,13 @@ export const EmailPanel: React.FC<PanelProps> = ({ email, security }) => {
 
 /** Account page: linked OAuth accounts, several per provider */
 const add_auth_connected_accounts_panel = async ({
-  LibDir,
   AppNameCamel: _AppNameCamel,
   AppNameSnake: _AppNameSnake,
+  AuthAccountUiDir,
 }: ApiAppData) =>
   generateFile(
     {
-      dir: join(LibDir || "", "lib/typescript/components/auth/account"),
+      dir: AuthAccountUiDir,
       filename: "ConnectedAccountsPanel.tsx",
       content: `/**
  * Account modal panel: lists, links and unlinks the user's OAuth accounts.
@@ -4017,15 +4018,18 @@ const add_auth_account_identity_test = async ({
   @moduledoc "require_2fa, changing email, and OAuth accounts (sign-up, linking, removing)."
   use ${ApiNameCamel}.ConnCase, async: false
 
+  alias Ecto.Adapters.SQL.Sandbox
   alias Ithibati.Identity.Sessions
+
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.{Account, OAuthAccounts, TwoFactor, User}
+
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
   @password "correct horse battery"
 
   setup do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
+    :ok = Sandbox.checkout(Repo)
     ${ApiNameCamel}.IthibatiHelpers.claim_instance!()
     on_exit(fn ->
       Application.put_env(:${AppNameSnake}, :require_2fa, false)

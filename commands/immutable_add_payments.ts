@@ -23,7 +23,6 @@ applyPinnedVersions(__dirname);
 
 const USAGE = ["Usage: immutable -add_payments [-quick]", "Example: immutable -add_payments"];
 
-// Args: flags can go anywhere on the command line
 const argv = process.argv.slice(2),
   { quick } = parseFlags(argv),
   args = positionalArgs(argv);

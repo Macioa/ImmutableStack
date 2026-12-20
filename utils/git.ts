@@ -1,6 +1,10 @@
 /**
  * Git helpers: initializes a project repository with a private remote on the git domain, deletes an app's repositories and adds the apps as submodules. Installs and configures git first when missing. Paths use node's path module, so the same calls work on Windows, macOS and Linux.
  *
+ * A repository is private by default. One that exists is reused, and a failed create (rate limit,
+ * auth) stops there with gh's message. Submodules are pushed one at a time, since parallel pushes
+ * collide in the credential helper (exit 128 on Windows).
+ *
  * @module utils/git
  * @example
  * ```ts
@@ -48,9 +52,7 @@ const appRepoName = (dir: string, projectName: string) =>
 const repoVisibility = async () =>
   (await getSetting("gitPrivate")) === "false" ? "public" : "private";
 
-/** Repo on the owner (private by default), then a first commit on main pushed to it */
 const repoCommands = (gitDomain: string, repo: string, { visibility = "private" } = {}) => [
-  // Reuse an existing repo; a failed create (rate limit, auth) stops here with gh's message
   `gh repo view ${domainOwner(gitDomain)}/${repo} --json name || gh repo create ${domainOwner(gitDomain)}/${repo} --${visibility}`,
   "git init",
   "git config core.autocrlf false",
@@ -221,7 +223,6 @@ export const addGitSubmodules = async (projectDir: string, appsDir: string, gitD
         `git push -u origin ${BRANCH}`,
       ];
 
-    // One app at a time: parallel pushes collide in the credential helper (exit 128 on Windows)
     await directories.reduce(
       (previous, dir) =>
         previous.then(() =>

@@ -18,7 +18,6 @@ import { run_genfile } from "@/composite/genfile/command";
 
 const USAGE = ["Please provide a name as an argument."];
 
-// Args: flags can go anywhere on the command line
 const argv = process.argv.slice(2),
   { quick } = parseFlags(argv),
   [genName] = positionalArgs(argv);

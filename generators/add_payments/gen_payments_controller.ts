@@ -28,8 +28,8 @@ const controller = ({ Web }: PaymentsAppData) => `defmodule ${Web}.PaymentsJSONC
   """
   use ${Web}, :controller
 
-  alias ${Web}.Payments
   alias ${Web}.ApiSchemas
+  alias ${Web}.Payments
 
   @plan_fields ~w(id name description price currency coverage active billing_account_id metadata)a
   @subscription_plan_fields @plan_fields ++ ~w(interval interval_count trial_days)a

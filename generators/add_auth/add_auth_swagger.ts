@@ -38,6 +38,7 @@ const swagger_oauth_controller = ({
 
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.{ApiToken, PasswordSignIn}
+  alias ${ApiNameCamel}.OAuth.Adapter
 
   @code_salt "swagger oauth code"
   @code_max_age 60
@@ -145,7 +146,7 @@ const swagger_oauth_controller = ({
   defp sign_in_first(conn, params) do
     back = ${ApiNameCamel}.Endpoint.url() <> "/oauth/authorize?" <> URI.encode_query(params)
 
-    case ${ApiNameCamel}.OAuth.Adapter.public_providers() do
+    case Adapter.public_providers() do
       [] -> conn |> put_status(:bad_request) |> text("No OAuth provider is configured; use the password flow.")
       [%{name: name}] -> redirect(conn, to: provider_path(name, back))
       providers -> conn |> put_resp_content_type("text/html") |> send_resp(200, chooser(providers, back))
@@ -178,8 +179,11 @@ const swagger_oauth_controller_test = ({
 }: ApiAppData) => `defmodule ${ApiNameCamel}.SwaggerOAuthControllerTest do
   use ${ApiNameCamel}.ConnCase, async: false
 
+  alias Ecto.Adapters.SQL.Sandbox
+
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.ApiToken
+
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
   @password "correct horse battery"
@@ -187,7 +191,7 @@ const swagger_oauth_controller_test = ({
   @verifier "a-long-enough-pkce-code-verifier-for-the-swagger-ui-test"
 
   setup do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
+    :ok = Sandbox.checkout(Repo)
     ${ApiNameCamel}.IthibatiHelpers.claim_instance!()
 
     {:ok, user} =

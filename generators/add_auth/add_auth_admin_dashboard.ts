@@ -32,10 +32,11 @@ const admin_context = ({
   """
   import Ecto.Query
 
-  alias ${AppNameCamel}.AuthRepo, as: Repo
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Admin.Roles
   alias ${ApiNameCamel}.UIUrl
+
+  alias ${AppNameCamel}.AuthRepo, as: Repo
 
   alias ${ApiNameCamel}.Accounts.{
     AccessTag,
@@ -530,9 +531,10 @@ const admin_dashboard_test = ({
   import ${ApiNameCamel}.AuthTestHelpers
   import Phoenix.LiveViewTest
 
+  alias Ecto.Adapters.SQL.Sandbox
+
   alias ${ApiNameCamel}.{Accounts, Admin, IthibatiHelpers}
   alias ${ApiNameCamel}.Accounts.{Invitation, OAuthAccounts, Recovery, SessionRotation}
-  alias Ecto.Adapters.SQL.Sandbox
 
   @path "/dev/dashboard/admin"
 

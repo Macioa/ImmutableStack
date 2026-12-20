@@ -27,7 +27,6 @@ const USAGE = [
   "Example: immutable -add_api admin 5000",
 ];
 
-// Args: flags can go anywhere on the command line
 const argv = process.argv.slice(2),
   { quick } = parseFlags(argv),
   [nameArg, portArg] = positionalArgs(argv);

@@ -35,8 +35,12 @@ const api_auth = ({
   import Plug.Conn
   import Phoenix.Controller, only: [json: 2]
 
+  alias Ithibati.Web.Gate
+
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.ApiToken
+
+  alias ${AppNameCamel}.Utils.ErrorBody
 
   @impl Plug
   def init(opts), do: opts
@@ -46,7 +50,7 @@ const api_auth = ({
     token = request_token(conn)
 
     case user_from_token(token) do
-      nil -> conn |> put_status(:unauthorized) |> json(${AppNameCamel}.Utils.ErrorBody.error("Not authenticated")) |> halt()
+      nil -> conn |> put_status(:unauthorized) |> json(ErrorBody.error("Not authenticated")) |> halt()
       user -> conn |> assign(:current_user, user) |> assign(:token_account, token_account(token))
     end
   end
@@ -70,7 +74,7 @@ const api_auth = ({
   def socket_id(token) do
     case ApiToken.access_token?(token) && ApiToken.verify(token) do
       {:ok, %{"sid" => sid}} -> sid
-      _session -> token |> Base.url_decode64!() |> Ithibati.Web.Gate.live_socket_id()
+      _session -> token |> Base.url_decode64!() |> Gate.live_socket_id()
     end
   end
 

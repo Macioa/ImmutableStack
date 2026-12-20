@@ -38,8 +38,7 @@ const endpoint = (lib: string, AppNameSnake: string) => {
     [
       T.BEFORE,
       rootStaticPlug(AppNameSnake),
-      `# The Phoenix and LiveView JS clients, served from their packages
-  plug(Plug.Static, at: "/vendor/phoenix", from: {:phoenix, "priv/static"})
+      `plug(Plug.Static, at: "/vendor/phoenix", from: {:phoenix, "priv/static"})
   plug(Plug.Static, at: "/vendor/phoenix_live_view", from: {:phoenix_live_view, "priv/static"})
 
   `,
@@ -69,8 +68,7 @@ const router = (lib: string, web: string) => {
     [
       T.BEFORE,
       /pipeline\s+:api\s+do/,
-      `# LiveView pages: live("/path", SomeLive) in a scope that pipes through :browser
-  pipeline :browser do
+      `pipeline :browser do
     plug(:fetch_session)
     plug(:put_root_layout, html: {${web}.Layouts, :root})
     plug(:protect_from_forgery)

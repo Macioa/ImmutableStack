@@ -5,6 +5,9 @@
  * Usage: immutable -gen <genfile_path> [-quick]
  * Usage: immutable -genfile. Reads the genfile, writes the front end, then the server components,
  *
+ * In a genfile, `live` says what each context broadcast does to the list, and `ui_path` is the
+ * older form of `ui`, naming one UI dir.
+ *
  * @module commands/immutable_gen
  * @example
  * ```sh
@@ -31,7 +34,7 @@ type ImmutableGenerator = {
   db?: string;
   tenant?: boolean;
   ui?: string[] | string;
-  ui_path?: string; // legacy: one UI dir
+  ui_path?: string;
   target: GenTarget;
   generate: {
     requests?: ImmutableRequests;
@@ -60,7 +63,6 @@ interface ImmutableContext {
 
 type ImmutableLiveInsert = "insert" | "insert_at_start" | "insert_at_end";
 
-// Server pushes for one entity: what each context broadcast does to the list
 interface ImmutableLive {
   auth_tags?: string[];
   created?: ImmutableLiveInsert;
@@ -110,7 +112,6 @@ enum GenTypesKey {
 
 type GenTypes = { [key in GenTypesKey]?: TypeDict };
 
-// Args: flags can go anywhere on the command line
 const argv = process.argv.slice(2),
   { quick } = parseFlags(argv),
   args = positionalArgs(argv);
