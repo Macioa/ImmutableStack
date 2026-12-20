@@ -12,7 +12,7 @@
  * await run_secure_gen(".secure_genfile_api_key.ts", { quick: true });
  * ```
  */
-import { has_auth_app } from "@/composite/add_auth";
+import { has_auth_app } from "@/utils/auth_app";
 import { readSecureGenFile, SecureGenerator } from "@/readers/secure_genfile";
 import { getAppData } from "@/readers/get_app_data";
 import { gen_vault_core } from "@/generators/secure_gen/gen_vault_core";

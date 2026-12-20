@@ -13,6 +13,7 @@ import { envConfigDir } from "@/utils/config_paths";
 import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { devCorsConfig } from "@/utils/cors";
+import { relaxedSecurityHeadersConfig } from "@/utils/security_headers";
 
 const gen_dev_config_env = async ({
   UmbrellaDir,
@@ -88,6 +89,8 @@ config :phoenix, :plug_init_mode, :runtime
 # Set a higher stacktrace during development. Avoid configuring such
 # in production as building large stacktraces may be expensive.
 config :phoenix, :stacktrace_depth, 20
+
+${relaxedSecurityHeadersConfig(AppNameSnake)}
 `;
 
   return generateFile(

@@ -13,6 +13,7 @@
  */
 import { join } from "../../utils/path";
 import { generateFile } from "..";
+import { gen_swagger_types } from "./gen_swagger_types";
 import { AppData } from "../../readers/get_app_data";
 
 /**
@@ -147,34 +148,29 @@ const swaggerTask = ({
 
   --auto runs only when auto_swagger is on, as a build that serves every app (the server image).
 
-  @errors_schema is the body every error response sends (FallbackController, ErrorJSON): errors
-  maps a field or "detail" to a message or messages, error is one message; a 422 also echoes the
-  submitted fields.
+  Responses are typed from the code's typespecs (\`${AppNameCamel}.Swagger.Typespec\`): each action's
+  answers are found in its controller (\`${AppNameCamel}.Swagger.Responses\`), the template it renders or
+  the body function it sends, and the spec shows those functions' @spec return types; errors are
+  \`${AppNameCamel}.Utils.ErrorBody.t\`. A controller that builds a body inline keeps PhoenixSpec's
+  inferred shape, or its __openapi__/0 declaration:
+  %{action => %{request: schema, parameters: [parameter], responses: %{status => schema}}},
+  looked up by {OpenAPI path, verb}. Query parameters (PhoenixSpec lists path parameters only)
+  are added after the path ones.
 
-  PhoenixSpec types what JSON views and changeset casts show. The rest is declared here: every
-  4xx response is an Errors body, and a controller that builds bodies inline exports
-  __openapi__/0, %{action => %{request: schema, parameters: [parameter], responses: %{status => schema}}},
-  looked up by {OpenAPI path, verb}. Query parameters (PhoenixSpec lists path parameters only) are
-  added after the path ones. A declared success replaces every inferred one (PhoenixSpec guesses 201
-  for create, 204 for delete); a 4xx the controller did not declare sends the fallback's Errors body.
-
-
-
-
-
-
-
-
+  Each action's @auth (\`__auth__/0\`, see \`${AppNameCamel}.Utils.DeclareAuth\`) sets its security, scopes
+  and requirement text (\`${AppNameCamel}.Swagger.Auth\`); a controller with only auth_tags exports
+  __auth_tags__/0, whose names become its scopes. Action @docs and controller @moduledocs become
+  the operations' and tags' descriptions.
 
   Swagger documents the JSON API, not the pages an app serves.
-
-  Controllers generated with auth_tags export __auth_tags__/0: their operations list the names
-  as OAuth2 scopes and say which access the route needs.
 
   Each app's router is its own module that uses Phoenix.Router. From the umbrella root an app
   is a dependency; while it compiles, it is the current project.
   """
   use Mix.Task
+
+  alias ${AppNameCamel}.Swagger.{Auth, Docs, Responses, Typespec}
+  alias ${AppNameCamel}.Utils.ErrorBody
 
   @impl Mix.Task
   def run(args) do
@@ -212,7 +208,159 @@ const swaggerTask = ({
     |> Map.update!(:paths, &api_paths/1)
     |> Map.update!(:paths, &with_auth_tags(&1, router))
     |> declare_types(router)
+    |> typed(router)
   end
+
+  defp typed(spec, router) do
+    routes = Enum.group_by(router.__routes__(), &{openapi_path(&1.path), to_string(&1.verb)})
+    auth = Auth.declarations(router)
+    {_errors, components} = Typespec.type_ref(ErrorBody, :t, spec.components.schemas)
+
+    {paths, components} =
+      Enum.map_reduce(spec.paths, components, fn {path, ops}, acc ->
+        {ops, acc} =
+          Enum.map_reduce(ops, acc, fn {verb, op}, acc ->
+            route = routes |> Map.get({to_string(path), to_string(verb)}, []) |> List.first()
+            {op, acc} = typed_operation(op, route, auth, acc)
+            {{verb, op}, acc}
+          end)
+
+        {{path, Map.new(ops)}, acc}
+      end)
+
+    used =
+      for {_path, ops} <- paths,
+          {_verb, op} <- ops,
+          tag <- Map.get(op, :tags, []),
+          into: MapSet.new(),
+          do: tag
+
+    tags = router |> controller_tags() |> Enum.filter(&MapSet.member?(used, &1.name))
+
+    %{spec | paths: Map.new(paths), components: %{spec.components | schemas: components}}
+    |> Map.update(:tags, tags, &(&1 ++ tags))
+    |> without_unused_schemas()
+  end
+
+  defp without_unused_schemas(spec) do
+    used = spec |> Map.delete(:components) |> referenced(spec.components.schemas, MapSet.new())
+
+    update_in(
+      spec.components.schemas,
+      &Map.filter(&1, fn {name, _} -> MapSet.member?(used, name) end)
+    )
+  end
+
+  defp referenced(value, schemas, seen) do
+    value
+    |> refs()
+    |> Enum.reject(&MapSet.member?(seen, &1))
+    |> Enum.reduce(seen, fn name, acc ->
+      referenced(schemas[name], schemas, MapSet.put(acc, name))
+    end)
+  end
+
+  defp refs(value),
+    do:
+      Regex.scan(~r{#/components/schemas/([^"]+)}, Jason.encode!(value), capture: :all_but_first)
+      |> List.flatten()
+      |> Enum.uniq()
+
+  defp typed_operation(op, nil, _auth, acc), do: {op, acc}
+
+  defp typed_operation(op, %{plug: controller, plug_opts: action}, auth, acc) do
+    {responses, acc} = typed_responses(op.responses, Responses.of(controller, action), acc)
+
+    op =
+      %{op | responses: Map.new(responses)}
+      |> Map.put(:tags, [tag(controller)])
+      |> documented(controller, action)
+      |> authorized(auth[{controller, action}])
+
+    {op, acc}
+  end
+
+  defp typed_responses(responses, answers, acc) do
+    {typed, acc} =
+      answers
+      |> Enum.group_by(& &1.status)
+      |> Enum.map_reduce(acc, fn {status, group}, acc ->
+        {schemas, acc} = Enum.map_reduce(group, acc, &answer_schema/2)
+        {{to_string(status), group, Enum.reject(schemas, &is_nil/1)}, acc}
+      end)
+
+    typed = Enum.reject(typed, fn {_status, _group, schemas} -> schemas == [] end)
+    {Enum.reduce(typed, without_typed_success(responses, typed), &put_typed/2), acc}
+  end
+
+  defp answer_schema(%{body: {:render, view, template}}, acc),
+    do: Typespec.return_schema(view, template, acc)
+
+  defp answer_schema(%{body: {:call, {module, fun}, inner}}, acc) do
+    {outer, acc} = Typespec.return_schema(module, fun, acc)
+    {inner_schema, acc} = inner_schema(inner, acc)
+    {Typespec.fill(outer, inner_schema, acc), acc}
+  end
+
+  defp inner_schema(nil, acc), do: {nil, acc}
+  defp inner_schema({:list, call}, acc) do
+    {items, acc} = inner_schema(call, acc)
+    {items && %{type: "array", items: items}, acc}
+  end
+
+  defp inner_schema({module, fun}, acc), do: Typespec.return_schema(module, fun, acc)
+
+  defp put_typed({status, group, schemas}, responses) do
+    schema =
+      if match?([_], Enum.uniq(schemas)), do: hd(schemas), else: %{oneOf: Enum.uniq(schemas)}
+
+    headers = group |> Enum.flat_map(& &1.headers) |> Enum.uniq()
+
+    Map.put(
+      responses,
+      status,
+      %{description: describe_status(status), content: json_body(schema)}
+      |> with_headers(headers)
+    )
+  end
+
+  defp with_headers(response, []), do: response
+
+  defp with_headers(response, headers),
+    do: Map.put(response, :headers, Map.new(headers, &{&1, %{schema: %{type: "string"}}}))
+
+  defp without_typed_success(responses, typed) do
+    case Enum.any?(typed, fn {status, _, _} -> String.starts_with?(status, "2") end) do
+      true -> Map.reject(responses, fn {status, _} -> String.starts_with?(status, "2") end)
+      false -> responses
+    end
+  end
+
+  defp authorized(op, nil), do: op
+  defp authorized(op, declaration), do: Auth.operation(op, declaration)
+
+  defp documented(op, controller, action) do
+    case Docs.doc(controller, {:function, action, 2}) do
+      nil ->
+        op
+
+      doc ->
+        op
+        |> Map.put_new(:summary, doc |> String.split("\\n") |> hd())
+        |> Map.put_new(:description, doc)
+    end
+  end
+
+  defp controller_tags(router) do
+    router.__routes__()
+    |> Enum.map(& &1.plug)
+    |> Enum.uniq()
+    |> Enum.filter(&String.starts_with?(to_string(&1), "Elixir."))
+    |> Enum.map(&%{name: tag(&1), description: Docs.moduledoc(&1)})
+    |> Enum.reject(&is_nil(&1.description))
+  end
+
+  defp tag(controller), do: controller |> Docs.short_name() |> String.replace_suffix("Controller", "")
 
   defp write_all(files, spec) do
     json = Jason.encode_to_iodata!(spec, pretty: true)
@@ -225,34 +373,20 @@ const swaggerTask = ({
     {:ok, map_size(spec.paths)}
   end
 
-  @errors_schema %{
-    type: "object",
-    description: "An error: errors by field (or detail), or a single error",
-    properties: %{
-      errors: %{
-        type: "object",
-        additionalProperties: %{
-          oneOf: [%{type: "string"}, %{type: "array", items: %{type: "string"}}]
-        }
-      },
-      error: %{type: "string"}
-    }
-  }
-
   defp declare_types(spec, router) do
     declared = declarations(router)
 
     spec
-    |> Map.update(:components, %{schemas: %{"Errors" => @errors_schema}}, &with_errors_schema/1)
+    |> Map.put_new(:components, %{schemas: %{}})
     |> Map.update!(:paths, &declare_paths(&1, declared))
   end
 
-  defp with_errors_schema(components),
-    do: Map.update(components, :schemas, %{"Errors" => @errors_schema}, &Map.put(&1, "Errors", @errors_schema))
-
   defp declare_paths(paths, declared) do
     Map.new(paths, fn {path, ops} ->
-      {path, Map.new(ops, fn {verb, op} -> {verb, declare_operation(op, declared[{to_string(path), to_string(verb)}] || %{})} end)}
+      {path,
+       Map.new(ops, fn {verb, op} ->
+         {verb, declare_operation(op, declared[{to_string(path), to_string(verb)}] || %{})}
+       end)}
     end)
   end
 
@@ -263,7 +397,8 @@ const swaggerTask = ({
         do: {{openapi_path(path), to_string(verb)}, Map.get(plug.__openapi__(), action, %{})}
   end
 
-  defp openapi_path(path), do: String.replace(path, ~r{:[^/]+}, &("{" <> String.trim_leading(&1, ":") <> "}"))
+  defp openapi_path(path),
+    do: String.replace(path, ~r{:[^/]+}, &("{" <> String.trim_leading(&1, ":") <> "}"))
 
   defp declare_operation(op, declared) do
     op
@@ -276,7 +411,9 @@ const swaggerTask = ({
   defp declare_parameters(op, params), do: Map.update(op, :parameters, params, &(&1 ++ params))
 
   defp declare_request(op, nil), do: op
-  defp declare_request(op, schema), do: Map.put(op, :requestBody, %{required: true, content: json_body(schema)})
+
+  defp declare_request(op, schema),
+    do: Map.put(op, :requestBody, %{required: true, content: json_body(schema)})
 
   defp declare_responses(responses, declared) do
     declared = Map.new(declared, fn {status, schema} -> {to_string(status), schema} end)
@@ -302,12 +439,15 @@ const swaggerTask = ({
 
   defp without_inferred_success(responses, declared) do
     if Enum.any?(Map.keys(declared), &String.starts_with?(&1, "2")),
-      do: Map.reject(responses, fn {status, _} -> String.starts_with?(status, "2") and not Map.has_key?(declared, status) end),
+      do:
+        Map.reject(responses, fn {status, _} ->
+          String.starts_with?(status, "2") and not Map.has_key?(declared, status)
+        end),
       else: responses
   end
 
   defp error_body("4" <> _ = _status, response, false),
-    do: Map.put(response, :content, json_body(%{"$ref": "#/components/schemas/Errors"}))
+    do: Map.put(response, :content, json_body(%{"$ref" => "#/components/schemas/ErrorBody.t"}))
 
   defp error_body(_status, response, _declared?), do: response
 
@@ -320,11 +460,17 @@ const swaggerTask = ({
     tagged =
       for %{path: path, verb: verb, plug: plug} <- router.__routes__(),
           Code.ensure_loaded?(plug) and function_exported?(plug, :__auth_tags__, 0),
+          not function_exported?(plug, :__auth__, 0),
           into: %{},
-          do: {{String.replace(path, ~r{:[^/]+}, &("{" <> String.trim_leading(&1, ":") <> "}")), to_string(verb)}, plug.__auth_tags__()}
+          do:
+            {{String.replace(path, ~r{:[^/]+}, &("{" <> String.trim_leading(&1, ":") <> "}")),
+              to_string(verb)}, plug.__auth_tags__()}
 
     Map.new(paths, fn {path, ops} ->
-      {path, Map.new(ops, fn {verb, op} -> {verb, tag_operation(op, tagged[{to_string(path), to_string(verb)}])} end)}
+      {path,
+       Map.new(ops, fn {verb, op} ->
+         {verb, tag_operation(op, tagged[{to_string(path), to_string(verb)}])}
+       end)}
     end)
   end
 
@@ -406,6 +552,7 @@ const gen_swagger = (appData: AppData) => {
       },
       "gen_swagger",
     ),
+    gen_swagger_types(appData),
   ]);
 };
 

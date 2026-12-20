@@ -1,5 +1,6 @@
 /**
- * Writes the shared request library: Request.API and the requests slice that tracks each request and its loading state.
+ * Writes the shared request library: Request.API (with optional query params), the page types and pageOf,
+ * and the requests slice that tracks each request and its loading state.
  *
  * @module generators/init_react/gen_request_lib
  * @example
@@ -120,6 +121,7 @@ const gen_request_lib = async ({ LibDir }: AppData) => {
  * \`\`\`ts
  * import { Request, isLoading } from "@requests/index";
  * const loading = isLoading(state, "getPosts");
+ * Request.API({ name: "getPosts", route: "posts", query: { page: 2 } });
  * \`\`\`
  */
 import type { Dispatch } from "redux";
@@ -189,6 +191,19 @@ type requestAPIinterface = {
   baseUrl?: string;
   /** Skips the refresh-and-retry on a 401 (the refresh request itself sets this) */
   skipRefresh?: boolean;
+  /** Query string params; only the ones given are sent, so the server defaults hold */
+  query?: PageQuery & Record<string, string | number | undefined>;
+};
+
+/** Paging params a list request may send */
+type PageQuery = { page?: number; page_size?: number };
+
+/** Page details a paged list answers with */
+type PageMeta = {
+  page_number: number;
+  page_size: number;
+  total_entries: number;
+  total_pages: number;
 };
 
 type RequestError = Error & { status?: number; data?: any };
@@ -266,8 +281,19 @@ const checked = (res: Response) =>
     return data;
   });
 
+/** Adds the given query params to the URL, skipping empty ones */
+const withQuery = (url: URL, query: requestAPIinterface["query"] = {}) => {
+  Object.entries(query)
+    .filter(([_, value]) => value !== undefined)
+    .forEach(([key, value]) => url.searchParams.set(key, String(value)));
+  return url;
+};
+
 const send = (details: requestAPIinterface) =>
-  fetch(new URL(details.route, details.baseUrl || API_URL), requestOptions(details.options));
+  fetch(
+    withQuery(new URL(details.route, details.baseUrl || API_URL), details.query),
+    requestOptions(details.options),
+  );
 
 const retryOnceAfterAccessRefresh = (details: requestAPIinterface) =>
   send(details).then((res) =>
@@ -308,7 +334,12 @@ const dispatchSingle =
   (res: { data: T | T[] }) =>
     Array.isArray(res.data) ? null : dispatch(action(res.data));
 
-type BaseQuery = { query?: Record<string, any> };
+type BaseQuery = { query?: Partial<PageMeta> & { page?: PageMeta } & Record<string, any> };
+
+const plainListPage = (query: BaseQuery["query"]) =>
+  query?.total_pages ? (query as PageMeta) : null;
+
+const pageOf = ({ query }: BaseQuery): PageMeta | null => query?.page ?? plainListPage(query);
 
 type ApiResponse<T> = BaseQuery & { data: T | T[]; count?: number };
 
@@ -318,7 +349,8 @@ type PartialResponse<T> = BaseQuery & CountResponse & { data: T[]; failed: any[]
 
 type AnyApiResponse<T> = ApiResponse<T> | CountResponse | PartialResponse<T>;
 
-export { registerRefresh, withSlash, API_URL, dispatchSingle };
+export { registerRefresh, withSlash, API_URL, dispatchSingle, pageOf };
+export type { PageQuery, PageMeta };
 export type { Refresher };
 export type { ApiResponse, CountResponse, PartialResponse, AnyApiResponse };
 

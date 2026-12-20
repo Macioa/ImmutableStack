@@ -1,5 +1,6 @@
 /**
- * Builds the reducer headers, definitions, exports and tests for an entity's Redux slice from the reducers its genfile lists.
+ * Builds the reducer headers, definitions, exports and tests for an entity's Redux slice from the reducers its genfile lists,
+ * plus the live and page reducers its liveRequests and requests need.
  *
  * @module generators/gen_react/state/reducers
  * @example
@@ -11,6 +12,7 @@
 import { ImmutableGenerator } from "@/commands/immutable_gen";
 import { log } from "@/utils/logger";
 import { StringOnlyMap } from "@/utils/map";
+import { SAMPLE_PAGE, pages, with_unlisted } from "./unlisted";
 
 const setOne = ({ singleUpperCamel, singleLowerCamel, appstate }: StringOnlyMap) => ({
   header: `set${singleUpperCamel}(state: ${appstate}, action: PayloadAction<${singleUpperCamel}>`,
@@ -63,16 +65,23 @@ const removeMany = ({ pluralUpperCamel, pluralLowerCamel, appstate }: StringOnly
         }`,
 });
 
+const setManyPage = ({ pluralUpperCamel, pluralLowerCamel, appstate }: StringOnlyMap) => ({
+  header: `set${pluralUpperCamel}Page(state: ${appstate}, action: PayloadAction<PageMeta | null>`,
+  definition: `set${pluralUpperCamel}Page(state: ${appstate}, action: PayloadAction<PageMeta | null>) {
+          state.${pluralLowerCamel}Page = action.payload;
+        }`,
+});
+
 const LIVE_REDUCERS = [mountMany, insertMany, removeMany];
 
-const with_unlisted_live_reducers = (generator: ImmutableGenerator) => {
-  const { name, generate } = generator,
-    appstate = generate?.appstate || "",
-    listed = generate?.stateSlice?.reducers || [],
-    live = generate?.liveRequests
-      ? LIVE_REDUCERS.map((r) => r({ ...name, appstate }).header).filter((h) => !listed.includes(h))
-      : [];
-  return [...listed, ...live];
+const PAGE_REDUCERS = [setManyPage];
+
+const with_unlisted_reducers = (generator: ImmutableGenerator) => {
+  const { generate } = generator;
+  return with_unlisted(generator, generate?.stateSlice?.reducers || [], [
+    ...(generate?.liveRequests ? LIVE_REDUCERS : []),
+    ...(pages(generate) ? PAGE_REDUCERS : []),
+  ]);
 };
 
 const customReducer = (header: string) => {
@@ -161,6 +170,19 @@ const removeManyTest = (names: StringOnlyMap) => {
   };
 };
 
+const setManyPageTest = (names: StringOnlyMap) => {
+  const { singleLowerCamel, pluralLowerCamel, pluralUpperCamel, appstate } = names,
+    { header } = setManyPage(names);
+  return {
+    header,
+    definition: `it("set${pluralUpperCamel}Page keeps the page details", () => {
+  const page = ${SAMPLE_PAGE},
+    state = ${singleLowerCamel}Slice.reducer(initial${appstate}State, set${pluralUpperCamel}Page(page));
+  expect(state.${pluralLowerCamel}Page).toEqual(page);
+});`,
+  };
+};
+
 const customReducerTest = (header: string) => `
 it("${header}", () => {
     // TODO: implement custom reducer test
@@ -168,9 +190,9 @@ it("${header}", () => {
 
 const get_reducers = (generator: ImmutableGenerator) => {
   const { name, generate } = generator,
-    reducers = with_unlisted_live_reducers(generator),
+    reducers = with_unlisted_reducers(generator),
     appstate = generate?.appstate || "",
-    generatedReducers = [setOne, setMany, ...LIVE_REDUCERS].map((reducer) =>
+    generatedReducers = [setOne, setMany, ...LIVE_REDUCERS, ...PAGE_REDUCERS].map((reducer) =>
       reducer({ ...name, appstate }),
     ),
     processedReducers = reducers?.map(
@@ -188,7 +210,7 @@ const get_reducer_exports = (reducers: string[]) =>
 
 const get_reducer_tests = (generator: ImmutableGenerator) => {
   const { name, generate } = generator,
-    reducers = with_unlisted_live_reducers(generator),
+    reducers = with_unlisted_reducers(generator),
     appstate = generate?.appstate || "",
     generatedReducerTests = [
       setOneTest,
@@ -196,6 +218,7 @@ const get_reducer_tests = (generator: ImmutableGenerator) => {
       mountManyTest,
       insertManyTest,
       removeManyTest,
+      setManyPageTest,
     ].map((reducer) => reducer({ ...name, appstate })),
     processedReducerTests = reducers?.map(
       (reducer) =>

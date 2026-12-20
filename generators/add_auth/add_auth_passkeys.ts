@@ -95,7 +95,7 @@ const add_auth_passkey_handler = async ({
   @impl true
   def register(conn, key_attrs, %User{} = user, params) do
     case Passkeys.add_key(user, Passkeys.key_attrs(key_attrs, params["label"])) do
-      {:ok, key} -> {:ok, json(conn, %{data: Map.take(key, [:id, :label, :inserted_at])})}
+      {:ok, key} -> {:ok, json(conn, ${ApiNameCamel}.ResponseBodies.data(Map.take(key, [:id, :label, :inserted_at])))}
       error -> error
     end
   end
@@ -126,7 +126,7 @@ const add_auth_passkey_handler = async ({
   defp verify_email_or(conn, user, sign_in) do
     if ${ApiNameCamel}.Accounts.TwoFactor.email_unverified?(user) do
       ${ApiNameCamel}.Accounts.TwoFactor.deliver_email_code(user)
-      json(conn, %{two_factor: ${ApiNameCamel}.Accounts.TwoFactor.challenge_payload(user)})
+      json(conn, ${ApiNameCamel}.ResponseBodies.two_factor(${ApiNameCamel}.Accounts.TwoFactor.challenge_payload(user)))
     else
       sign_in.(conn)
     end
@@ -152,7 +152,7 @@ const add_auth_passkey_handler = async ({
   defp signed_in(conn, user, extra \\\\ %{}) do
     conn = UserAuth.log_in_user_json(conn, user)
     user_json = ${ApiNameCamel}.UserJSON.show(%{user: Accounts.put_accounts(user), account: Accounts.ApiToken.default_account(user)})
-    json(conn, Map.merge(user_json, extra))
+    json(conn, ${ApiNameCamel}.ResponseBodies.signed_in(user_json, extra))
   end
 
   defp taken_or_invalid(changeset),
@@ -212,6 +212,7 @@ end
   );
 
 const add_auth_passkey_json_controller = async ({
+  AppNameCamel,
   AppDir,
   AppNameSnake,
   ApiNameSnake,
@@ -241,6 +242,7 @@ const add_auth_passkey_json_controller = async ({
   Password accounts may drop their last passkey; passkey-only accounts may not.
   """
   use ${ApiNameCamel}, :controller
+  use ${AppNameCamel}.Utils.DeclareAuth
 
   alias Ithibati.Identity.Passkeys
 
@@ -259,21 +261,28 @@ const add_auth_passkey_json_controller = async ({
     }
 
   @doc "GET /api/users/passkeys: lists the current user passkeys."
+  @auth :user
   def index(conn, _params),
-    do: json(conn, %{data: conn.assigns.current_user |> Passkeys.list_keys() |> Enum.map(&show/1)})
+    do:
+      json(conn, ${ApiNameCamel}.ResponseBodies.data(conn.assigns.current_user |> Passkeys.list_keys() |> Enum.map(&${ApiNameCamel}.ResponseBodies.passkey/1)))
 
   @doc "PUT /api/users/passkeys/:id: renames a passkey."
+  @auth :user
   def update(conn, %{"id" => id, "label" => label}),
     do: conn.assigns.current_user |> Passkeys.rename_key(id, label) |> reply(conn)
 
   @doc "DELETE /api/users/passkeys/:id: removes a passkey."
+  @auth :user
   def delete(%{assigns: %{current_user: user}} = conn, %{"id" => id}),
-    do: user |> Passkeys.delete_key(id, last: if(user.hashed_password, do: :allow, else: :refuse)) |> reply(conn)
+    do:
+      user
+      |> Passkeys.delete_key(id, last: if(user.hashed_password, do: :allow, else: :refuse))
+      |> reply(conn)
 
-  defp reply({:ok, key}, conn), do: json(conn, %{data: show(key)})
-  defp reply({:error, reason}, conn), do: conn |> put_status(:unprocessable_entity) |> json(%{error: reason})
+  defp reply({:ok, key}, conn), do: json(conn, ${ApiNameCamel}.ResponseBodies.data(${ApiNameCamel}.ResponseBodies.passkey(key)))
 
-  defp show(key), do: Map.take(key, [:id, :label, :last_used_at, :inserted_at])
+  defp reply({:error, reason}, conn),
+    do: conn |> put_status(:unprocessable_entity) |> json(${AppNameCamel}.Utils.ErrorBody.error(reason))
 end
 `,
     },
@@ -281,6 +290,7 @@ end
   );
 
 const add_auth_recovery_code_json_controller = async ({
+  AppNameCamel,
   AppDir,
   AppNameSnake,
   ApiNameSnake,
@@ -307,6 +317,7 @@ const add_auth_recovery_code_json_controller = async ({
   Issuing codes invalidates the old batch; the new codes are shown once and never again.
   """
   use ${ApiNameCamel}, :controller
+  use ${AppNameCamel}.Utils.DeclareAuth
 
   alias Ithibati.Identity.RecoveryCodes
   alias ${ApiNameCamel}.Accounts.Recovery
@@ -326,12 +337,14 @@ const add_auth_recovery_code_json_controller = async ({
     }
 
   @doc "GET /api/users/recovery_codes: answers how many recovery codes are left."
+  @auth :user
   def show(conn, _params),
-    do: json(conn, %{remaining: RecoveryCodes.remaining(conn.assigns.current_user)})
+    do: json(conn, ${ApiNameCamel}.ResponseBodies.recovery_remaining(RecoveryCodes.remaining(conn.assigns.current_user)))
 
   @doc "POST /api/users/recovery_codes: issues a fresh batch of recovery codes, shown once."
+  @auth :user
   def create(conn, _params),
-    do: json(conn, %{recovery_codes: Recovery.issue(conn.assigns.current_user)})
+    do: json(conn, ${ApiNameCamel}.ResponseBodies.recovery_codes(Recovery.issue(conn.assigns.current_user)))
 end
 `,
     },
@@ -369,6 +382,7 @@ const add_auth_invitation_json_controller = async ({
   With an email the invitation is locked to it, and emailed to them; without one the invitee picks their own.
   """
   use ${ApiNameCamel}, :controller
+  use ${AppNameCamel}.Utils.DeclareAuth
 
   alias Ithibati.Identity.Invitations
   alias ${ApiNameCamel}.Accounts.{Invitation, UserNotifier}
@@ -403,9 +417,11 @@ const add_auth_invitation_json_controller = async ({
     }
 
   @doc "GET /api/invitations: lists invitations."
-  def index(conn, _params), do: json(conn, %{data: Enum.map(Invitations.pending(), &show/1)})
+  @auth access: ["invitations"]
+  def index(conn, _params), do: json(conn, ${ApiNameCamel}.ResponseBodies.data(Enum.map(Invitations.pending(), &${ApiNameCamel}.ResponseBodies.invitation/1)))
 
   @doc "POST /api/invitations: creates an invitation and emails its link."
+  @auth access: ["invitations"]
   def create(conn, params) do
     %Invitation{invited_by_id: conn.assigns.current_user.id}
     |> Invitation.changeset(params, addressed: Map.has_key?(params, "email"))
@@ -413,16 +429,18 @@ const add_auth_invitation_json_controller = async ({
     |> case do
       {:ok, invitation} ->
         email_invitation(conn, invitation)
-        json(conn, %{data: Map.put(show(invitation), :token, invitation.token)})
+        json(conn, ${ApiNameCamel}.ResponseBodies.data(${ApiNameCamel}.ResponseBodies.created_invitation(invitation)))
 
-      {:error, changeset} -> conn |> put_status(:unprocessable_entity) |> json(%{errors: errors(changeset)})
+      {:error, changeset} ->
+        conn |> put_status(:unprocessable_entity) |> json(${AppNameCamel}.Utils.ErrorBody.field_errors(changeset))
     end
   end
 
   @doc "DELETE /api/invitations/:id: revokes an invitation."
+  @auth access: ["invitations"]
   def delete(conn, %{"id" => id}) do
     Invitation |> Repo.get!(id) |> Invitations.withdraw()
-    json(conn, %{status: "withdrawn"})
+    json(conn, ${ApiNameCamel}.ResponseBodies.status("withdrawn"))
   end
 
   defp email_invitation(_conn, %Invitation{email: nil}), do: :ok
@@ -436,10 +454,6 @@ const add_auth_invitation_json_controller = async ({
         note
       )
 
-  defp show(invitation), do: Map.take(invitation, [:id, :email, :note, :expires_at])
-
-  defp errors(changeset),
-    do: Ecto.Changeset.traverse_errors(changeset, fn {message, _opts} -> message end)
 end
 `,
     },
@@ -447,6 +461,7 @@ end
   );
 
 const add_auth_setup_json_controller = async ({
+  AppNameCamel,
   AppDir,
   AppNameSnake,
   ApiNameSnake,
@@ -471,6 +486,7 @@ const add_auth_setup_json_controller = async ({
   The schema is a local call: PhoenixSpec reads a zero-arity remote call as a schema field, ignoring @field_types.
   """
   use ${ApiNameCamel}, :controller
+  use ${AppNameCamel}.Utils.DeclareAuth
 
   alias Ithibati.Identity.Instance
 
@@ -478,15 +494,20 @@ const add_auth_setup_json_controller = async ({
   @field_types needs_setup: :boolean
 
   @doc "Exchanges the operator code for a short-lived proof kept in the session."
+  @auth :public
   def create(conn, %{"code" => code}) do
     case Instance.authorize_code(code) do
-      {:ok, proof} -> conn |> put_session(:initial_claim_authorization, proof) |> json(%{status: "authorized"})
-      {:error, reason} -> conn |> put_status(:unprocessable_entity) |> json(%{error: reason})
+      {:ok, proof} ->
+        conn |> put_session(:initial_claim_authorization, proof) |> json(${ApiNameCamel}.ResponseBodies.status("authorized"))
+
+      {:error, reason} ->
+        conn |> put_status(:unprocessable_entity) |> json(${AppNameCamel}.Utils.ErrorBody.error(reason))
     end
   end
 
   @doc "GET /auth/setup: answers whether the instance still needs its first account claimed."
-  def show(conn, _params), do: json(conn, %{needs_setup: needs_setup?()})
+  @auth :public
+  def show(conn, _params), do: json(conn, ${ApiNameCamel}.ResponseBodies.needs_setup(needs_setup?()))
 
   defp needs_setup?, do: Instance.needs_setup?()
 end

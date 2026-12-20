@@ -24,6 +24,7 @@ type ApiAppData = AppData & {
 const add_api_endpoint = async ({
   AppDir,
   AppNameSnake,
+  AppNameCamel,
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
@@ -62,6 +63,9 @@ const add_api_endpoint = async ({
     websocket: [connect_info: [session: @session_options]],
     longpoll: [connect_info: [session: @session_options]]
   )
+
+  plug(${AppNameCamel}.Plugs.ClientIp)
+  plug(${AppNameCamel}.Plugs.SecurityHeaders)
 
   plug(Plug.Static,
     at: "/",

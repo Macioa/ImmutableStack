@@ -1,7 +1,8 @@
 /**
  * Writes an entity's live modules: `<Entity>Live.Stream`, LiveView's mount and handle_info callbacks
  * for the entity's stream (a LiveView delegates to them), and `<Entity>Live.SSE`, a plug that runs
- * those same callbacks for the React UI through the web app's `LiveSSE`.
+ * those same callbacks for the React UI through the target app's `LiveSSE`, written with them when
+ * the app has none (an add_api app starts without it).
  *
  * @module generators/gen_phoenix/gen_phx_live/index
  * @example
@@ -13,6 +14,7 @@
 import { join } from "@/utils/path";
 import { generateFile } from "@/generators/index";
 import { ImmutableContext, ImmutableGenerator, ImmutableLive } from "@/commands/immutable_gen";
+import { gen_live_sse } from "@/generators/init_phoenix/gen_live_sse";
 import { auth_plug } from "@/generators/gen_phoenix/gen_phx_controller";
 
 const OPTS: { [op: string]: string } = {
@@ -119,6 +121,7 @@ const gen_phx_live = async (generator: ImmutableGenerator) => {
     dir = join(WebDir || ".", `lib/${WebLib}/live/${singleSnake}_live`);
 
   return Promise.all([
+    gen_live_sse(target),
     generateFile({ dir, filename: "stream.ex", content: stream_module(generator) }, "gen_phx_live"),
     generateFile({ dir, filename: "sse.ex", content: sse_module(generator) }, "gen_phx_live"),
   ]);

@@ -1,0 +1,21 @@
+{
+  "name": "immutablestack-e2e",
+  "private": true,
+  "description": "End-to-end sample run of the immutable commands: node test/run.mjs",
+  "type": "module",
+  "scripts": {
+    "start": "node run.mjs"
+  },
+  "dependencies": {
+    "crypto": "^1.0.1",
+    "esbuild": "^0.23.1",
+    "lorem-ipsum": "^2.0.10",
+    "playwright": "^1.57.0",
+    "pluralize": "^8.0.0",
+    "tar": "^7.5.2",
+    "yargs": "^17.7.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

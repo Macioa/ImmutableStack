@@ -1,5 +1,6 @@
 /**
  * Generates an entity's Redux store slice file from its genfile, combining the reducers and selectors it asks for, and its state tests.
+ * An entity with requests also keeps its list's page details.
  *
  * @module generators/gen_react/state/index
  * @example
@@ -17,6 +18,7 @@ import { generateFile } from "@/generators/gen_react";
 import { get_reducer_exports, get_reducers } from "./reducers";
 import { get_selector_exports, get_selectors } from "./selectors";
 import { generate_entity_state_tests } from "./test";
+import { pages } from "./unlisted";
 
 const gen_entity_store = async (generator: ImmutableGenerator, typeDict: GenTypes) => {
   log({ level: 7 }, "GEN ENTITY STORE", generator);
@@ -24,6 +26,7 @@ const gen_entity_store = async (generator: ImmutableGenerator, typeDict: GenType
   const { name, generate, AppData } = generator,
     { singleUpperCamel, singleLowerCamel, pluralLowerCamel } = name,
     { tstype, appstate, factory, stateSlice } = generate,
+    pageKey = pages(generate) ? `${pluralLowerCamel}Page` : null,
     { LibDir } = AppData,
     sliceName = stateSlice?.name,
     filedir = join(LibDir as string, "lib/typescript/state/"),
@@ -46,6 +49,7 @@ const gen_entity_store = async (generator: ImmutableGenerator, typeDict: GenType
     }),
     stateKeys = Object.keys(stateSource || {})
       .map((k) => `${k}: ${stateSource?.[k]}`)
+      .concat(pageKey ? [`${pageKey}: PageMeta | null`] : [])
       .join(";\n"),
     state = mark({
       str: `interface ${appstate} {${stateKeys}}`,
@@ -67,6 +71,7 @@ const gen_entity_store = async (generator: ImmutableGenerator, typeDict: GenType
     }),
     initialStateKeys = Object.keys(initialStateSource)
       .map((k) => `${k}: ${(initialStateSource as { [key: string]: any })[k]}`)
+      .concat(pageKey ? [`${pageKey}: null`] : [])
       .join(",\n"),
     initialState = mark({
       str: `const initial${appstate}State: ${singleUpperCamel}StoreState = {${initialStateKeys}}`,
@@ -132,6 +137,7 @@ ${get_selectors(generator)
  */
 import { createSlice } from "@reduxjs/toolkit";
 import type { PayloadAction } from "@reduxjs/toolkit";
+${pageKey ? `import type { PageMeta } from "../requests";` : ""}
 ${factory ? `import Lorem from "../utils/lorem";` : ""}
 ${generate.liveRequests ? `import { reconcile, upsertAllAt, withoutIds } from "../utils/list";` : ""}
 ${tstype ? `import type { EntityReadProps, EntityWriteProps } from "../utils/props";` : ""}

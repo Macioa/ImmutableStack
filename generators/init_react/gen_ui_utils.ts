@@ -1,8 +1,8 @@
 /**
  * Writes the shared TypeScript helpers entity code reuses instead of repeating per entity:
  * utils/props.ts (entity read/write props), utils/form.ts (input values to entity values), utils/display.ts (field text for lists and views),
- * utils/list.ts (immutable batch upserts by id), utils/live.ts (the SSE stream hook) and utils/run.ts
- * (request error state).
+ * utils/list.ts (immutable batch upserts by id), utils/live.ts (the SSE stream hook), utils/page.ts
+ * (paged list checks) and utils/run.ts (request error state).
  *
  * @module generators/init_react/gen_ui_utils
  * @example
@@ -246,8 +246,27 @@ export type EntityWriteProps<T> = {
 };
 `;
 
+const page = `/**
+ * Page checks for a paged list's page details: whether it spans pages and which way it can move.
+ *
+ * @module utils/page
+ * @example
+ * \`\`\`ts
+ * hasNext({ page_number: 1, page_size: 100, total_entries: 250, total_pages: 3 }); // true
+ * \`\`\`
+ */
+import type { PageMeta } from "../requests";
+
+export const hasPages = (page: PageMeta | null): page is PageMeta => !!page && page.total_pages > 1;
+
+export const hasPrev = ({ page_number }: PageMeta) => page_number > 1;
+
+export const hasNext = ({ page_number, total_pages }: PageMeta) => page_number < total_pages;
+`;
+
 const FILES: [string, string][] = [
   ["props.ts", props],
+  ["page.ts", page],
   ["form.ts", form],
   ["display.ts", display],
   ["list.ts", list],

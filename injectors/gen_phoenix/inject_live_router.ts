@@ -12,7 +12,7 @@
 import path from "path";
 import { inject_file, InjectType, Injection } from "../index";
 import { ImmutableGenerator } from "@/commands/immutable_gen";
-import { has_auth_app } from "@/composite/add_auth";
+import { has_auth_app } from "@/utils/auth_app";
 import { sse_router_block } from "@/injectors/init_phoenix/inject_live_view_to_web";
 
 const SSE_SCOPE = /^  scope "\/sse", [\w.]+ do\n\s*pipe_through[\s(]{1,3}:sse\)?(?=\s*\n)/m;
