@@ -127,6 +127,7 @@ const main = async () => {
       commands,
       checks,
       expected: modules.checks.CHECKS,
+      finished: !!finished,
     });
   writeFileSync(join(LOGS_DIR, "checks.json"), JSON.stringify(checks, null, 2));
   say(`\n${passed} of ${count} checks passed\nReport: ${file}`);

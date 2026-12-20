@@ -1,5 +1,5 @@
 /**
- * Writes report.html: what works, with screenshots, and how long each immutable command took.
+ * Writes report.html and results.json: what works, with screenshots, and how long each immutable command took.
  *
  * @module test/lib/report
  * @example
@@ -11,9 +11,11 @@
 import { writeFileSync } from "node:fs";
 import { arch, release } from "node:os";
 import { join } from "node:path";
+import { duration } from "./duration.mjs";
 import { escapeHtml } from "./html.mjs";
 import { OUTPUT_DIR } from "./paths.mjs";
 import { STYLE, VIEWER } from "./report_assets.mjs";
+import { writeResults } from "./results.mjs";
 
 const OS_NAMES = { win32: "Windows", darwin: "macOS", linux: "Linux" };
 
@@ -26,11 +28,6 @@ const NOT_TESTED = {
     ["Infisical", "needs its own server; the test gives the app its keys directly"],
   ],
 };
-
-const duration = (seconds) =>
-  seconds < 60
-    ? `${seconds.toFixed(1)} s`
-    : `${Math.floor(seconds / 60)} min ${Math.round(seconds % 60)} s`;
 
 const total = (items) => items.reduce((sum, { seconds }) => sum + seconds, 0);
 
@@ -115,6 +112,8 @@ const writeReport = ({
   title = "Immutable Stack test report",
   notTested = NOT_TESTED,
   finishedAt = new Date(),
+  finished = false,
+  code = null,
 }) => {
   const all = withUnreached(expected, checks),
     counts = {
@@ -137,7 +136,11 @@ ${areas
 <div class="columns">${areas.filter(isSmall).map(section).join("")}${commandTable(commands)}${setupList(setup)}${notTestedList(notTested)}</div>
 ${VIEWER}</body></html>\n`,
   );
+  writeResults({
+    ...{ title, os, finishedAt, finished, code, ...counts },
+    ...{ checks: all, commands, setup, notTested },
+  });
   return { file, ...counts };
 };
 
-export { writeReport, duration };
+export { writeReport };

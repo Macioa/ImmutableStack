@@ -2,7 +2,8 @@
 /**
  * The second suite: checks what the first one (run.mjs) can't, on this computer. Live keys from
  * Infisical cloud, Postgres, TimescaleDB, Kafka, a cluster, mobile, Docker and Terraform files.
- * Results go to test/output/local. Nothing outside test/ changes, and Infisical is only read.
+ * Results go to test/output/local. A whole run of committed code is also saved in
+ * test/results/local: push that to finish a pull request's "Local suite" check. Nothing outside test/ changes, and Infisical is only read.
  *
  * Needs Node 22 or newer, git, Postgres with pgvector, and the Infisical CLI logged in. Docker and
  * Terraform are optional: a check without its key or tool is a warning, not a failure.
@@ -23,6 +24,7 @@ import { join } from "node:path";
 
 /** Loaded after suite.mjs has named the suite, which decides the folders they use */
 const { LOGS_DIR, WORK_DIR } = await import("./lib/paths.mjs");
+const { codeVersion, isCommitted } = await import("./lib/code.mjs");
 const { cleanOutput, installPackages, isFree, say, sayCheck, sayCommand, timedStep } =
   await import("./lib/setup.mjs");
 
@@ -44,7 +46,16 @@ const NOT_TESTED = {
   ],
 };
 
-const SHARED = ["bundle", "tool", "commands", "project", "browser", "report", "run_checks"];
+const SHARED = [
+  "bundle",
+  "tool",
+  "commands",
+  "project",
+  "browser",
+  "report",
+  "results",
+  "run_checks",
+];
 const LOCAL = ["commands", "services", "infisical", "project", "scripts"];
 const CHECKS = ["checks_live", "checks_app", "checks_docker"];
 
@@ -71,7 +82,7 @@ const portsAreFree = async (ports) => {
   if (taken.length) throw new Error(`Close what uses port ${taken.join(", ")}, then run again`);
 };
 
-const makeSample = async ({ modules, step, commands }) => {
+const makeSample = async ({ modules, step, commands, code }) => {
   const { bundle, tool, commands: shared, local } = modules;
   await step("Download the dependency bundle", bundle.pullBundle);
   await step("Put its dependencies in the cache", () =>
@@ -87,7 +98,7 @@ const makeSample = async ({ modules, step, commands }) => {
       },
     }),
   );
-  writeFileSync(SAVED_FILE, JSON.stringify({ commands }));
+  writeFileSync(SAVED_FILE, JSON.stringify({ commands, code }));
 };
 
 /** What a step started is stopped when the run ends, whatever happens in between */
@@ -176,18 +187,37 @@ const runAll = async (context) => {
 const cleanUp = (cleanups) =>
   cleanups.reduceRight((earlier, cleanup) => earlier.then(cleanup), Promise.resolve());
 
-const finish = ({ modules, setup, commands, checks }, finished) => {
-  const { file, passed, warnings, count } = modules.report.writeReport({
-    setup,
-    commands,
-    checks,
-    expected: modules.all.filter(wanted),
-    title: "Immutable Stack local test report",
-    notTested: NOT_TESTED,
-  });
+/** Only a whole run of committed code is worth saving: GitHub matches results to the code */
+const saveForGitHub = ({ modules, code, sampleCode }) => {
+  switch (true) {
+    case !!ONLY:
+      return say("Not saved for GitHub: --only leaves checks out");
+    case !code:
+      return say("Not saved for GitHub: commit your changes, then run again");
+    case code !== sampleCode:
+      return say("Not saved for GitHub: the sample is of older code, run without --reuse");
+    default:
+      modules.results.saveLocalResults();
+      return say("Saved for GitHub: commit test/results and push");
+  }
+};
+
+const finish = (context, finished) => {
+  const { modules, setup, commands, checks, code } = context,
+    { file, passed, warnings, count } = modules.report.writeReport({
+      setup,
+      commands,
+      checks,
+      expected: modules.all.filter(wanted),
+      title: "Immutable Stack local test report",
+      notTested: NOT_TESTED,
+      finished: !!finished,
+      code,
+    });
   writeFileSync(join(LOGS_DIR, "checks.json"), JSON.stringify(checks, null, 2));
   say(`\n${passed} of ${count - warnings} checks passed, ${warnings} warnings (no key or tool)`);
   say(`Report: ${file}`);
+  if (finished) saveForGitHub(context);
   process.exit(finished && passed + warnings === count ? 0 : 1);
 };
 
@@ -196,9 +226,16 @@ const main = async () => {
     _packages = installPackages(),
     setup = [],
     cleanups = [],
-    { commands } = REUSE ? JSON.parse(readFileSync(SAVED_FILE, "utf8")) : { commands: [] },
+    code = isCommitted() ? codeVersion() : null,
+    { commands, code: sampleCode } = REUSE
+      ? JSON.parse(readFileSync(SAVED_FILE, "utf8"))
+      : { commands: [], code },
     modules = await loadModules(),
-    context = { modules, setup, commands, checks: [], cleanups, step: timedStep(setup) },
+    context = {
+      ...{ modules, setup, commands, cleanups, code, sampleCode },
+      checks: [],
+      step: timedStep(setup),
+    },
     _interrupt = process.once("SIGINT", () => cleanUp(cleanups).finally(() => process.exit(1))),
     finished = await runAll(context).catch((error) => say(`\nStopped: ${error.message}`));
   await cleanUp(cleanups);

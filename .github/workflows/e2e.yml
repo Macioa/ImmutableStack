@@ -1,0 +1,176 @@
+name: End-to-end tests
+
+# Each pull request to main:
+# - runs the smaller suite (test/run.mjs) on Windows, Linux and macOS
+# - shows its report with screenshots on this run's summary page
+# - keeps the "Local suite" check pending until results of test/local.mjs are pushed for this code
+on:
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: e2e-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# The pull request's own commit, because local results are of that and not of GitHub's merge
+env:
+  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  suite:
+    name: Smaller suite (${{ matrix.system }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: windows, os: windows-latest }
+          - { system: linux, os: ubuntu-latest }
+          - { system: macos, os: macos-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Name this version of the code
+        id: code
+        run: echo "version=$(node test/ci.mjs version)" >> "$GITHUB_OUTPUT"
+
+      # Saved only when the suite passes, so pushing local results doesn't run it again
+      - name: Look for a passing run of the same code
+        id: passed
+        uses: actions/cache@v6
+        with:
+          key: e2e-${{ matrix.system }}-${{ steps.code.outputs.version }}
+          path: |
+            test/output/results.json
+            test/output/report.html
+            test/output/screenshots
+
+      - name: Run the suite
+        if: steps.passed.outputs.cache-hit != 'true'
+        run: node test/run.mjs
+
+      - name: Put the report in one file
+        if: always()
+        run: node test/ci.mjs page test/output "test/output/report_${{ matrix.system }}.html"
+
+      - name: Upload the results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: suite-${{ matrix.system }}
+          path: |
+            test/output/results.json
+            test/output/screenshots
+
+      # Not zipped, so its link opens the report in the browser
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          path: test/output/report_${{ matrix.system }}.html
+          archive: false
+
+      - name: Upload the logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: logs-${{ matrix.system }}
+          path: test/output/logs
+          retention-days: 7
+
+  report:
+    name: Report
+    needs: suite
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.HEAD_SHA }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: suite-*
+          path: suites
+
+      # A summary can only show pictures from an address. They go to a commit of their own that is
+      # on no branch, so nothing is added to the code's history. A fork's pull request may not push.
+      - name: Publish the screenshots
+        id: pictures
+        continue-on-error: true
+        env:
+          GIT_INDEX_FILE: ${{ runner.temp }}/pictures_index
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: |
+          git add -f suites
+          commit=$(git commit-tree "$(git write-tree)" -m "Screenshots of pull request ${{ github.event.pull_request.number }}")
+          git push -f origin "$commit:refs/e2e-screenshots/${{ github.event.pull_request.number }}"
+          echo "address=https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$commit/suites" >> "$GITHUB_OUTPUT"
+
+      - name: Show the report
+        run: |
+          {
+            echo "## Smaller suite"
+            node test/ci.mjs summary suites "${{ steps.pictures.outputs.address }}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Finishes right away. The waiting is done by the "Local suite" check it sets on the commit
+  local:
+    name: Look for local results
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Show the local results
+        id: local
+        run: |
+          {
+            echo "## Local suite"
+            node test/ci.mjs local "https://raw.githubusercontent.com/${{ github.event.pull_request.head.repo.full_name }}/$HEAD_SHA/test/results/local"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set the "Local suite" check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATE: ${{ steps.local.outputs.state }}
+          DESCRIPTION: ${{ steps.local.outputs.description }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" \
+            -f context="Local suite" \
+            -f state="$STATE" \
+            -f description="$DESCRIPTION" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
