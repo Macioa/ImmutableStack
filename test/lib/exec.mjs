@@ -1,6 +1,9 @@
 /**
  * Runs programs with the bundle's toolchain first on PATH and the run's own home folder.
  *
+ * CI is "false" even on GitHub, where pnpm would otherwise refuse to update a lockfile: the
+ * commands are tested the way a person runs them.
+ *
  * Windows names the variable Path, so the existing key is reused. Windows batch files (mix.bat)
  * only start through a shell, so their arguments are quoted.
  *
@@ -37,11 +40,8 @@ const windowsHome = (home) => {
   return { HOMEDRIVE: root.slice(0, 2), HOMEPATH: home.slice(2) };
 };
 
-/** GitHub sets CI, which makes pnpm refuse to update a lockfile; a person's computer has no CI */
-const { CI: _ci, ...HOST_ENV } = process.env;
-
 const runEnv = (extra = {}) => ({
-  ...HOST_ENV,
+  ...process.env,
   [PATH_KEY]: [...BINS, process.env[PATH_KEY]].join(delimiter),
   HOME: HOME_DIR,
   USERPROFILE: HOME_DIR,
@@ -52,6 +52,7 @@ const runEnv = (extra = {}) => ({
   pnpm_config_minimum_release_age: "0",
   pnpm_config_pm_on_fail: "ignore",
   MIX_ENV: "dev",
+  CI: "false",
   ...extra,
 });
 
