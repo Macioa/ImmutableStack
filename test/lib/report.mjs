@@ -113,7 +113,8 @@ const writeReport = ({
   notTested = NOT_TESTED,
   finishedAt = new Date(),
   finished = false,
-  code = null,
+  commit = null,
+  notPostable = "",
 }) => {
   const all = withUnreached(expected, checks),
     counts = {
@@ -137,7 +138,7 @@ ${areas
 ${VIEWER}</body></html>\n`,
   );
   writeResults({
-    ...{ title, os, finishedAt, finished, code, ...counts },
+    ...{ title, os, finishedAt, finished, commit, notPostable, ...counts },
     ...{ checks: all, commands, setup, notTested },
   });
   return { file, ...counts };

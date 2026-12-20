@@ -2,8 +2,8 @@ name: End-to-end tests
 
 # Each pull request to main:
 # - runs the smaller suite (test/run.mjs) on Windows, Linux and macOS
-# - shows its report with screenshots on this run's summary page
-# - keeps the "Local suite" check pending until results of test/local.mjs are pushed for this code
+# - shows its report with screenshots on this run's summary page, and Linux's in a comment
+# - keeps the "Local suite" check pending until node test/post.mjs posts a local run
 on:
   pull_request:
     branches: [main]
@@ -15,7 +15,7 @@ concurrency:
 permissions:
   contents: read
 
-# The pull request's own commit, because local results are of that and not of GitHub's merge
+# The pull request's own commit, which a local run tests too, and not GitHub's merge
 env:
   HEAD_SHA: ${{ github.event.pull_request.head.sha }}
 
@@ -45,23 +45,7 @@ jobs:
         with:
           node-version: 24
 
-      - name: Name this version of the code
-        id: code
-        run: echo "version=$(node test/ci.mjs version)" >> "$GITHUB_OUTPUT"
-
-      # Saved only when the suite passes, so pushing local results doesn't run it again
-      - name: Look for a passing run of the same code
-        id: passed
-        uses: actions/cache@v6
-        with:
-          key: e2e-${{ matrix.system }}-${{ steps.code.outputs.version }}
-          path: |
-            test/output/results.json
-            test/output/report.html
-            test/output/screenshots
-
       - name: Run the suite
-        if: steps.passed.outputs.cache-hit != 'true'
         run: node test/run.mjs
 
       - name: Put the report in one file
@@ -103,6 +87,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -141,39 +126,34 @@ jobs:
             node test/ci.mjs summary suites "${{ steps.pictures.outputs.address }}"
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # Finishes right away. The waiting is done by the "Local suite" check it sets on the commit
-  local:
-    name: Look for local results
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      statuses: write
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ env.HEAD_SHA }}
-          persist-credentials: false
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-
-      - name: Show the local results
-        id: local
-        run: |
-          {
-            echo "## Local suite"
-            node test/ci.mjs local "https://raw.githubusercontent.com/${{ github.event.pull_request.head.repo.full_name }}/$HEAD_SHA/test/results/local"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Set the "Local suite" check
+      # One comment, updated by each run
+      - name: Comment Linux's report
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-          STATE: ${{ steps.local.outputs.state }}
-          DESCRIPTION: ${{ steps.local.outputs.description }}
         run: |
+          {
+            echo "## Smaller suite"
+            node test/ci.mjs summary suites "${{ steps.pictures.outputs.address }}" suite-linux
+            echo
+            echo "[Windows, Linux and macOS reports]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+          } > "$RUNNER_TEMP/comment.md"
+          gh pr comment ${{ github.event.pull_request.number }} --edit-last --create-if-none --body-file "$RUNNER_TEMP/comment.md"
+
+  # node test/post.mjs finishes the check. A rerun of the same commit keeps the posted result
+  local:
+    name: Wait for the local suite
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: write
+    steps:
+      - name: Set the "Local suite" check to pending
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          posted=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/status" --jq '[.statuses[] | select(.context == "Local suite")] | length')
+          [ "$posted" = 0 ] || exit 0
           gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" \
             -f context="Local suite" \
-            -f state="$STATE" \
-            -f description="$DESCRIPTION" \
-            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            -f state=pending \
+            -f description="Run node test/local.mjs, then node test/post.mjs"
