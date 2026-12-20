@@ -9,9 +9,11 @@
  * ```js
  * import { runStage } from "./commands.mjs";
  * const timings = await runStage("public", { onStep: console.log });
+ * await runCommands([{ command: "add_queue", args: ["jobs"] }]);
  * ```
  */
-import { readFileSync, rmSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import { ENTITIES, fillGenfile } from "./entities.mjs";
 import { run } from "./exec.mjs";
 import { APP, PROJECT_DIR, WORK_DIR } from "./paths.mjs";
@@ -66,9 +68,9 @@ const INIT_DEPENDENCIES = /\[time\] deps \(mix \+ pnpm\)\s+([\d.]+)s/;
 const dependencySeconds = (file) =>
   Number(readFileSync(file, "utf8").match(INIT_DEPENDENCIES)?.[1] || 0);
 
-const runCommand = async (step) => {
+const runCommand = async (step, number) => {
   const { command, args, cwd = PROJECT_DIR, after = () => null } = step,
-    log = `${String(COMMANDS.indexOf(step) + 1).padStart(2, "0")}_${command}`,
+    log = `${String(number).padStart(2, "0")}_${command}`,
     { seconds, file } = await immutable(command, args, { cwd, log });
   after();
   if (command === "init") await git(["init", "--quiet"]);
@@ -80,8 +82,12 @@ const runCommand = async (step) => {
 const skipGitDomainQuestion = () =>
   immutable("settings", ["-settings", "gitDom:", "false"], { cwd: WORK_DIR, log: "00_settings" });
 
+/** Emptied, not removed: Windows keeps a folder while any program was started from it */
 const startOver = () => {
-  rmSync(PROJECT_DIR, { recursive: true, force: true });
+  mkdirSync(PROJECT_DIR, { recursive: true });
+  readdirSync(PROJECT_DIR).forEach((name) =>
+    rmSync(join(PROJECT_DIR, name), { recursive: true, force: true, maxRetries: 5 }),
+  );
   return skipGitDomainQuestion();
 };
 
@@ -91,15 +97,19 @@ const discardEdits = async () => {
   return git(["clean", "-fdq"]);
 };
 
-/** Runs one stage's commands; stops at the first that fails */
-const runStage = async (stage, { onStep = () => null } = {}) => {
-  if (stage === "public") await startOver();
-  return STAGES[stage].reduce(async (earlier, step) => {
+/** Runs commands in order, numbering their logs from first; stops at the first that fails */
+const runCommands = (steps, { onStep = () => null, first = 1 } = {}) =>
+  steps.reduce(async (earlier, step, index) => {
     const done = await earlier,
-      result = await runCommand(step);
+      result = await runCommand(step, first + index);
     onStep(result);
     return [...done, result];
   }, Promise.resolve([]));
+
+const runStage = async (stage, { onStep } = {}) => {
+  const steps = STAGES[stage];
+  if (stage === "public") await startOver();
+  return runCommands(steps, { onStep, first: COMMANDS.indexOf(steps[0]) + 1 });
 };
 
-export { runStage, discardEdits };
+export { runStage, runCommands, startOver, discardEdits, commit, entityCommands };

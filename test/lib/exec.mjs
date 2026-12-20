@@ -13,7 +13,7 @@
  */
 import { spawn, spawnSync } from "node:child_process";
 import { createWriteStream, readFileSync, writeFileSync } from "node:fs";
-import { delimiter, join } from "node:path";
+import { delimiter, join, parse } from "node:path";
 import { BROWSERS_DIR, BUNDLE_DIR, HOME_DIR, LOGS_DIR } from "./paths.mjs";
 
 const isWindows = process.platform === "win32";
@@ -31,11 +31,18 @@ const BINS = [
 
 const PATH_KEY = Object.keys(process.env).find((key) => key.toUpperCase() === "PATH") || "PATH";
 
+/** Erlang on Windows finds the home folder by drive and path, not by USERPROFILE */
+const windowsHome = (home) => {
+  const { root } = parse(home);
+  return { HOMEDRIVE: root.slice(0, 2), HOMEPATH: home.slice(2) };
+};
+
 const runEnv = (extra = {}) => ({
   ...process.env,
   [PATH_KEY]: [...BINS, process.env[PATH_KEY]].join(delimiter),
   HOME: HOME_DIR,
   USERPROFILE: HOME_DIR,
+  ...(isWindows ? windowsHome(HOME_DIR) : {}),
   HEX_HOME: join(BUNDLE_DIR, "hex"),
   MIX_HOME: join(BUNDLE_DIR, "mix"),
   PLAYWRIGHT_BROWSERS_PATH: BROWSERS_DIR,

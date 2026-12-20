@@ -27,7 +27,7 @@ const PEOPLE = {
 const seedsFile = () => `# Sample data for the end-to-end test: mix run --no-start <this file>
 import Ecto.Query
 
-Enum.each([:sample, :sample_auth_db, :sample_db, :pbkdf2_elixir, :ithibati], &Application.ensure_all_started/1)
+Enum.each([:sample, :sample_auth_db, :sample_db, :pbkdf2_elixir, :ithibati], fn app -> {:ok, _} = Application.ensure_all_started(app) end)
 
 alias AuthWeb.Accounts
 alias AuthWeb.Accounts.{AccessTag, Offers, User}

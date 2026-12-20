@@ -1,6 +1,7 @@
 /**
  * Every folder the test run uses. All of them are inside test/, so a run changes nothing else.
  * The commands keep their cache and settings in the home folder, so the run has its own home.
+ * The local suite (lib/local/suite.mjs sets E2E_SUITE) keeps its own project, home and output.
  *
  * @module test/lib/paths
  * @example
@@ -13,15 +14,17 @@ import { fileURLToPath } from "node:url";
 
 const TEST_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const REPO_DIR = resolve(TEST_DIR, "..");
-const OUTPUT_DIR = join(TEST_DIR, "output");
+const SUITE = process.env.E2E_SUITE || "";
+const OUTPUT_DIR = join(TEST_DIR, "output", SUITE);
 const SHOTS_DIR = join(OUTPUT_DIR, "screenshots");
 const LOGS_DIR = join(OUTPUT_DIR, "logs");
-const WORK_DIR = join(TEST_DIR, ".work");
+const SHARED_DIR = join(TEST_DIR, ".work");
+const WORK_DIR = join(SHARED_DIR, SUITE);
 const HOME_DIR = join(WORK_DIR, "home");
 const CACHE_DIR = join(HOME_DIR, ".immutable_dep_cache");
-const BUNDLE_DIR = join(WORK_DIR, "bundle");
+const BUNDLE_DIR = join(SHARED_DIR, "bundle");
 const TOOL_DIR = join(WORK_DIR, "tool");
-const BROWSERS_DIR = join(WORK_DIR, "browsers");
+const BROWSERS_DIR = join(SHARED_DIR, "browsers");
 const APP = "sample";
 const PROJECT_DIR = join(WORK_DIR, `${APP}_umbrella`);
 

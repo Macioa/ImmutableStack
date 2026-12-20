@@ -16,6 +16,8 @@ import { run } from "./exec.mjs";
 import { BROWSERS_DIR, TEST_DIR } from "./paths.mjs";
 import { PASSWORD } from "./seeds.mjs";
 
+/** Generous, so a busy computer is slow and not wrong; popups have it too */
+const TIMEOUT = 45_000;
 const VIEWPORT = { width: 1280, height: 900 };
 
 /** A bare container also needs Chromium's system libraries, which only root can install */
@@ -31,16 +33,18 @@ const installBrowser = async () => {
   return "Chromium";
 };
 
+/** A check with blank: true gets an empty window, because it is not about the UI */
 const openBrowser = async (uiUrl) => {
   process.env.PLAYWRIGHT_BROWSERS_PATH = BROWSERS_DIR;
   const { chromium } = await import("playwright"),
     browser = await chromium.launch({
       args: needsSystemLibraries() ? ["--no-sandbox"] : [],
     }),
-    newPage = async () => {
+    newPage = async ({ blank = false } = {}) => {
       const context = await browser.newContext({ viewport: VIEWPORT }),
+        _timeout = context.setDefaultTimeout(TIMEOUT),
         page = await context.newPage();
-      page.setDefaultTimeout(20_000);
+      if (blank) return page;
       await page.goto(uiUrl);
       await page.getByTestId("announcement").waitFor();
       return page;

@@ -14,64 +14,28 @@
  * node test/run.mjs
  * ```
  */
-import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { HOME_DIR, LOGS_DIR, SHOTS_DIR, TEST_DIR, WORK_DIR } from "./lib/paths.mjs";
+import { LOGS_DIR, WORK_DIR } from "./lib/paths.mjs";
+import {
+  cleanOutput,
+  freePort,
+  installPackages,
+  say,
+  sayCheck,
+  sayCommand,
+  timedStep,
+} from "./lib/setup.mjs";
 
 const REUSE = process.argv.includes("--reuse");
 const SAVED_FILE = join(WORK_DIR, "last_run.json");
 const FIRST_PORT = 4700;
-
-const say = (text) => process.stdout.write(`${text}\n`);
-
-/** The only step before the imports below can load; npm is a batch file on Windows */
-const installPackages = () => {
-  if (existsSync(join(TEST_DIR, "node_modules", "playwright"))) return;
-  say("Installing the test's packages");
-  const { status } = spawnSync("npm install --no-fund --no-audit", {
-    cwd: TEST_DIR,
-    shell: true,
-    stdio: "inherit",
-  });
-  if (status !== 0) throw new Error("npm install failed in test/");
-};
-
-const isFree = (port) =>
-  new Promise((resolve) => {
-    const server = createServer();
-    server.once("error", () => resolve(false));
-    server.listen(port, () => server.close(() => resolve(true)));
-  });
-
-const freePort = async (port) => ((await isFree(port)) ? port : freePort(port + 1));
 
 const findPorts = async () => {
   const web = await freePort(FIRST_PORT),
     auth = await freePort(web + 1),
     oauth = await freePort(auth + 1);
   return { web, auth, oauth };
-};
-
-const cleanOutput = () => {
-  if (!REUSE) [LOGS_DIR, SHOTS_DIR].forEach((dir) => rmSync(dir, { recursive: true, force: true }));
-  [SHOTS_DIR, LOGS_DIR, HOME_DIR].forEach((dir) => mkdirSync(dir, { recursive: true }));
-};
-
-/** Runs a setup step, keeping its time and note (or error) for the report */
-const timedStep = (setup) => async (name, action) => {
-  const began = Date.now(),
-    record = (details) => setup.push({ name, seconds: (Date.now() - began) / 1000, ...details });
-  say(`- ${name}`);
-  try {
-    const result = await action();
-    record({ note: typeof result === "string" ? result : "" });
-    return result;
-  } catch (error) {
-    record({ error: error.message.split("\n")[0] });
-    throw error;
-  }
 };
 
 const loadModules = async () => {
@@ -90,7 +54,7 @@ const checkStage = async (stage, { modules, step, checks, ports, env }) => {
     }),
     onCheck = (result) => {
       checks.push(result);
-      say(`    ${result.passed ? "pass" : "FAIL"}  ${result.name}`);
+      sayCheck(result);
     };
   return suite
     .runChecks(stage, {
@@ -107,7 +71,7 @@ const runCommands = (stage, name, { modules, step, commands }) =>
     modules.commands.runStage(stage, {
       onStep: (result) => {
         commands.push(result);
-        say(`    ${result.seconds.toFixed(1)} s  ${result.command}`);
+        sayCommand(result);
       },
     }),
   );
@@ -149,7 +113,7 @@ const runAll = async (context) => {
 };
 
 const main = async () => {
-  cleanOutput();
+  cleanOutput({ keep: REUSE });
   installPackages();
   const setup = [],
     { commands, checks } = REUSE

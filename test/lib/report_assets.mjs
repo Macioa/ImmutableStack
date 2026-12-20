@@ -12,12 +12,12 @@
  * ```
  */
 const STYLE = `
-:root { color-scheme: light dark; --line: light-dark(#d9dee5, #343b45); --muted: light-dark(#5c6673, #9aa5b3); --bad: light-dark(#b3261e, #ff8a80); --good: light-dark(#1a7f4b, #5fd39a); }
+:root { color-scheme: light dark; --line: light-dark(#d9dee5, #343b45); --muted: light-dark(#5c6673, #9aa5b3); --bad: light-dark(#b3261e, #ff8a80); --good: light-dark(#1a7f4b, #5fd39a); --warn: light-dark(#8a5a00, #e6b450); }
 * { box-sizing: border-box; }
 body { font: 14px/1.4 system-ui, sans-serif; margin: 0; padding: 16px 24px 32px; }
 header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; }
 h1 { margin: 0; font-size: 1.4rem; } h2 { margin: 20px 0 8px; font-size: 1rem; } p { margin: 0; }
-p, small { color: var(--muted); } .summary { font-size: 1rem; font-weight: 600; } .good { color: var(--good); } .bad { color: var(--bad); }
+p, small { color: var(--muted); } .summary { font-size: 1rem; font-weight: 600; } .good { color: var(--good); } .bad { color: var(--bad); } .warn { color: var(--warn); } .mark { flex: none; width: 16px; }
 ul { list-style: none; margin: 0; padding: 0; } small { display: block; } input { width: 16px; height: 16px; margin: 1px 0 0; accent-color: #1a7f4b; flex: none; }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
 .cards li { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }

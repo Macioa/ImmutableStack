@@ -168,13 +168,19 @@ const mix = (args, log, env) => run("mix", args, { cwd: PROJECT_DIR, log, env })
 /** A new database every time: migrations, then the seed data */
 const setupDatabase = async (env, { seed = true } = {}) => {
   await mix(["compile"], "compile", env);
-  await mix(["ecto.drop", "--force", "--quiet"], "db_drop", env);
-  await mix(["ecto.create", "--quiet"], "db_create", env);
-  await mix(["ecto.migrate"], "db_migrate", env);
-  return seed && mix(["run", "--no-start", SEEDS], "db_seed", env);
+  await mix(["ecto.drop", "--force", "--quiet", "--no-compile"], "db_drop", env);
+  await mix(["ecto.create", "--quiet", "--no-compile"], "db_create", env);
+  await mix(["ecto.migrate", "--no-compile"], "db_migrate", env);
+  return seed && mix(["run", "--no-compile", "--no-start", SEEDS], "db_seed", env);
 };
 
-const VITE_URL = /Local:\s+(http\S+)/;
+const VITE_URL = /Local:\s+(http\S+)/g;
+
+/** Every UI's dev address so far, in the order they started */
+const viteUrls = (file) =>
+  [...stripVTControlCharacters(readFileSync(file, "utf8")).matchAll(VITE_URL)].map(
+    ([_line, url]) => url,
+  );
 
 const answers = (url) =>
   fetch(url).then(
@@ -185,7 +191,7 @@ const answers = (url) =>
 /** The UI's address once the API, the auth app and the UI all answer, null until then */
 const readyUrl = async ({ file, env }) => {
   const { PORT, AUTH_PORT } = env,
-    [, uiUrl] = stripVTControlCharacters(readFileSync(file, "utf8")).match(VITE_URL) || [],
+    [uiUrl] = viteUrls(file),
     up = await Promise.all(
       [
         uiUrl || "",
@@ -204,19 +210,35 @@ const waitUntilReady = async (server, deadline = Date.now() + 5 * 60_000) => {
   return waitUntilReady(server, deadline);
 };
 
-const startApp = async (env) => {
-  const { child, file } = start("mix", ["phx.server"], {
+const PHOENIX = ["mix", "phx.server"];
+
+const startApp = async (env, [command, ...args] = PHOENIX) => {
+  const { child, file } = start(command, args, {
       cwd: PROJECT_DIR,
       log: "server",
       env: { ...env, NO_BROWSER: "1" },
     }),
     stopApp = () => stop(child);
   try {
-    return { uiUrl: await waitUntilReady({ file, env }), stopApp };
+    return { uiUrl: await waitUntilReady({ file, env }), file, stopApp };
   } catch (error) {
     stopApp();
     throw error;
   }
 };
 
-export { preparePublicPage, prepareProject, setupDatabase, startApp };
+export {
+  SEEDS,
+  app,
+  edit,
+  mix,
+  addPanelsToHome,
+  addQueueRoute,
+  answers,
+  saveFromWorker,
+  preparePublicPage,
+  prepareProject,
+  setupDatabase,
+  startApp,
+  viteUrls,
+};

@@ -9,11 +9,9 @@
  * const results = await runChecks("public", { newPage, api, auth });
  * ```
  */
-import { join } from "node:path";
-import { stripVTControlCharacters } from "node:util";
-import { openMenu, openProfile, screenshot, signIn, signedIn } from "./browser.mjs";
+import { openMenu, openProfile, signIn, signedIn } from "./browser.mjs";
 import { PROVIDERS } from "./oauth.mjs";
-import { LOGS_DIR, SHOTS_DIR } from "./paths.mjs";
+import { runCheckList } from "./run_checks.mjs";
 import { PASSWORD, PEOPLE } from "./seeds.mjs";
 
 const panel = (page, entity) => page.getByTestId(entity);
@@ -287,39 +285,11 @@ const CHECKS = [
   queueCheck({ queue: "news", name: "Pub-sub: its worker gets the message" }),
 ];
 
-const slug = (text) =>
-  text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "_")
-    .replace(/^_|_$/g, "");
+const runChecks = (stage, context) =>
+  runCheckList(
+    CHECKS,
+    CHECKS.filter((check) => (check.stage || "auth") === stage),
+    context,
+  );
 
-/** The error's first line; Playwright's call log goes to the results file only */
-const reason = ({ message }) => stripVTControlCharacters(message).split("\n")[0];
-
-/** A failed check's picture goes with the logs, so screenshots/ only shows what works */
-const runCheck = async (check, { newPage, ...urls }) => {
-  const { area, name, run } = check,
-    file = `${String(CHECKS.indexOf(check) + 1).padStart(2, "0")}_${slug(name)}.webp`,
-    page = await newPage();
-  try {
-    await run({ page, ...urls });
-    await screenshot(page, join(SHOTS_DIR, file));
-    return { area, name, passed: true, shot: `screenshots/${file}` };
-  } catch (error) {
-    await screenshot(page, join(LOGS_DIR, `failed_${file}`)).catch(() => null);
-    return { area, name, passed: false, error: reason(error), detail: error.message };
-  } finally {
-    await page.context().close();
-  }
-};
-
-/** One at a time: later checks read rows that earlier ones leave behind */
-const runChecks = (stage, { onCheck = () => null, ...context }) =>
-  CHECKS.filter((check) => (check.stage || "auth") === stage).reduce(async (earlier, check) => {
-    const done = await earlier,
-      result = await runCheck(check, context);
-    onCheck(result);
-    return [...done, result];
-  }, Promise.resolve([]));
-
-export { CHECKS, runChecks };
+export { CHECKS, runChecks, create, expectEqual, expectMissing, panel, row, show, status, workIn };

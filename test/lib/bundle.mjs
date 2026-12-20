@@ -105,12 +105,12 @@ const copyInto = (from, to) => {
 };
 
 /** Fills a new cache with the bundle's mix deps, compiled deps and pnpm store */
-const injectCache = async () => {
+const injectCache = async ({ database = "sqlite" } = {}) => {
   const { toolchain: key } = JSON.parse(readFileSync(join(BUNDLE_DIR, "bundle.json"), "utf8")),
-    mixDeps = join(CACHE_DIR, "mix_deps", "sqlite");
+    mixDeps = join(CACHE_DIR, "mix_deps", database);
   rmSync(CACHE_DIR, { recursive: true, force: true });
   copyInto(join(BUNDLE_DIR, "mix_deps"), mixDeps);
-  copyInto(join(BUNDLE_DIR, "mix_build", key), join(CACHE_DIR, "mix_build", key, "sqlite"));
+  copyInto(join(BUNDLE_DIR, "mix_build", key), join(CACHE_DIR, "mix_build", key, database));
   copyInto(join(BUNDLE_DIR, "pnpm_store"), join(CACHE_DIR, "pnpm_store"));
   return `${readdirSync(mixDeps).length} Elixir packages and the pnpm store`;
 };

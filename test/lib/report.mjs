@@ -17,12 +17,15 @@ import { STYLE, VIEWER } from "./report_assets.mjs";
 
 const OS_NAMES = { win32: "Windows", darwin: "macOS", linux: "Linux" };
 
-const NOT_TESTED = [
-  ["Log streams", "need a Kafka server"],
-  ["Queues shared by a cluster", "need three servers"],
-  ["Postgres, time series and vector databases", "need a database server"],
-  ["Infisical", "needs its own server; the test gives the app its keys directly"],
-];
+const NOT_TESTED = {
+  why: "These need more than one container. The local suite (test/local.mjs) covers them.",
+  items: [
+    ["Log streams", "need a Kafka server"],
+    ["Queues shared by a cluster", "need three servers"],
+    ["Postgres, time series and vector databases", "need a database server"],
+    ["Infisical", "needs its own server; the test gives the app its keys directly"],
+  ],
+};
 
 const duration = (seconds) =>
   seconds < 60
@@ -37,10 +40,17 @@ const checkbox = (passed, name) =>
 const picture = ({ shot, name }) =>
   shot ? `<a href="${shot}"><img src="${shot}" alt="${escapeHtml(name)}" loading="lazy"></a>` : "";
 
-const problem = ({ error }) => (error ? `<small class="bad">${escapeHtml(error)}</small>` : "");
+/** A check without its key is a warning: it did not run, so it gets no checkbox */
+const mark = ({ passed, warning, name }) =>
+  warning
+    ? `<span class="warn mark" role="img" aria-label="Warning">⚠</span>`
+    : checkbox(passed, name);
+
+const problem = ({ error, warning }) =>
+  error ? `<small class="${warning ? "warn" : "bad"}">${escapeHtml(error)}</small>` : "";
 
 const checkCard = (check) =>
-  `<li>${picture(check)}<div class="label">${checkbox(check.passed, check.name)}<span>${escapeHtml(check.name)}${problem(check)}</span></div></li>`;
+  `<li>${picture(check)}<div class="label">${mark(check)}<span>${escapeHtml(check.name)}${problem(check)}</span></div></li>`;
 
 const section = ([area, checks]) =>
   `<section><h2>${escapeHtml(area)}</h2><ul class="cards">${checks.map(checkCard).join("")}</ul></section>`;
@@ -70,10 +80,10 @@ const setupList = (setup) =>
     )
     .join("")}</ul></section>`;
 
-const notTested = () =>
-  `<section><h2>Not tested</h2><p>These need more than one container.</p><ul class="rows">${NOT_TESTED.map(
-    ([name, why]) => `<li><span>${name}<small>${why}</small></span></li>`,
-  ).join("")}</ul></section>`;
+const notTestedList = ({ why, items }) =>
+  `<section><h2>Not tested</h2><p>${why}</p><ul class="rows">${items
+    .map(([name, reason]) => `<li><span>${name}<small>${reason}</small></span></li>`)
+    .join("")}</ul></section>`;
 
 /** Checks the run never reached are listed as not passed, so a short run cannot look complete */
 const withUnreached = (expected, checks) =>
@@ -87,30 +97,47 @@ const withUnreached = (expected, checks) =>
       },
   );
 
-const summary = (passed, count) =>
-  passed === count
-    ? `<p class="summary good">All ${count} checks passed</p>`
-    : `<p class="summary bad">${passed} of ${count} checks passed</p>`;
+/** Warnings are counted on their own: a check without its key neither passed nor failed */
+const summary = ({ passed, warnings, count }) => {
+  const ran = count - warnings,
+    failed = ran - passed,
+    note = warnings ? `<p class="summary warn">${warnings} warnings: no key or tool</p>` : "";
+  return failed
+    ? `<p class="summary bad">${passed} of ${ran} checks passed, ${failed} failed</p>${note}`
+    : `<p class="summary good">All ${ran} checks passed</p>${note}`;
+};
 
-const writeReport = ({ setup, commands, checks, expected, finishedAt = new Date() }) => {
+const writeReport = ({
+  setup,
+  commands,
+  checks,
+  expected,
+  title = "Immutable Stack test report",
+  notTested = NOT_TESTED,
+  finishedAt = new Date(),
+}) => {
   const all = withUnreached(expected, checks),
-    passed = all.filter((check) => check.passed).length,
+    counts = {
+      passed: all.filter(({ passed }) => passed).length,
+      warnings: all.filter(({ warning }) => warning).length,
+      count: all.length,
+    },
     areas = Object.entries(Object.groupBy(all, ({ area }) => area)),
     file = join(OUTPUT_DIR, "report.html"),
     os = `${OS_NAMES[process.platform] || process.platform} ${release()} (${arch()})`;
   writeFileSync(
     file,
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>Immutable Stack test report</title><style>${STYLE}</style></head><body>
-<header><h1>Immutable Stack test report</h1>${summary(passed, all.length)}<p>${finishedAt.toLocaleString("en-US")} on ${escapeHtml(os)}</p></header>
+<title>${title}</title><style>${STYLE}</style></head><body>
+<header><h1>${title}</h1>${summary(counts)}<p>${finishedAt.toLocaleString("en-US")} on ${escapeHtml(os)}</p></header>
 ${areas
   .filter((area) => !isSmall(area))
   .map(section)
   .join("")}
-<div class="columns">${areas.filter(isSmall).map(section).join("")}${commandTable(commands)}${setupList(setup)}${notTested()}</div>
+<div class="columns">${areas.filter(isSmall).map(section).join("")}${commandTable(commands)}${setupList(setup)}${notTestedList(notTested)}</div>
 ${VIEWER}</body></html>\n`,
   );
-  return { file, passed, count: all.length };
+  return { file, ...counts };
 };
 
 export { writeReport, duration };
