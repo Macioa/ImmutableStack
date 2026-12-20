@@ -19,7 +19,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { swap } from "./entities.mjs";
-import { run, start, stop, tail } from "./exec.mjs";
+import { run, start, stopApp, tail } from "./exec.mjs";
 import { APP, PROJECT_DIR } from "./paths.mjs";
 import { seedsFile } from "./seeds.mjs";
 
@@ -218,11 +218,11 @@ const startApp = async (env, [command, ...args] = PHOENIX) => {
       log: "server",
       env: { ...env, NO_BROWSER: "1" },
     }),
-    stopApp = () => stop(child);
+    stopThis = () => stopApp(child);
   try {
-    return { uiUrl: await waitUntilReady({ file, env }), file, stopApp };
+    return { uiUrl: await waitUntilReady({ file, env }), file, stopApp: stopThis };
   } catch (error) {
-    stopApp();
+    await stopThis();
     throw error;
   }
 };

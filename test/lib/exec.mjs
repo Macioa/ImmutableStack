@@ -17,6 +17,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createWriteStream, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, join, parse } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { BROWSERS_DIR, BUNDLE_DIR, HOME_DIR, LOGS_DIR } from "./paths.mjs";
 
 const isWindows = process.platform === "win32";
@@ -80,9 +81,9 @@ const start = (command, args, { cwd, env, log = command, shell = isWindows } = {
 const tail = (file, lines = 25) =>
   readFileSync(file, "utf8").trimEnd().split("\n").slice(-lines).join("\n");
 
-const killGroup = (pid) => {
+const killGroup = (pid, signal = "SIGTERM") => {
   try {
-    process.kill(-pid, "SIGTERM");
+    process.kill(-pid, signal);
   } catch {
     return null;
   }
@@ -93,6 +94,21 @@ const stop = ({ pid }) =>
   isWindows
     ? spawnSync("taskkill", ["/pid", String(pid), "/T", "/F"], { stdio: "ignore" })
     : killGroup(pid);
+
+const hasExited = ({ exitCode, signalCode }) => exitCode !== null || signalCode !== null;
+
+/**
+ * Stops the app and waits until it is gone. On macOS and Linux a watcher then stops the project's
+ * Vite within 2 seconds, so an app started any sooner would lose its own.
+ */
+const stopApp = async (child) => {
+  const exited = new Promise((resolve) => child.once("exit", () => resolve(true)));
+  if (hasExited(child)) return;
+  stop(child);
+  if (isWindows) return;
+  if (!(await Promise.race([exited, sleep(10_000)]))) killGroup(child.pid, "SIGKILL");
+  await sleep(4000);
+};
 
 /** Resolves with the log file and seconds taken; rejects with the end of the log on failure */
 const run = async (command, args, { timeout = 20 * 60_000, ...options } = {}) => {
@@ -109,4 +125,4 @@ const run = async (command, args, { timeout = 20 * 60_000, ...options } = {}) =>
   throw new Error(`${[command, ...args].join(" ")} failed (${code})\n${tail(file)}`);
 };
 
-export { run, start, stop, isWindows, toolchain, tail };
+export { run, start, stop, stopApp, isWindows, toolchain, tail };
