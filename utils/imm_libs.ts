@@ -14,7 +14,7 @@ const IMM_LIBS = {
   imm_ql: "v1.1.0",
   imm_queue: "v0.0.2",
   imm_release_manager: "v0.0.7",
-  imm_spec_n_swag: "v0.1.0",
+  imm_spec_n_swag: "v0.1.1",
 } as const;
 
 type ImmLib = keyof typeof IMM_LIBS;

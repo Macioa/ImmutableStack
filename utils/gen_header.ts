@@ -16,7 +16,7 @@ const compute_header = (dict: StringOnlyMap, genFn: (dict: StringOnlyMap) => str
 
   let header = "";
   definition
-    .split(/[ \n]+do/)[0]
+    .split(/[ \n]+do(?=[\s:]|$)/)[0]
     .replace(/(defp{0,1})(.*)/s, (_match: string, _def: string, head: string) => (header = head));
   header = header.replace(/,{0,1}\s*(do){0,1}$/, "").trim();
   log({ level: 6 }, "Generated header:", header);

@@ -679,6 +679,11 @@ dep or route.
 - **Exports:** `gen_react_channel`
 - **Writes:** `${singleUpperCamel}Channel.ts`
 
+## generators/gen_phoenix/gen_access_tags_migration.ts
+
+- **Exports:** `gen_access_tags_migration`
+- **Elixir modules:** `AuthRepo.Migrations.Register`, `Ecto.Migration`
+
 ## generators/gen_phoenix/gen_embedded_setup.ts
 
 - **Exports:** `gen_embedded_setup`, `postgrexTypesModule`
@@ -1246,7 +1251,7 @@ dep or route.
 
 - **Exports:** `gen_dynamic_query_util`
 - **Writes:** `dynamic_query.ex`
-- **Elixir modules:** `Ecto.Query`, `Plug.Conn`, `Plugs.ListAsJSON`, `Utils.DynamicQuery`
+- **Elixir modules:** `Ecto.Query`, `Ecto.Type`, `Plug.Conn`, `Plugs.ListAsJSON`, `Utils.DynamicQuery`
 - **Deps:** `error`
 
 ## generators/init_phoenix/phx_utils/gen_map_util.ts
@@ -1587,7 +1592,7 @@ dep or route.
 
 ## injectors/add_auth/inject_swagger_auth.ts
 
-- **Exports:** `inject_swagger_auth`, `swagger_update`
+- **Exports:** `inject_swagger_auth`, `inject_api_auth_scheme`, `swagger_update`
 
 ## injectors/add_db/index.ts
 

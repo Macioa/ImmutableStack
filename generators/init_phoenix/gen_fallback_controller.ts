@@ -19,10 +19,7 @@ import { generateFile } from "../index";
  */
 const fallback_controller_content = (
   WebModule: string,
-  {
-    AppNameCamel: _AppNameCamel,
-    html = true,
-  }: { AppNameCamel: string; html?: boolean },
+  { AppNameCamel: _AppNameCamel, html = true }: { AppNameCamel: string; html?: boolean },
 ) => {
   const views = html
     ? `html: ${WebModule}.ErrorHTML, json: ${WebModule}.ErrorJSON`
@@ -52,6 +49,7 @@ const fallback_controller_content = (
           | {:error, [], [Changeset.t()]}
           | {:error, :not_found}
           | {:error, Plug.Conn.status(), atom()}
+          | {:error, String.t()}
 
   @doc "Turns a controller's error result (changeset, not found, status atom or plug error) into a JSON error response."
   @spec call(Plug.Conn.t(), result()) :: Plug.Conn.t()
@@ -72,6 +70,12 @@ const fallback_controller_content = (
     |> put_status(:not_found)
     |> put_view(${views})
     |> render(:"404")
+  end
+
+  def call(conn, {:error, message}) when is_binary(message) do
+    conn
+    |> put_status(:bad_request)
+    |> json(ErrorBody.error(message))
   end
 
   def call(conn, {:error, status, error}) when is_atom(error) do
@@ -96,16 +100,10 @@ const gen_fallback_controller = async (
   webName: string = "web",
 ) => {
   const WebDir = join(AppDir, `${AppNameSnake}_${webName}`),
-    fallbackControllerPath = join(
-      WebDir || ".",
-      `lib/${AppNameSnake}_web/controllers`,
-    ),
+    fallbackControllerPath = join(WebDir || ".", `lib/${AppNameSnake}_web/controllers`),
     contentInit = `
 ${fallback_controller_content(`${AppNameCamel}Web`, { AppNameCamel })}`,
-    content = mark(
-      { str: contentInit, type: "FALLBACK_CONTROLLER" },
-      "EX" as CommentType,
-    );
+    content = mark({ str: contentInit, type: "FALLBACK_CONTROLLER" }, "EX" as CommentType);
 
   return generateFile(
     {
