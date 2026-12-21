@@ -527,6 +527,10 @@ dep or route.
 - **Exports:** `OAUTH_PROVIDERS`, `OAuthPrivacy`, `OAuthProvider`, `OAuthStep`, `PrivacyRating`
 - **Elixir modules:** `User.Read`
 
+## generators/add_auth/prod_secrets.ts
+
+- **Exports:** `AUTH_PROD_SECRETS`, `authSecret`
+
 ## generators/add_db/adapters.ts
 
 - **Exports:** `add_db_time_series_adapter`, `add_db_vector_adapter`

@@ -16,10 +16,16 @@ import { AppData } from "../../readers/get_app_data";
 import { Component, get_components } from "../../readers/get_components";
 import { generateFile } from "../index";
 import { getSetting } from "../../utils/settings";
+import { AUTH_PROD_SECRETS } from "../add_auth/prod_secrets";
 import { join } from "../../utils/path";
 
 const START = "<!-- immutable:apps -->";
 const END = "<!-- /immutable:apps -->";
+
+const isAuth = ({ name }: Pick<Component, "name">) => name === "auth";
+
+/** One Markdown table row */
+const tableRow = (cells: string[]) => `| ${cells.join(" | ")} |`;
 
 /** What an app is, from its component kind and the suffix of its name */
 const describe = ({ kind, name }: Component) => {
@@ -33,7 +39,7 @@ const describe = ({ kind, name }: Component) => {
   }
   if (name.endsWith("_queue")) return "Queue";
   if (name.endsWith("_worker")) return "Worker";
-  return name === "auth" ? "Auth API (accounts, sessions, OAuth)" : "Phoenix API";
+  return isAuth({ name }) ? "Auth API (accounts, sessions, OAuth)" : "Phoenix API";
 };
 
 /** The repository of an app: the lib is <app>_lib, every other app is named after its folder (utils/git) */
@@ -49,6 +55,22 @@ const repoUrl = (gitDom: unknown, repo: string) =>
     ? `${/^https?:\/\//.test(gitDom) ? "" : "https://"}${gitDom.replace(/\/$/, "")}/${repo}`
     : "";
 
+/** The keys a prod build needs from Infisical's prod environment: auth adds its own once added */
+const prodSecrets = (appData: AppData) => {
+  const base = [
+      {
+        key: "SECRET_KEY_BASE",
+        generate: "`mix phx.gen.secret`",
+        purpose: "Signs and encrypts Phoenix sessions",
+      },
+    ],
+    keys = get_components(appData).some(isAuth) ? [...base, ...AUTH_PROD_SECRETS] : base;
+
+  return keys
+    .map(({ key, generate, purpose }) => tableRow([`\`${key}\``, generate, purpose]))
+    .join("\n");
+};
+
 const appsBlock = async (appData: AppData) => {
   const { AppNameSnake } = appData,
     gitDom = await getSetting("gitDom"),
@@ -59,7 +81,7 @@ const appsBlock = async (appData: AppData) => {
     line = ({ app, about }: { app: string; about: string }) => {
       const repo = repoName(app, appData),
         url = repoUrl(gitDom, repo);
-      return `| \`apps/${app}/\` | ${about} | ${url ? `[${repo}](${url})` : `\`${repo}\``} |`;
+      return tableRow([`\`apps/${app}/\``, about, url ? `[${repo}](${url})` : `\`${repo}\``]);
     },
     umbrella = repoUrl(gitDom, `${AppNameSnake}_umbrella`);
 
@@ -73,6 +95,17 @@ ${apps.map(line).join("\n")}
 ## Repositories
 
 The umbrella holds each app as its own repository: ${umbrella ? `[${AppNameSnake}_umbrella](${umbrella})` : `\`${AppNameSnake}_umbrella\``}.${umbrella ? "" : "\nSet a git domain (`immutable -settings gitDom: github.com/my_org`) to link them."}
+
+## Prod secrets
+
+A prod build pulls these from the Infisical project's \`prod\` environment and refuses to start
+without them. Set \`INFISICAL_CLIENT_ID\`, \`INFISICAL_CLIENT_SECRET\`, \`INFISICAL_PROJECT_ID\` and,
+for a self-hosted or local Infisical, \`INFISICAL_API_URL\` in \`docker/.env\`. No values are written
+here: generate each one for prod.
+
+| Key | Generate with | Used for |
+|---|---|---|
+${prodSecrets(appData)}
 ${END}`;
 };
 
