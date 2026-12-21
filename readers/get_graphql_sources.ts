@@ -15,7 +15,9 @@
  */
 import { existsSync, readdirSync, readFileSync } from "fs";
 import { basename } from "path";
+import { api_paths } from "@/generators/add_api/api_paths";
 import { join } from "@/utils/path";
+import { readIfExists } from "@/utils/read_file";
 import { camelToSnake } from "@/utils/string";
 import { dbNames } from "@/utils/db_names";
 import { GRAPHQL_API } from "@/utils/graphql_names";
@@ -40,8 +42,6 @@ const CHECKABLE_RULE = new RegExp(
 );
 const SIGNED_IN = [":user", ":public"];
 
-const readIfExists = (file: string) => (existsSync(file) ? readFileSync(file, "utf8") : "");
-
 const elixirFiles = (dir: string): string[] =>
   existsSync(dir)
     ? (readdirSync(dir, { recursive: true }) as string[])
@@ -56,7 +56,7 @@ const get_api_names = ({ AppNameSnake, WebApiDirs }: AppData) =>
   );
 
 const apiLib = ({ AppDir, AppNameSnake }: AppData, api: string) =>
-  join(AppDir, `${AppNameSnake}_${api}`, "lib");
+  join(api_paths({ AppDir, AppNameSnake, ApiNameSnake: api }).appDir, "lib");
 
 /** The @auth a controller declares right above an action */
 const declaredAuth = (controller: string, action: string) =>

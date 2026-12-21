@@ -14,6 +14,7 @@
 import { readFileSync } from "fs";
 import { inject_account_plug, inject_tenant_error } from "@/injectors/gen_phoenix/inject_tenant";
 import { with_child } from "@/injectors/shared/app_children";
+import { apply_edits, Edit, with_list_entry } from "@/injectors/shared/elixir_list";
 import { with_mix_dep } from "@/injectors/shared/mix_deps";
 import { API_SCOPE } from "@/injectors/shared/router_scopes";
 import { rewrite_file, rewrite_if_exists } from "@/injectors/shared/whole_file";
@@ -31,46 +32,19 @@ import { hasTenantRepo } from "@/utils/db_names";
 import { edit_once } from "@/utils/edit_once";
 import { graphqlNames, has_graphql } from "@/utils/graphql_names";
 import { immLibDep } from "@/utils/imm_libs";
-import { log } from "@/utils/logger";
+import { api_paths } from "@/generators/add_api/api_paths";
 import { join } from "@/utils/path";
 
 const CALLER = "inject_graphql";
+
+const apiAppName = ({ AppNameSnake }: AppData, api: string) =>
+  api_paths({ AppNameSnake, ApiNameSnake: api }).apiAppName;
 
 const APIS = /(\bapis: \[)([^\]]*)(\])/;
 const REPOS = /(\brepos: \[)([^\]]*)(\])/;
 const REPOS_LINE = /(\n\s*)(repos: \[[^\]]*\],)/;
 const RULES = /(@access %\{)([^}]*)(\})/;
 const NO_AUTH = /\bauth: false\b/;
-
-type Edit = (content: string) => string;
-
-/** Says what to add by hand when someone rewrote the line this edit looks for */
-const warn_missing = (file: string, entry: string) =>
-  log(
-    { level: 1, color: "RED" },
-    `\nCould not find where to add "${entry}" in ${file}: add it by hand.\n`,
-  );
-
-/** The list's text with the entry at its end, whether the formatter left a trailing comma or not */
-const appended = (items: string, entry: string) =>
-  [items.trim().replace(/,$/, ""), entry].filter(Boolean).join(", ");
-
-/** Whether the list names it: the whole name, so :my_app_bill is not found in :my_app_billing */
-const isListed = (items: string, name: string) =>
-  new RegExp(`(?<![\\w.])${name.replace(/\./g, "\\.")}(?![\\w.])`).test(items);
-
-const withEntry =
-  (file: string, list: RegExp, name: string, entry: string): Edit =>
-  (content) => {
-    const found = content.match(list);
-    if (!found) return (warn_missing(file, entry), content);
-    return isListed(found[2], name)
-      ? content
-      : content.replace(
-          list,
-          (_, open, items, close) => `${open}${appended(items, entry)}${close}`,
-        );
-  };
 
 const inject_graphql_route = (appData: AppData) =>
   edit_once(
@@ -101,15 +75,11 @@ const inject_graphql_server = async (appData: AppData) =>
   ].flat();
 
 const edit_graphql = (appData: AppData, edits: Edit[]) =>
-  rewrite_file(
-    graphqlNames(appData).GraphqlFile,
-    (content) => edits.reduce((text, edit) => edit(text), content),
-    CALLER,
-  );
+  rewrite_file(graphqlNames(appData).GraphqlFile, apply_edits(edits), CALLER);
 
 const repoEdit = (appData: AppData, name: string, repo: string): Edit[] => {
   const { GraphqlFile } = graphqlNames(appData);
-  return repo ? [withEntry(GraphqlFile, REPOS, name, `{${name}, ${repo}}`)] : [];
+  return repo ? [with_list_entry(GraphqlFile, REPOS, name, `{${name}, ${repo}}`)] : [];
 };
 
 /** An embedded field is read as the text it was made from */
@@ -125,9 +95,9 @@ const entityEdits = (appData: AppData, { Schema, repo, embedded }: GraphqlEntity
 
 const apiEdits = (appData: AppData, api: string) => {
   const { GraphqlFile } = graphqlNames(appData),
-    app = `:${appData.AppNameSnake}_${api}`;
+    app = `:${apiAppName(appData, api)}`;
   return [
-    withEntry(GraphqlFile, APIS, app, app),
+    with_list_entry(GraphqlFile, APIS, app, app),
     ...(has_own_schemas(appData, api) ? repoEdit(appData, app, get_own_repo(appData, api)) : []),
   ];
 };
@@ -137,12 +107,10 @@ const inject_graphql_rules = (appData: AppData, entities: GraphqlEntity[]) => {
   const { GraphqlAuthFile } = graphqlNames(appData),
     edits = entities
       .filter(({ rule }) => rule)
-      .map(({ Schema, rule }) => withEntry(GraphqlAuthFile, RULES, Schema, `${Schema} => ${rule}`));
-  return rewrite_file(
-    GraphqlAuthFile,
-    (content) => edits.reduce((text, edit) => edit(text), content),
-    CALLER,
-  );
+      .map(({ Schema, rule }) =>
+        with_list_entry(GraphqlAuthFile, RULES, Schema, `${Schema} => ${rule}`),
+      );
+  return rewrite_file(GraphqlAuthFile, apply_edits(edits), CALLER);
 };
 
 /** Once a tenant entity exists, the router reads the account and answers a request without one as 400 */
@@ -169,7 +137,7 @@ const inject_graphql_entities = async (appData: AppData, entities: GraphqlEntity
 
 const inject_own_schemas_dep = (appData: AppData, api: string) =>
   has_own_schemas(appData, api)
-    ? inject_graphql_dep(appData, `{:${appData.AppNameSnake}_${api}, in_umbrella: true}`)
+    ? inject_graphql_dep(appData, `{:${apiAppName(appData, api)}, in_umbrella: true}`)
     : Promise.resolve([]);
 
 /** Adds APIs to the server, with the repos and access rules of their entities */

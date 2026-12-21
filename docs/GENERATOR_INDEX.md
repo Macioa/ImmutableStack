@@ -2024,6 +2024,10 @@ dep or route.
 
 - **Exports:** `child_app_dir`, `ui_dir`, `web_dir`
 
+## injectors/shared/elixir_list.ts
+
+- **Exports:** `apply_edits`, `with_list_entry`
+
 ## injectors/shared/mix_deps.ts
 
 - **Exports:** `with_mix_dep`, `DEPS_LIST_START`
