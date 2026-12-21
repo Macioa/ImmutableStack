@@ -11,6 +11,9 @@
 import { join } from "@/utils/path";
 import { generateFiles } from "..";
 import { ApiAppData } from "../add_api";
+import { authSecret } from "./prod_secrets";
+
+const oauthKey = authSecret("OAUTH_TOKEN_KEY");
 
 const security_env_module = ({
   AppNameCamel,
@@ -30,7 +33,7 @@ const security_env_module = ({
   | \`SESSION_MAX_HOURS\` | 12 | Hours after sign-in a session ends, however active |
   | \`REQUIRE_2FA\` | config file (false) | \`true\` requires two-factor for everyone, over every account's setting |
   | \`ALLOW_EMAIL_CODES\` | true | \`false\` stops emailed codes counting as a second factor, over every account's setting |
-  | \`OAUTH_TOKEN_KEY\` | local key outside prod | Base64 of 32 random bytes (\`openssl rand -base64 32\`) that encrypts stored OAuth tokens |
+  | \`OAUTH_TOKEN_KEY\` | local key outside prod | Base64 of 32 random bytes (${oauthKey.generate}) that encrypts stored OAuth tokens |
 
   The session defaults follow NIST 800-63B AAL2 (12 hours, 30 minutes idle) and the CJIS
   30 minute idle lock. Accounts can still require two-factor, or turn emailed codes off, for
