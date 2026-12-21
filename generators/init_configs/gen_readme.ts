@@ -49,6 +49,23 @@ const repoUrl = (gitDom: unknown, repo: string) =>
     ? `${/^https?:\/\//.test(gitDom) ? "" : "https://"}${gitDom.replace(/\/$/, "")}/${repo}`
     : "";
 
+/** The keys a prod build needs from Infisical's prod environment: auth adds its own once added */
+const prodSecrets = (appData: AppData) => {
+  const auth = get_components(appData).some(({ name }) => name === "auth"),
+    base = [["SECRET_KEY_BASE", "`mix phx.gen.secret`", "Signs and encrypts Phoenix sessions"]],
+    authKeys = [
+      ["API_TOKEN_SIGNING_SEED", "`mix phx.gen.secret 32`", "Signs API access tokens"],
+      [
+        "OAUTH_TOKEN_KEY",
+        "`openssl rand -base64 32`",
+        "Encrypts stored OAuth tokens; replacing it makes them unreadable",
+      ],
+    ],
+    keys = auth ? [...base, ...authKeys] : base;
+
+  return keys.map(([key, how, what]) => `| \`${key}\` | ${how} | ${what} |`).join("\n");
+};
+
 const appsBlock = async (appData: AppData) => {
   const { AppNameSnake } = appData,
     gitDom = await getSetting("gitDom"),
@@ -73,6 +90,17 @@ ${apps.map(line).join("\n")}
 ## Repositories
 
 The umbrella holds each app as its own repository: ${umbrella ? `[${AppNameSnake}_umbrella](${umbrella})` : `\`${AppNameSnake}_umbrella\``}.${umbrella ? "" : "\nSet a git domain (`immutable -settings gitDom: github.com/my_org`) to link them."}
+
+## Prod secrets
+
+A prod build pulls these from the Infisical project's \`prod\` environment and refuses to start
+without them. Set \`INFISICAL_CLIENT_ID\`, \`INFISICAL_CLIENT_SECRET\`, \`INFISICAL_PROJECT_ID\` and,
+for a self-hosted or local Infisical, \`INFISICAL_API_URL\` in \`docker/.env\`. No values are written
+here: generate each one for prod.
+
+| Key | Generate with | Used for |
+|---|---|---|
+${prodSecrets(appData)}
 ${END}`;
 };
 
