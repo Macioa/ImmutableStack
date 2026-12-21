@@ -2,7 +2,7 @@ name: End-to-end tests
 
 # Each pull request to main:
 # - runs the smaller suite (test/run.mjs) on Windows, Linux and macOS
-# - shows its report with screenshots on this run's summary page, and Linux's in a comment
+# - shows its report with screenshots on this run's summary page, and Linux's in a new comment each run
 # - keeps the "Local suite" check pending until node test/post.mjs posts a local run
 on:
   pull_request:
@@ -126,19 +126,21 @@ jobs:
             node test/ci.mjs summary suites "${{ steps.pictures.outputs.address }}"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # One comment, updated by each run
+      # A new comment from each run, reruns included, headed by the commit it tested
       - name: Comment Linux's report
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           {
-            echo "## Smaller suite"
+            echo "Commit: [${HEAD_SHA:0:7}]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$HEAD_SHA)"
+            echo
+            echo "## Linux build summary"
             node test/ci.mjs summary suites "${{ steps.pictures.outputs.address }}" suite-linux
             echo
             echo "[Windows, Linux and macOS reports]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
           } > "$RUNNER_TEMP/comment.md"
-          gh pr comment ${{ github.event.pull_request.number }} --edit-last --create-if-none --body-file "$RUNNER_TEMP/comment.md"
+          gh pr comment ${{ github.event.pull_request.number }} --body-file "$RUNNER_TEMP/comment.md"
 
   # node test/post.mjs finishes the check. A rerun of the same commit keeps the posted result
   local:
