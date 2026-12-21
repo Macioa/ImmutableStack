@@ -12,9 +12,13 @@ import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 
-const buildControllersDir = (AuthLibDir: string) => join(AuthLibDir, "controllers");
+const buildControllersDir = (AuthLibDir: string) =>
+  join(AuthLibDir, "controllers");
 
-const add_auth_user_confirmation_controller = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
+const add_auth_user_confirmation_controller = async ({
+  AuthLibDir,
+  ApiNameCamel,
+}: ApiAppData) => {
   const dir = buildControllersDir(AuthLibDir),
     filename = "user_confirmation_controller.ex",
     content = `defmodule ${ApiNameCamel}.UserConfirmationController do
@@ -85,10 +89,16 @@ const add_auth_user_confirmation_controller = async ({ AuthLibDir, ApiNameCamel 
   end
 end`;
 
-  return generateFile({ dir, filename, content }, "add_auth_user_confirmation_controller");
+  return generateFile(
+    { dir, filename, content },
+    "add_auth_user_confirmation_controller",
+  );
 };
 
-const add_auth_user_registration_controller = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
+const add_auth_user_registration_controller = async ({
+  AuthLibDir,
+  ApiNameCamel,
+}: ApiAppData) => {
   const dir = buildControllersDir(AuthLibDir),
     filename = "user_registration_controller.ex",
     content = `defmodule ${ApiNameCamel}.UserRegistrationController do
@@ -132,7 +142,10 @@ const add_auth_user_registration_controller = async ({ AuthLibDir, ApiNameCamel 
   end
 end`;
 
-  return generateFile({ dir, filename, content }, "add_auth_user_registration_controller");
+  return generateFile(
+    { dir, filename, content },
+    "add_auth_user_registration_controller",
+  );
 };
 
 const add_auth_user_reset_password_controller = async ({
@@ -214,10 +227,16 @@ const add_auth_user_reset_password_controller = async ({
   end
 end`;
 
-  return generateFile({ dir, filename, content }, "add_auth_user_reset_password_controller");
+  return generateFile(
+    { dir, filename, content },
+    "add_auth_user_reset_password_controller",
+  );
 };
 
-const add_auth_user_session_controller = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
+const add_auth_user_session_controller = async ({
+  AuthLibDir,
+  ApiNameCamel,
+}: ApiAppData) => {
   const dir = buildControllersDir(AuthLibDir),
     filename = "user_session_controller.ex",
     content = `defmodule ${ApiNameCamel}.UserSessionController do
@@ -276,10 +295,16 @@ const add_auth_user_session_controller = async ({ AuthLibDir, ApiNameCamel }: Ap
   end
 end`;
 
-  return generateFile({ dir, filename, content }, "add_auth_user_session_controller");
+  return generateFile(
+    { dir, filename, content },
+    "add_auth_user_session_controller",
+  );
 };
 
-const add_auth_user_settings_controller = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
+const add_auth_user_settings_controller = async ({
+  AuthLibDir,
+  ApiNameCamel,
+}: ApiAppData) => {
   const dir = buildControllersDir(AuthLibDir),
     filename = "user_settings_controller.ex",
     content = `defmodule ${ApiNameCamel}.UserSettingsController do
@@ -368,11 +393,16 @@ const add_auth_user_settings_controller = async ({ AuthLibDir, ApiNameCamel }: A
   end
 end`;
 
-  return generateFile({ dir, filename, content }, "add_auth_user_settings_controller");
+  return generateFile(
+    { dir, filename, content },
+    "add_auth_user_settings_controller",
+  );
 };
 
 /** The OpenAPI schemas the JSON controllers declare in __openapi__/0 */
-const api_schemas = (ApiNameCamel: string) => `defmodule ${ApiNameCamel}.ApiSchemas do
+const api_schemas = (
+  ApiNameCamel: string,
+) => `defmodule ${ApiNameCamel}.ApiSchemas do
   @moduledoc """
   OpenAPI schemas shared by the JSON controllers' \`__openapi__/0\` declarations: the user that
   ${ApiNameCamel}.UserJSON renders and the bodies every sign-in path answers with.
@@ -751,7 +781,11 @@ end`;
 };
 
 /** Email links open the UI (?reset=, ?confirm=, ?invite=) on an origin CORS allows */
-const add_auth_ui_url = async ({ AuthLibDir, AppNameSnake, ApiNameCamel }: ApiAppData) =>
+const add_auth_ui_url = async ({
+  AuthLibDir,
+  AppNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
   generateFile(
     {
       dir: AuthLibDir,
@@ -786,7 +820,7 @@ end
 
 /** Confirms an account from the ?confirm=<token> link */
 const add_auth_user_confirmation_json_controller = async ({
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   AuthLibDir,
   ApiNameCamel,
 }: ApiAppData) =>
@@ -804,7 +838,7 @@ const add_auth_user_confirmation_json_controller = async ({
       post("/users/confirm/:token", UserConfirmationJSONController, :update)
   """
   use ${ApiNameCamel}, :controller
-  use ${AppNameCamel}.Utils.DeclareAuth
+  use ImmSpecNSwag.DeclareAuth
 
   @doc false
   def __openapi__,
@@ -817,7 +851,7 @@ const add_auth_user_confirmation_json_controller = async ({
 
   alias ${ApiNameCamel}.Accounts
 
-  alias ${AppNameCamel}.Utils.ErrorBody
+  alias ImmSpecNSwag.ImmErrorBody, as: ErrorBody
 
   @doc "POST /api/users/confirm/:token: confirms the account the token belongs to."
   @auth :public
@@ -841,7 +875,7 @@ end
 /** Changes the signed-in user's email */
 const add_auth_account_email_json_controller = async ({
   AuthLibDir,
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   ApiNameCamel,
 }: ApiAppData) =>
   generateFile(
@@ -861,7 +895,7 @@ const add_auth_account_email_json_controller = async ({
       put("/users/email", AccountEmailJSONController, :update)
   """
   use ${ApiNameCamel}, :controller
-  use ${AppNameCamel}.Utils.DeclareAuth
+  use ImmSpecNSwag.DeclareAuth
 
   @email_status %{
     type: "object",
@@ -888,7 +922,7 @@ const add_auth_account_email_json_controller = async ({
 
   alias ${ApiNameCamel}.Accounts.EmailChange
 
-  alias ${AppNameCamel}.Utils.ErrorBody
+  alias ImmSpecNSwag.ImmErrorBody, as: ErrorBody
 
   @doc "POST /api/users/email: saves the new email, or emails a verification code to it first."
   @auth :user
@@ -929,7 +963,7 @@ end
 /** Lists, links and removes OAuth accounts; finishes OAuth sign-up */
 const add_auth_oauth_account_json_controller = async ({
   AuthLibDir,
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   ApiNameCamel,
 }: ApiAppData) =>
   generateFile(
@@ -950,13 +984,13 @@ const add_auth_oauth_account_json_controller = async ({
       post("/oauth/signup", OAuthAccountJSONController, :signup)
   """
   use ${ApiNameCamel}, :controller
-  use ${AppNameCamel}.Utils.DeclareAuth
+  use ImmSpecNSwag.DeclareAuth
 
   alias ${ApiNameCamel}.Accounts.OAuthAccounts
   alias ${ApiNameCamel}.Accounts.Recovery
   alias ${ApiNameCamel}.ApiSchemas
 
-  alias ${AppNameCamel}.Utils.ErrorBody
+  alias ImmSpecNSwag.ImmErrorBody, as: ErrorBody
 
   Module.register_attribute(__MODULE__, :field_types, persist: true)
   @field_types data: {:array, {:map, :string}}
@@ -1069,7 +1103,7 @@ end
   );
 
 const add_auth_user_registration_json_controller = async ({
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   AuthLibDir,
   ApiNameCamel,
 }: ApiAppData) => {
@@ -1084,7 +1118,7 @@ const add_auth_user_registration_json_controller = async ({
       post("/users/register", UserRegistrationJSONController, :create)
   """
   use ${ApiNameCamel}, :controller
-  use ${AppNameCamel}.Utils.DeclareAuth
+  use ImmSpecNSwag.DeclareAuth
 
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.{Recovery, TwoFactor}
@@ -1131,11 +1165,14 @@ const add_auth_user_registration_json_controller = async ({
 end
 `;
 
-  return generateFile({ dir, filename, content }, "add_auth_user_registration_json_controller");
+  return generateFile(
+    { dir, filename, content },
+    "add_auth_user_registration_json_controller",
+  );
 };
 
 const add_auth_user_session_json_controller = async ({
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   AuthLibDir,
   ApiNameCamel,
 }: ApiAppData) => {
@@ -1155,13 +1192,13 @@ const add_auth_user_session_json_controller = async ({
   user, or the second-factor challenge when 2FA is on.
   """
   use ${ApiNameCamel}, :controller
-  use ${AppNameCamel}.Utils.DeclareAuth
+  use ImmSpecNSwag.DeclareAuth
 
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.{PasswordSignIn, SignInLockout, TwoFactor}
   alias ${ApiNameCamel}.UserAuth
 
-  alias ${AppNameCamel}.Utils.ErrorBody
+  alias ImmSpecNSwag.ImmErrorBody, as: ErrorBody
 
   action_fallback(${ApiNameCamel}.FallbackController)
 
@@ -1270,11 +1307,14 @@ const add_auth_user_session_json_controller = async ({
 end
 `;
 
-  return generateFile({ dir, filename, content }, "add_auth_user_session_json_controller");
+  return generateFile(
+    { dir, filename, content },
+    "add_auth_user_session_json_controller",
+  );
 };
 
 const add_auth_user_settings_json_controller = async ({
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   AuthLibDir,
   ApiNameCamel,
 }: ApiAppData) => {
@@ -1293,7 +1333,7 @@ const add_auth_user_settings_json_controller = async ({
   token fields come with a session.
   """
   use ${ApiNameCamel}, :controller
-  use ${AppNameCamel}.Utils.DeclareAuth
+  use ImmSpecNSwag.DeclareAuth
 
   alias ${ApiNameCamel}.Plugs.ApiAuth
 
@@ -1337,10 +1377,17 @@ const add_auth_user_settings_json_controller = async ({
   end
 end`;
 
-  return generateFile({ dir, filename, content }, "add_auth_user_settings_json_controller");
+  return generateFile(
+    { dir, filename, content },
+    "add_auth_user_settings_json_controller",
+  );
 };
 
-const add_auth_changeset_json = async ({ AppNameCamel, AuthLibDir, ApiNameCamel }: ApiAppData) => {
+const add_auth_changeset_json = async ({
+  AppNameCamel: _AppNameCamel,
+  AuthLibDir,
+  ApiNameCamel,
+}: ApiAppData) => {
   const dir = buildControllersDir(AuthLibDir),
     filename = "changeset_json.ex",
     content = `defmodule ${ApiNameCamel}.ChangesetJSON do
@@ -1352,7 +1399,7 @@ const add_auth_changeset_json = async ({ AppNameCamel, AuthLibDir, ApiNameCamel 
       ${ApiNameCamel}.ChangesetJSON.error(%{changeset: changeset})
       # => %{errors: %{email: ["has already been taken"]}}
   """
-  alias ${AppNameCamel}.Utils.ErrorBody
+  alias ImmSpecNSwag.ImmErrorBody, as: ErrorBody
 
   @doc "Renders changeset errors."
   @spec error(%{changeset: Ecto.Changeset.t()}) :: ErrorBody.field_errors()

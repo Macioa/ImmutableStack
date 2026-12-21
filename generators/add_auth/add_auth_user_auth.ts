@@ -15,12 +15,15 @@ import { ApiAppData } from "../add_api";
 const add_auth_user_auth = async ({
   AppDir,
   AppNameSnake,
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
   const apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
-    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`),
+    dir = join(
+      AppDir || "",
+      `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`,
+    ),
     filename = "user_auth.ex",
     content = `defmodule ${ApiNameCamel}.UserAuth do
   @moduledoc """
@@ -59,7 +62,7 @@ const add_auth_user_auth = async ({
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.ApiToken
 
-  alias ${AppNameCamel}.Utils.ErrorBody
+  alias ImmSpecNSwag.ImmErrorBody, as: ErrorBody
 
   @max_age 60 * 60 * 24 * 60
   @remember_me_cookie "_${apiAppName}_user_remember_me"

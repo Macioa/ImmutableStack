@@ -1,6 +1,6 @@
 /**
- * Adds Swagger to a Phoenix app's router: its spec at /openapi.json (served by the core app's
- * Swagger.Spec plug, with the app's ApiSpec merged in at runtime), Swagger UI at /swaggerui and
+ * Adds Swagger to a Phoenix app's router: its spec at /openapi.json (served by imm_spec_n_swag's
+ * `ImmSpecNSwag.Spec` plug, with the app's ApiSpec merged in at runtime), Swagger UI at /swaggerui and
  * its OAuth2 redirect page, all behind the `serve_swagger` flag. It goes before the dev routes.
  *
  * @module injectors/init_phoenix/inject_swagger_route
@@ -15,10 +15,10 @@ import { inject_file, Injection, InjectType as T } from "../index";
 import { AppData } from "../../readers/get_app_data";
 import type { SwaggerApp } from "../../generators/init_phoenix/gen_swagger";
 
-const swaggerRoutes = ({ AppNameCamel, AppNameSnake }: AppData, { app, spec }: SwaggerApp) =>
-  `  if Application.compile_env(:${AppNameSnake}, [:swagger, :serve_swagger], true) do
+const swaggerRoutes = (_appData: AppData, { app, spec }: SwaggerApp) =>
+  `  if Application.compile_env(:imm_spec_n_swag, :serve_swagger, true) do
     scope "/" do
-      get("/openapi.json", ${AppNameCamel}.Swagger.Spec, app: :${app}, spec: ${spec})
+      get("/openapi.json", ImmSpecNSwag.Spec, app: :${app}, spec: ${spec})
 
       get("/swaggerui", OpenApiSpex.Plug.SwaggerUI,
         path: "/openapi.json",
@@ -36,12 +36,22 @@ const swaggerRoutes = ({ AppNameCamel, AppNameSnake }: AppData, { app, spec }: S
 const DEV_ROUTES_WITH_PHX_NEW_COMMENT =
   /(  # Enable LiveDashboard in development\n)?  if Application\.compile_env\(:\w+, :dev_routes\) do/;
 
-const inject_swagger_route = async (appData: AppData, swaggerApp: SwaggerApp) => {
+const inject_swagger_route = async (
+  appData: AppData,
+  swaggerApp: SwaggerApp,
+) => {
   const injections: Injection[] = [
-    [T.BEFORE, DEV_ROUTES_WITH_PHX_NEW_COMMENT, swaggerRoutes(appData, swaggerApp)],
+    [
+      T.BEFORE,
+      DEV_ROUTES_WITH_PHX_NEW_COMMENT,
+      swaggerRoutes(appData, swaggerApp),
+    ],
   ];
 
-  return inject_file({ file: swaggerApp.router, injections }, "inject_swagger_route");
+  return inject_file(
+    { file: swaggerApp.router, injections },
+    "inject_swagger_route",
+  );
 };
 
 export { inject_swagger_route };

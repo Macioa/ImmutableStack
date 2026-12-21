@@ -156,7 +156,11 @@ end
 };
 
 /** DELETE /api/tenancy/:id on the main web app, which the UI calls after it deletes an account */
-const gen_tenancy_controller = ({ WebDir, AppNameSnake, AppNameCamel }: AppData) => {
+const gen_tenancy_controller = ({
+  WebDir,
+  AppNameSnake,
+  AppNameCamel,
+}: AppData) => {
   const content = `defmodule ${AppNameCamel}Web.TenancyController do
   @moduledoc """
   Purges the rows of a deleted account. An account that still exists answers 409, so no one can
@@ -167,10 +171,10 @@ const gen_tenancy_controller = ({ WebDir, AppNameSnake, AppNameCamel }: AppData)
       delete("/tenancy/:id", TenancyController, :delete)
   """
   use ${AppNameCamel}Web, :controller
-  use ${AppNameCamel}.Utils.DeclareAuth
+  use ImmSpecNSwag.DeclareAuth
 
   alias ${AppNameCamel}.Tenancy
-  alias ${AppNameCamel}.Utils.ErrorBody
+  alias ImmSpecNSwag.ImmErrorBody, as: ErrorBody
 
   alias ${auth}.Accounts
 

@@ -546,7 +546,7 @@ const account_access_controller = ({
   The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
   """
   use ${ApiNameCamel}, :controller
-  use ${AppNameCamel}.Utils.DeclareAuth
+  use ImmSpecNSwag.DeclareAuth
 
   import ${ApiNameCamel}.AccountErrors, only: [fail: 2]
 
@@ -707,7 +707,7 @@ end
 `;
 
 const account_errors_json = ({
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   ApiNameCamel,
 }: ApiAppData) => `defmodule ${ApiNameCamel}.AccountErrors do
   @moduledoc """
@@ -722,7 +722,7 @@ const account_errors_json = ({
   import Plug.Conn, only: [put_status: 2]
   import Phoenix.Controller, only: [json: 2]
 
-  alias ${AppNameCamel}.Utils.ErrorBody
+  alias ImmSpecNSwag.ImmErrorBody, as: ErrorBody
 
   @unprocessable [
     :cycle,
@@ -753,7 +753,7 @@ end
 `;
 
 const deny = ({
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   ApiNameCamel,
 }: ApiAppData) => `defmodule ${ApiNameCamel}.Plugs.Deny do
   @moduledoc """
@@ -766,7 +766,7 @@ const deny = ({
   import Plug.Conn
   import Phoenix.Controller, only: [get_format: 1, json: 2]
 
-  alias ${AppNameCamel}.Utils.ErrorBody
+  alias ImmSpecNSwag.ImmErrorBody, as: ErrorBody
 
   @doc "Answers with the status and message, and halts."
   @spec deny(Plug.Conn.t(), Plug.Conn.status(), String.t()) :: Plug.Conn.t()
@@ -1291,12 +1291,23 @@ const add_auth_access_scoping = (appData: ApiAppData) => {
         "account_access_controller.ex",
         account_access_controller(appData),
       ],
-      [join(AuthLibDir, "controllers"), "account_errors.ex", account_errors_json(appData)],
+      [
+        join(AuthLibDir, "controllers"),
+        "account_errors.ex",
+        account_errors_json(appData),
+      ],
       [join(AuthLibDir, "plugs"), "deny.ex", deny(appData)],
-      [join(AuthLibDir, "plugs/require_access"), "through.ex", through(appData)],
+      [
+        join(AuthLibDir, "plugs/require_access"),
+        "through.ex",
+        through(appData),
+      ],
       [
         AuthMigrationsDir,
-        migrationFilename(AuthMigrationsDir, "scope_access_to_app_or_account.exs"),
+        migrationFilename(
+          AuthMigrationsDir,
+          "scope_access_to_app_or_account.exs",
+        ),
         scope_access_to_app_or_account(appData),
       ],
     ],
