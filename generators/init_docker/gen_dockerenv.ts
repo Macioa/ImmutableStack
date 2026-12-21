@@ -19,7 +19,9 @@ MIX_ENV=docker
 PHX_HOST=localhost
 # Also the build_env build secret: every value here is compiled into the app at build, never
 # passed to a running container. Add INFISICAL_CLIENT_ID / INFISICAL_CLIENT_SECRET /
-# INFISICAL_PROJECT_ID to pull from Infisical, or <GROUP>_<KEY> (e.g. EMAIL_API_KEY) directly.
+# INFISICAL_PROJECT_ID (and INFISICAL_API_URL for a self-hosted or local Infisical, default
+# https://app.infisical.com) to pull from Infisical, or <GROUP>_<KEY> (e.g. EMAIL_API_KEY) directly.
+# A prod build pulls its keys from the Infisical project's prod environment: README.md, Prod secrets.
 # Local only: production builds with its own
 SECRET_KEY_BASE=${crypto.randomBytes(48).toString("hex")}
 `;

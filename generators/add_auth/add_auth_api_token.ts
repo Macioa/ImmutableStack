@@ -16,6 +16,9 @@ import { edit_once } from "../../utils/edit_once";
 import { join } from "../../utils/path";
 import { generateFiles, type FileTable } from "..";
 import { ApiAppData } from "../add_api";
+import { authSecret } from "./prod_secrets";
+
+const signingSeed = authSecret("API_TOKEN_SIGNING_SEED");
 
 const api_token_module = ({
   AppNameCamel: _AppNameCamel,
@@ -37,7 +40,7 @@ const api_token_module = ({
   the user is still a member. Switch account at POST /api/users/token with account_id.
 
   The signing seed is the api_token keys file (API_TOKEN_SIGNING_SEED),
-  32 bytes in url-safe base64.
+  32 bytes in url-safe base64. Generate one with ${signingSeed.generate}.
 
   ## Examples
 
