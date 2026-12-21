@@ -55,7 +55,9 @@ const auth_declaration = ({
   tags?: string[];
   tenant?: boolean;
 }) => {
-  const access = tags.length ? `access: [${tags.map(access_atom).join(", ")}]` : "",
+  const access = tags.length
+      ? `access: [${tags.map(access_atom).join(", ")}]`
+      : "",
     owner = tenant ? "owner: [account: :current]" : "",
     requirement = [access, owner].filter(Boolean).join(", ");
   switch (true) {
@@ -78,10 +80,19 @@ const action_declaration = (action: string, auth: string) =>
 /** Only an action's first clause declares it; routed_index is private, so it declares nothing */
 const declares = (headers: string[], index: number) => {
   const action = action_name(headers[index]);
-  return action !== "routed_index" && headers.findIndex((h) => action_name(h) === action) === index;
+  return (
+    action !== "routed_index" &&
+    headers.findIndex((h) => action_name(h) === action) === index
+  );
 };
 
-const route_data = [show_routes, index_routes, create_routes, update_routes, delete_routes].flat();
+const route_data = [
+  show_routes,
+  index_routes,
+  create_routes,
+  update_routes,
+  delete_routes,
+].flat();
 
 const gen_routes = (
   requested_routes: string[],
@@ -90,9 +101,12 @@ const gen_routes = (
   { auth }: { auth: string },
 ) => {
   log({ level: 7 }, "Requested Routes: ", requested_routes);
-  const route_data_computed: { [key: string]: string } = route_data.reduce((acc, route) => {
-    return { ...acc, [route.header(gen_ref_data)]: route.fn(gen_ref_data) };
-  }, {});
+  const route_data_computed: { [key: string]: string } = route_data.reduce(
+    (acc, route) => {
+      return { ...acc, [route.header(gen_ref_data)]: route.fn(gen_ref_data) };
+    },
+    {},
+  );
   log({ level: 7 }, "Route Data Computed: ", route_data_computed);
   return requested_routes
     .map((header, index) => {
@@ -104,17 +118,27 @@ const gen_routes = (
       return declaration + route.replace(/^\s*\n/, "");
     })
     .map((route) =>
-      mark({ str: route, type: "CONTROLLER", entity: gen_ref_data.genName }, "EX" as CommentType),
+      mark(
+        { str: route, type: "CONTROLLER", entity: gen_ref_data.genName },
+        "EX" as CommentType,
+      ),
     )
     .join("\n\n");
 };
 
-const gen_phx_controller = async (generator: ImmutableGenerator, _typeDict: any) => {
+const gen_phx_controller = async (
+  generator: ImmutableGenerator,
+  _typeDict: any,
+) => {
   const { AppData, generate, name: genNames, tenant } = generator,
     { AppNameCamel } = AppData,
     { WebDir, WebLib, WebModule } = generator.target,
     { http_controller, context } = generate,
-    { singleSnake: genName, singleUpperCamel: camelName, pluralSnake } = genNames,
+    {
+      singleSnake: genName,
+      singleUpperCamel: camelName,
+      pluralSnake,
+    } = genNames,
     { name, routes, auth_tags } = http_controller as ImmutableController,
     { name: contextName } = context as ImmutableContext,
     controllerPath = join(WebDir || "", `/lib/${WebLib}/controllers/`),
@@ -133,7 +157,13 @@ const gen_phx_controller = async (generator: ImmutableGenerator, _typeDict: any)
       tags: auth_tags,
       tenant,
     }),
-    _logged = log({ level: 7 }, "Generating controller: ", name, snakeController, dict),
+    _logged = log(
+      { level: 7 },
+      "Generating controller: ",
+      name,
+      snakeController,
+      dict,
+    ),
     content = `
 defmodule ${WebModule}.${name} do
 @moduledoc """
@@ -145,7 +175,7 @@ JSON endpoints for ${pluralSnake}: index, create, show, update and delete, one o
     POST /api/${genName}
 """
 use ${WebModule}, :controller
-use ${AppNameCamel}.Utils.DeclareAuth
+use ImmSpecNSwag.DeclareAuth
 plug ${AppNameCamel}.Plugs.ListAsJSON
 plug ${AppNameCamel}.Plugs.ValidateBinaryId, fallback: ${WebModule}.FallbackController
 ${auth_plug(auth_tags)}

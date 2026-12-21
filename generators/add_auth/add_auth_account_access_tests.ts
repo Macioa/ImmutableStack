@@ -859,7 +859,7 @@ end
 `;
 
 const api_spec_test = ({
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   AppNameSnake,
   ApiNameCamel,
   ApiNameSnake,
@@ -891,7 +891,7 @@ const api_spec_test = ({
 
   defp spec do
     :${AppNameSnake}_${ApiNameSnake}
-    |> Application.app_dir(${AppNameCamel}.Swagger.spec_path())
+    |> Application.app_dir(ImmSpecNSwag.spec_path())
     |> File.read!()
     |> Jason.decode!()
   end
@@ -1064,14 +1064,22 @@ const add_auth_account_access_tests = (appData: ApiAppData) => {
   return generateFiles(
     [
       [AuthTestDir, "account_access_test.exs", account_access_test(appData)],
-      [AuthTestDir, "account_access_api_test.exs", account_access_api_test(appData)],
+      [
+        AuthTestDir,
+        "account_access_api_test.exs",
+        account_access_api_test(appData),
+      ],
       [
         join(AuthTestDir, "plugs"),
         "require_access_through_test.exs",
         require_access_through_test(appData),
       ],
       [AuthTestDir, "api_spec_test.exs", api_spec_test(appData)],
-      [join(AuthAppDir, "test/support"), "auth_test_helpers.ex", auth_test_helpers(appData)],
+      [
+        join(AuthAppDir, "test/support"),
+        "auth_test_helpers.ex",
+        auth_test_helpers(appData),
+      ],
     ],
     "add_auth_account_access_tests",
   );

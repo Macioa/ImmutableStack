@@ -17,7 +17,7 @@ import { api_paths } from "./api_paths";
 const add_api_error_json = async ({
   AppDir,
   AppNameSnake,
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
@@ -27,14 +27,14 @@ const add_api_error_json = async ({
     content = `defmodule ${ApiNameCamel}.ErrorJSON do
   @moduledoc """
   Renders the API app's JSON error bodies, invoked by its endpoint on errors. The body types
-  live in \`${AppNameCamel}.Utils.ErrorBody\`.
+  live in \`ImmSpecNSwag.ImmErrorBody\`.
 
   ## Examples
 
       ${ApiNameCamel}.ErrorJSON.render("404.json", %{})
       # => %{errors: %{detail: "Not Found"}}
   """
-  alias ${AppNameCamel}.Utils.ErrorBody
+  alias ImmSpecNSwag.ImmErrorBody, as: ErrorBody
 
   @doc "Renders a JSON error body from the status in the template name, e.g. 404.json."
   @spec render(String.t() | atom(), map()) :: ErrorBody.detail_error()
@@ -60,7 +60,10 @@ const add_api_fallback_controller = async ({
       html: false,
     });
 
-  return generateFile({ filename, dir, content }, "add_api_fallback_controller");
+  return generateFile(
+    { filename, dir, content },
+    "add_api_fallback_controller",
+  );
 };
 
 const add_api_page_controller = async ({

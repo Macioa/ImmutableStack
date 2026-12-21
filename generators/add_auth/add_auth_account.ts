@@ -267,7 +267,10 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({ token, o
     "add_auth_reset_password_modal",
   );
 
-const add_auth_account_modal_test = async ({ AppNameCamel, AuthAccountUiDir }: ApiAppData) =>
+const add_auth_account_modal_test = async ({
+  AppNameCamel,
+  AuthAccountUiDir,
+}: ApiAppData) =>
   generateFile(
     {
       dir: AuthAccountUiDir,
@@ -1231,7 +1234,9 @@ export const PasswordPanel: React.FC<PanelProps> = ({ email, security, refresh }
     "add_auth_password_panel",
   );
 
-const add_auth_recovery_codes_panel = async ({ AuthAccountUiDir }: ApiAppData) =>
+const add_auth_recovery_codes_panel = async ({
+  AuthAccountUiDir,
+}: ApiAppData) =>
   generateFile(
     {
       dir: AuthAccountUiDir,
@@ -2879,7 +2884,7 @@ end
   );
 
 const add_auth_password_json_controller = async ({
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   ApiNameCamel,
   ApiNameSnake,
   AppDir,
@@ -2904,12 +2909,12 @@ const add_auth_password_json_controller = async ({
   The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
   """
   use ${ApiNameCamel}, :controller
-  use ${AppNameCamel}.Utils.DeclareAuth
+  use ImmSpecNSwag.DeclareAuth
 
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.ApiSchemas
 
-  alias ${AppNameCamel}.Utils.ErrorBody
+  alias ImmSpecNSwag.ImmErrorBody, as: ErrorBody
 
   @doc false
   def __openapi__,
@@ -2998,7 +3003,7 @@ const add_auth_security_json_controller = async ({
   The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
   """
   use ${ApiNameCamel}, :controller
-  use ${AppNameCamel}.Utils.DeclareAuth
+  use ImmSpecNSwag.DeclareAuth
 
   alias Ithibati.Identity.RecoveryCodes
 
@@ -3007,7 +3012,7 @@ const add_auth_security_json_controller = async ({
   alias ${ApiNameCamel}.ApiSchemas
 
   alias ${AppNameCamel}.AuthRepo, as: Repo
-  alias ${AppNameCamel}.Utils.ErrorBody
+  alias ImmSpecNSwag.ImmErrorBody, as: ErrorBody
 
   @doc false
   def __openapi__,
@@ -3192,7 +3197,7 @@ end
   );
 
 const add_auth_two_factor_json_controller = async ({
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   ApiNameCamel,
   ApiNameSnake,
   AppDir,
@@ -3222,13 +3227,13 @@ const add_auth_two_factor_json_controller = async ({
   The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
   """
   use ${ApiNameCamel}, :controller
-  use ${AppNameCamel}.Utils.DeclareAuth
+  use ImmSpecNSwag.DeclareAuth
 
   alias ${ApiNameCamel}.Accounts.{Recovery, SignInLockout, TwoFactor}
   alias ${ApiNameCamel}.ApiSchemas
   alias ${ApiNameCamel}.UserSessionJSONController
 
-  alias ${AppNameCamel}.Utils.ErrorBody
+  alias ImmSpecNSwag.ImmErrorBody, as: ErrorBody
 
   @doc false
   def __openapi__,

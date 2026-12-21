@@ -217,7 +217,7 @@ end
   );
 
 const add_auth_passkey_json_controller = async ({
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   AppDir,
   AppNameSnake,
   ApiNameSnake,
@@ -247,11 +247,11 @@ const add_auth_passkey_json_controller = async ({
   Password accounts may drop their last passkey; passkey-only accounts may not.
   """
   use ${ApiNameCamel}, :controller
-  use ${AppNameCamel}.Utils.DeclareAuth
+  use ImmSpecNSwag.DeclareAuth
 
   alias Ithibati.Identity.Passkeys
 
-  alias ${AppNameCamel}.Utils.ErrorBody
+  alias ImmSpecNSwag.ImmErrorBody, as: ErrorBody
 
   Module.register_attribute(__MODULE__, :field_types, persist: true)
   @field_types data: {:array, {:map, :string}}
@@ -297,7 +297,7 @@ end
   );
 
 const add_auth_recovery_code_json_controller = async ({
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   AppDir,
   AppNameSnake,
   ApiNameSnake,
@@ -324,7 +324,7 @@ const add_auth_recovery_code_json_controller = async ({
   Issuing codes invalidates the old batch; the new codes are shown once and never again.
   """
   use ${ApiNameCamel}, :controller
-  use ${AppNameCamel}.Utils.DeclareAuth
+  use ImmSpecNSwag.DeclareAuth
 
   alias Ithibati.Identity.RecoveryCodes
 
@@ -390,14 +390,14 @@ const add_auth_invitation_json_controller = async ({
   With an email the invitation is locked to it, and emailed to them; without one the invitee picks their own.
   """
   use ${ApiNameCamel}, :controller
-  use ${AppNameCamel}.Utils.DeclareAuth
+  use ImmSpecNSwag.DeclareAuth
 
   alias Ithibati.Identity.Invitations
 
   alias ${ApiNameCamel}.Accounts.{Invitation, UserNotifier}
 
   alias ${AppNameCamel}.AuthRepo, as: Repo
-  alias ${AppNameCamel}.Utils.ErrorBody
+  alias ImmSpecNSwag.ImmErrorBody, as: ErrorBody
 
   alias ${ApiNameCamel}.ApiSchemas
 
@@ -472,7 +472,7 @@ end
   );
 
 const add_auth_setup_json_controller = async ({
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   AppDir,
   AppNameSnake,
   ApiNameSnake,
@@ -497,11 +497,11 @@ const add_auth_setup_json_controller = async ({
   The schema is a local call: PhoenixSpec reads a zero-arity remote call as a schema field, ignoring @field_types.
   """
   use ${ApiNameCamel}, :controller
-  use ${AppNameCamel}.Utils.DeclareAuth
+  use ImmSpecNSwag.DeclareAuth
 
   alias Ithibati.Identity.Instance
 
-  alias ${AppNameCamel}.Utils.ErrorBody
+  alias ImmSpecNSwag.ImmErrorBody, as: ErrorBody
 
   Module.register_attribute(__MODULE__, :field_types, persist: true)
   @field_types needs_setup: :boolean
@@ -567,7 +567,11 @@ end
     "add_auth_setup_code_task",
   );
 
-const add_auth_credo = async ({ AppDir, AppNameSnake, ApiNameSnake }: ApiAppData) =>
+const add_auth_credo = async ({
+  AppDir,
+  AppNameSnake,
+  ApiNameSnake,
+}: ApiAppData) =>
   generateFile(
     {
       dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}`),
@@ -1135,7 +1139,11 @@ end
     "add_auth_operator_guard_test",
   );
 
-const add_auth_browser_test = async ({ WebDir, AppNameCamel, ApiNameCamel }: ApiAppData) =>
+const add_auth_browser_test = async ({
+  WebDir,
+  AppNameCamel,
+  ApiNameCamel,
+}: ApiAppData) =>
   generateFile(
     {
       dir: join(WebDir || "", `test/browser`),
@@ -1392,7 +1400,11 @@ end
     "add_auth_web_test_helper",
   );
 
-const add_auth_passkey_requests = async ({ LibDir, AppNameSnake, ApiNameSnake }: ApiAppData) =>
+const add_auth_passkey_requests = async ({
+  LibDir,
+  AppNameSnake,
+  ApiNameSnake,
+}: ApiAppData) =>
   generateFile(
     {
       dir: join(LibDir || "", `lib/typescript/requests`),

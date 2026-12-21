@@ -17,6 +17,7 @@ import { inject_router } from "@/injectors/gen_phoenix/inject_router";
 import { mark_schema } from "@/injectors/gen_phoenix/mark_schema";
 import { inject_gen_db } from "@/injectors/gen_phoenix/inject_gen_db";
 import { gen_tenant_runtime } from "@/generators/gen_phoenix/gen_tenant_runtime";
+import { gen_access_tags_migration } from "@/generators/gen_phoenix/gen_access_tags_migration";
 import { inject_tenant } from "@/injectors/gen_phoenix/inject_tenant";
 import { gen_phx_live } from "@/generators/gen_phoenix/gen_phx_live";
 import { gen_phx_live_access_tests } from "@/generators/gen_phoenix/gen_phx_live/access_tests";
@@ -75,6 +76,7 @@ const gen_phx = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
         inject_router(generator),
       ]),
     );
+  if (gen.http_controller || gen.live) res.push(await gen_access_tags_migration(generator));
   if (gen.live) res.push(await gen_live_after_router(generator, genTypes));
   if (gen.http_controller) res.push(await sync_graphql(generator));
 

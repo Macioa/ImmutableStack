@@ -14,7 +14,7 @@ import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 
 const swagger_oauth_controller = ({
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   ApiNameCamel,
 }: ApiAppData) => `defmodule ${ApiNameCamel}.SwaggerOAuthController do
   @moduledoc """
@@ -34,7 +34,7 @@ const swagger_oauth_controller = ({
   Without PKCE there is nothing to check; with it, the verifier must hash to the challenge.
   """
   use ${ApiNameCamel}, :controller
-  use ${AppNameCamel}.Utils.DeclareAuth
+  use ImmSpecNSwag.DeclareAuth
 
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.{ApiToken, PasswordSignIn}

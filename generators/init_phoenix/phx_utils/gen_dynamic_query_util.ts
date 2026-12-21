@@ -102,7 +102,7 @@ defmodule ${AppNameCamel}.Utils.DynamicQuery do
 
     case reg do
       nil ->
-        {:ok, {key, "=", value}}
+        validate_param_type(key, "=", value, field_types)
 
       %{"key" => k, "operator" => o, "value" => v} ->
         validate_param_type(k, o, v, field_types)
@@ -112,12 +112,18 @@ defmodule ${AppNameCamel}.Utils.DynamicQuery do
   defp validate_param_type(key, operator, value, field_types) do
     expected_type = Enum.find_value(field_types, fn {name, type} -> Atom.to_string(name) == key && type end)
 
-    case {expected_type, parse_value(value, expected_type)} do
+    case {expected_type, filterable?(expected_type) && parse_value(value, expected_type)} do
       {nil, _} -> {:error, "Unknown field #{key}"}
-      {_, :error} -> {:error, "Invalid value for #{key}. Expected a #{expected_type}."}
+      {_, false} -> {:error, "#{key} cannot be filtered"}
+      {_, :error} -> {:error, "Invalid value for #{key}. Expected a #{inspect(expected_type)}."}
       {_, parsed_value} -> {:ok, {key, operator, parsed_value}}
     end
   end
+
+  defp filterable?(nil), do: false
+  defp filterable?({:array, _}), do: false
+  defp filterable?(:map), do: false
+  defp filterable?(_type), do: true
 
   defp parse_value(value, :integer) do
     case Integer.parse(value) do
@@ -127,6 +133,13 @@ defmodule ${AppNameCamel}.Utils.DynamicQuery do
   end
 
   defp parse_value(value, :string), do: value
+
+  defp parse_value(value, type) do
+    case Ecto.Type.cast(type, value) do
+      {:ok, parsed} -> parsed
+      _ -> :error
+    end
+  end
 end
 
 defmodule ${AppNameCamel}.Plugs.ListAsJSON do

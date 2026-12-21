@@ -233,7 +233,7 @@ end
 `;
 
 const api_token_controller = ({
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   ApiNameCamel,
 }: ApiAppData) => `defmodule ${ApiNameCamel}.ApiTokenJSONController do
   @moduledoc """
@@ -249,14 +249,14 @@ const api_token_controller = ({
   The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
   """
   use ${ApiNameCamel}, :controller
-  use ${AppNameCamel}.Utils.DeclareAuth
+  use ImmSpecNSwag.DeclareAuth
 
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.ApiToken
   alias ${ApiNameCamel}.Accounts.SessionRotation
   alias ${ApiNameCamel}.UserAuth
 
-  alias ${AppNameCamel}.Utils.ErrorBody
+  alias ImmSpecNSwag.ImmErrorBody, as: ErrorBody
 
   @doc false
   def __openapi__,
@@ -797,15 +797,27 @@ const add_auth_api_token = (apiAppData: ApiAppData) => {
   const { AuthLibDir, AuthTestDir, AuthAppDir, ApiNameCamel } = apiAppData,
     support = join(AuthAppDir, "test/support"),
     files: FileTable = [
-      [join(AuthLibDir, "accounts"), "api_token.ex", api_token_module(apiAppData)],
+      [
+        join(AuthLibDir, "accounts"),
+        "api_token.ex",
+        api_token_module(apiAppData),
+      ],
       [
         join(AuthLibDir, "controllers"),
         "api_token_json_controller.ex",
         api_token_controller(apiAppData),
       ],
       [AuthTestDir, "api_token_test.exs", api_token_test(apiAppData)],
-      [join(AuthTestDir, "plugs"), "api_auth_test.exs", api_auth_test(apiAppData)],
-      [join(AuthTestDir, "plugs"), "socket_auth_test.exs", socket_auth_test(apiAppData)],
+      [
+        join(AuthTestDir, "plugs"),
+        "api_auth_test.exs",
+        api_auth_test(apiAppData),
+      ],
+      [
+        join(AuthTestDir, "plugs"),
+        "socket_auth_test.exs",
+        socket_auth_test(apiAppData),
+      ],
       [support, "auth_cookie_helpers.ex", auth_cookie_helpers(apiAppData)],
     ];
 

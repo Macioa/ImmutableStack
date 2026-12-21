@@ -13,14 +13,17 @@ import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 
 const add_auth_oauth_controller = async ({
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   AppDir,
   AppNameSnake,
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
   const apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
-    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`),
+    dir = join(
+      AppDir || "",
+      `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`,
+    ),
     filename = "oauth_controller.ex",
     content = `defmodule ${ApiNameCamel}.OAuthController do
   @moduledoc """
@@ -40,7 +43,7 @@ const add_auth_oauth_controller = async ({
   handed to the window that opened the popup, which then closes.
   """
   use ${ApiNameCamel}, :controller
-  use ${AppNameCamel}.Utils.DeclareAuth
+  use ImmSpecNSwag.DeclareAuth
 
   alias ${ApiNameCamel}.Accounts.OAuthAccounts
   alias ${ApiNameCamel}.OAuth.Adapter
