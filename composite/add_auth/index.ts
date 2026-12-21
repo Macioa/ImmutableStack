@@ -171,6 +171,7 @@ import { log } from "../../utils/logger";
 import { timed } from "../../utils/profile";
 import { join } from "../../utils/path";
 import { add_db } from "../add_db";
+import { sync_graphql_auth } from "@/injectors/add_graphql";
 import { add_auth_swagger } from "../../generators/add_auth/add_auth_swagger";
 import { inject_swagger_auth, swagger_update } from "../../injectors/add_auth/inject_swagger_auth";
 
@@ -391,9 +392,10 @@ const add_auth_config = async (apiAppData: ApiAppData) => {
 /** The shared auth system: auth API app, its database, backend modules and the shared TypeScript lib */
 const add_auth_system = async (apiAppData: ApiAppData) => {
   const modules = await add_auth_modules(apiAppData),
-    config = await add_auth_config(apiAppData);
+    config = await add_auth_config(apiAppData),
+    graphql = await sync_graphql_auth(apiAppData);
 
-  return [...modules, ...config];
+  return [...modules, ...config, ...graphql];
 };
 
 /** The auth app and the shared UserMenu exist only once add_auth has run */

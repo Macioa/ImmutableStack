@@ -18,7 +18,8 @@ const WEB_SERVER_SWITCH =
 
 /**
  * Outside the web endpoint's prod block, so a release of the API alone configures itself:
- * its port from the same env var and default as dev, served with PHX_SERVER, its own secret in prod
+ * its port from the same env var and default as dev, served with PHX_SERVER, its own secret in prod.
+ * In prod it binds IPv6 on every interface, as the web endpoint does; dev keeps its own IPv4 bind
  */
 const apiRuntimeConfig = ({
   AppNameSnake,
@@ -33,7 +34,9 @@ const apiRuntimeConfig = ({
   return `
 # ${ApiNameSnake} endpoint (immutable -add_api): its own port, whether it runs alone or with web
 config :${app}, ${endpoint},
-  http: [ip: {0, 0, 0, 0, 0, 0, 0, 0}, port: String.to_integer(System.get_env("${ApiPortEnv}", "${ApiPort}"))]
+  http: [port: String.to_integer(System.get_env("${ApiPortEnv}", "${ApiPort}"))]
+
+if config_env() == :prod, do: config(:${app}, ${endpoint}, http: [ip: {0, 0, 0, 0, 0, 0, 0, 0}])
 
 if System.get_env("PHX_SERVER"), do: config(:${app}, ${endpoint}, server: true)
 if config_env() == :prod, do: config(:${app}, ${endpoint}, secret_key_base: ${AppNameCamel}.Secrets.env("SECRET_KEY_BASE") || raise("SECRET_KEY_BASE was not set when this release was built"))

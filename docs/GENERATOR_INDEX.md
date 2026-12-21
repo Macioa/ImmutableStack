@@ -30,6 +30,15 @@ dep or route.
 
 - **Exports:** `add_db`
 
+## composite/add_graphql/command.ts
+
+- **Exports:** `parse_graphql_args`, `run_add_graphql`
+- **Elixir modules:** `GraphqlWeb.GraphQL`
+
+## composite/add_graphql/index.ts
+
+- **Exports:** `add_graphql`
+
 ## composite/add_mobile/command.ts
 
 - **Exports:** `run_add_mobile`
@@ -93,6 +102,7 @@ dep or route.
 ## composite/gen_phoenix/index.ts
 
 - **Exports:** `gen_phx`
+- **Elixir modules:** `AppData.AppNameCamel`
 
 ## composite/gen_react/index.ts
 
@@ -530,6 +540,30 @@ dep or route.
 - **Writes:** `.formatter.exs`, `.gitignore`, `application.ex`, `data_case.ex`, `mix.exs`, `seeds.exs`, `${version}_enable_${aspect}.exs`
 - **Elixir modules:** `Ecto.Adapters.SQL.Sandbox`, `Ecto.Changeset`, `Ecto.Migration`, `Ecto.Query`, `Ecto.Repo`, `ExUnit.CaseTemplate`, `Mix.Project`
 - **Deps:** `ecto_sql`, `jason`, `postgrex`, `scrivener`, `scrivener_ecto`
+
+## generators/add_graphql/gen_graphql_auth.ts
+
+- **Exports:** `gen_graphql_auth`
+- **Writes:** `auth.ex`
+- **Elixir modules:** `GraphqlWeb.GraphQL.Auth`, `ImmQL.Auth`
+- **Deps:** `error`
+
+## generators/add_graphql/gen_graphql_module.ts
+
+- **Exports:** `gen_graphql_module`
+- **Writes:** `graphql.ex`
+- **Elixir modules:** `GraphqlWeb.GraphQL`
+
+## generators/add_graphql/gen_graphql_test.ts
+
+- **Exports:** `gen_graphql_test`, `with_signed_out_test`
+- **Writes:** `graphql_test.exs`
+- **Elixir modules:** `GraphqlWeb.ConnCase`, `GraphqlWeb.GraphQL`, `GraphqlWeb.GraphQLTest`
+- **Routes:** `/graphql`
+
+## generators/add_graphql/index.ts
+
+- **Exports:** `gen_graphql_auth`, `gen_graphql_module`, `gen_graphql_test`, `with_signed_out_test`
 
 ## generators/add_mobile/gen_mobile_app.ts
 
@@ -1586,6 +1620,12 @@ dep or route.
 - **Exports:** `ECTO_ERRORS`, `ECTO_AGENTS_RULES`, `repoMetrics`
 - **Elixir modules:** `Ecto.Changeset`
 
+## injectors/add_graphql/index.ts
+
+- **Exports:** `cover_apis`, `covered_apis`, `inject_graphql_auth`, `inject_graphql_server`, `sync_graphql_auth`, `sync_graphql_entity`
+- **Elixir modules:** `GraphqlWeb.GraphQL`, `ImmQL.Plug`
+- **Routes:** `/`
+
 ## injectors/add_mobile/index.ts
 
 - **Exports:** `inject_mobile_packages`, `inject_mobile_dockerignore`, `inject_mobile_cors`, `EXPO_PORT`
@@ -1692,7 +1732,7 @@ dep or route.
 
 ## injectors/gen_phoenix/inject_tenant.ts
 
-- **Exports:** `inject_tenant`
+- **Exports:** `inject_account_plug`, `inject_tenant`, `inject_tenant_error`
 - **Elixir modules:** `Ecto.Query`, `Plug.ErrorHandler`, `Plugs.CurrentAccount`
 - **Routes:** `/tenancy/:id`
 
@@ -1983,6 +2023,10 @@ dep or route.
 ## injectors/shared/app_dirs.ts
 
 - **Exports:** `child_app_dir`, `ui_dir`, `web_dir`
+
+## injectors/shared/elixir_list.ts
+
+- **Exports:** `apply_edits`, `with_list_entry`
 
 ## injectors/shared/mix_deps.ts
 

@@ -11,6 +11,7 @@
 const IMM_LIBS = {
   imm_dep_manager: "v0.0.2",
   imm_embed: "v1.1.0",
+  imm_ql: "v1.1.0",
   imm_queue: "v0.0.2",
   imm_release_manager: "v0.0.7",
 } as const;

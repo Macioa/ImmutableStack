@@ -3,6 +3,7 @@
  *
  * add_ui comes before the entities: a UI added later does not get the ones made before it.
  * add_payments comes before add_api, which is how a project that sells something grows; the
+ * GraphQL server covers the web app and partner, so it sees the tagged and tenant schemas. The
  * Kafka queue comes last, so a machine without Docker can still start the app without it.
  *
  * @module test/lib/local/commands
@@ -30,6 +31,7 @@ const LOCAL_COMMANDS = [
   { command: "add_db", args: ["search", "-vector", "-quick"] },
   { command: "add_db", args: ["metrics", "-time_series", "-quick"] },
   { command: "add_api", args: ["partner", "-quick"] },
+  { command: "add_graphql", args: ["web", "partner", "-quick"] },
   { command: "gen_channel", args: ["chat", "-quick"] },
   { command: "add_queue", args: ["jobs", "-quick"] },
   { command: "add_worker", args: ["announce", "-queue", "jobs", "-quick"] },
