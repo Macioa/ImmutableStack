@@ -11,8 +11,9 @@
  *
  * Stage names are the same in compose (additional_contexts) and in a release dockerfile (earlier
  * stages of the file), so a component builds from them either way. The build_env secret is loaded
- * only for a RUN that compiles. Mobile apps are compiled to an .apk or .aab, so compose never runs
- * them.
+ * only for a RUN that compiles, and can't change MIX_ENV: the image's build ARG picks the env, while
+ * the secret (docker/.env) holds the one compose defaults to. Mobile apps are compiled to an .apk or
+ * .aab, so compose never runs them.
  *
  * @module generators/init_docker/docker_names
  * @example
@@ -41,7 +42,8 @@ const CONTAINER_PORT = 4000;
 const SYNTAX = "# syntax=docker/dockerfile:1";
 
 const buildEnvRun = (command: string) => `RUN --mount=type=secret,id=build_env \\
-    set -a; [ -f /run/secrets/build_env ] && . /run/secrets/build_env; set +a; \\
+    env_mix="$MIX_ENV"; set -a; [ -f /run/secrets/build_env ] && . /run/secrets/build_env; set +a; \\
+    export MIX_ENV="$env_mix"; \\
     ${command}`;
 
 const pgStage = (aspects: DbAspect[]) =>

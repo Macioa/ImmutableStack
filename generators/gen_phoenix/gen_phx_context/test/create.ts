@@ -12,12 +12,21 @@ import { StringOnlyMap, validate } from "@/utils/map";
 import { ImmAPI, ApiIdMap, ApiGenFunction } from ".";
 import { requested_apis, render_apis } from "../requested_apis";
 
-const create_many_test = ({
+const partial_success_test = ({
   camelName,
   genLowerSnakePlural,
   genLowerSnake,
   genUpperCamel,
-}: StringOnlyMap) => {
+}: StringOnlyMap) => `
+  test "create_${genLowerSnake}/1 creates some ${genLowerSnakePlural} with partial success" do
+    operation = ${camelName}.create_${genLowerSnake}([@valid_attrs, @invalid_attrs])
+    assert {:partial_success, [%${genUpperCamel}{}], [%Ecto.Changeset{}]} = operation
+  end
+`;
+
+/** An entity whose rows are valid without any field has no invalidAttrs, so no partial success */
+const create_many_test = (dict: StringOnlyMap) => {
+  const { camelName, genLowerSnakePlural, genLowerSnake, genUpperCamel, invalidAttrs } = dict;
   validate({ camelName, genLowerSnakePlural, genLowerSnake, genUpperCamel }, "create_many_test");
 
   return `
@@ -25,12 +34,7 @@ const create_many_test = ({
     operation = ${camelName}.create_${genLowerSnake}([@valid_attrs, @valid_attrs])
     assert {:ok, [%${genUpperCamel}{}, %${genUpperCamel}{}], []} = operation
   end
-
-  test "create_${genLowerSnake}/1 creates some ${genLowerSnakePlural} with partial success" do
-    operation = ${camelName}.create_${genLowerSnake}([@valid_attrs, @invalid_attrs])
-    assert {:partial_success, [%${genUpperCamel}{}], [%Ecto.Changeset{}]} = operation
-  end
-`;
+${invalidAttrs ? partial_success_test(dict) : ""}`;
 };
 
 const create_single_test = ({ camelName, genLowerSnake, genUpperCamel }: StringOnlyMap) => {

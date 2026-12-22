@@ -70,7 +70,12 @@ const field_default = (type: string, { migration = false } = {}) =>
   type === "boolean" ? `, default: false${migration ? ", null: false" : ""}` : "";
 
 /** Schema.required_fields: map fields are optional */
-const required = (fields: Field[]) => fields.filter(([, type]) => type !== "map");
+const is_required = (type: string) => ecto_type(type) !== "map";
+
+const required = (fields: Field[]) => fields.filter(([, type]) => is_required(type));
+
+/** Whether a row without this field is invalid: a required field with a default is never missing */
+const invalid_when_missing = (type: string) => is_required(type) && !field_default(type);
 
 const timestamps = ({ timestampType }: SchemaOptions) =>
   `timestamps(${timestampType === "naive_datetime" ? "" : `type: :${timestampType}`})`;
@@ -280,4 +285,4 @@ const gen_schema = async (generator: ImmutableGenerator, genTypes: GenTypes) => 
   return write_schema(generator, genTypes);
 };
 
-export { gen_schema, schema_exists, spec_type };
+export { gen_schema, schema_exists, spec_type, invalid_when_missing };

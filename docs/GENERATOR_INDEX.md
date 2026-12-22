@@ -742,7 +742,7 @@ dep or route.
 
 ## generators/gen_phoenix/gen_phx_context/test/attrs.ts
 
-- **Exports:** `module_attrs`, `filter_field`, `update_assertions`
+- **Exports:** `module_attrs`, `invalid_attrs`, `filter_field`, `update_assertions`
 
 ## generators/gen_phoenix/gen_phx_context/test/create.ts
 
@@ -848,7 +848,7 @@ dep or route.
 
 ## generators/gen_phoenix/phx_gen_schema.ts
 
-- **Exports:** `gen_schema`, `schema_exists`, `spec_type`
+- **Exports:** `gen_schema`, `schema_exists`, `spec_type`, `invalid_when_missing`
 - **Writes:** `${migration_timestamp()}_create_${table}.exs`, `${underscore(name)}.ex`
 - **Elixir modules:** `Ecto.Changeset`, `Ecto.Migration`, `Migrations.Create`
 
