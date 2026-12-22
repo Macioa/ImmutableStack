@@ -106,7 +106,7 @@ compiled in, so a changed value needs a restart, not a rebuild, and any new name
 | \`prod\` | Infisical only | The app exits with status 1 |
 | anything else (default \`local\`) | Infisical, then env vars, then \`.env\` and \`config/<env>/\` files; the last one wins | A warning |
 
-Dev logs in to Infisical with \`mix infisical.login\`. Every other env gets the login as env vars:
+Dev logs in to Infisical with \`mix infisical.pull\`. Every other env gets the login as env vars:
 \`INFISICAL_PROJECT_ID\`, \`INFISICAL_ENV\`, \`INFISICAL_CLIENT_ID\` and \`INFISICAL_CLIENT_SECRET\` (or
 \`INFISICAL_TOKEN\`), and \`INFISICAL_SITE_URL\` for a self-hosted Infisical. For Docker put them in
 \`docker/.env.local\`, which git ignores; \`docker/.env\` is committed.

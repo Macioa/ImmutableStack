@@ -1171,7 +1171,7 @@ dep or route.
 ## generators/init_phoenix/gen_infisical.ts
 
 - **Exports:** `gen_infisical`
-- **Elixir modules:** `Infisical.Api`, `Infisical.BrowserLogin`, `Infisical.Project`, `Mix.Task`, `Mix.Tasks.Infisical.AddLocalKeys`, `Mix.Tasks.Infisical.Login`, `Settings.LocalFiles`, `Utils.Env`
+- **Elixir modules:** `Infisical.Api`, `Infisical.BrowserLogin`, `Infisical.Project`, `Mix.Task`, `Mix.Tasks.Infisical.AddLocalKeys`, `Mix.Tasks.Infisical.Pull`, `Settings.LocalFiles`, `Utils.Env`
 - **Deps:** `error`
 
 ## generators/init_phoenix/gen_lib_formatter.ts
@@ -1554,7 +1554,6 @@ dep or route.
 
 - **Exports:** `add_auth_email`
 - **Writes:** `mailer.ex`
-- **Edits:** `config`
 - **Elixir modules:** `Swoosh.Adapters`, `Swoosh.Adapters.Logger`, `Swoosh.Adapters.Mailpit`, `Swoosh.Adapters.Test`, `Swoosh.ApiClient.Req`, `Swoosh.Email`, `Swoosh.Mailer`, `Swoosh.TestAssertions`, `Web.Endpoint`
 - **Config:** `:${AppNameSnake}`, `:${AppNameSnake}, :mailpit_url`, `:${AppNameSnake}_web`, `:${app}`, `:${app}, :email`, `:swoosh, :api_client`
 
@@ -2033,7 +2032,7 @@ dep or route.
 
 ## injectors/shared/runtime_config.ts
 
-- **Exports:** `PROD_BLOCK`, `SETTINGS_LOADED`, `with_settings_block`, `inject_before_prod`, `insert_once_before`
+- **Exports:** `PROD_BLOCK`, `inject_after_settings`, `inject_before_prod`, `insert_once_before`
 - **Edits:** `config`
 - **Config:** `:my_app, :limit`
 

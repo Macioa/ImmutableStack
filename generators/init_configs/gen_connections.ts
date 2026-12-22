@@ -86,11 +86,11 @@ const infisicalReaders = (camel: string, env: ConfigEnv) =>
 const infisicalFile = (AppNameSnake: string, env: ConfigEnv) => `import Config
 
 ${infisicalReaders(toUpperCamel(AppNameSnake), env)}
-# Never put a login here: dev uses mix infisical.login, servers INFISICAL_CLIENT_ID and
+# Never put a login here: dev uses mix infisical.pull, servers INFISICAL_CLIENT_ID and
 # INFISICAL_CLIENT_SECRET (a machine identity) or INFISICAL_TOKEN.
 config :${AppNameSnake}, :infisical,
   site_url: "https://app.infisical.com",
-  # Filled in by mix infisical.login: the project named after this app, found or created
+  # Filled in by mix infisical.pull: the project named after this app, found or created
   project_id: "",
   # The Infisical environment's slug
   env: "${infisicalSlug(env)}"

@@ -9,8 +9,8 @@
  * ```
  */
 import { join } from "@/utils/path";
-import { append_once, inject_once, InjectType } from "..";
-import { with_settings_block } from "../shared/runtime_config";
+import { append_once } from "..";
+import { inject_after_settings } from "../shared/runtime_config";
 import { generateFile } from "@/generators/index";
 import { ApiAppData } from "@/generators/add_api";
 import { EMAIL_KEYS } from "@/generators/add_auth/email_providers";
@@ -81,17 +81,13 @@ config :${app}, :email,
   from: {email.("FROM_NAME") || "${camel}", email.("FROM_ADDRESS") || "contact@example.com"}
 `;
 
-const add_runtime_email = ({ UmbrellaDir, AppNameSnake, AppNameCamel }: ApiAppData) =>
-  inject_once(
-    join(UmbrellaDir, "config", "runtime.exs"),
-    RUNTIME_MARKER,
-    [
-      [
-        InjectType.REPLACE,
-        /[\s\S]*/,
-        (content: string) => with_settings_block(runtimeEmail(AppNameSnake, AppNameCamel))(content),
-      ],
-    ],
+const add_runtime_email = (apiAppData: ApiAppData) =>
+  inject_after_settings(
+    apiAppData,
+    {
+      marker: RUNTIME_MARKER,
+      block: runtimeEmail(apiAppData.AppNameSnake, apiAppData.AppNameCamel),
+    },
     "add_auth_email",
   );
 

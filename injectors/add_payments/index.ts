@@ -30,7 +30,7 @@ import {
   envKeyFile,
   envKeysDir,
 } from "@/utils/config_paths";
-import { SETTINGS_LOADED } from "@/injectors/shared/runtime_config";
+import { inject_after_settings } from "@/injectors/shared/runtime_config";
 import type { PaymentsAppData } from "@/generators/add_payments";
 import { edit_once } from "@/utils/edit_once";
 import { AUTH_API } from "@/generators/add_payments/payments_app_data";
@@ -269,14 +269,16 @@ const paymentGroups = PAYMENT_GROUPS.map(
   ({ group, keys }) => `${group}: [${keys.map(([key]) => `:${key}`).join(", ")}]`,
 ).join(", ");
 
-const add_payments_runtime_keys = ({ UmbrellaDir, BillingApp, AppNameCamel }: PaymentsAppData) =>
+const runtimePayments = ({ BillingApp, AppNameCamel }: PaymentsAppData) => `
+${RUNTIME_MARKER}: a provider takes payments once its secret resolves
+config :${BillingApp}, payments: ${AppNameCamel}.Settings.groups(${paymentGroups})
+`;
+
+const add_payments_runtime_keys = (data: PaymentsAppData) =>
   formatted(
-    edit_once(
-      join(UmbrellaDir, "config", "runtime.exs"),
-      RUNTIME_MARKER,
-      SETTINGS_LOADED,
-      (m) =>
-        `${m}\n${RUNTIME_MARKER}: a provider takes payments once its secret resolves\nconfig :${BillingApp}, payments: ${AppNameCamel}.Settings.groups(${paymentGroups})\n`,
+    inject_after_settings(
+      data,
+      { marker: RUNTIME_MARKER, block: runtimePayments(data) },
       "add_payments_runtime_keys",
     ),
   );

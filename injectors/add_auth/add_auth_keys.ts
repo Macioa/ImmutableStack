@@ -9,9 +9,7 @@
  * ```
  */
 import { existsSync } from "fs";
-import { join } from "@/utils/path";
-import { inject_file, InjectType } from "..";
-import { with_settings_block } from "../shared/runtime_config";
+import { inject_after_settings } from "../shared/runtime_config";
 import { generateFile } from "@/generators/index";
 import { ApiAppData } from "@/generators/add_api";
 import {
@@ -160,20 +158,9 @@ config ${AuthAppAtom}, ${ApiNameCamel}.Accounts.ApiToken, seed: api_token_seed, 
 `;
 
 const add_auth_runtime_api_token = (apiAppData: ApiAppData) =>
-  inject_file(
-    {
-      file: join(apiAppData.UmbrellaDir, "config", "runtime.exs"),
-      injections: [
-        [
-          InjectType.REPLACE,
-          /[\s\S]*/,
-          (content: string) =>
-            content.includes(API_TOKEN_MARKER)
-              ? content
-              : with_settings_block(runtimeApiToken(apiAppData))(content),
-        ],
-      ],
-    },
+  inject_after_settings(
+    apiAppData,
+    { marker: API_TOKEN_MARKER, block: runtimeApiToken(apiAppData) },
     "add_auth_keys",
   );
 

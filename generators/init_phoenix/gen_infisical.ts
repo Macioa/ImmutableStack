@@ -1,5 +1,5 @@
 /**
- * Writes the Infisical client <App>.Settings loads secrets with at boot (REST API, no CLI): login by token, machine identity or a saved dev session. Also mix infisical.login (dev browser login, finds or creates the project) and mix infisical.add_local_keys (push local values up).
+ * Writes the Infisical client <App>.Settings loads secrets with at boot (REST API, no CLI): login by token, machine identity or a saved dev session. Also mix infisical.pull (dev browser login, finds or creates the project) and mix infisical.add_local_keys (push local values up).
  *
  * @module generators/init_phoenix/gen_infisical
  * @example
@@ -17,7 +17,7 @@ const client = ({ AppNameCamel, AppNameSnake }: AppData) => `defmodule ${AppName
   Reads the project's secrets for \`${AppNameCamel}.Settings\`, through Infisical's API (no CLI, nothing saved).
 
   It logs in with \`INFISICAL_TOKEN\`, else with the machine identity in \`INFISICAL_CLIENT_ID\` and
-  \`INFISICAL_CLIENT_SECRET\`, else, in dev, with the session \`mix infisical.login\` saved.
+  \`INFISICAL_CLIENT_SECRET\`, else, in dev, with the session \`mix infisical.pull\` saved.
 
   ## Examples
 
@@ -75,7 +75,7 @@ const client = ({ AppNameCamel, AppNameSnake }: AppData) => `defmodule ${AppName
     do: {:ok, :machine_identity}
 
   defp login(_connection, true) do
-    if BrowserLogin.saved?(), do: {:ok, :session}, else: {:error, "run mix infisical.login"}
+    if BrowserLogin.saved?(), do: {:ok, :session}, else: {:error, "run mix infisical.pull"}
   end
 
   defp login(_connection, false),
@@ -89,7 +89,7 @@ const client = ({ AppNameCamel, AppNameSnake }: AppData) => `defmodule ${AppName
   defp token(connection, :session), do: BrowserLogin.token(connection)
 
   defp explain({:error, :unauthorized}, :session),
-    do: {:error, "the saved login has expired, run mix infisical.login"}
+    do: {:error, "the saved login has expired, run mix infisical.pull"}
 
   defp explain({:error, :unauthorized}, _login),
     do: {:error, "this login can't read the project's environment"}
@@ -557,7 +557,7 @@ const addLocalKeysTask = ({
 end
 `;
 
-const loginTask = ({ AppNameCamel }: AppData) => `defmodule Mix.Tasks.Infisical.Login do
+const pullTask = ({ AppNameCamel }: AppData) => `defmodule Mix.Tasks.Infisical.Pull do
   @shortdoc "Logs in to Infisical in the browser, so dev loads its settings from there"
   @moduledoc """
   Saves an Infisical login for dev and finds, or creates, the Infisical project named after this
@@ -568,7 +568,7 @@ const loginTask = ({ AppNameCamel }: AppData) => `defmodule Mix.Tasks.Infisical.
 
   ## Examples
 
-      mix infisical.login
+      mix infisical.pull
   """
   use Mix.Task
 
@@ -602,7 +602,7 @@ const gen_infisical = (appData: AppData) => {
       [join(app, "infisical"), "browser_login.ex", browserLogin(appData)],
       [join(app, "infisical"), "project.ex", project(appData)],
       [tasks, "infisical.add_local_keys.ex", addLocalKeysTask(appData)],
-      [tasks, "infisical.login.ex", loginTask(appData)],
+      [tasks, "infisical.pull.ex", pullTask(appData)],
     ],
     "gen_infisical",
   );

@@ -12,7 +12,6 @@ import fs from "fs";
 import path from "path";
 import { inject_file, Injection, InjectType as T } from "../index";
 import { AppData } from "../../readers/get_app_data";
-import { toUpperCamel } from "../../utils/string";
 import { CHILDREN_LIST_START as CHILDREN_START } from "@/injectors/shared/app_children";
 
 const DNS_CLUSTER_CHILD = /\{DNSCluster,[^\n]*\n/;
@@ -26,10 +25,10 @@ const clusterChildren = (camel: string) =>
 `;
 
 /** The CLUSTER_HOSTS setting, or the two local nodes */
-const topologies = (app: string) => `    cluster_hosts =
+const topologies = (app: string, camel: string) => `    cluster_hosts =
       "CLUSTER_HOSTS"
-      |> ${toUpperCamel(app)}.Settings.get("a@localhost,b@localhost")
-      |> ${toUpperCamel(app)}.Utils.Env.list()
+      |> ${camel}.Settings.get("a@localhost,b@localhost")
+      |> ${camel}.Utils.Env.list()
       |> Enum.map(&String.to_atom/1)
 
     topologies = [
@@ -51,7 +50,7 @@ const inject_cluster_to_application = async ({ LibDir, AppNameCamel, AppNameSnak
   const file = path.join(LibDir, `lib/${AppNameSnake}/application.ex`),
     content = fs.readFileSync(file, "utf8"),
     injections: Injection[] = [
-      [T.AFTER, /def start\(_type, _args\) do\s*\n/, topologies(AppNameSnake)],
+      [T.AFTER, /def start\(_type, _args\) do\s*\n/, topologies(AppNameSnake, AppNameCamel)],
       childInjection(content, AppNameSnake, AppNameCamel),
     ];
 
