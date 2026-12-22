@@ -18,18 +18,20 @@ const uiAction = (action: string, uiName: string) =>
 
 /** The UI's build, its server's URL, or 404 (add_ui adds it to controllers generated before it) */
 const SERVE_UI_MARKER = "  defp serve_ui(conn, ui) do";
-const serveUi = (AppNameSnake: string) => `${SERVE_UI_MARKER}
+const serveUi = ({ AppNameSnake, AppNameCamel }: AppData) => `${SERVE_UI_MARKER}
     path = Path.join([:code.priv_dir(:${AppNameSnake}_web), "static", ui, "index.html"])
 
     cond do
       File.regular?(path) -> conn |> put_resp_content_type("text/html") |> send_file(200, path)
-      url = System.get_env("#{String.upcase(ui)}_URL") -> redirect(conn, external: url)
+      url = ${AppNameCamel}.Settings.get("#{String.upcase(ui)}_URL") -> redirect(conn, external: url)
       true -> send_resp(conn, 404, "#{ui} is not served by this release")
     end
   end
 `;
 
-const pageController = ({ AppNameSnake, AppNameCamel }: AppData, uiName: string) => `
+const pageController = (appData: AppData, uiName: string) => {
+  const { AppNameCamel } = appData;
+  return `
 defmodule ${AppNameCamel}Web.PageController do
   @moduledoc """
   Serves a UI's built index.html from priv/static when this release holds it. A web release
@@ -43,8 +45,9 @@ defmodule ${AppNameCamel}Web.PageController do
   use ${AppNameCamel}Web, :controller
 
 ${uiAction("index", uiName)}
-${serveUi(AppNameSnake)}end
+${serveUi(appData)}end
 `;
+};
 
 const gen_page_controller = async (
   appData: AppData,

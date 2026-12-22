@@ -8,6 +8,7 @@
  * const attrs = module_attrs({ name: "string", age: "integer" });
  * ```
  */
+import { invalid_when_missing } from "@/generators/gen_phoenix/phx_gen_schema";
 import { arrayInner } from "@/readers/genfile/typedict";
 
 type FieldMap = { [field: string]: string };
@@ -64,9 +65,14 @@ const attrs_map = (fields: FieldMap, index: 0 | 1) =>
     .map(([k, t]) => `${k}: ${literals(t)[index]}`)
     .join(", ")}}`;
 
-/** Dropping one required field makes the changeset invalid */
-const invalid_attrs = (fields: FieldMap) =>
-  attrs_map(Object.fromEntries(Object.entries(fields).slice(0, -1)), 0);
+/** The attrs without the last field a row needs, or "" when every row is valid without any field */
+const invalid_attrs = (fields: FieldMap) => {
+  const dropped = Object.keys(fields)
+      .filter((name) => invalid_when_missing(fields[name]))
+      .pop(),
+    kept = Object.entries(fields).filter(([name]) => name !== dropped);
+  return dropped ? attrs_map(Object.fromEntries(kept), 0) : "";
+};
 
 const filter_field = (fields: FieldMap) => {
   const [field, type] = Object.entries(fields).find(([, t]) => FILTERABLE[t]) || [];
@@ -83,10 +89,12 @@ const update_assertions = (fields: FieldMap, entity: string) =>
     )
     .join("\n");
 
-const module_attrs = (fields: FieldMap) => `
+const module_attrs = (fields: FieldMap) => {
+  const invalid = invalid_attrs(fields);
+  return `
   @valid_attrs ${attrs_map(fields, 0)}
-  @update_attrs ${attrs_map(fields, 1)}
-  @invalid_attrs ${invalid_attrs(fields)}`;
+  @update_attrs ${attrs_map(fields, 1)}${invalid && `\n  @invalid_attrs ${invalid}`}`;
+};
 
 export type { FieldMap };
-export { module_attrs, filter_field, update_assertions };
+export { module_attrs, invalid_attrs, filter_field, update_assertions };

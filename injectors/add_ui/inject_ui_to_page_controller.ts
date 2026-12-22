@@ -24,17 +24,13 @@ const SERVE_UI_WITH_OLDER_COMMENT =
  * Next to index when the controller has serve_ui; a controller generated before serve_ui
  * gets the action and serve_ui before its last end
  */
-const pageControllerInjection = (
-  file: string,
-  { AppNameSnake }: AppData,
-  uiName: string,
-): Injection =>
+const pageControllerInjection = (file: string, appData: AppData, uiName: string): Injection =>
   readFileSync(file, "utf8").includes(SERVE_UI_MARKER)
     ? [InjectType.BEFORE, SERVE_UI_WITH_OLDER_COMMENT, uiAction(uiName, uiName)]
     : [
         InjectType.BEFORE,
         /^end\s*$(?![\s\S]*^end\s*$)/m,
-        `${uiAction(uiName, uiName)}\n${serveUi(AppNameSnake)}`,
+        `${uiAction(uiName, uiName)}\n${serveUi(appData)}`,
       ];
 
 const inject_ui_to_page_controller = async (

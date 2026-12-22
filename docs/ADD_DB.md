@@ -39,7 +39,7 @@ EVENTS_DATABASE_PASSWORD=...
 
 Moving a database to another server, or back, changes only these settings. No code or config file changes.
 
-Each setting also has a line in `config/<env>/connections/databases.exs`: a shared `database` group (`DATABASE_*`) and one `<name>_database` group per database (`events_database: [host: ""]` is `EVENTS_DATABASE_HOST`), added by `add_db`. A value written there wins; a blank one is pulled from Infisical under the same name, then read from the env var. `mix infisical.add_local_keys` pushes the written values to Infisical.
+Each setting also has a line in `config/<env>/connections/databases.exs`: a shared `database` group (`DATABASE_*`) and one `<name>_database` group per database (`events_database: [host: ""]` is `EVENTS_DATABASE_HOST`), added by `add_db`. They are read as the app starts: a value written there wins over the env var, which wins over Infisical, and a blank one is left to them. With `APP_ENV=prod` only Infisical counts, so set them there; `mix infisical.add_local_keys` pushes the written values.
 
 ## References between databases
 

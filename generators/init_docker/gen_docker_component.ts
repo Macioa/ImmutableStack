@@ -16,14 +16,14 @@ import { generateFileOnce } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { toCAPS } from "@/utils/string";
 import type { Component } from "@/readers/get_components";
-import { SYNTAX, buildEnvRun, componentFile, pgStage } from "./docker_names";
+import { SYNTAX, componentFile, containerPort, pgStage } from "./docker_names";
 
 const header = ({ name, app }: Component, from: string) => `${SYNTAX}
 # ${name}: ${app} on its own, for every env. Builds FROM the shared stages in docker/shared
 # (${from}); compose supplies them as build contexts, a release dockerfile inlines them.`;
 
 const releaseStage = ({ name }: Component) => `FROM elixir_build AS ${name}_release
-${buildEnvRun(`mix release.component ${name} /release`)}`;
+RUN mix release.component ${name} /release`;
 
 const elixirComponent = (
   component: Component,
@@ -33,7 +33,7 @@ ${releaseStage(component)}
 
 FROM elixir_runtime AS ${component.name}
 COPY --chown=app:app --from=${component.name}_release /release ./
-CMD ["bin/${component.name}", "start"]
+${component.port ? `EXPOSE ${containerPort(component)}\n` : ""}CMD ["bin/${component.name}", "start"]
 `;
 
 const uiComponent = (component: Component) => `${header(component, "elixir_build, node_runtime")}

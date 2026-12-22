@@ -15,37 +15,26 @@
 import { generateFile } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { get_components, type Component } from "@/readers/get_components";
-import { CONTAINER_PORT, pgStage, databases, portEnvs } from "./docker_names";
+import { CONTAINER_PORT, pgStage, databases } from "./docker_names";
 import {
   HEADER,
   indent,
   yamlEnv,
   portMappings,
   sharedBuild,
-  BUILD_SECRETS,
+  ENV_FILES,
+  settingsSources,
   MIX_ENV_ARG,
-  APP_ENV,
+  LOCAL_ENV,
   POSTGRES_ENV,
   mailpitService,
 } from "./compose_parts";
 
+/** One server holds every endpoint, each on its own port */
 const endpointPorts = (components: Component[]) =>
-  components
-    .filter(({ kind }) => kind === "elixir")
-    .map((component, i) => ({ component, port: CONTAINER_PORT + i }));
+  components.flatMap((component) => (component.port ? [{ component, port: component.port }] : []));
 
-const endpointPortEnvsButPortSinceOneServerHoldsAll = (components: Component[]) =>
-  endpointPorts(components).flatMap(({ component, port }) =>
-    portEnvs(component)
-      .filter((env) => env !== "PORT")
-      .map((env): [string, string] => [env, `${port}`]),
-  );
-
-const serverEnv = (db: string, components: Component[]): [string, string][] => [
-  ...APP_ENV,
-  ["DATABASE_HOST", db],
-  ...endpointPortEnvsButPortSinceOneServerHoldsAll(components),
-];
+const serverEnv = (db: string): [string, string][] => [...LOCAL_ENV, ["DATABASE_HOST", db]];
 
 const publishedPorts = (components: Component[]) =>
   portMappings(endpointPorts(components).map(({ port }) => `${port}:${port}`));
@@ -53,8 +42,7 @@ const publishedPorts = (components: Component[]) =>
 const serverService = (app: string, db: string, components: Component[]) => `${app}_server:
 ${indent(2)(sharedBuild("elixir.dockerfile", "elixir_server", MIX_ENV_ARG))}
   restart: unless-stopped
-  environment:
-${indent(4)(yamlEnv(serverEnv(db, components)))}
+${indent(2)(settingsSources(serverEnv(db)))}
   ports:
 ${publishedPorts(components) || portMappings([`${CONTAINER_PORT}:${CONTAINER_PORT}`])}
   depends_on:
@@ -84,12 +72,13 @@ ${indent(4)(
 const devService = (app: string, db: string) => `${app}_dev:
 ${indent(2)(sharedBuild("elixir.dockerfile", "elixir_toolchain"))}
   profiles: [tools]
+${indent(2)(ENV_FILES)}
   working_dir: /app
   volumes:
     - ../:/app:cached
     - dev_build:/app/_build
   environment:
-${indent(4)(yamlEnv([["MIX_ENV", "docker"], ["NODE_ENV", "development"], ["DATABASE_HOST", db], ...APP_ENV.slice(1)]))}
+${indent(4)(yamlEnv([["MIX_ENV", "docker"], ["NODE_ENV", "development"], ["DATABASE_HOST", db], ...LOCAL_ENV.slice(1)]))}
   ports:
     - "5173-5183:5173-5183"
   depends_on:
@@ -113,8 +102,6 @@ ${services.map(indent(2)).join("\n\n")}
 volumes:
   ${db}_data:
   dev_build:
-
-${BUILD_SECRETS}
 `;
 };
 

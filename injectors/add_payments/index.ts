@@ -30,6 +30,7 @@ import {
   envKeyFile,
   envKeysDir,
 } from "@/utils/config_paths";
+import { inject_after_settings } from "@/injectors/shared/runtime_config";
 import type { PaymentsAppData } from "@/generators/add_payments";
 import { edit_once } from "@/utils/edit_once";
 import { AUTH_API } from "@/generators/add_payments/payments_app_data";
@@ -263,14 +264,21 @@ const add_payments_env_keys = ({ UmbrellaDir, AppNameSnake }: PaymentsAppData, e
 
 const RUNTIME_MARKER = "# Payments (external_service_keys/payments.exs)";
 
-const add_payments_runtime_keys = ({ UmbrellaDir, BillingApp }: PaymentsAppData) =>
+/** Elixir's [stripe: [:secret_key, ...], ...], the settings the gateway reads */
+const paymentGroups = PAYMENT_GROUPS.map(
+  ({ group, keys }) => `${group}: [${keys.map(([key]) => `:${key}`).join(", ")}]`,
+).join(", ");
+
+const runtimePayments = ({ BillingApp, AppNameCamel }: PaymentsAppData) => `
+${RUNTIME_MARKER}: a provider takes payments once its secret resolves
+config :${BillingApp}, payments: ${AppNameCamel}.Settings.groups(${paymentGroups})
+`;
+
+const add_payments_runtime_keys = (data: PaymentsAppData) =>
   formatted(
-    edit_once(
-      join(UmbrellaDir, "config", "runtime.exs"),
-      RUNTIME_MARKER,
-      /(_ = \{key, keys[^}]*\}\n)/,
-      (m) =>
-        `${m}\n${RUNTIME_MARKER}: a provider takes payments once its secret resolves\nconfig :${BillingApp}, payments: keys.(:payments)\n`,
+    inject_after_settings(
+      data,
+      { marker: RUNTIME_MARKER, block: runtimePayments(data) },
       "add_payments_runtime_keys",
     ),
   );

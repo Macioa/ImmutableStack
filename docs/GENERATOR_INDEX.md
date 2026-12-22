@@ -742,7 +742,7 @@ dep or route.
 
 ## generators/gen_phoenix/gen_phx_context/test/attrs.ts
 
-- **Exports:** `module_attrs`, `filter_field`, `update_assertions`
+- **Exports:** `module_attrs`, `invalid_attrs`, `filter_field`, `update_assertions`
 
 ## generators/gen_phoenix/gen_phx_context/test/create.ts
 
@@ -848,7 +848,7 @@ dep or route.
 
 ## generators/gen_phoenix/phx_gen_schema.ts
 
-- **Exports:** `gen_schema`, `schema_exists`, `spec_type`
+- **Exports:** `gen_schema`, `schema_exists`, `spec_type`, `invalid_when_missing`
 - **Writes:** `${migration_timestamp()}_create_${table}.exs`, `${underscore(name)}.ex`
 - **Elixir modules:** `Ecto.Changeset`, `Ecto.Migration`, `Migrations.Create`
 
@@ -1046,12 +1046,12 @@ dep or route.
 
 ## generators/init_docker/compose_parts.ts
 
-- **Exports:** `HEADER`, `indent`, `yamlEnv`, `portMappings`, `sharedBuild`, `MIX_ENV_ARG`, `BUILD_SECRETS`, `APP_ENV`, `POSTGRES_ENV`, `portEnv`, `mailpitService`, `healthy`
+- **Exports:** `HEADER`, `indent`, `yamlEnv`, `portMappings`, `sharedBuild`, `MIX_ENV_ARG`, `ENV_FILES`, `settingsSources`, `LOCAL_ENV`, `POSTGRES_ENV`, `portEnv`, `mailpitService`, `healthy`
 - **Config:** `:imm_release_manager`
 
 ## generators/init_docker/docker_names.ts
 
-- **Exports:** `IMAGES`, `CONTAINER_PORT`, `SYNTAX`, `buildEnvRun`, `pgStage`, `baseStages`, `componentFile`, `dbEnvPrefix`, `portEnvs`, `runnable`, `servable`, `mobiles`, `databases`
+- **Exports:** `IMAGES`, `CONTAINER_PORT`, `SYNTAX`, `pgStage`, `baseStages`, `componentFile`, `dbEnvPrefix`, `containerPort`, `runnable`, `servable`, `mobiles`, `databases`
 
 ## generators/init_docker/gen_docker_component.ts
 
@@ -1171,7 +1171,7 @@ dep or route.
 ## generators/init_phoenix/gen_infisical.ts
 
 - **Exports:** `gen_infisical`
-- **Elixir modules:** `Config.Reader`, `Infisical.Api`, `Infisical.BrowserLogin`, `Infisical.Project`, `Infisical.Pull`, `Mix.Project`, `Mix.Task`, `Mix.Tasks.Infisical.AddLocalKeys`, `Mix.Tasks.Infisical.Pull`
+- **Elixir modules:** `Infisical.Api`, `Infisical.BrowserLogin`, `Infisical.Project`, `Mix.Task`, `Mix.Tasks.Infisical.AddLocalKeys`, `Mix.Tasks.Infisical.Pull`, `Settings.LocalFiles`, `Utils.Env`
 - **Deps:** `error`
 
 ## generators/init_phoenix/gen_lib_formatter.ts
@@ -1208,6 +1208,11 @@ dep or route.
 - **Exports:** `gen_security_headers_plug`
 - **Writes:** `security_headers.ex`
 - **Elixir modules:** `Plug.Conn`, `Plugs.SecurityHeaders`
+
+## generators/init_phoenix/gen_settings.ts
+
+- **Exports:** `gen_settings`
+- **Elixir modules:** `Config.Reader`, `ExUnit.CaptureIO`, `ExUnit.Case`, `Settings.LocalFiles`, `Utils.Env`
 
 ## generators/init_phoenix/gen_status_controller.ts
 
@@ -1427,7 +1432,7 @@ dep or route.
 
 ## generators/release/terraform/tf_aws_queue.ts
 
-- **Exports:** `assumeRole`, `awsQueues`
+- **Exports:** `assumeRole`, `awsQueues`, `lambdaDbHost`
 
 ## generators/release/terraform/tf_azure.ts
 
@@ -1436,7 +1441,7 @@ dep or route.
 
 ## generators/release/terraform/tf_common.ts
 
-- **Exports:** `CLOUDS`, `SECRET_VARIABLES`, `INFISICAL_PROVIDER`, `infisical`, `dbPasswords`, `hasEndpoint`, `releaseEnv`, `queueVariables`, `COMMON_VARIABLES`, `INGRESS_VARIABLE`, `cloudName`, `releaseResource`, `appEnv`, `header`, `timeSeriesUnsupported`, `timeSeriesWarning`, `timeSeriesComment`
+- **Exports:** `CLOUDS`, `SECRET_VARIABLES`, `INFISICAL_PROVIDER`, `infisical`, `dbPasswords`, `hasEndpoint`, `releaseEnv`, `dbSecrets`, `dbSecretsFirst`, `dependsOn`, `infisicalVariables`, `isProd`, `dbSettings`, `queueVariables`, `COMMON_VARIABLES`, `INGRESS_VARIABLE`, `cloudName`, `releaseResource`, `header`, `timeSeriesUnsupported`, `timeSeriesWarning`, `timeSeriesComment`
 
 ## generators/release/terraform/tf_gcp.ts
 
@@ -1549,7 +1554,6 @@ dep or route.
 
 - **Exports:** `add_auth_email`
 - **Writes:** `mailer.ex`
-- **Edits:** `config`
 - **Elixir modules:** `Swoosh.Adapters`, `Swoosh.Adapters.Logger`, `Swoosh.Adapters.Mailpit`, `Swoosh.Adapters.Test`, `Swoosh.ApiClient.Req`, `Swoosh.Email`, `Swoosh.Mailer`, `Swoosh.TestAssertions`, `Web.Endpoint`
 - **Config:** `:${AppNameSnake}`, `:${AppNameSnake}, :mailpit_url`, `:${AppNameSnake}_web`, `:${app}`, `:${app}, :email`, `:swoosh, :api_client`
 
@@ -1557,9 +1561,7 @@ dep or route.
 
 - **Exports:** `add_auth_keys`
 - **Writes:** `api_token.exs`, `oauth.exs`
-- **Edits:** `config`
 - **Elixir modules:** `Accounts.ApiToken`
-- **Config:** `:${apiAppName}`
 
 ## injectors/add_auth/add_auth_mix_dependency.ts
 
@@ -1833,9 +1835,9 @@ dep or route.
 - **Exports:** `inject_runtime_cors`
 - **Config:** `:${appData`
 
-## injectors/init_phoenix/inject_runtime_keys.ts
+## injectors/init_phoenix/inject_runtime_settings.ts
 
-- **Exports:** `inject_runtime_keys`
+- **Exports:** `inject_runtime_settings`
 - **Edits:** `config`
 
 ## injectors/init_phoenix/inject_scrinever_to_repo.ts
@@ -1993,7 +1995,7 @@ dep or route.
 
 ## injectors/release/inject_release_runtime_config.ts
 
-- **Exports:** `inject_release_runtime_config`
+- **Exports:** `inject_release_runtime_config`, `servesWhen`
 - **Edits:** `config/runtime.exs`
 - **Elixir modules:** `Web.Endpoint`
 - **Config:** `:${app}_web`
@@ -2030,7 +2032,7 @@ dep or route.
 
 ## injectors/shared/runtime_config.ts
 
-- **Exports:** `PROD_BLOCK`, `inject_before_prod`, `insert_once_before`
+- **Exports:** `PROD_BLOCK`, `inject_after_settings`, `inject_before_prod`, `insert_once_before`
 - **Edits:** `config`
 - **Config:** `:my_app, :limit`
 

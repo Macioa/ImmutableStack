@@ -14,7 +14,7 @@ import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
 import { CONTAINER_PORT } from "@/generators/init_docker/docker_names";
 import { toUpperCamel } from "@/utils/string";
-import { cloudName, releaseEnv } from "./tf_common";
+import { cloudName, dbSecretsFirst, releaseEnv } from "./tf_common";
 import { envBlocks, hclName } from "./hcl";
 import { functionWorkers, queueOfWorker, type ReleaseQueue } from "./tf_queues";
 import type { Release } from "../gen_release_dockerfile";
@@ -97,7 +97,7 @@ const VPC_ACCESS = `    vpc_access {
 const cloudRunWorker =
   (appData: AppData, release: Release, queues: ReleaseQueue[], dbHost: (db: Component) => string) =>
   (worker: Component) => {
-    const { env, components } = release,
+    const { env } = release,
       q = queueOfWorker(queues, worker),
       sa = serviceAccountName(worker);
     return `resource "google_service_account" "${sa}" {
@@ -112,7 +112,7 @@ resource "google_cloud_run_v2_service" "${worker.name}" {
   name       = "${cloudName(env, appData.AppNameSnake, worker.name)}"
   location   = var.region
   ingress    = "INGRESS_TRAFFIC_INTERNAL_ONLY"
-  depends_on = [google_project_service.apis]
+  depends_on = [${["google_project_service.apis", ...dbSecretsFirst(release)].join(", ")}]
   template {
     service_account = google_service_account.${sa}.email
     scaling {
@@ -129,7 +129,7 @@ resource "google_cloud_run_v2_service" "${worker.name}" {
           path = "/healthz"
         }
       }
-${envBlocks(releaseEnv(appData, components, worker, dbHost))}
+${envBlocks(releaseEnv(appData, release, worker, { dbHost }))}
     }
 ${VPC_ACCESS}
   }

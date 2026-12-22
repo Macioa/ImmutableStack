@@ -100,14 +100,15 @@ const releaseCheck = {
     const port = await freePort(4850),
       [file] = globSync("*.dockerfile", { cwd: RELEASE_DIR });
     try {
-      await docker(
-        [
-          ...["build", "-f", join(RELEASE_DIR, file), "--target", "web", "-t", IMAGE],
-          ...["--secret", `id=build_env,src=${join(PROJECT_DIR, "docker", ".env")}`, "."],
-        ],
-        { cwd: PROJECT_DIR, log: "docker_release", timeout: BUILD_TIME },
-      ).catch(notBuilt("docker_release"));
-      await docker(["run", "-d", "--name", IMAGE, "-p", `127.0.0.1:${port}:4000`, IMAGE]);
+      await docker(["build", "-f", join(RELEASE_DIR, file), "--target", "web", "-t", IMAGE, "."], {
+        cwd: PROJECT_DIR,
+        log: "docker_release",
+        timeout: BUILD_TIME,
+      }).catch(notBuilt("docker_release"));
+      await docker([
+        ...["run", "-d", "--name", IMAGE, "--env-file", join(PROJECT_DIR, "docker", ".env")],
+        ...["-p", `127.0.0.1:${port}:4000`, IMAGE],
+      ]);
       const { current_node } = await answersAt(`http://localhost:${port}/nodes`);
       await evidence(page, "Release image", [
         ["Made by", "immutable -release live"],

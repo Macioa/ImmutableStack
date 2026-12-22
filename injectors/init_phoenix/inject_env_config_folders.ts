@@ -1,5 +1,5 @@
 /**
- * Moves each config/<env>.exs to config/<env>/config.exs, makes config.exs import each env's config (never its keys or connections files: <App>.Secrets compiles those in), and generates the keys and connections files.
+ * Moves each config/<env>.exs to config/<env>/config.exs, makes config.exs import each env's config (never its keys or connections files: <App>.Settings reads those at boot), and generates the keys and connections files.
  *
  * @module injectors/init_phoenix/inject_env_config_folders
  * @example
@@ -33,7 +33,7 @@ const import_env_folders = ({ UmbrellaDir, AppNameCamel }: AppData) =>
           InjectType.REPLACE,
           /# Import environment specific config\.[^\n]*\n# of this file[^\n]*\nimport_config "#\{config_env\(\)\}\.exs"/,
           `# Import environment specific config. The files in config/<env>/external_service_keys/ and
-# config/<env>/connections/ are never imported: ${AppNameCamel}.Secrets compiles them in. This must remain
+# config/<env>/connections/ are never imported: ${AppNameCamel}.Settings reads them at boot. This must remain
 # at the bottom of this file so it overrides the configuration defined above.
 import_config "#{config_env()}/config.exs"`,
         ],

@@ -1,5 +1,5 @@
 /**
- * Writes SecurityEnv: every security setting built from env in one documented module, applied by runtime.exs.
+ * Writes SecurityEnv: every security setting built from <App>.Settings in one documented module, applied by runtime.exs.
  *
  * @module generators/add_auth/add_auth_security_env
  * @example
@@ -22,9 +22,9 @@ const security_env_module = ({
   ApiNameSnake,
 }: ApiAppData) => `defmodule ${AppNameCamel}.SecurityEnv do
   @moduledoc """
-  Builds the security settings from env, for config/runtime.exs, as \`{app, settings}\` pairs.
+  Builds the security settings from ${AppNameCamel}.Settings, for config/runtime.exs, as \`{app, settings}\` pairs.
 
-  | Env | Default | What it does |
+  | Setting | Default | What it does |
   |---|---|---|
   | \`SIGN_IN_LOCKOUT_ATTEMPTS\` | 10 | Failed sign-ins (password or second factor), per email and per IP, before a lock. 0 turns lockout off |
   | \`SIGN_IN_LOCKOUT_WINDOW_MINUTES\` | 15 | Minutes the failures are counted in |
@@ -41,7 +41,7 @@ const security_env_module = ({
 
   ## Examples
 
-      System.get_env()
+      ${AppNameCamel}.Settings.all()
       |> ${AppNameCamel}.SecurityEnv.config(key_required: config_env() == :prod)
       |> Enum.each(fn {app, settings} -> config(app, settings) end)
   """

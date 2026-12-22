@@ -46,6 +46,17 @@ const sharedFilesBuiltFrom = (components: Component[]) => {
   return [...SHARED, MOBILE_SHARED].filter(([file]) => needs[file]);
 };
 
+/** Each image is built for one env, so a container of it starts under that env's rules */
+const withAppEnv = (env: string) => (dockerfile: string) =>
+  dockerfile.replace(/^FROM elixir_runtime AS \w+$/m, (stage) => `${stage}\nENV APP_ENV=${env}`);
+
+const runtimeSettings = (env: string) =>
+  env === "prod"
+    ? `run them with INFISICAL_PROJECT_ID, INFISICAL_ENV,
+# INFISICAL_CLIENT_ID and INFISICAL_CLIENT_SECRET, and every setting is read from Infisical as they start.`
+    : `settings come from Infisical (INFISICAL_* env vars) and env
+# vars as they start, env vars winning.`;
+
 const selfContainedDockerfile = (appData: AppData, release: Release) => {
   const shared = sharedFilesBuiltFrom(release.components).map(([file, template]) =>
       projectCopyOr(join(appData.SharedDir, file), template),
@@ -57,12 +68,10 @@ const selfContainedDockerfile = (appData: AppData, release: Release) => {
   return `${SYNTAX}
 # Release ${releaseName(release)} for ${release.env}: written once, never overwritten.
 # Targets: ${targets}
-#   docker build -f docker/build/${release.env}/${releaseName(release)}.dockerfile --target <component> \\
-#     --secret id=build_env,src=<dotenv file> .
-# The build_env secret (INFISICAL_CLIENT_ID/_SECRET/_PROJECT_ID, SECRET_KEY_BASE, <GROUP>_<KEY>) is
-# compiled into the app: the image runs with no secret env vars or config files.
+#   docker build -f docker/build/${release.env}/${releaseName(release)}.dockerfile --target <component> .
+# The images hold no secret: ${runtimeSettings(release.env)}
 
-${[...shared, ...parts].map(withoutSyntax).join("\n\n")}
+${[...shared, ...parts].map(withoutSyntax).map(withAppEnv(release.env)).join("\n\n")}
 `;
 };
 

@@ -13,6 +13,7 @@ import { gen_docker_config_env } from "../../generators/init_configs/gen_dockerc
 import { gen_cluster_monitor } from "../../generators/init_phoenix/gen_cluster_monitor";
 import { gen_cluster_test_script } from "../../generators/init_phoenix/gen_cluster_test_script";
 import { gen_infisical } from "../../generators/init_phoenix/gen_infisical";
+import { gen_settings } from "@/generators/init_phoenix/gen_settings";
 import { gen_fallback_controller } from "../../generators/init_phoenix/gen_fallback_controller";
 import { gen_os_adapter } from "../../generators/init_phoenix/gen_os_adapter";
 import { gen_id_validation_plug } from "../../generators/init_phoenix/gen_id_validation_plug";
@@ -26,7 +27,7 @@ import { inject_deps_get_aliases_to_mix_exs } from "../../injectors/init_phoenix
 import { inject_dev_config } from "../../injectors/init_phoenix/inject_dev_config";
 import { inject_dynamic_port_config } from "../../injectors/init_phoenix/inject_dynamic_port_config";
 import { inject_env_config_folders } from "../../injectors/init_phoenix/inject_env_config_folders";
-import { inject_runtime_keys } from "../../injectors/init_phoenix/inject_runtime_keys";
+import { inject_runtime_settings } from "@/injectors/init_phoenix/inject_runtime_settings";
 import { inject_runtime_client_ip } from "@/injectors/init_phoenix/inject_runtime_client_ip";
 import { inject_runtime_cors } from "../../injectors/init_phoenix/inject_runtime_cors";
 import { inject_lib_source_paths } from "../../injectors/init_phoenix/inject_lib_source_paths";
@@ -81,7 +82,7 @@ const init_phoenix_umbrella_app = async (
 ) => {
   const init = scaffold ? await scaffold_phoenix_umbrella(appdata) : null,
     envConfigs = await inject_env_config_folders(appdata),
-    runtimeKeys = await inject_runtime_keys(appdata),
+    runtimeSettings = await inject_runtime_settings(appdata),
     runtimeCors = await inject_runtime_cors(appdata),
     clientIp = await inject_runtime_client_ip(appdata),
     securityHeaders = await inject_security_headers_config(appdata),
@@ -105,6 +106,7 @@ const init_phoenix_umbrella_app = async (
       gen_fallback_controller(appdata, webName),
       gen_status_controller(appdata, webName),
       gen_cluster_monitor(appdata),
+      gen_settings(appdata),
       gen_infisical(appdata),
       gen_cluster_test_script(appdata),
       mark_router(appdata, webName),
@@ -129,7 +131,7 @@ const init_phoenix_umbrella_app = async (
   return [
     init,
     envConfigs,
-    runtimeKeys,
+    runtimeSettings,
     runtimeCors,
     clientIp,
     securityHeaders,

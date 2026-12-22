@@ -20,7 +20,7 @@ import { gen_delete_api_tests } from "./delete";
 import { gen_list_api_tests } from "./list";
 import { gen_update_api_tests } from "./update";
 import { api_test as custom_api_test } from "./custom";
-import { module_attrs, filter_field, update_assertions } from "./attrs";
+import { module_attrs, invalid_attrs, filter_field, update_assertions } from "./attrs";
 import { camelToSnake } from "@/utils/string";
 
 const gen_api_tests = (requested_apis: string[], gen_ref_data: StringOnlyMap) =>
@@ -85,6 +85,7 @@ const gen_phx_context_test = async (generator: ImmutableGenerator, typeDict: any
       filterQuery: filter ? `%{"${filter.field}" => "${filter.value}"}` : "%{}",
       filterResult: filter ? `"${filter.field}" => "= ${filter.value}",` : "",
       updateAssertions: update_assertions(fields, `new_${genName}`),
+      invalidAttrs: invalid_attrs(fields),
       camelName,
       genLowerSnake: genName || "",
       genUpperCamel: genCamelName || "",

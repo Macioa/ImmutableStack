@@ -123,7 +123,6 @@ const prepareApp = async ({ modules, step }, env) => {
   const { local, commands, project } = modules;
   await commands.discardEdits();
   local.project.prepareLocal();
-  await step("Pull the live keys from Infisical", () => local.project.pullKeys(env));
   await step("Compile, migrate and seed", () => project.setupDatabase(env));
   return step("Ask the providers about the keys", () => local.scripts.runScript("keys", env));
 };

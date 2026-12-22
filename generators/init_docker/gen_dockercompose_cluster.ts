@@ -25,10 +25,9 @@ import { get_components, type Component } from "@/readers/get_components";
 import {
   HEADER,
   indent,
-  yamlEnv,
   sharedBuild,
   MIX_ENV_ARG,
-  BUILD_SECRETS,
+  settingsSources,
   mailpitService,
   portMappings,
 } from "./compose_parts";
@@ -73,8 +72,7 @@ const nodeService = (app: string, db: string, components: Component[]) => (node:
   hostname: ${nodeName(node)}
   restart: unless-stopped
   command: elixir --sname app --cookie \${CLUSTER_COOKIE:-${DEFAULT_COOKIE}} -S mix phx.server --no-compile --no-deps-check
-  environment:
-${indent(4)(yamlEnv([...serverEnv(db, components), ["CLUSTER_HOSTS", clusterHosts()], ...endpointUrls(components), ...CLIENT_IP_ENV]))}
+${indent(2)(settingsSources([...serverEnv(db), ["CLUSTER_HOSTS", clusterHosts()], ...endpointUrls(components), ...CLIENT_IP_ENV]))}
   ports:
 ${portMappings(endpointPorts(components).map(({ port }) => `127.0.0.1:${hostPort(port, node)}:${port}`))}
   depends_on:
@@ -94,12 +92,11 @@ ${NODES.map((node) => `    - ${serviceName(app)(node)}`).join("\n")}
     default:
       ipv4_address: ${NGINX_IP}`;
 
-const migrateService = (app: string, db: string, components: Component[]) => `${app}_migrate:
+const migrateService = (app: string, db: string) => `${app}_migrate:
   image: ${app}/server
 ${indent(2)(sharedBuild("elixir.dockerfile", "elixir_server", MIX_ENV_ARG))}
   command: mix ecto.migrate --no-compile
-  environment:
-${indent(4)(yamlEnv(serverEnv(db, components)))}
+${indent(2)(settingsSources(serverEnv(db)))}
   depends_on:
     ${db}:
       condition: service_healthy`;
@@ -108,7 +105,7 @@ const clusterCompose = (appData: AppData, components: Component[]) => {
   const app = appData.AppNameSnake,
     db = `${app}_db`,
     services = [
-      migrateService(app, db, components),
+      migrateService(app, db),
       ...NODES.map(nodeService(app, db, components)),
       nginxService(app, components),
       dbService(db, components),
@@ -127,8 +124,6 @@ networks:
 
 volumes:
   ${db}_data:
-
-${BUILD_SECRETS}
 `;
 };
 
