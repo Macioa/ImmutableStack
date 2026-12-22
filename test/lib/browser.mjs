@@ -77,9 +77,14 @@ const signIn = async (page, email) => {
   await signedIn(page);
 };
 
+/** A dialog's items move while it zooms open, so a click before the end can miss them */
+const dialogOpened = (page, dialog) =>
+  page.locator(`${dialog} .ant-modal:not([class*="ant-zoom"])`).waitFor();
+
 /** Opens Profile at one of its panels */
 const openProfile = async (page, item, panel) => {
   await openMenu(page, "Profile");
+  await dialogOpened(page, ".account-modal");
   await page.locator(".account-nav").getByText(item, { exact: true }).click();
   await page.getByTestId(`account-panel-${panel}`).waitFor();
   return page.getByTestId(`account-panel-${panel}`);
