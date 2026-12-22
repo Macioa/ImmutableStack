@@ -1,9 +1,8 @@
 /**
  * Shared YAML pieces for the docker compose files: the header, env blocks, shared build contexts, the Mailpit service and health checks.
  *
- * Every Elixir build compiles the secrets in: docker/.env is mounted as the build_env build secret.
- * So the app env holds no SECRET_KEY_BASE, only the host and the Postgres login all databases
- * share.
+ * No image holds a setting: an Elixir container reads them as it starts, from docker/.env and
+ * .env.local, its env and the env's mounted config files (settingsSources).
  *
  * @module generators/init_docker/compose_parts
  * @example
@@ -14,7 +13,7 @@
  */
 import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
-import { CONTAINER_PORT, portEnvs } from "./docker_names";
+import { CONTAINER_PORT } from "./docker_names";
 
 const MAILPIT_UI_PORT = 8025;
 const MAILPIT_SMTP_PORT = 1025;
@@ -44,22 +43,39 @@ const sharedBuild = (file: string, target: string, args: string = "") => `build:
 
 const MIX_ENV_ARG = `
   args:
-    MIX_ENV: \${MIX_ENV:-docker}
-  secrets:
-    - build_env`;
+    MIX_ENV: \${MIX_ENV:-docker}`;
 
-const BUILD_SECRETS = `secrets:
-  build_env:
-    file: .env`;
+/** .env is in git; .env.local is not, so the Infisical login goes there */
+const ENV_FILES = `env_file:
+  - .env
+  - path: .env.local
+    required: false`;
 
-const APP_ENV: [string, string][] = [
+const CONFIG_DIR = "config/${MIX_ENV:-docker}";
+
+/**
+ * What <App>.Settings reads as an Elixir container starts: the env files, the env below, and the
+ * env's own config files, mounted because no image holds them. MIX_ENV=prod is APP_ENV=prod unless
+ * .env says otherwise, and then only the Infisical login counts.
+ */
+const settingsSources = (env: [string, string][]) => `${ENV_FILES}
+environment:
+  MIX_ENV: \${MIX_ENV:-docker}
+  APP_ENV: \${APP_ENV:-\${MIX_ENV:-local}}
+${indent(2)(yamlEnv(env))}
+volumes:
+  - ../${CONFIG_DIR}/external_service_keys:/app/${CONFIG_DIR}/external_service_keys:ro
+  - ../${CONFIG_DIR}/connections:/app/${CONFIG_DIR}/connections:ro`;
+
+const LOCAL_ENV: [string, string][] = [
   ["PHX_HOST", "${PHX_HOST:-localhost}"],
   ["DATABASE_USER", "postgres"],
   ["DATABASE_PASSWORD", "postgres"],
 ];
 
-const portEnv = (component: Component): [string, string][] =>
-  portEnvs(component).map((env) => [env, `${CONTAINER_PORT}`]);
+/** An Elixir endpoint listens on its own port; a Node server is told which */
+const portEnv = ({ kind }: Component): [string, string][] =>
+  kind === "ui" ? [["PORT", `${CONTAINER_PORT}`]] : [];
 
 const POSTGRES_ENV: [string, string][] = [
   ["POSTGRES_USER", "postgres"],
@@ -86,8 +102,9 @@ export {
   portMappings,
   sharedBuild,
   MIX_ENV_ARG,
-  BUILD_SECRETS,
-  APP_ENV,
+  ENV_FILES,
+  settingsSources,
+  LOCAL_ENV,
   POSTGRES_ENV,
   portEnv,
   mailpitService,

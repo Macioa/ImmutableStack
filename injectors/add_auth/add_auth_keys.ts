@@ -11,6 +11,7 @@
 import { existsSync } from "fs";
 import { join } from "@/utils/path";
 import { inject_file, InjectType } from "..";
+import { with_settings_block } from "../shared/runtime_config";
 import { generateFile } from "@/generators/index";
 import { ApiAppData } from "@/generators/add_api";
 import {
@@ -21,8 +22,6 @@ import {
 } from "@/generators/add_auth/oauth_providers";
 import { keysFile, KeyGroup } from "@/generators/init_configs/gen_keys";
 import { CONFIG_ENVS, ConfigEnv, envKeyFile, envKeysDir } from "@/utils/config_paths";
-
-const RUNTIME_MARKER = "# OAuth sign in (external_service_keys/oauth.exs)";
 
 /** Docker's auth endpoint always listens on 4001 (add_auth_docker_config); dev uses the resolved ApiPort */
 const DOCKER_AUTH_PORT = 4001;
@@ -117,30 +116,6 @@ const add_auth_oauth_keys = ({ UmbrellaDir, AppNameSnake, ApiPort }: ApiAppData,
         "add_auth_keys",
       );
 
-/** runtime.exs: hand the resolved provider keys to the auth app */
-const runtimeKeys = (apiAppName: string) => `
-${RUNTIME_MARKER}: a provider shows once its client ID and secret resolve
-config :${apiAppName}, oauth: keys.(:oauth)
-`;
-
-const add_auth_runtime_keys = ({ UmbrellaDir, AuthApp }: ApiAppData) =>
-  inject_file(
-    {
-      file: join(UmbrellaDir, "config", "runtime.exs"),
-      injections: [
-        [
-          InjectType.REPLACE,
-          /[\s\S]*/,
-          (content: string) =>
-            content.includes(RUNTIME_MARKER)
-              ? content
-              : content.replace(/(_ = \{key, keys[^}]*\}\n)/, `$1${runtimeKeys(AuthApp)}`),
-        ],
-      ],
-    },
-    "add_auth_keys",
-  );
-
 const API_TOKEN_MARKER = "# API access tokens (external_service_keys/api_token.exs)";
 
 const apiTokenGroup = (env: ConfigEnv): KeyGroup => ({
@@ -173,13 +148,13 @@ const add_auth_api_token_keys = ({ UmbrellaDir, AppNameSnake }: ApiAppData, env:
       );
 
 /** runtime.exs: the signing seed for ApiToken; outside prod a blank seed falls back to a fixed one */
-const runtimeApiToken = ({ AppNameSnake, AuthAppAtom, ApiNameCamel }: ApiAppData) => `
+const runtimeApiToken = ({ AppNameSnake, AppNameCamel, AuthAppAtom, ApiNameCamel }: ApiAppData) => `
 ${API_TOKEN_MARKER}: prod needs its own signing seed
 api_token_seed =
-  key.(:api_token, :api_token, :signing_seed) ||
+  ${AppNameCamel}.Settings.get("API_TOKEN_SIGNING_SEED") ||
     (config_env() != :prod &&
        Base.url_encode64(:crypto.hash(:sha256, "${AppNameSnake} development api token seed"), padding: false)) ||
-    raise("API_TOKEN_SIGNING_SEED is missing: set it in Infisical or config/prod/external_service_keys/api_token.exs")
+    ${AppNameCamel}.Settings.fetch!("API_TOKEN_SIGNING_SEED")
 
 config ${AuthAppAtom}, ${ApiNameCamel}.Accounts.ApiToken, seed: api_token_seed, ttl: 900
 `;
@@ -195,14 +170,13 @@ const add_auth_runtime_api_token = (apiAppData: ApiAppData) =>
           (content: string) =>
             content.includes(API_TOKEN_MARKER)
               ? content
-              : content.replace(/(_ = \{key, keys[^}]*\}\n)/, `$1${runtimeApiToken(apiAppData)}`),
+              : with_settings_block(runtimeApiToken(apiAppData))(content),
         ],
       ],
     },
     "add_auth_keys",
   );
 
-/** Sequential: both runtime.exs injections rewrite the whole file */
 const add_auth_keys = async (apiAppData: ApiAppData) => [
   ...(await Promise.all(
     CONFIG_ENVS.flatMap((env) => [
@@ -210,7 +184,6 @@ const add_auth_keys = async (apiAppData: ApiAppData) => [
       add_auth_api_token_keys(apiAppData, env),
     ]),
   )),
-  await add_auth_runtime_keys(apiAppData),
   await add_auth_runtime_api_token(apiAppData),
 ];
 

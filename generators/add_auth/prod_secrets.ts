@@ -1,5 +1,5 @@
 /**
- * The keys a prod build with auth needs from Infisical's prod environment, with how to generate
+ * The keys prod needs with auth, read at boot from Infisical's prod environment, with how to generate
  * each one. The README's Prod secrets section and the auth module docs both read this list.
  *
  * @module generators/add_auth/prod_secrets

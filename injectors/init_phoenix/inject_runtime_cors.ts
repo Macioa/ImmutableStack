@@ -1,5 +1,5 @@
 /**
- * Adds the prod CORS origins to config/runtime.exs: an exact list from CORS_ORIGINS (default https://app.example.com) with credentials, so the HttpOnly refresh cookie crosses origins. Lower environments keep their relaxed local list (utils/cors.ts).
+ * Adds the CORS origins to config/runtime.exs, with credentials so the HttpOnly refresh cookie crosses origins: in prod exactly CORS_ORIGINS (default https://app.example.com), elsewhere the env's relaxed local list plus the web port and CORS_ORIGINS (utils/cors.ts).
  *
  * @module injectors/init_phoenix/inject_runtime_cors
  * @example
@@ -9,7 +9,7 @@
  * ```
  */
 import { AppData } from "@/readers/get_app_data";
-import { prodCorsConfig } from "@/utils/cors";
+import { runtimeCorsConfig } from "@/utils/cors";
 import { inject_before_prod } from "../shared/runtime_config";
 
 const inject_runtime_cors = (appData: AppData) =>
@@ -17,7 +17,7 @@ const inject_runtime_cors = (appData: AppData) =>
     appData,
     {
       marker: `config :${appData.AppNameSnake}, CORSPlug`,
-      block: prodCorsConfig(appData.AppNameSnake, appData.AppNameCamel),
+      block: runtimeCorsConfig(appData.AppNameSnake, appData.AppNameCamel),
     },
     "inject_runtime_cors",
   );

@@ -12,7 +12,7 @@
  */
 import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
-import { CONTAINER_PORT, runnable, databases } from "@/generators/init_docker/docker_names";
+import { containerPort, runnable, databases } from "@/generators/init_docker/docker_names";
 import {
   SECRET_VARIABLES,
   INFISICAL_PROVIDER,
@@ -20,6 +20,9 @@ import {
   dbPasswords,
   hasEndpoint,
   releaseEnv,
+  dbSecrets,
+  dbSecretsFirst,
+  dependsOn,
   queueVariables,
   cloudName,
   releaseResource,
@@ -27,8 +30,8 @@ import {
   timeSeriesComment,
 } from "./tf_common";
 import { attributes } from "./hcl";
-import { releaseQueues, serverComponents, type ReleaseQueue } from "./tf_queues";
-import { assumeRole, awsQueues } from "./tf_aws_queue";
+import { functionWorkers, releaseQueues, serverComponents, type ReleaseQueue } from "./tf_queues";
+import { assumeRole, awsQueues, lambdaDbHost } from "./tf_aws_queue";
 import type { Release } from "../gen_release_dockerfile";
 
 const dbHost = (db: Component) => `aws_db_instance.${db.app}.address`;
@@ -57,16 +60,19 @@ const WEB_INGRESS_VARIABLE = `variable "ingress_cidrs" {
   default     = ["0.0.0.0/0"]
 }`;
 
-const webIngress = (web: boolean) =>
-  web
-    ? `
+/** One rule per port the release's endpoints listen on */
+const webIngress = (endpoints: Component[]) =>
+  [...new Set(endpoints.map(containerPort))]
+    .map(
+      (port) => `
   ingress {
-    from_port   = ${CONTAINER_PORT}
-    to_port     = ${CONTAINER_PORT}
+    from_port   = ${port}
+    to_port     = ${port}
     protocol    = "tcp"
     cidr_blocks = var.ingress_cidrs
-  }`
-    : "";
+  }`,
+    )
+    .join("");
 
 const publisherRoleAndLogs = (component: Component, publishes: boolean) =>
   publishes
@@ -85,11 +91,16 @@ const publisherRoleAndLogs = (component: Component, publishes: boolean) =>
     : { role: "", logs: "" };
 
 const service =
-  (appData: AppData, { env, components }: Release, queues: ReleaseQueue[]) =>
-  (component: Component) => {
-    const extras = publisherRoleAndLogs(component, queues.length > 0),
+  (appData: AppData, release: Release, queues: ReleaseQueue[]) => (component: Component) => {
+    const { env } = release,
+      extras = publisherRoleAndLogs(component, queues.length > 0),
       ports = hasEndpoint(appData, component)
-        ? [["portMappings", `[{ containerPort = ${CONTAINER_PORT} }]`] as [string, string]]
+        ? [
+            ["portMappings", `[{ containerPort = ${containerPort(component)} }]`] as [
+              string,
+              string,
+            ],
+          ]
         : [],
       definition: [string, string][] = [
         ["name", `"${component.name}"`],
@@ -112,7 +123,7 @@ resource "aws_ecs_task_definition" "${component.name}" {
     {
 ${attributes(definition, 6)}
       environment = [
-${containerEnv(releaseEnv(appData, components, component, dbHost))}
+${containerEnv(releaseEnv(appData, release, component, { dbHost }))}
       ]${extras.logs}
     }
   ])
@@ -128,7 +139,7 @@ resource "aws_ecs_service" "${component.name}" {
     subnets          = local.subnet_ids
     security_groups  = [aws_security_group.app.id]
     assign_public_ip = var.assign_public_ip
-  }
+  }${dependsOn(dbSecretsFirst(release))}
 }`;
   };
 
@@ -152,7 +163,8 @@ resource "aws_iam_role_policy_attachment" "task_execution" {
 const tf_aws = (appData: AppData, release: Release, name: string) => {
   const queues = releaseQueues(appData, release, "aws"),
     servers = serverComponents(release, queues).map(service(appData, release, queues)),
-    web = runnable(release.components).some((c) => hasEndpoint(appData, c));
+    endpoints = runnable(release.components).filter((c) => hasEndpoint(appData, c)),
+    host = functionWorkers(queues).length ? lambdaDbHost : dbHost;
   return `${header("aws", name)}
 terraform {
   required_providers {
@@ -187,7 +199,7 @@ variable "assign_public_ip" {
   default = false
 }
 
-${web ? `${WEB_INGRESS_VARIABLE}\n\n` : ""}${SECRET_VARIABLES}
+${endpoints.length ? `${WEB_INGRESS_VARIABLE}\n\n` : ""}${SECRET_VARIABLES}
 ${queues.length ? `\n${queueVariables(queues)}\n` : ""}
 ${infisical(release.env)}
 
@@ -224,7 +236,7 @@ resource "aws_security_group" "app" {
     to_port   = 0
     protocol  = "-1"
     self      = true
-  }${webIngress(web)}
+  }${webIngress(endpoints)}
   egress {
     from_port   = 0
     to_port     = 0
@@ -238,7 +250,7 @@ resource "aws_db_subnet_group" "app" {
   subnet_ids = local.subnet_ids
 }
 
-${[...databases(release.components).map(database(release.env)), ...servers, awsQueues(appData, release, queues)].filter(Boolean).join("\n\n")}
+${[...databases(release.components).map(database(release.env)), dbSecrets(appData, release, host), ...servers, awsQueues(appData, release, queues)].filter(Boolean).join("\n\n")}
 `;
 };
 

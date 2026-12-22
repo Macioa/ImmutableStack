@@ -1,5 +1,5 @@
 /**
- * Adds libcluster topologies (hosts from the cluster connection config, CLUSTER_HOSTS or two local nodes), a Cluster.Supervisor and a ClusterMonitor to the core app's application.ex.
+ * Adds libcluster topologies (hosts from the CLUSTER_HOSTS setting, or two local nodes), a Cluster.Supervisor and a ClusterMonitor to the core app's application.ex.
  *
  * @module injectors/init_phoenix/inject_cluster_to_application
  * @example
@@ -25,14 +25,10 @@ const clusterChildren = (camel: string) =>
       ${camel}.ClusterMonitor,
 `;
 
-/**
- * CLUSTER_HOSTS: compiled into <App>.Secrets (env var, connections/cluster.exs or Infisical at
- * build) first, then the env var at start, then the two local nodes
- */
+/** The CLUSTER_HOSTS setting, or the two local nodes */
 const topologies = (app: string) => `    cluster_hosts =
-      (${toUpperCamel(app)}.Secrets.connection(:cluster, :cluster, :hosts) ||
-         ${toUpperCamel(app)}.Utils.Env.present(System.get_env(), "CLUSTER_HOSTS") ||
-         "a@localhost,b@localhost")
+      "CLUSTER_HOSTS"
+      |> ${toUpperCamel(app)}.Settings.get("a@localhost,b@localhost")
       |> ${toUpperCamel(app)}.Utils.Env.list()
       |> Enum.map(&String.to_atom/1)
 

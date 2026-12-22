@@ -1,5 +1,5 @@
 /**
- * Writes config/<env>/keys/<category>.exs files, each holding a key category's groups whose env var fallback is <GROUP>_<KEY>. Existing files are left alone.
+ * Writes config/<env>/keys/<category>.exs files, each holding a key category's groups, read at boot as <GROUP>_<KEY>. Existing files are left alone.
  *
  * @module generators/init_configs/gen_keys
  * @example
@@ -14,7 +14,7 @@ import { AppData } from "@/readers/get_app_data";
 import { CONFIG_ENVS, ConfigEnv, envKeyFile, envKeysDir } from "@/utils/config_paths";
 import { toUpperCamel } from "@/utils/string";
 
-/** A key group: env var fallback is <GROUP>_<KEY>, e.g. email.api_key -> EMAIL_API_KEY */
+/** A key group: each key is the setting <GROUP>_<KEY>, e.g. email.api_key -> EMAIL_API_KEY */
 type KeyGroup = { group: string; comment: string[]; keys: [string, string][] };
 type KeyCategory = {
   category: string;
@@ -26,10 +26,11 @@ const keysHeader = (appName: string, env: ConfigEnv, title: string) => `import C
 
 # ${title} keys for the ${env} environment.
 #
-# Compiled into ${toUpperCamel(appName)}.Secrets at build time, never read by the running app. Resolved once,
-# when the app compiles: the environment variable <GROUP>_<KEY> (e.g. EMAIL_API_KEY), then the
-# value written here, then Infisical. Paste each value between the quotes. Never commit real
-# secrets. A feature whose keys are blank is switched off.
+# Read by ${toUpperCamel(appName)}.Settings when the app starts, and named <GROUP>_<KEY> (email: [api_key: ""] is
+# EMAIL_API_KEY). A value here wins over the env var of that name, which wins over Infisical; a blank
+# one leaves it to them. With APP_ENV=prod this file is ignored: set the value in Infisical, or push
+# it there with MIX_ENV=prod mix infisical.add_local_keys. Never commit real secrets.
+# A feature whose keys are missing everywhere is switched off.
 `;
 
 const groupBlock = ({ group, comment, keys }: KeyGroup) =>

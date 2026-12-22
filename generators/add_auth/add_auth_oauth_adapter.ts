@@ -18,13 +18,14 @@ const providerList = () =>
 
 /** Runs the OAuth flow for every provider; providers themselves are data-only modules */
 const add_auth_oauth_adapter = async (apiAppData: ApiAppData) => {
-  const { AppNameSnake, ApiNameSnake, ApiNameCamel } = apiAppData,
+  const { AppNameSnake, AppNameCamel, ApiNameSnake, ApiNameCamel } = apiAppData,
     apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
     content = `defmodule ${ApiNameCamel}.OAuth.Adapter do
   @moduledoc """
   Runs the OAuth2 authorization code flow for any \`${ApiNameCamel}.OAuth.Provider\`.
 
-  Credentials come from \`config :${apiAppName}, :oauth\` (see \`config/<env>/external_service_keys/oauth.exs\`).
+  Credentials come from \`config :${apiAppName}, :oauth\`, else from the settings <NAME>_CLIENT_ID and
+  <NAME>_CLIENT_SECRET (see \`${AppNameCamel}.Settings\` and config/<env>/external_service_keys/oauth.exs).
   A provider without both a client ID and secret is treated as switched off:
   it is left out of \`enabled_providers/0\` and \`fetch_provider/1\` refuses it.
 
@@ -42,6 +43,7 @@ const add_auth_oauth_adapter = async (apiAppData: ApiAppData) => {
 
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.OAuth.Providers
+  alias ${AppNameCamel}.Settings
 
   @providers [
 ${providerList()}
@@ -68,17 +70,14 @@ ${providerList()}
 
   defp with_credentials(module) do
     spec = module.spec()
+    prefix = spec.name |> to_string() |> String.upcase()
     keys = :${apiAppName} |> Application.get_env(:oauth, []) |> Keyword.get(spec.name, [])
 
     Map.merge(spec, %{
-      client_id: resolve(keys[:client_id]),
-      client_secret: resolve(keys[:client_secret])
+      client_id: keys[:client_id] || Settings.get("#{prefix}_CLIENT_ID", ""),
+      client_secret: keys[:client_secret] || Settings.get("#{prefix}_CLIENT_SECRET", "")
     })
   end
-
-  defp resolve({:system, var}), do: System.get_env(var, "")
-  defp resolve(value) when is_binary(value), do: value
-  defp resolve(_value), do: ""
 
   defp enabled?(%{client_id: id, client_secret: secret}), do: id != "" and secret != ""
 

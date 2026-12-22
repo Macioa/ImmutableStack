@@ -14,7 +14,7 @@ import { generateFileOnce } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { terraformName, terraformDir, type Release } from "./gen_release_dockerfile";
 import { releaseQueues, type ReleaseQueue } from "./terraform/tf_queues";
-import { hasEndpoint, type Cloud } from "./terraform/tf_common";
+import { hasEndpoint, isProd, type Cloud } from "./terraform/tf_common";
 import { runnable } from "@/generators/init_docker/docker_names";
 
 const CLOUD_VALUES: Record<Cloud, string[]> = {
@@ -33,19 +33,29 @@ const CLOUD_VALUES: Record<Cloud, string[]> = {
   azure: [`# location = "eastus"`, `# subscription_id = "..."`],
 };
 
-const CLOUDS_WITHOUT_INFISICAL: Cloud[] = ["azure"];
+const CLOUDS_WITHOUT_INFISICAL_PROVIDER: Cloud[] = ["azure"];
 
-const secretValues = (cloud: Cloud, { env }: Release) =>
-  CLOUDS_WITHOUT_INFISICAL.includes(cloud)
-    ? []
+const passwordSources = (cloud: Cloud, { env }: Release) =>
+  CLOUDS_WITHOUT_INFISICAL_PROVIDER.includes(cloud)
+    ? [`# Secrets never go here. TF_VAR_db_password is every database's password.`]
     : [
-        ``,
         `# Secrets never go here. Database passwords, most specific first:`,
         `#   TF_VAR_db_password (infisical run --env=${env} -- terraform apply),`,
         `#   <PREFIX>_DATABASE_PASSWORD in the Infisical project below, or a generated one.`,
-        `# infisical_project_id = "..."`,
-        `# infisical_env        = "${env}"`,
       ];
+
+const secretValues = (cloud: Cloud, release: Release) => {
+  const { env } = release;
+  return [
+    ``,
+    ...passwordSources(cloud, release),
+    `# TF_VAR_infisical_client_id and TF_VAR_infisical_client_secret are the machine identity the`,
+    `# containers read their settings with${isProd(env) ? ", all of them from this project (required)" : " (optional)"}.`,
+    `# infisical_project_id = "..."`,
+    `# infisical_env        = "${env}"`,
+    `# infisical_host       = "https://app.infisical.com"`,
+  ];
+};
 
 const queueValues = (queues: ReleaseQueue[]) =>
   queues.length

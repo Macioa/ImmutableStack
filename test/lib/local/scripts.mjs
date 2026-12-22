@@ -22,7 +22,7 @@ const say = `say = fn name, value -> IO.puts("E2E #{name}=#{value}") end`;
 /** A made-up code is refused either way; the refusal says whether the keys themselves are good */
 const KEYS = `Application.ensure_all_started(:req)
 alias AuthWeb.OAuth.Adapter
-alias Sample.Secrets
+alias Sample.Settings
 
 answer = fn
   {:ok, %{"error" => error}} when is_binary(error) -> error
@@ -36,8 +36,8 @@ for spec <- Adapter.enabled_providers() do
   say.(spec.name, answer.(Adapter.exchange_code(spec, "not-a-real-code", "e2e", redirect)))
 end
 
-stripe = Secrets.key(:payments, :stripe, :secret_key)
-paypal = Secrets.key(:payments, :paypal, :secret) && Secrets.key(:payments, :paypal, :client_id)
+stripe = Settings.get("STRIPE_SECRET_KEY")
+paypal = Settings.get("PAYPAL_SECRET") && Settings.get("PAYPAL_CLIENT_ID")
 
 say.("stripe", cond do
   is_nil(stripe) -> "missing"
@@ -47,7 +47,7 @@ end)
 
 say.("paypal", cond do
   is_nil(paypal) -> "missing"
-  Secrets.key(:payments, :paypal, :live) == "true" -> "live"
+  Settings.get("PAYPAL_LIVE") == "true" -> "live"
   true -> "test"
 end)
 `;

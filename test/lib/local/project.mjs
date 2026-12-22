@@ -26,7 +26,6 @@ import {
   addQueueRoute,
   app,
   edit,
-  mix,
   saveFromWorker,
   startApp,
   viteUrls,
@@ -142,9 +141,6 @@ const localEnv = ({ port, projectId, docker, metricsPort }) => ({
   ...(docker ? { METRICS_DATABASE_PORT: String(metricsPort) } : {}),
 });
 
-/** The keys are compiled in, so this is where they are pulled from Infisical */
-const pullKeys = (env) => mix(["infisical.pull"], "infisical_pull", env);
-
 const asNode = (name) => ["elixir", "--sname", name, "-S", "mix"];
 
 /** The main UI and the store UI start in any order; each one's App file names it */
@@ -190,13 +186,4 @@ const startOtherNodes = (env) => {
 const stopEpmd = () =>
   run("epmd", ["-kill"], { log: "epmd", env: { ERL_EPMD_PORT: EPMD_PORT } }).catch(() => null);
 
-export {
-  NO_LOCK,
-  PORTS,
-  prepareLocal,
-  localEnv,
-  pullKeys,
-  startFirstNode,
-  startOtherNodes,
-  stopEpmd,
-};
+export { NO_LOCK, PORTS, prepareLocal, localEnv, startFirstNode, startOtherNodes, stopEpmd };

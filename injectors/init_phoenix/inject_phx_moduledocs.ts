@@ -45,7 +45,7 @@ end`,
     path.join(LibDir, "lib", AppNameSnake, "application.ex"),
     `${AppNameCamel}.Application`,
     {
-      purpose: `Starts the lib app: joins the cluster hosts (${AppNameCamel}.Secrets or CLUSTER_HOSTS) through
+      purpose: `Starts the lib app: joins the cluster hosts (CLUSTER_HOSTS) through
 libcluster, and supervises the cluster monitor and ${AppNameCamel}.PubSub.`,
       examples: `# Started by OTP from mix.exs (mod: {${AppNameCamel}.Application, []})
 CLUSTER_HOSTS=a@localhost,b@localhost iex --sname a -S mix phx.server

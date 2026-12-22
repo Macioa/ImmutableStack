@@ -12,9 +12,18 @@
  */
 import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
-import { CONTAINER_PORT, runnable, databases } from "@/generators/init_docker/docker_names";
-import { COMMON_VARIABLES, INGRESS_VARIABLE, cloudName, appEnv, header } from "./tf_common";
-import { envBlocks } from "./hcl";
+import { containerPort, runnable, databases } from "@/generators/init_docker/docker_names";
+import {
+  COMMON_VARIABLES,
+  INGRESS_VARIABLE,
+  cloudName,
+  dbSettings,
+  header,
+  infisicalVariables,
+  isProd,
+  releaseEnv,
+} from "./tf_common";
+import { attributes, envBlocks } from "./hcl";
 import type { Release } from "../gen_release_dockerfile";
 
 const dbHost = (db: Component) => `azurerm_postgresql_flexible_server.${db.app}.fqdn`;
@@ -67,11 +76,9 @@ resource "azurerm_postgresql_flexible_server_database" "${db.app}" {
   server_id = azurerm_postgresql_flexible_server.${db.app}.id
 }${extensions(db)}`;
 
-const app =
-  (appData: AppData, { env, components }: Release) =>
-  (component: Component) =>
-    `resource "azurerm_container_app" "${component.name}" {
-  name                         = "${cloudName(env, component.name)}"
+const app = (appData: AppData, release: Release) => (component: Component) =>
+  `resource "azurerm_container_app" "${component.name}" {
+  name                         = "${cloudName(release.env, component.name)}"
   container_app_environment_id = azurerm_container_app_environment.app.id
   resource_group_name          = azurerm_resource_group.app.name
   revision_mode                = "Single"
@@ -91,12 +98,12 @@ const app =
       image  = "\${azurerm_container_registry.app.login_server}/${component.name}:\${var.image_tag}"
       cpu    = 0.5
       memory = "1Gi"
-${envBlocks(appEnv(appData, components, component, dbHost))}
+${envBlocks(releaseEnv(appData, release, component, { dbHost }))}
     }
   }
   ingress {
     external_enabled = true
-    target_port      = ${CONTAINER_PORT}
+    target_port      = ${containerPort(component)}
     dynamic "ip_security_restriction" {
       for_each = var.ingress_cidrs
       content {
@@ -111,6 +118,22 @@ ${envBlocks(appEnv(appData, components, component, dbHost))}
     }
   }
 }`;
+
+/** This file has no Infisical provider, so in prod these are copied into the project by hand */
+const dbSettingsOutput = (appData: AppData, { env, components }: Release) => {
+  const settings = databases(components)
+    .flatMap(dbSettings(appData, dbHost))
+    .filter(([name]) => !name.endsWith("_PASSWORD"));
+  return isProd(env) && settings.length
+    ? `# Prod containers read only Infisical: add these to its ${env} environment, with DATABASE_PASSWORD
+# set to TF_VAR_db_password, then restart them
+output "infisical_secrets_to_add" {
+  value = {
+${attributes(settings, 4)}
+  }
+}`
+    : "";
+};
 
 const tf_azure = (appData: AppData, release: Release, name: string) => `${header("azure", name)}
 terraform {
@@ -134,6 +157,14 @@ variable "location" {
 ${INGRESS_VARIABLE}
 
 ${COMMON_VARIABLES}
+
+${infisicalVariables(release.env)}
+
+locals {
+  db_passwords = { ${databases(release.components)
+    .map(({ app: name }) => `"${name}" = var.db_password`)
+    .join(", ")} }
+}
 
 provider "azurerm" {
   features {}
@@ -209,7 +240,7 @@ resource "azurerm_container_app_environment" "app" {
   infrastructure_subnet_id   = azurerm_subnet.apps.id
 }
 
-${[...databases(release.components).map(database(release.env)), ...runnable(release.components).map(app(appData, release))].join("\n\n")}
+${[...databases(release.components).map(database(release.env)), ...runnable(release.components).map(app(appData, release)), dbSettingsOutput(appData, release)].filter(Boolean).join("\n\n")}
 `;
 
 export { tf_azure };

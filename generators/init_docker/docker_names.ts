@@ -5,15 +5,13 @@
  * reactnativecommunity's Ubuntu image. `alpine` is the release runtime, so keep it on the Alpine
  * the Elixir image is built on.
  *
- * Every container listens on 4000, and compose maps each to its own host port. web reads PORT; an
- * API reads <NAME>_PORT, or PORT<n> for a numbered one. A database's env prefix is AUTH for auth_db
- * and MY_APP for the main db, read at boot by ImmReleaseManager.Db.
+ * Compose maps each container to its own host port. An Elixir endpoint listens on the port in
+ * runtime.exs, since prod ignores env vars; a UI's Node server gets PORT=4000. A database's setting
+ * prefix is AUTH for auth_db and MY_APP for the main db, read at boot by ImmReleaseManager.Db.
  *
  * Stage names are the same in compose (additional_contexts) and in a release dockerfile (earlier
- * stages of the file), so a component builds from them either way. The build_env secret is loaded
- * only for a RUN that compiles, and can't change MIX_ENV: the image's build ARG picks the env, while
- * the secret (docker/.env) holds the one compose defaults to. Mobile apps are compiled to an .apk or
- * .aab, so compose never runs them.
+ * stages of the file), so a component builds from them either way. Mobile apps are compiled to an
+ * .apk or .aab, so compose never runs them.
  *
  * @module generators/init_docker/docker_names
  * @example
@@ -41,11 +39,6 @@ const IMAGES = {
 const CONTAINER_PORT = 4000;
 const SYNTAX = "# syntax=docker/dockerfile:1";
 
-const buildEnvRun = (command: string) => `RUN --mount=type=secret,id=build_env \\
-    env_mix="$MIX_ENV"; set -a; [ -f /run/secrets/build_env ] && . /run/secrets/build_env; set +a; \\
-    export MIX_ENV="$env_mix"; \\
-    ${command}`;
-
 const pgStage = (aspects: DbAspect[]) =>
   ["pg", ...DB_ASPECTS.filter((a) => aspects.includes(a))].join("_");
 
@@ -67,11 +60,8 @@ const componentFile = ({ app }: Component) => `${app}.dockerfile`;
 const dbEnvPrefix = ({ AppNameCaps }: AppData, { name }: Component) =>
   name === "db" ? AppNameCaps : toCAPS(name.replace(/_db$/, ""));
 
-const portEnvs = ({ name }: Component) => [
-  "PORT",
-  `${toCAPS(name)}_PORT`,
-  ...(name.match(/\d+$/) ? [`PORT${name.match(/\d+$/)![0]}`] : []),
-];
+/** An Elixir endpoint keeps its own port, which prod can't change by env var; the rest get PORT */
+const containerPort = ({ port }: Component) => port || CONTAINER_PORT;
 
 const runnable = (components: Component[]) =>
   components.filter(({ kind }) => kind !== "db" && kind !== "mobile");
@@ -83,12 +73,11 @@ export {
   IMAGES,
   CONTAINER_PORT,
   SYNTAX,
-  buildEnvRun,
   pgStage,
   baseStages,
   componentFile,
   dbEnvPrefix,
-  portEnvs,
+  containerPort,
   runnable,
   servable,
   mobiles,

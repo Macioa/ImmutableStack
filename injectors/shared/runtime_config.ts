@@ -19,6 +19,12 @@ type Block = { marker: string; block: string };
 
 const PROD_BLOCK = "if config_env() == :prod do\n";
 
+/** The line of runtime.exs that loads <App>.Settings: blocks that read a setting go after it */
+const SETTINGS_LOADED = /(\w+\.Settings\.load!\([^\n]*__DIR__\)\n)/;
+
+const with_settings_block = (block: string) => (content: string) =>
+  content.replace(SETTINGS_LOADED, (loaded) => `${loaded}${block}`);
+
 const insert_once_before =
   (anchor: string, { marker, block }: Block) =>
   (content: string) =>
@@ -37,4 +43,4 @@ const inject_before_prod = (
     caller,
   );
 
-export { PROD_BLOCK, inject_before_prod, insert_once_before };
+export { PROD_BLOCK, SETTINGS_LOADED, with_settings_block, inject_before_prod, insert_once_before };

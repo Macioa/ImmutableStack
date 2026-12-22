@@ -1,5 +1,5 @@
 /**
- * Adds the ClientIp plug's settings to config/runtime.exs, built by <App>.ClientIpEnv from the container's env, connections/proxies.exs or Infisical, and in prod the cloud platform's own proxies. Off until a proxy is trusted.
+ * Adds the ClientIp plug's settings to config/runtime.exs, built by <App>.ClientIpEnv from <App>.Settings, and in a prod build the cloud platform's own proxies. Off until a proxy is trusted.
  * The IP spoofing warning lives in the docs of <App>.Plugs.ClientIp and <App>.ClientIpEnv; the config files point there.
  *
  * @module injectors/init_phoenix/inject_runtime_client_ip
@@ -14,10 +14,7 @@ import { inject_before_prod } from "../shared/runtime_config";
 
 const clientIpConfig = ({ AppNameCamel, AppNameSnake }: AppData) =>
   `# SECURITY WARNING: IP spoofing. Read ${AppNameCamel}.Plugs.ClientIp and ${AppNameCamel}.ClientIpEnv before changing this.
-client_ip =
-  ${AppNameCamel}.ClientIpEnv.config(System.get_env(), connection_env,
-    detect_platform: config_env() == :prod
-  )
+client_ip = ${AppNameCamel}.ClientIpEnv.config(${AppNameCamel}.Settings.all(), detect_platform: config_env() == :prod)
 
 if config_env() != :test and client_ip[:trusted_proxies] != [],
   do: IO.puts(:stderr, ${AppNameCamel}.ClientIpEnv.notice(client_ip))

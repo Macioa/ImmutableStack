@@ -21,6 +21,7 @@ import { get_components, type Component } from "@/readers/get_components";
 import {
   CONTAINER_PORT,
   componentFile,
+  containerPort,
   baseStages,
   dbEnvPrefix,
   runnable,
@@ -31,9 +32,9 @@ import {
   indent,
   yamlEnv,
   sharedBuild,
-  BUILD_SECRETS,
+  settingsSources,
   MIX_ENV_ARG,
-  APP_ENV,
+  LOCAL_ENV,
   POSTGRES_ENV,
   portEnv,
   mailpitService,
@@ -65,7 +66,7 @@ const componentBuild = (app: string, component: Component) => `build:
   dockerfile: docker/components/${componentFile(component)}
   target: ${component.name}
   additional_contexts:
-${indent(4)(contexts(app, component))}${component.kind === "db" ? "" : "\n  secrets:\n    - build_env"}`;
+${indent(4)(contexts(app, component))}`;
 
 const dbHosts = (appData: AppData, components: Component[]): [string, string][] =>
   databases(components).map((db) => [`${dbEnvPrefix(appData, db)}_DATABASE_HOST`, db.app]);
@@ -82,15 +83,24 @@ const urlsOfSeparateContainers = (
           : [],
       );
 
+/** A UI is a Node server: it reads no settings */
+const appEnv = (appData: AppData, components: Component[], component: Component) =>
+  component.kind === "ui"
+    ? `environment:\n${indent(2)(yamlEnv(portEnv(component)))}`
+    : settingsSources([
+        ...LOCAL_ENV,
+        ...dbHosts(appData, components),
+        ...urlsOfSeparateContainers(components, component),
+      ]);
+
 const appService =
   (appData: AppData, components: Component[]) => (component: Component, i: number) =>
     `${component.app}:
 ${indent(2)(componentBuild(appData.AppNameSnake, component))}
   restart: unless-stopped
-  environment:
-${indent(4)(yamlEnv([...APP_ENV, ...dbHosts(appData, components), ...portEnv(component), ...urlsOfSeparateContainers(components, component)]))}
+${indent(2)(appEnv(appData, components, component))}
   ports:
-    - "${CONTAINER_PORT + i}:${CONTAINER_PORT}"
+    - "${CONTAINER_PORT + i}:${containerPort(component)}"
 ${indent(2)(`depends_on:\n  ${appData.AppNameSnake}_migrate:\n    condition: service_completed_successfully`)}`;
 
 const dbService = (appData: AppData) => (component: Component, i: number) =>
@@ -110,8 +120,7 @@ const migrateService = (
 ) => `${appData.AppNameSnake}_migrate:
 ${indent(2)(sharedBuild("elixir.dockerfile", "elixir_build", MIX_ENV_ARG))}
   command: mix ecto.migrate --no-compile
-  environment:
-${indent(4)(yamlEnv([...APP_ENV, ...dbHosts(appData, components)]))}
+${indent(2)(settingsSources([...LOCAL_ENV, ...dbHosts(appData, components)]))}
 ${indent(2)(healthy(databases(components).map(({ app }) => app)))}`;
 
 const isolatedCompose = (appData: AppData, components: Component[]) => {
@@ -134,8 +143,6 @@ volumes:
 ${databases(components)
   .map(({ app }) => `  ${app}_data:`)
   .join("\n")}
-
-${BUILD_SECRETS}
 `;
 };
 

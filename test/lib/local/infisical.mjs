@@ -1,9 +1,9 @@
 /**
- * Live keys from Infisical cloud, read only. The sample pulls them itself while it compiles
- * (mix infisical.pull), with the login the Infisical CLI already has on this computer.
+ * Live keys from Infisical cloud, read only. The sample loads them itself each time it starts,
+ * into memory only, with the login the Infisical CLI already has on this computer.
  *
  * Only key names are kept here: values go from Infisical to the sample and nowhere else. The
- * sample's copy of the login is deleted when the run ends, and so are its compiled keys.
+ * sample's copy of the login is deleted when the run ends.
  *
  * @module test/lib/local/infisical
  * @example
@@ -13,10 +13,10 @@
  * ```
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, globSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isWindows } from "../exec.mjs";
-import { APP, HOME_DIR, PROJECT_DIR } from "../paths.mjs";
+import { APP, HOME_DIR } from "../paths.mjs";
 
 /** The project that holds the test keys */
 const PROJECT = process.env.E2E_INFISICAL_PROJECT || "infpid";
@@ -63,15 +63,7 @@ const saveSession = () => {
   writeFileSync(SESSION_FILE, token, { mode: 0o600 });
 };
 
-/** The app that holds the compiled keys; without it the next run compiles that app again */
-const COMPILED_APP = `_build/*/lib/${APP}`;
-
-const disconnect = () => {
-  rmSync(SESSION_FILE, { force: true });
-  globSync(COMPILED_APP, { cwd: PROJECT_DIR }).forEach((dir) =>
-    rmSync(join(PROJECT_DIR, dir), { recursive: true, force: true }),
-  );
-};
+const disconnect = () => rmSync(SESSION_FILE, { force: true });
 
 /** Giving the sample the project's id also stops it from creating a project of its own */
 const findProject = () => {

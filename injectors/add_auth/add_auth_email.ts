@@ -10,6 +10,7 @@
  */
 import { join } from "@/utils/path";
 import { append_once, inject_once, InjectType } from "..";
+import { with_settings_block } from "../shared/runtime_config";
 import { generateFile } from "@/generators/index";
 import { ApiAppData } from "@/generators/add_api";
 import { EMAIL_KEYS } from "@/generators/add_auth/email_providers";
@@ -51,17 +52,17 @@ const runtimeEmail = (app: string, camel: string) => `
 ${RUNTIME_MARKER}: an API key switches the mailer to
 # that provider. Without one, dev and docker deliver to Mailpit (:mailpit_url),
 # tests keep Swoosh.Adapters.Test and prod only logs emails.
-email = &key.(:email, :email, &1)
+email = &${camel}.Settings.get("EMAIL_#{&1}")
 mailpit_url = Application.get_env(:${app}, :mailpit_url)
 
 cond do
   config_env() == :test ->
     :ok
 
-  email.(:api_key) ->
+  email.("API_KEY") ->
     config :${app}, ${camel}.Mailer,
-      [adapter: Module.concat(Swoosh.Adapters, Macro.camelize(email.(:provider) || "postmark"))] ++
-        for(name <- [:api_key, :domain], email.(name), do: {name, email.(name)})
+      [adapter: Module.concat(Swoosh.Adapters, Macro.camelize(email.("PROVIDER") || "postmark"))] ++
+        for({key, name} <- [api_key: "API_KEY", domain: "DOMAIN"], value = email.(name), do: {key, value})
 
     config :swoosh, :api_client, Swoosh.ApiClient.Req
 
@@ -76,8 +77,8 @@ end
 
 # enabled: whether features that need email (like email sign-in codes) are offered
 config :${app}, :email,
-  enabled: config_env() != :prod or !!email.(:api_key),
-  from: {email.(:from_name) || "${camel}", email.(:from_address) || "contact@example.com"}
+  enabled: config_env() != :prod or !!email.("API_KEY"),
+  from: {email.("FROM_NAME") || "${camel}", email.("FROM_ADDRESS") || "contact@example.com"}
 `;
 
 const add_runtime_email = ({ UmbrellaDir, AppNameSnake, AppNameCamel }: ApiAppData) =>
@@ -88,11 +89,7 @@ const add_runtime_email = ({ UmbrellaDir, AppNameSnake, AppNameCamel }: ApiAppDa
       [
         InjectType.REPLACE,
         /[\s\S]*/,
-        (content: string) =>
-          content.replace(
-            /(_ = \{key, keys[^}]*\}\n)/,
-            `$1${runtimeEmail(AppNameSnake, AppNameCamel)}`,
-          ),
+        (content: string) => with_settings_block(runtimeEmail(AppNameSnake, AppNameCamel))(content),
       ],
     ],
     "add_auth_email",

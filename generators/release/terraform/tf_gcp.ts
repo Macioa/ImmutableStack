@@ -14,7 +14,7 @@
  */
 import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
-import { CONTAINER_PORT, databases } from "@/generators/init_docker/docker_names";
+import { containerPort, databases } from "@/generators/init_docker/docker_names";
 import {
   SECRET_VARIABLES,
   INFISICAL_PROVIDER,
@@ -22,6 +22,9 @@ import {
   dbPasswords,
   hasEndpoint,
   releaseEnv,
+  dbSecrets,
+  dbSecretsFirst,
+  dependsOn,
   queueVariables,
   cloudName,
   releaseResource,
@@ -71,10 +74,9 @@ const publisherServiceAccount = (component: Component, queues: ReleaseQueue[]) =
     : "";
 
 const service =
-  (appData: AppData, { env, components }: Release, queues: ReleaseQueue[]) =>
-  (component: Component) =>
+  (appData: AppData, release: Release, queues: ReleaseQueue[]) => (component: Component) =>
     `resource "google_cloud_run_v2_service" "${component.name}" {
-  name     = "${cloudName(env, appData.AppNameSnake, component.name)}"
+  name     = "${cloudName(release.env, appData.AppNameSnake, component.name)}"
   location = var.region${internalOnlyIngress(appData, component)}
   template {${publisherServiceAccount(component, queues)}
     scaling {
@@ -83,12 +85,12 @@ const service =
     containers {
       image = "\${local.registry}/${component.name}:\${var.image_tag}"
       ports {
-        container_port = ${CONTAINER_PORT}
+        container_port = ${containerPort(component)}
       }
-${envBlocks(releaseEnv(appData, components, component, dbHost))}
+${envBlocks(releaseEnv(appData, release, component, { dbHost }))}
     }
 ${VPC_ACCESS}
-  }
+  }${dependsOn(dbSecretsFirst(release))}
 }`;
 
 const privateSql = (name: string) => `resource "google_compute_global_address" "sql" {
@@ -173,7 +175,7 @@ data "google_compute_network" "app" {
   name = var.network
 }
 
-${[...(dbs.length ? [privateSql(releaseResource(appData, release))] : []), ...dbs.map(database(release.env)), ...servers, gcpQueues(appData, release, queues, dbHost)].filter(Boolean).join("\n\n")}
+${[...(dbs.length ? [privateSql(releaseResource(appData, release))] : []), ...dbs.map(database(release.env)), dbSecrets(appData, release, dbHost), ...servers, gcpQueues(appData, release, queues, dbHost)].filter(Boolean).join("\n\n")}
 `;
 };
 

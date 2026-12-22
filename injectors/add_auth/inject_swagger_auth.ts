@@ -22,6 +22,7 @@ import { join } from "@/utils/path";
 import { execute } from "@/runners";
 import { log } from "@/utils/logger";
 import { ApiAppData } from "@/generators/add_api";
+import type { AppNames } from "@/readers/get_app_data";
 import { apiSwagger, webSwagger, SwaggerApp } from "@/generators/init_phoenix/gen_swagger";
 import { inject_swagger_route } from "@/injectors/init_phoenix/inject_swagger_route";
 
@@ -45,10 +46,10 @@ const authScheme = (base: string, description: string) => `
   end
 `;
 
-const webAuthUrl = (AppNameSnake: string) => `
+const webAuthUrl = ({ AppNameSnake, AppNameCamel }: AppNames) => `
   defp auth_url do
-    System.get_env("AUTH_URL") || Application.get_env(:${AppNameSnake}, :ui, [])[:AUTH_URL] ||
-      "http://localhost:#{System.get_env("AUTH_PORT", "4001")}"
+    ${AppNameCamel}.Settings.get("AUTH_URL") || Application.get_env(:${AppNameSnake}, :ui, [])[:AUTH_URL] ||
+      "http://localhost:#{${AppNameCamel}.Settings.get("AUTH_PORT", "4001")}"
   end
 `;
 
@@ -65,13 +66,13 @@ const inject_auth_scheme = ({ libDir }: SwaggerApp, functions: string) =>
   rewrite_if_exists(`${libDir}/api_spec.ex`, with_auth(functions), "inject_swagger_auth");
 
 /** An app on its own server signs in through the auth app's */
-const inject_api_auth_scheme = ({ AppNameSnake }: { AppNameSnake: string }, app: SwaggerApp) =>
+const inject_api_auth_scheme = (names: AppNames, app: SwaggerApp) =>
   inject_auth_scheme(
     app,
     authScheme(
       "auth_url()",
       "Signs in through the auth app and sends its access token as a Bearer header.",
-    ) + webAuthUrl(AppNameSnake),
+    ) + webAuthUrl(names),
   );
 
 /** The add_api apps (each <app>_<api> with an ApiSpec), but for the auth app */

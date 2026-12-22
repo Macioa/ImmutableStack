@@ -55,7 +55,7 @@ const repoUrl = (gitDom: unknown, repo: string) =>
     ? `${/^https?:\/\//.test(gitDom) ? "" : "https://"}${gitDom.replace(/\/$/, "")}/${repo}`
     : "";
 
-/** The keys a prod build needs from Infisical's prod environment: auth adds its own once added */
+/** The secrets prod needs from Infisical's prod environment: auth adds its own once added */
 const prodSecrets = (appData: AppData) => {
   const base = [
       {
@@ -72,7 +72,7 @@ const prodSecrets = (appData: AppData) => {
 };
 
 const appsBlock = async (appData: AppData) => {
-  const { AppNameSnake } = appData,
+  const { AppNameSnake, AppNameCamel } = appData,
     gitDom = await getSetting("gitDom"),
     apps = [
       { app: AppNameSnake, about: "Domain Lib (Elixir + TS)" },
@@ -96,16 +96,35 @@ ${apps.map(line).join("\n")}
 
 The umbrella holds each app as its own repository: ${umbrella ? `[${AppNameSnake}_umbrella](${umbrella})` : `\`${AppNameSnake}_umbrella\``}.${umbrella ? "" : "\nSet a git domain (`immutable -settings gitDom: github.com/my_org`) to link them."}
 
+## Settings
+
+\`${AppNameCamel}.Settings\` loads every setting and secret as the app starts, into memory only. Nothing is
+compiled in, so a changed value needs a restart, not a rebuild, and any new name works at once.
+
+| \`APP_ENV\` | Read from | Without Infisical |
+|---|---|---|
+| \`prod\` | Infisical only | The app exits with status 1 |
+| anything else (default \`local\`) | Infisical, then env vars, then \`.env\` and \`config/<env>/\` files; the last one wins | A warning |
+
+Dev logs in to Infisical with \`mix infisical.login\`. Every other env gets the login as env vars:
+\`INFISICAL_PROJECT_ID\`, \`INFISICAL_ENV\`, \`INFISICAL_CLIENT_ID\` and \`INFISICAL_CLIENT_SECRET\` (or
+\`INFISICAL_TOKEN\`), and \`INFISICAL_SITE_URL\` for a self-hosted Infisical. For Docker put them in
+\`docker/.env.local\`, which git ignores; \`docker/.env\` is committed.
+
 ## Prod secrets
 
-A prod build pulls these from the Infisical project's \`prod\` environment and refuses to start
-without them. Set \`INFISICAL_CLIENT_ID\`, \`INFISICAL_CLIENT_SECRET\`, \`INFISICAL_PROJECT_ID\` and,
-for a self-hosted or local Infisical, \`INFISICAL_API_URL\` in \`docker/.env\`. No values are written
-here: generate each one for prod.
+With \`APP_ENV=prod\` env vars are ignored, so all of these come from the Infisical project's \`prod\`
+environment, where every component reads the same values. No values are written here: generate each
+one for prod.
 
 | Key | Generate with | Used for |
 |---|---|---|
 ${prodSecrets(appData)}
+| \`<NAME>_DATABASE_HOST\`, \`_USER\`, \`_PASSWORD\`, \`_SSL\` | The database server, or \`immutable -release\`'s AWS and GCP Terraform, which writes them | Reaching each database; \`DATABASE_<OPTION>\` is shared by all |
+| \`CORS_ORIGINS\` | The UIs' origins, comma-separated | Browser requests from those origins |
+| \`CLUSTER_HOSTS\` | The nodes, comma-separated | Clustering, when there is more than one node |
+| \`<UI>_URL\` | Each UI's public address | Redirects to a UI on its own server |
+| \`TRUSTED_PROXIES\`, \`CLIENT_IP_HEADER\` | The load balancer's addresses and header | Real client IPs: no platform is detected in prod |
 ${END}`;
 };
 
