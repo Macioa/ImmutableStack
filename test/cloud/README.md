@@ -1,0 +1,72 @@
+# Cloud tests
+
+Deploys one generated project to local emulators of AWS, GCP and Azure and checks it there. It needs
+no cloud account and no outside login.
+
+This folder stands alone. It imports nothing from the stack: it runs the built `immutable` commands as
+programs, the way a user does. It is not shipped, ported or part of any other test suite.
+
+## Run
+
+You need Docker Desktop (running), Node 22 or later, Elixir, the AWS CLI, and a built stack
+(`npm ci && npm run build` at the repository's root).
+
+```sh
+node run.mjs aws                 # one cloud, staging then prod
+node run.mjs gcp --only staging  # one env
+node run.mjs queue               # the queue moves that need no cloud
+node run.mjs all                 # everything
+```
+
+Results are written to `output/<cloud>.md` and `.json`, logs to `output/logs`. The exit code is 1
+when a check did not pass. A cloud takes 15 to 40 minutes.
+
+## Emulators
+
+`install/` holds a script for each, in `.sh` and `.ps1`. `run.mjs` calls them itself.
+
+| Script                           | Emulator  | Port |
+| -------------------------------- | --------- | ---- |
+| `install/aws`                    | floci     | 4566 |
+| `install/azure`                  | floci-az  | 4577 |
+| `install/gcp`                    | floci-gcp | 4588 |
+| `install/infisical.compose.yaml` | Infisical | 8799 |
+
+```sh
+sh install/aws.sh start     # or stop, status
+```
+
+Outside `run.mjs`, build the database image once first:
+`docker build -t imm_cloud_postgres:17 -f images/postgres.dockerfile images`.
+
+- The emulators start containers of their own, so they are given the Docker socket. They listen on
+  this computer only.
+- Nothing here deletes a container. To start afresh, remove it yourself:
+  `docker rm -f imm_cloud_aws`.
+- A run that is stopped halfway leaves its deployment. The next run clears it first. If Terraform
+  says its state is locked, a `hashicorp/terraform` container is still finishing.
+
+## What is checked
+
+| Stage         | Checks                                                                                                                                                                              |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| settings      | A staging container starts on what Terraform gives it                                                                                                                               |
+| staging, prod | Apply to an empty account, push images, connect, migrate, serve the API, read and write the database, deliver through the cloud's queue, dead-letter a failure, plan again, destroy |
+| prod          | Terraform saves the database settings in Infisical, and the containers read them there                                                                                              |
+| queue         | One queue moves from the server to a stand-alone runner to the database by its config line alone                                                                                    |
+
+The generated Terraform runs unedited. The emulators' addresses go in an override file beside it.
+When a check fails, the run puts right by hand what the next one needs, so one fault does not hide
+the others.
+
+## What a pass does not prove
+
+- **Permissions and networks.** The emulators accept nearly any IAM policy, security group and VPC.
+- **Artifact Registry, Service Networking and global addresses on GCP.** floci-gcp has none, so
+  `lib/gcp_stand_in.mjs` answers for them. Cloud SQL's user and address answers are adjusted there too.
+- **Images on AWS.** floci accepts a Lambda function whose image does not exist. AWS does not.
+- **Private DNS on Azure.** The database's name is written into each app's hosts file.
+- **A queue on Azure.** Neither the stack nor `imm_queue` has one, so its queue stays on the server.
+
+After `terraform init`, Terraform can reach nothing but the emulators. Docker does ask Google's real
+registry once for the missing image of the project `floci-local`, and is refused.

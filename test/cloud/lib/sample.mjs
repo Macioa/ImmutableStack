@@ -1,0 +1,251 @@
+/**
+ * The one project every cloud is tested with, made by this checkout's immutable commands: a web API,
+ * a database, a queue and its worker. A copy per cloud differs only in its queue's handler and in
+ * the release files written for that cloud.
+ *
+ * The edits are a developer's: an endpoint that puts a message on the queue, and a worker that saves
+ * a note, so a delivered message can be seen through the API. Emulator addresses are read from
+ * Infisical, like any other setting.
+ *
+ * @module test/cloud/lib/sample
+ * @example
+ * ```js
+ * import { makeSample, releaseFor, buildImages } from "./sample.mjs";
+ * await makeSample();
+ * const { staging } = await releaseFor("aws", { handler: "sqs", processOn: "lambda" });
+ * await buildImages("aws");
+ * ```
+ */
+import { cpSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { REPO_DIR, WORK_DIR, docker, run } from "./exec.mjs";
+
+const APP = "cloud";
+const TOOL_DIR = join(REPO_DIR, ".build");
+const BASE_DIR = join(WORK_DIR, `${APP}_umbrella`);
+const COMPONENTS = ["web", "db", "jobs_queue", "announce_worker"];
+/** Components with a program to run: the db component is the cloud's own server */
+const IMAGES = COMPONENTS.filter((name) => name !== "db");
+
+const immutable = (file, args, cwd = BASE_DIR) =>
+  run(process.execPath, [join(TOOL_DIR, `${file}.js`), ...args], {
+    cwd,
+    log: "immutable",
+    input: "\n\n\n",
+  });
+
+const git = (cwd, args) =>
+  run("git", ["-c", "user.name=cloud", "-c", "user.email=cloud@localhost", ...args], {
+    cwd,
+    log: "git",
+  });
+
+const commit = async (cwd, message) => {
+  await git(cwd, ["add", "-A"]);
+  return git(cwd, ["commit", "--quiet", "--allow-empty", "-m", message]);
+};
+
+/** Fails when the generated code no longer holds the text, instead of testing an unedited sample */
+const swap = (text, from, to) => {
+  if (!text.includes(from)) throw new Error(`The sample has no: ${from}`);
+  return text.replace(from, () => to);
+};
+
+const edit = (file, change) => writeFileSync(file, change(readFileSync(file, "utf8")));
+
+const CONTROLLER = `defmodule CloudWeb.CloudTestController do
+  @moduledoc "The cloud test's button: puts one message on the jobs queue."
+  use CloudWeb, :controller
+
+  def create(conn, %{"title" => _title} = payload) do
+    case ImmQueue.send("jobs", %{payload: payload}) do
+      {:ok, id} -> conn |> put_status(:accepted) |> json(%{sent: id})
+      {:error, reason} -> conn |> put_status(:bad_gateway) |> json(%{error: inspect(reason)})
+    end
+  end
+end
+`;
+
+const NOTE_ROUTES = '    resources "/note", NoteController';
+
+const WORK = `  def perform(%ImmQueue.Message{payload: payload}) do
+    Logger.info("CloudAnnounceWorker: #{inspect(payload)}")
+    :ok
+  end`;
+
+const SAVE_NOTE = `  def perform(%ImmQueue.Message{payload: %{"fail" => true} = payload}) do
+    Logger.info("CloudAnnounceWorker fails: #{inspect(payload)}")
+    {:error, "asked to fail"}
+  end
+
+  def perform(%ImmQueue.Message{payload: payload}) do
+    Logger.info("CloudAnnounceWorker: #{inspect(payload)}")
+
+    Cloud.NoteContext.create_note(%{
+      "example1" => 1,
+      "example2" => payload["title"],
+      "example3" => 1.0
+    })
+  end`;
+
+const EMULATORS = `
+# The cloud test's emulators, instead of the real clouds
+if endpoint = Cloud.Settings.get("CLOUD_TEST_SQS") do
+  config :imm_queue,
+    sqs: [
+      endpoint: endpoint,
+      config: [region: "us-east-1", access_key_id: "test", secret_access_key: "test"]
+    ]
+end
+
+if base_url = Cloud.Settings.get("CLOUD_TEST_PUBSUB") do
+  config :imm_queue,
+    google_pubsub: [
+      project: "floci-local",
+      base_url: base_url,
+      token_generator: {List, :to_tuple, [[:ok, "test"]]}
+    ]
+end
+`;
+
+const addTestCode = (dir) => {
+  const app = (...parts) => join(dir, "apps", ...parts);
+  writeFileSync(
+    app("cloud_web", "lib", "cloud_web", "controllers", "cloud_test_controller.ex"),
+    CONTROLLER,
+  );
+  edit(app("cloud_web", "lib", "cloud_web", "router.ex"), (text) =>
+    swap(
+      text,
+      NOTE_ROUTES,
+      `    post("/cloud_test", CloudTestController, :create)\n${NOTE_ROUTES}`,
+    ),
+  );
+  edit(app("cloud_announce_worker", "lib", "cloud_announce_worker.ex"), (text) =>
+    swap(text, WORK, SAVE_NOTE),
+  );
+  edit(join(dir, "config", "runtime.exs"), (text) => text + EMULATORS);
+};
+
+const buildTool = async () => {
+  if (existsSync(join(TOOL_DIR, "init_proj.js"))) return;
+  await run("npm", ["ci", "--no-audit", "--no-fund"], { cwd: REPO_DIR, log: "tool" });
+  await run("npm", ["run", "build"], { cwd: REPO_DIR, log: "tool" });
+};
+
+const COMMANDS = [
+  ["genfile", ["note", "-quick"]],
+  ["gen", [".genfile_note.ts", "-quick"]],
+  ["add_queue", ["jobs", "-quick"]],
+  ["add_worker", ["announce", "-queue", "jobs", "-quick"]],
+];
+
+/** Made once: delete .work to start over */
+const makeSample = async () => {
+  if (existsSync(BASE_DIR)) return "already made";
+  await buildTool();
+  await immutable("init_proj", [APP, "-cache", "-quick"], WORK_DIR);
+  await git(BASE_DIR, ["init", "--quiet"]);
+  await commit(BASE_DIR, "init");
+  await COMMANDS.reduce(async (earlier, [file, args]) => {
+    await earlier;
+    await immutable(file, args);
+    return commit(BASE_DIR, `${file} ${args.join(" ")}`);
+  }, Promise.resolve());
+  addTestCode(BASE_DIR);
+  await commit(BASE_DIR, "cloud test code");
+  return "made";
+};
+
+const ENTRY = /\[id: "jobs", type: :queue,.*? workers:/;
+
+/** The queue's migration: only this line of config changes, never a worker or a publisher */
+const setQueue = (dir, options = "") =>
+  edit(join(dir, "config", "config.exs"), (text) =>
+    text.replace(ENTRY, () => `[id: "jobs", type: :queue,${options && ` ${options},`} workers:`),
+  );
+
+const copySample = async (name) => {
+  const dir = join(WORK_DIR, name);
+  if (existsSync(dir)) return { dir, made: false };
+  await git(WORK_DIR, ["clone", "--quiet", BASE_DIR, dir]);
+  return { dir, made: true };
+};
+
+const releaseDir = (dir, env) => join(dir, "docker", "build", env);
+
+const writeReleases = async (cloud, dir, { handler, processOn }) => {
+  if (handler) setQueue(dir, `handler: :${handler}`);
+  if (processOn)
+    await immutable(
+      "add_worker",
+      ["announce", "-process_on", processOn, "-env", "prod", "-quick"],
+      dir,
+    );
+  await immutable("release", ["staging", COMPONENTS.join(","), "-cloud", cloud], dir);
+  await immutable("release", ["prod", COMPONENTS.join(","), "-cloud", cloud], dir);
+  await commit(dir, `release for ${cloud}`);
+};
+
+/** Terraform gets a folder of its own outside the project, so its state is never in the sample */
+const copyTerraform = (cloud, dir, env) => {
+  const from = releaseDir(dir, env),
+    source = readdirSync(from).find((name) => name.endsWith(`__${cloud}`)),
+    to = join(WORK_DIR, "terraform", cloud, env);
+  cpSync(join(from, source), to, { recursive: true });
+  return to;
+};
+
+const releaseFor = async (cloud, queue) => {
+  const { dir, made } = await copySample(cloud);
+  if (made) await writeReleases(cloud, dir, queue);
+  return {
+    staging: copyTerraform(cloud, dir, "staging"),
+    prod: copyTerraform(cloud, dir, "prod"),
+  };
+};
+
+const imageName = (cloud, component) => `imm_cloud_${cloud}_${component}:latest`;
+
+/** New for each run, so the registry never holds the images before the test pushes them */
+const IMAGE_TAG = `run-${Date.now().toString(36)}`;
+
+const findDockerfile = (folder) => {
+  const files = releaseDir(join(WORK_DIR, folder), "staging"),
+    name = readdirSync(files).find((file) => file.endsWith(".dockerfile"));
+  return name && join(files, name);
+};
+
+const buildTarget = (folder, target, image) => {
+  return docker(["build", "-f", findDockerfile(folder), "--target", target, "-t", image, "."], {
+    cwd: join(WORK_DIR, folder),
+    log: `build_${folder}`,
+    timeout: 30 * 60_000,
+  });
+};
+
+/** One after another: each build already uses every core, and shares its layers with the next */
+const buildImages = (cloud) =>
+  IMAGES.reduce(async (earlier, target) => {
+    await earlier;
+    return buildTarget(cloud, target, imageName(cloud, target));
+  }, Promise.resolve());
+
+/** The whole project as one server */
+const buildServer = async (folder) => {
+  if (!findDockerfile(folder))
+    await immutable("release", ["staging", COMPONENTS.join(",")], join(WORK_DIR, folder));
+  return buildTarget(folder, "elixir_server", `imm_cloud_${folder}:latest`);
+};
+
+export {
+  IMAGE_TAG,
+  IMAGES,
+  makeSample,
+  copySample,
+  setQueue,
+  releaseFor,
+  buildImages,
+  buildServer,
+  imageName,
+};
