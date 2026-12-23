@@ -151,7 +151,7 @@ const gen_payments_migration = async (data: PaymentsAppData) =>
   );
 
 /**
- * Every scenario at $0.01: plans for each coverage, a demo tree (Acme > East, West), an individual
+ * Every scenario at $0.50: plans for each coverage, a demo tree (Acme > East, West), an individual
  * and an account subscription, an individual and an account purchase, each with its payments
  */
 const seeds = ({
@@ -161,8 +161,8 @@ const seeds = ({
   AuthRepo,
 }: PaymentsAppData) => `defmodule ${Web}.Payments.Seeds do
   @moduledoc """
-  Example billing data, every price $0.01. Plans are offered to every account. The demo user
-  demo@example.com owns Acme, which has two subaccounts, East and West:
+  Example billing data, every price $0.50, Stripe's minimum. Plans are offered to every account.
+  The demo user demo@example.com owns Acme, which has two subaccounts, East and West:
 
     * individual subscription: Individual Monthly (coverage self) on Acme East, 2 payments
     * account subscription: Team Monthly (coverage subtree) on Acme, covers East and West, 1 payment
@@ -186,7 +186,7 @@ const seeds = ({
   alias ${Web}.Payments
   alias ${Web}.Payments.{Payment, Purchase, PurchasePlan, Subscription, SubscriptionPlan}
 
-  @cent Decimal.new("0.01")
+  @price Decimal.new("0.50")
   @email "demo@example.com"
 
   @subscription_plans [
@@ -220,7 +220,7 @@ const seeds = ({
 
   defp plan(schema, %{name: name} = attrs) do
     Repo.one(from p in schema, where: p.name == ^name and is_nil(p.billing_account_id)) ||
-      schema |> struct() |> schema.changeset(Map.merge(attrs, %{price: @cent, currency: "USD"})) |> Repo.insert!()
+      schema |> struct() |> schema.changeset(Map.merge(attrs, %{price: @price, currency: "USD"})) |> Repo.insert!()
   end
 
   defp seed_tree do
@@ -288,7 +288,7 @@ const seeds = ({
         user_id: user.id,
         provider: "fake",
         status: "paid",
-        amount: @cent,
+        amount: @price,
         currency: "USD",
         provider_payment_id: "seed_pi_" <> Ecto.UUID.generate(),
         paid_at: paid_at

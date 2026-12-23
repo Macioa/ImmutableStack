@@ -12,6 +12,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { mix } from "../project.mjs";
+import { PAYMENT_SCRIPTS } from "./payment_scripts.mjs";
 import { NO_LOCK } from "./project.mjs";
 import { WORK_DIR } from "../paths.mjs";
 
@@ -113,6 +114,7 @@ const SCRIPTS = {
   vector: VECTOR,
   time_series: TIME_SERIES,
   kafka: KAFKA,
+  ...PAYMENT_SCRIPTS,
 };
 
 const START = `Enum.each([:sample_db, :sample_auth_db, :sample_billing_db, :sample_search_db, :sample_metrics_db], &Application.ensure_all_started/1)`;

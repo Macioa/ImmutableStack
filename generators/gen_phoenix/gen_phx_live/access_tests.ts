@@ -86,7 +86,7 @@ const db_test = (generator: ImmutableGenerator, all: string[], tag: string) => {
   setup do
     pid = Sandbox.start_owner!(AuthRepo, shared: true)
     on_exit(fn -> Sandbox.stop_owner(pid) end)
-    AuthRepo.insert!(%AccessTag{name: "${tag}"})
+    AuthRepo.insert!(%AccessTag{name: "${tag}"}, on_conflict: :nothing)
 
     {:ok, user} =
       Accounts.register_user(%{

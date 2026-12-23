@@ -297,7 +297,7 @@ const add_payments_seeds = ({ SeedsFile, Web }: PaymentsAppData) =>
         "Payments.Seeds",
         /\s*$/,
         () =>
-          `\n\n# Example billing at $0.01: plans, a demo account tree, subscriptions, purchases and payments (immutable -add_payments)\nif Code.ensure_loaded?(${Web}.Payments.Seeds), do: ${Web}.Payments.Seeds.run()\n`,
+          `\n\n# Example billing at $0.50: plans, a demo account tree, subscriptions, purchases and payments (immutable -add_payments)\nif Code.ensure_loaded?(${Web}.Payments.Seeds), do: ${Web}.Payments.Seeds.run()\n`,
         "add_payments_seeds",
       )
     : [];
