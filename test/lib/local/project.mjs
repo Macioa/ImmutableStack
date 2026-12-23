@@ -4,6 +4,7 @@
  * - Home shows the entities, a button per queue and the chat channel
  * - each worker saves an announcement, so a finished job can be seen in the browser
  * - email always goes to Mailpit, the local inbox, even once an email key is in Infisical
+ * - code reloading is off, so a request never waits for the app to look for changed files
  * - the log stream is only on where Kafka's port is set, which is in its own check
  *
  * @module test/lib/local/project
@@ -118,6 +119,12 @@ const keepEmailLocal = () => {
   );
 };
 
+/** Nothing is edited while the app runs, and looking for changes takes seconds on a busy computer */
+const stopReloading = () =>
+  edit(join(PROJECT_DIR, "config/dev/config.exs"), (content) =>
+    swap(content, /code_reloader: true/g, "code_reloader: false"),
+  );
+
 const prepareLocal = () => {
   addPanelsToHome(["announcement", "report", "invoice"], ["jobs"]);
   addChat();
@@ -125,6 +132,7 @@ const prepareLocal = () => {
   ["announce", "record_event"].forEach(saveFromWorker);
   writeFileSync(SEEDS, seedsFile() + BILLING_SEEDS);
   keepEmailLocal();
+  stopReloading();
   setKafka();
 };
 
