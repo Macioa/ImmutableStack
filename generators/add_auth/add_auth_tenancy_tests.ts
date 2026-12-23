@@ -278,7 +278,10 @@ const add_auth_accounts_tenancy_test = async ({
   setup do
     :ok = Sandbox.checkout(Repo)
     ${ApiNameCamel}.IthibatiHelpers.claim_instance!()
-    Enum.each(["reports", "billing"], &Repo.insert!(%AccessTag{name: &1}))
+    Enum.each(
+      ["reports", "billing"],
+      &Repo.insert!(%AccessTag{name: &1}, on_conflict: :nothing)
+    )
     Repo.insert!(%AccessGroup{name: "admins"})
     Repo.insert!(%GroupTag{group_id: "admins", tag_id: "billing"})
 

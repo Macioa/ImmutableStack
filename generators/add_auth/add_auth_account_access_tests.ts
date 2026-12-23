@@ -1022,8 +1022,13 @@ const auth_test_helpers = ({
     user
   end
 
-  @doc "An access tag of the given scope."
-  def tag(name, scope), do: Repo.insert!(%AccessTag{name: name, scope: scope})
+  @doc "An access tag of the given scope. A tag the app already has takes that scope."
+  def tag(name, scope) do
+    Repo.insert!(%AccessTag{name: name, scope: scope},
+      on_conflict: [set: [scope: scope]],
+      conflict_target: :name
+    )
+  end
 
   @doc "An access group of the given scope holding the tags."
   def group(name, scope, tags) do

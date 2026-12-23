@@ -256,7 +256,8 @@ const add_auth_require_access_test = async ({
 
   setup do
     :ok = Sandbox.checkout(Repo)
-    ["reports", "billing", "other"] |> Enum.each(&Repo.insert!(%AccessTag{name: &1}))
+    ["reports", "billing", "other"]
+    |> Enum.each(&Repo.insert!(%AccessTag{name: &1}, on_conflict: :nothing))
     Repo.insert!(%AccessGroup{name: "admins"})
     Repo.insert!(%GroupTag{group_id: "admins", tag_id: "billing"})
     {:ok, user: user()}
