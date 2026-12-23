@@ -145,4 +145,4 @@ const inject_tenant = async ({ AppData, target }: ImmutableGenerator) => {
   ].flat();
 };
 
-export { inject_tenant };
+export { inject_account_plug, inject_tenant, inject_tenant_error };

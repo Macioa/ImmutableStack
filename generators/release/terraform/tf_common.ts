@@ -1,6 +1,11 @@
 /**
  * Shared Terraform pieces for every cloud: common variables, names, app env and the file header.
  *
+ * INGRESS_VARIABLE has no default, so a release never opens the apps to the whole internet by
+ * accident. Cloud names take dashes (prod-my-app-auth-db). Each repo is pointed at its own managed
+ * database. Cloud SQL and RDS have no TimescaleDB, so a time series database there gets a warning
+ * above its resource.
+ *
  * @module generators/release/terraform/tf_common
  * @example
  * ```ts
@@ -13,17 +18,11 @@ import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
 import { attributes } from "./hcl";
 import type { FunctionQueue } from "@/readers/get_process_on";
-import {
-  CONTAINER_PORT,
-  dbEnvPrefix,
-  portEnvs,
-  databases,
-} from "@/generators/init_docker/docker_names";
+import { CONTAINER_PORT, dbEnvPrefix, databases } from "@/generators/init_docker/docker_names";
 
 type Cloud = "gcp" | "aws" | "azure";
 const CLOUDS: Cloud[] = ["gcp", "aws", "azure"];
 
-// Terraform input for every provider; the provider files add their own
 const COMMON_VARIABLES = `variable "image_tag" {
   type    = string
   default = "latest"
@@ -34,13 +33,11 @@ variable "db_password" {
   sensitive = true
 }`;
 
-// Who may reach the apps: no default, so a release never opens them to the whole internet by accident
 const INGRESS_VARIABLE = `variable "ingress_cidrs" {
   type        = list(string)
   description = "CIDR blocks allowed to reach the app containers, e.g. a load balancer's subnet"
 }`;
 
-// prod-my-app-auth-db: cloud names take dashes
 const cloudName = (...parts: string[]) => parts.join("-").replace(/_/g, "-");
 
 /** IAM roles take 64 characters, suffixes included */
@@ -61,22 +58,6 @@ const releaseResource = (
     : `${full.slice(0, MAX_RELEASE_NAME - 7).replace(/-+$/, "")}-${hash}`;
 };
 
-// A component's settings as [name, HCL expression]: each repo pointed at its own managed database
-const appEnv = (
-  appData: AppData,
-  components: Component[],
-  component: Component,
-  dbHost: (db: Component) => string,
-): [string, string][] => [
-  ["DATABASE_USER", `"postgres"`],
-  ["DATABASE_PASSWORD", "var.db_password"],
-  ...portEnvs(component).map((env): [string, string] => [env, `"${CONTAINER_PORT}"`]),
-  ...databases(components).map((db): [string, string] => [
-    `${dbEnvPrefix(appData, db)}_DATABASE_HOST`,
-    dbHost(db),
-  ]),
-];
-
 const SECRET_VARIABLES = `variable "image_tag" {
   type    = string
   default = "latest"
@@ -96,25 +77,45 @@ const INFISICAL_PROVIDER = `    infisical = {
       source = "hashicorp/random"
     }`;
 
-/**
- * Looks secrets up only when a project id is set. The provider logs in with
- * INFISICAL_UNIVERSAL_AUTH_CLIENT_ID / _CLIENT_SECRET from the env, so nothing secret is on disk.
- */
-const infisical = (env: string) => `variable "infisical_host" {
-  type    = string
-  default = "https://app.infisical.com"
-}
+const isProd = (env: string) => env === "prod";
 
-# Empty: no Infisical lookup, passwords come from TF_VAR_db_password or are generated
+/**
+ * The login the containers read their settings with, a machine identity: in prod it is all they get.
+ * Its secret comes from TF_VAR_infisical_client_secret, never from a file.
+ */
+const infisicalVariables = (env: string) => {
+  const type = isProd(env) ? "type = string" : `type    = string\n  default = ""`;
+  return `${isProd(env) ? "# The containers read every setting from this project" : "# Empty: no Infisical, for Terraform or for the containers"}
 variable "infisical_project_id" {
-  type    = string
-  default = ""
+  ${type}
 }
 
 variable "infisical_env" {
   type    = string
   default = "${env}"
 }
+
+variable "infisical_host" {
+  type    = string
+  default = "https://app.infisical.com"
+}
+
+# The containers' machine identity, with read access: TF_VAR_infisical_client_id and _secret
+variable "infisical_client_id" {
+  ${type}
+}
+
+variable "infisical_client_secret" {
+  type      = string
+  sensitive = true${isProd(env) ? "" : `\n  default   = ""`}
+}`;
+};
+
+/**
+ * Looks secrets up only when a project id is set. The provider logs in with
+ * INFISICAL_UNIVERSAL_AUTH_CLIENT_ID / _CLIENT_SECRET from the env, so nothing secret is on disk.
+ */
+const infisical = (env: string) => `${infisicalVariables(env)}
 
 provider "infisical" {
   host = var.infisical_host
@@ -156,33 +157,105 @@ ${attributes(dbs.map(dbPassword(appData)), 4)}
 const hasEndpoint = ({ WebApiDirs = [] }: AppData, { kind, app }: Component) =>
   kind === "ui" || WebApiDirs.some((dir) => dir.replace(/\\/g, "/").endsWith(`/${app}`));
 
-/** The env vars ImmReleaseManager.Db reads for one database */
-const dbEnv =
+/** The settings ImmReleaseManager.Db reads for one database */
+const dbSettings =
   (appData: AppData, dbHost: (db: Component) => string) =>
   (db: Component): [string, string][] => {
     const prefix = dbEnvPrefix(appData, db);
     return [
       [`${prefix}_DATABASE_HOST`, dbHost(db)],
       [`${prefix}_DATABASE_NAME`, `"${db.app}"`],
+      [`${prefix}_DATABASE_USER`, `"postgres"`],
       [`${prefix}_DATABASE_PASSWORD`, `local.db_passwords["${db.app}"]`],
       [`${prefix}_DATABASE_SSL`, `"true"`],
     ];
   };
 
-/** PORT only for components that serve HTTP */
+/** What <App>.Settings needs to choose its rules and log in to Infisical */
+const bootstrapEnv = (env: string): [string, string][] => [
+  ["APP_ENV", `"${env}"`],
+  ["INFISICAL_PROJECT_ID", "var.infisical_project_id"],
+  ["INFISICAL_ENV", "var.infisical_env"],
+  ["INFISICAL_SITE_URL", "var.infisical_host"],
+  ["INFISICAL_CLIENT_ID", "var.infisical_client_id"],
+  ["INFISICAL_CLIENT_SECRET", "var.infisical_client_secret"],
+];
+
+type ReleaseEnv = {
+  /** where a database is reached, as an HCL expression */
+  dbHost: (db: Component) => string;
+  /** more env vars, for every env but prod */
+  extra?: [string, string][];
+};
+
+/** A UI's Node server gets its port; an app the Infisical login and, but in prod, its databases */
 const releaseEnv = (
   appData: AppData,
-  components: Component[],
-  component: Component,
+  { env, components }: { env: string; components: Component[] },
+  { kind }: Component,
+  { dbHost, extra = [] }: ReleaseEnv,
+): [string, string][] => {
+  switch (true) {
+    case kind === "ui":
+      return [["PORT", `"${CONTAINER_PORT}"`]];
+    case isProd(env):
+      return bootstrapEnv(env);
+    default:
+      return [
+        ...bootstrapEnv(env),
+        ...databases(components).flatMap(dbSettings(appData, dbHost)),
+        ...extra,
+      ];
+  }
+};
+
+const writesDbSecrets = ({ env, components }: { env: string; components: Component[] }) =>
+  isProd(env) && databases(components).length > 0;
+
+/**
+ * Prod containers ignore env vars, so Terraform puts its databases' settings in Infisical, in a
+ * folder of its own. A secret of the same name in the project's root wins over these.
+ */
+const dbSecrets = (
+  appData: AppData,
+  release: { env: string; components: Component[] },
   dbHost: (db: Component) => string,
-): [string, string][] => [
-  ["DATABASE_USER", `"postgres"`],
-  ...(hasEndpoint(appData, component) ? portEnvs(component) : []).map((env): [string, string] => [
-    env,
-    `"${CONTAINER_PORT}"`,
-  ]),
-  ...databases(components).flatMap(dbEnv(appData, dbHost)),
-];
+) => {
+  const settings = databases(release.components).flatMap(dbSettings(appData, dbHost));
+  return writesDbSecrets(release)
+    ? `# How the containers reach the databases. Terraform's Infisical login needs write access here; a
+# secret of the same name in the project's root wins over these
+resource "infisical_secret_folder" "release" {
+  name             = "${releaseResource(appData, release)}"
+  environment_slug = var.infisical_env
+  project_id       = var.infisical_project_id
+  folder_path      = "/"
+}
+
+locals {
+  db_settings = {
+${attributes(settings, 4)}
+  }
+}
+
+resource "infisical_secret" "db" {
+  for_each     = toset([${settings.map(([name]) => `"${name}"`).join(", ")}])
+  name         = each.key
+  value        = local.db_settings[each.key]
+  env_slug     = var.infisical_env
+  workspace_id = var.infisical_project_id
+  folder_path  = "/\${infisical_secret_folder.release.name}"
+}`
+    : "";
+};
+
+/** A container starts once the settings it reads are in Infisical */
+const dbSecretsFirst = (release: { env: string; components: Component[] }) =>
+  writesDbSecrets(release) ? ["infisical_secret.db"] : [];
+
+/** A depends_on line at an indent, or nothing to wait for */
+const dependsOn = (resources: string[], indent: number = 2) =>
+  resources.length ? `\n${" ".repeat(indent)}depends_on = [${resources.join(", ")}]` : "";
 
 /** Defaults the developer changes here or in the release's .auto.tfvars */
 const queueVariables = (queues: (FunctionQueue & { workers: Component[] })[]) =>
@@ -205,10 +278,9 @@ variable "${name}_max_concurrency" {
       ].join("\n\n")
     : "";
 
-// Cloud SQL and RDS have no TimescaleDB: a time series database there needs another server
-const NO_TIME_SERIES: Cloud[] = ["gcp", "aws"];
+const CLOUDS_WITHOUT_TIMESCALE: Cloud[] = ["gcp", "aws"];
 const timeSeriesUnsupported = (cloud: Cloud | undefined, components: Component[]) =>
-  cloud && NO_TIME_SERIES.includes(cloud)
+  cloud && CLOUDS_WITHOUT_TIMESCALE.includes(cloud)
     ? databases(components).filter(({ aspects }) => aspects.includes("time_series"))
     : [];
 
@@ -216,7 +288,6 @@ const timeSeriesWarning = (cloud: Cloud, db: Component) =>
   `${db.app} uses time series, but ${cloud.toUpperCase()}'s managed Postgres has no TimescaleDB: its migration will fail. ` +
   `Point ${db.app} at a server with TimescaleDB (Timescale Cloud, or the pg_time_series image on a VM).`;
 
-// The warning above the database's resource, for the reader of the .tf
 const timeSeriesComment = (cloud: Cloud, db: Component) =>
   db.aspects.includes("time_series") ? `# WARNING: ${timeSeriesWarning(cloud, db)}\n` : "";
 
@@ -236,12 +307,17 @@ export {
   dbPasswords,
   hasEndpoint,
   releaseEnv,
+  dbSecrets,
+  dbSecretsFirst,
+  dependsOn,
+  infisicalVariables,
+  isProd,
+  dbSettings,
   queueVariables,
   COMMON_VARIABLES,
   INGRESS_VARIABLE,
   cloudName,
   releaseResource,
-  appEnv,
   header,
   timeSeriesUnsupported,
   timeSeriesWarning,

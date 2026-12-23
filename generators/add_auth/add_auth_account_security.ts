@@ -441,12 +441,15 @@ const oauth_token_encryption_test = ({
   import ${ApiNameCamel}.AuthTestHelpers
   import Ecto.Query
 
-  alias ${AppNameCamel}.AuthRepo, as: Repo
-  alias ${AppNameCamel}.AuthRepo.Encrypted
+  alias Ecto.Adapters.SQL.Sandbox
+
   alias ${ApiNameCamel}.Accounts.OAuthToken
 
+  alias ${AppNameCamel}.AuthRepo, as: Repo
+  alias ${AppNameCamel}.AuthRepo.Encrypted
+
   setup do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
+    :ok = Sandbox.checkout(Repo)
     ${ApiNameCamel}.IthibatiHelpers.claim_instance!()
     {:ok, user: user("oauth")}
   end
@@ -497,12 +500,16 @@ const email_codes_setting_test = ({
 
   import ${ApiNameCamel}.AuthTestHelpers
 
+  alias Ecto.Adapters.SQL.Sandbox
+
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.{Account, TwoFactor, User}
+  alias ${ApiNameCamel}.Accounts.Offers
+
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
   setup do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
+    :ok = Sandbox.checkout(Repo)
     ${ApiNameCamel}.IthibatiHelpers.claim_instance!()
 
     on_exit(fn ->
@@ -591,7 +598,7 @@ const email_codes_setting_test = ({
     top = insert_account(user)
     {:ok, _} = Accounts.add_account_member(top, admin)
     {:ok, _} = Accounts.add_account_member(top, member)
-    {:ok, _} = ${ApiNameCamel}.Accounts.Offers.make_admin(top, admin)
+    {:ok, _} = Offers.make_admin(top, admin)
 
     assert {:ok, %Account{require_2fa: true}} = TwoFactor.set_account_security(admin, top, %{require_2fa: true})
     assert {:error, :forbidden} = TwoFactor.set_account_security(member, top, %{require_2fa: false})

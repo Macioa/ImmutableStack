@@ -10,15 +10,23 @@
  */
 import { StringOnlyMap, validate } from "@/utils/map";
 import { ImmAPI, ApiIdMap, ApiGenFunction } from ".";
+import { requested_apis, render_apis } from "../requested_apis";
 
-import { log } from "../../../../utils/logger";
-
-const create_many_test = ({
+const partial_success_test = ({
   camelName,
   genLowerSnakePlural,
   genLowerSnake,
   genUpperCamel,
-}: StringOnlyMap) => {
+}: StringOnlyMap) => `
+  test "create_${genLowerSnake}/1 creates some ${genLowerSnakePlural} with partial success" do
+    operation = ${camelName}.create_${genLowerSnake}([@valid_attrs, @invalid_attrs])
+    assert {:partial_success, [%${genUpperCamel}{}], [%Ecto.Changeset{}]} = operation
+  end
+`;
+
+/** An entity whose rows are valid without any field has no invalidAttrs, so no partial success */
+const create_many_test = (dict: StringOnlyMap) => {
+  const { camelName, genLowerSnakePlural, genLowerSnake, genUpperCamel, invalidAttrs } = dict;
   validate({ camelName, genLowerSnakePlural, genLowerSnake, genUpperCamel }, "create_many_test");
 
   return `
@@ -26,12 +34,7 @@ const create_many_test = ({
     operation = ${camelName}.create_${genLowerSnake}([@valid_attrs, @valid_attrs])
     assert {:ok, [%${genUpperCamel}{}, %${genUpperCamel}{}], []} = operation
   end
-
-  test "create_${genLowerSnake}/1 creates some ${genLowerSnakePlural} with partial success" do
-    operation = ${camelName}.create_${genLowerSnake}([@valid_attrs, @invalid_attrs])
-    assert {:partial_success, [%${genUpperCamel}{}], [%Ecto.Changeset{}]} = operation
-  end
-`;
+${invalidAttrs ? partial_success_test(dict) : ""}`;
 };
 
 const create_single_test = ({ camelName, genLowerSnake, genUpperCamel }: StringOnlyMap) => {
@@ -65,22 +68,8 @@ const definition_map: ApiIdMap = {
 };
 
 const gen_create_api_tests: ApiGenFunction = (apis, dict) => {
-  const computed_apis = create_api_tests.map(({ id, fn, header }) => ({
-      id,
-      def: fn(dict),
-      header: header(dict),
-    })),
-    _logged = log({ level: 7 }, "Gen Create API tests", computed_apis),
-    filtered_apis = computed_apis.filter(({ header }) => {
-      return apis.includes(header);
-    }),
-    requested_ids = filtered_apis.map(({ id }) => id || ""),
-    definitions = requested_ids.map((id) => definition_map[id](dict)).join("\n");
-
-  return {
-    result: definitions,
-    remaining_apis: apis.filter((api) => !computed_apis.map(({ header }) => header).includes(api)),
-  };
+  const { requested_ids, remaining_apis } = requested_apis(create_api_tests, apis, dict);
+  return { result: render_apis(requested_ids, definition_map, dict), remaining_apis };
 };
 
 export { gen_create_api_tests };

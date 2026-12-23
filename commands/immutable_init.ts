@@ -27,7 +27,6 @@ const USAGE = [
   "Usage: node init_proj.js <project_name> [-sqlite] [-cache] [-quick] [-agents claude,cursor,...]\n   Or: immutable -init <project_name> [-sqlite] [-cache] [-quick] [-agents claude,cursor,...]",
 ];
 
-// Args: flags can go anywhere on the command line
 const argv = process.argv.slice(2),
   { db, cache, quick, agents } = parseFlags(argv),
   [projectArg] = positionalArgs(argv);

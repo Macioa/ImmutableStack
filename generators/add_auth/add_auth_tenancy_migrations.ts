@@ -8,7 +8,6 @@
  * await add_auth_user_access_rebuild_migration(apiAppData);
  * ```
  */
-import { join } from "@/utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 import { db } from "@/utils/database";
@@ -16,13 +15,12 @@ import { migrationFilename } from "./add_auth_migration";
 
 /** Gives grants an id, an account and an expiry */
 const add_auth_user_access_rebuild_migration = async ({
-  AppDir,
-  AppNameSnake,
   AppNameCamel,
   Database,
+  AuthMigrationsDir,
 }: ApiAppData) => {
   const { uuid } = db(Database),
-    dir = join(AppDir, `${AppNameSnake}_auth_db/priv/auth_repo/migrations`),
+    dir = AuthMigrationsDir,
     content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.RebuildUserAccess do
   @moduledoc """
   Gives each grant an id, and an optional account, granter, reason and expiry. Deleting an access
@@ -127,13 +125,12 @@ end
 
 /** Account memberships, with each existing owner as a member */
 const add_auth_account_members_migration = async ({
-  AppDir,
-  AppNameSnake,
   AppNameCamel,
   Database,
+  AuthMigrationsDir,
 }: ApiAppData) => {
   const { uuid } = db(Database),
-    dir = join(AppDir, `${AppNameSnake}_auth_db/priv/auth_repo/migrations`),
+    dir = AuthMigrationsDir,
     content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.CreateAccountMembers do
   @moduledoc "Creates account memberships. Every existing account's owner becomes its first member."
   use Ecto.Migration
@@ -174,13 +171,12 @@ end
 
 /** Access groups held by every member of an account */
 const add_auth_account_access_groups_migration = async ({
-  AppDir,
-  AppNameSnake,
   AppNameCamel,
   Database,
+  AuthMigrationsDir,
 }: ApiAppData) => {
   const { uuid } = db(Database),
-    dir = join(AppDir, `${AppNameSnake}_auth_db/priv/auth_repo/migrations`),
+    dir = AuthMigrationsDir,
     content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.CreateAccountAccessGroups do
   @moduledoc """
   Creates the access groups every member of an account holds. They replace

@@ -16,10 +16,16 @@ import { AppData } from "../../readers/get_app_data";
 import { Component, get_components } from "../../readers/get_components";
 import { generateFile } from "../index";
 import { getSetting } from "../../utils/settings";
+import { AUTH_PROD_SECRETS } from "../add_auth/prod_secrets";
 import { join } from "../../utils/path";
 
 const START = "<!-- immutable:apps -->";
 const END = "<!-- /immutable:apps -->";
+
+const isAuth = ({ name }: Pick<Component, "name">) => name === "auth";
+
+/** One Markdown table row */
+const tableRow = (cells: string[]) => `| ${cells.join(" | ")} |`;
 
 /** What an app is, from its component kind and the suffix of its name */
 const describe = ({ kind, name }: Component) => {
@@ -33,7 +39,7 @@ const describe = ({ kind, name }: Component) => {
   }
   if (name.endsWith("_queue")) return "Queue";
   if (name.endsWith("_worker")) return "Worker";
-  return name === "auth" ? "Auth API (accounts, sessions, OAuth)" : "Phoenix API";
+  return isAuth({ name }) ? "Auth API (accounts, sessions, OAuth)" : "Phoenix API";
 };
 
 /** The repository of an app: the lib is <app>_lib, every other app is named after its folder (utils/git) */
@@ -49,8 +55,24 @@ const repoUrl = (gitDom: unknown, repo: string) =>
     ? `${/^https?:\/\//.test(gitDom) ? "" : "https://"}${gitDom.replace(/\/$/, "")}/${repo}`
     : "";
 
+/** The secrets prod needs from Infisical's prod environment: auth adds its own once added */
+const prodSecrets = (appData: AppData) => {
+  const base = [
+      {
+        key: "SECRET_KEY_BASE",
+        generate: "`mix phx.gen.secret`",
+        purpose: "Signs and encrypts Phoenix sessions",
+      },
+    ],
+    keys = get_components(appData).some(isAuth) ? [...base, ...AUTH_PROD_SECRETS] : base;
+
+  return keys
+    .map(({ key, generate, purpose }) => tableRow([`\`${key}\``, generate, purpose]))
+    .join("\n");
+};
+
 const appsBlock = async (appData: AppData) => {
-  const { AppNameSnake } = appData,
+  const { AppNameSnake, AppNameCamel } = appData,
     gitDom = await getSetting("gitDom"),
     apps = [
       { app: AppNameSnake, about: "Domain Lib (Elixir + TS)" },
@@ -59,7 +81,7 @@ const appsBlock = async (appData: AppData) => {
     line = ({ app, about }: { app: string; about: string }) => {
       const repo = repoName(app, appData),
         url = repoUrl(gitDom, repo);
-      return `| \`apps/${app}/\` | ${about} | ${url ? `[${repo}](${url})` : `\`${repo}\``} |`;
+      return tableRow([`\`apps/${app}/\``, about, url ? `[${repo}](${url})` : `\`${repo}\``]);
     },
     umbrella = repoUrl(gitDom, `${AppNameSnake}_umbrella`);
 
@@ -73,6 +95,36 @@ ${apps.map(line).join("\n")}
 ## Repositories
 
 The umbrella holds each app as its own repository: ${umbrella ? `[${AppNameSnake}_umbrella](${umbrella})` : `\`${AppNameSnake}_umbrella\``}.${umbrella ? "" : "\nSet a git domain (`immutable -settings gitDom: github.com/my_org`) to link them."}
+
+## Settings
+
+\`${AppNameCamel}.Settings\` loads every setting and secret as the app starts, into memory only. Nothing is
+compiled in, so a changed value needs a restart, not a rebuild, and any new name works at once.
+
+| \`APP_ENV\` | Read from | Without Infisical |
+|---|---|---|
+| \`prod\` | Infisical only | The app exits with status 1 |
+| anything else (default \`local\`) | Infisical, then env vars, then \`.env\` and \`config/<env>/\` files; the last one wins | A warning |
+
+Dev logs in to Infisical with \`mix infisical.pull\`. Every other env gets the login as env vars:
+\`INFISICAL_PROJECT_ID\`, \`INFISICAL_ENV\`, \`INFISICAL_CLIENT_ID\` and \`INFISICAL_CLIENT_SECRET\` (or
+\`INFISICAL_TOKEN\`), and \`INFISICAL_SITE_URL\` for a self-hosted Infisical. For Docker put them in
+\`docker/.env.local\`, which git ignores; \`docker/.env\` is committed.
+
+## Prod secrets
+
+With \`APP_ENV=prod\` env vars are ignored, so all of these come from the Infisical project's \`prod\`
+environment, where every component reads the same values. No values are written here: generate each
+one for prod.
+
+| Key | Generate with | Used for |
+|---|---|---|
+${prodSecrets(appData)}
+| \`<NAME>_DATABASE_HOST\`, \`_USER\`, \`_PASSWORD\`, \`_SSL\` | The database server, or \`immutable -release\`'s AWS and GCP Terraform, which writes them | Reaching each database; \`DATABASE_<OPTION>\` is shared by all |
+| \`CORS_ORIGINS\` | The UIs' origins, comma-separated | Browser requests from those origins |
+| \`CLUSTER_HOSTS\` | The nodes, comma-separated | Clustering, when there is more than one node |
+| \`<UI>_URL\` | Each UI's public address | Redirects to a UI on its own server |
+| \`TRUSTED_PROXIES\`, \`CLIENT_IP_HEADER\` | The load balancer's addresses and header | Real client IPs: no platform is detected in prod |
 ${END}`;
 };
 

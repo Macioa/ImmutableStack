@@ -26,13 +26,16 @@ const add_auth_accounts_api_test = async ({
 
   import ${ApiNameCamel}.AuthTestHelpers
 
+  alias Ecto.Adapters.SQL.Sandbox
+
   alias ${ApiNameCamel}.Accounts
+
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
   @account_keys ~w(admin depth id inherited inserted_at name owner_id parent_account_id role updated_at)
 
   setup do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
+    :ok = Sandbox.checkout(Repo)
     ${ApiNameCamel}.IthibatiHelpers.claim_instance!()
     owner = user()
     a = account(owner, "A")
@@ -262,15 +265,23 @@ const add_auth_accounts_tenancy_test = async ({
 
   import Ecto.Query
 
+  alias Ecto.Adapters.SQL.Sandbox
+  alias Ithibati.Identity.Sessions
+
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.{AccessGroup, AccessTag, Account, GroupTag, Invitation, OAuthAccounts, UserAccess}
+  alias ${ApiNameCamel}.Accounts.ApiToken
   alias ${ApiNameCamel}.Passkeys
+
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
   setup do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
+    :ok = Sandbox.checkout(Repo)
     ${ApiNameCamel}.IthibatiHelpers.claim_instance!()
-    Enum.each(["reports", "billing"], &Repo.insert!(%AccessTag{name: &1}))
+    Enum.each(
+      ["reports", "billing"],
+      &Repo.insert!(%AccessTag{name: &1}, on_conflict: :nothing)
+    )
     Repo.insert!(%AccessGroup{name: "admins"})
     Repo.insert!(%GroupTag{group_id: "admins", tag_id: "billing"})
 
@@ -285,8 +296,7 @@ const add_auth_accounts_tenancy_test = async ({
   defp grants(user),
     do: Repo.aggregate(from(ua in UserAccess, where: ua.user_id == ^user.id), :count)
 
-  # Puts a config key back after the test
-  defp put_config(key, value) do
+  defp put_config_for_this_test(key, value) do
     previous = Application.get_env(:${AppNameSnake}, key)
     Application.put_env(:${AppNameSnake}, key, value)
     on_exit(fn -> Application.put_env(:${AppNameSnake}, key, previous) end)
@@ -375,7 +385,7 @@ const add_auth_accounts_tenancy_test = async ({
 
     test "stops at account_max_depth", %{user: user, a: a, b: b, c: c} do
       account(user, "D", c)
-      put_config(:account_max_depth, 2)
+      put_config_for_this_test(:account_max_depth, 2)
       assert Enum.sort(Accounts.descendant_ids(a.id)) == Enum.sort([b.id, c.id])
     end
   end
@@ -399,7 +409,7 @@ const add_auth_accounts_tenancy_test = async ({
     end
 
     test "moving counts the levels beneath the account", %{user: user, a: a} do
-      put_config(:account_max_depth, 4)
+      put_config_for_this_test(:account_max_depth, 4)
       top = account(user, "top")
       assert {:ok, _} = Accounts.move_account(a, top.id)
       over = account(user, "over")
@@ -495,8 +505,8 @@ const add_auth_accounts_tenancy_test = async ({
 
   describe "SocketAuth" do
     defp open_socket(user, claims, params \\\\ %{}) do
-      session = Ithibati.Identity.Sessions.generate_session_token(user)
-      token = ${ApiNameCamel}.Accounts.ApiToken.issue(user, session, DateTime.utc_now(), claims)
+      session = Sessions.generate_session_token(user)
+      token = ApiToken.issue(user, session, DateTime.utc_now(), claims)
       ${ApiNameCamel}.SocketAuth.connect(Map.put(params, "token", token), %Phoenix.Socket{}, %{})
     end
 
@@ -553,7 +563,7 @@ const add_auth_accounts_tenancy_test = async ({
     end
 
     test "none when auto_create_account is off" do
-      put_config(:auto_create_account, false)
+      put_config_for_this_test(:auto_create_account, false)
       assert owned(user("none")) == []
     end
   end

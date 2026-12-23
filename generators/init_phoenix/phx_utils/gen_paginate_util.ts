@@ -47,10 +47,19 @@ defmodule ${AppNameCamel}.Utils.Paginate do
   end
 
   @doc "Splits params into {other params, paging/filter/select/sort params}."
-  def split_page_opts(opts) do
-    page_opts = ["page", "page_size", "max_page_size", "filter", "select", "sort"]
+  def split_page_opts(opts), do: {Map.drop(opts, page_opts()), Map.take(opts, page_opts())}
 
-    {Map.drop(opts, page_opts), Map.take(opts, page_opts)}
+  @doc "The param names split_page_opts/1 takes out of the others."
+  def page_opts, do: ["page", "page_size", "max_page_size", "filter", "select", "sort"]
+
+  @doc "The paging params a list route documents, with their JSON Schemas."
+  def page_params do
+    %{page: page, page_size: size, max_page_size: max} = default(%{})
+
+    [
+      {"page", %{type: "integer", minimum: 1, default: page}},
+      {"page_size", %{type: "integer", minimum: 1, maximum: max, default: size}}
+    ]
   end
 end
 `;

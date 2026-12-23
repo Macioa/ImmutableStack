@@ -13,6 +13,7 @@ import { mix_deps_get } from "@/runners/install";
 import { ApiAppData } from "@/generators/add_api";
 import { readFileSync, writeFileSync } from "fs";
 import { format } from "@/utils/format";
+import { DEPS_LIST_START } from "@/injectors/shared/mix_deps";
 
 /**
  * Browser tests drive passkeys through Chromium's virtual authenticator
@@ -22,8 +23,6 @@ const BROWSER_TEST_DEPS = `{:phoenix_test_playwright, "~> 0.19.0", only: :test, 
       {:ithibati, "~> 0.11"},
       {:websockex, "~> 0.4", only: :test}`;
 
-const DEPS_LIST_TOP_KEPT_AFTER_DEP_MANAGER_MOVES_PACKAGES = /(defp deps do\s*\n\s*\[)/;
-
 const SETUP_WITH_ITHIBATI_INSTALL_STATE_AND_RULES_CHECK = `setup: ["deps.get"],\n      "ithibati.check": ["compile", "ithibati.doctor", "credo --checks Ithibati"],`;
 
 /** Adds the web app's browser-test deps so the one deps.get below fetches them too */
@@ -32,10 +31,7 @@ const add_web_test_deps = (webMix: string) => {
   if (content.includes(":phoenix_test_playwright")) return [];
   writeFileSync(
     webMix,
-    content.replace(
-      DEPS_LIST_TOP_KEPT_AFTER_DEP_MANAGER_MOVES_PACKAGES,
-      `$1\n      ${BROWSER_TEST_DEPS},`,
-    ),
+    content.replace(DEPS_LIST_START, `$1\n      ${BROWSER_TEST_DEPS},`),
     "utf8",
   );
   return [webMix];

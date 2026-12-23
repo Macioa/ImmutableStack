@@ -39,8 +39,8 @@ config :${AppNameSnake}, ${AppNameCamel}.Repo,
 ${devCorsConfig(AppNameSnake)}
 
 config :${AppNameSnake}_web, ${AppNameCamel}Web.Endpoint,
-  # Binding to loopback ipv4 address prevents access from other machines.
-  # Change to \`ip: {0, 0, 0, 0}\` to allow access from other machines.
+  # Bound to every interface, so other machines can connect. Change to \`ip: {127, 0, 0, 1}\` to
+  # prevent that.
   http: [ip: {0, 0, 0, 0}, port: 4000],
   check_origin: false,
   code_reloader: true,

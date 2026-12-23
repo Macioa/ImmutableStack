@@ -22,8 +22,11 @@ const account_access_test = ({
   import ${ApiNameCamel}.AuthTestHelpers
   import Ecto.Query
 
-  alias ${AppNameCamel}.AuthRepo, as: Repo
+  alias Ecto.Adapters.SQL.Sandbox
+
   alias ${ApiNameCamel}.Accounts
+
+  alias ${AppNameCamel}.AuthRepo, as: Repo
 
   alias ${ApiNameCamel}.Accounts.{
     AccessGroup,
@@ -37,7 +40,7 @@ const account_access_test = ({
   }
 
   setup do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
+    :ok = Sandbox.checkout(Repo)
     ${ApiNameCamel}.IthibatiHelpers.claim_instance!()
     Enum.each(["app_tag", "app_other"], &tag(&1, :app))
     Enum.each(["reports", "billing"], &tag(&1, :account))
@@ -357,12 +360,16 @@ const account_access_api_test = ({
   import ${ApiNameCamel}.AuthTestHelpers
   import Ecto.Query
 
-  alias ${AppNameCamel}.AuthRepo, as: Repo
+  alias Ecto.Adapters.SQL.Sandbox
+
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.{AccountAccess, AccountGroups, Offers}
+  alias ${ApiNameCamel}.Accounts.Reach
+
+  alias ${AppNameCamel}.AuthRepo, as: Repo
 
   setup do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
+    :ok = Sandbox.checkout(Repo)
     ${ApiNameCamel}.IthibatiHelpers.claim_instance!()
     tag("app_tag", :app)
     Enum.each(["reports", "billing"], &tag(&1, :account))
@@ -448,7 +455,7 @@ const account_access_api_test = ({
     assert %{"id" => id, "applies_to" => "subaccounts", "members" => false, "holders" => []} =
              Enum.find(access, &(&1["label"] == "Finance"))
 
-    reach = fn -> ${ApiNameCamel}.Accounts.Reach.of(person, ["billing"], []) end
+    reach = fn -> Reach.of(person, ["billing"], []) end
     assert reach.() == %{}
 
     admin |> call(:put, "/account_access/#{id}/users/#{person.id}", %{reason: "new"}) |> data()
@@ -521,15 +528,19 @@ const require_access_through_test = ({
 
   import ${ApiNameCamel}.AuthTestHelpers
 
-  alias ${AppNameCamel}.AuthRepo, as: Repo
+  alias Ecto.Adapters.SQL.Sandbox
+
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.{AccessGroup, AccountMember, UserAccountAccess}
+  alias ${ApiNameCamel}.Accounts.AccountGroups
   alias ${ApiNameCamel}.Plugs.RequireAccess
+
+  alias ${AppNameCamel}.AuthRepo, as: Repo
 
   @missing "601d74e4-a8d3-4b6e-8365-eddb4c893327"
 
   setup do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
+    :ok = Sandbox.checkout(Repo)
     ${ApiNameCamel}.IthibatiHelpers.claim_instance!()
     Enum.each(["app_tag", "app_inside"], &tag(&1, :app))
     Enum.each(["tag", "inside"], &tag(&1, :account))
@@ -807,7 +818,7 @@ const require_access_through_test = ({
 
     test "a row without an owner belongs to nobody", %{user: user, mine: mine} do
       shared = Repo.get!(AccessGroup, "group")
-      {:ok, own} = ${ApiNameCamel}.Accounts.AccountGroups.create(mine, "Own", ["tag"])
+      {:ok, own} = AccountGroups.create(mine, "Own", ["tag"])
       requirements = [tag: "tag", through: [account: {AccessGroup, :account_id}, repo: Repo]]
       assert user |> run(requirements, %{"id" => shared.name}) |> answer() == 404
       assert user |> run(requirements, %{"id" => own.name}) |> answer() == :passes
@@ -848,7 +859,7 @@ end
 `;
 
 const api_spec_test = ({
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   AppNameSnake,
   ApiNameCamel,
   ApiNameSnake,
@@ -880,7 +891,7 @@ const api_spec_test = ({
 
   defp spec do
     :${AppNameSnake}_${ApiNameSnake}
-    |> Application.app_dir(${AppNameCamel}.Swagger.spec_path())
+    |> Application.app_dir(ImmSpecNSwag.spec_path())
     |> File.read!()
     |> Jason.decode!()
   end
@@ -907,8 +918,9 @@ const auth_test_helpers = ({
   import Phoenix.ConnTest
   import Plug.Conn
 
-  alias ${AppNameCamel}.AuthRepo, as: Repo
   alias ${ApiNameCamel}.Accounts
+
+  alias ${AppNameCamel}.AuthRepo, as: Repo
 
   alias ${ApiNameCamel}.Accounts.{
     AccessGroup,
@@ -937,6 +949,17 @@ const auth_test_helpers = ({
     {:ok, user} = Accounts.register_user(%{email: unique_email(prefix), password: @password})
     user
   end
+
+  @doc "A user with the app-wide admin tag."
+  def app_admin do
+    admin = user("admin")
+    {:ok, _grant} = Accounts.grant_access(admin, "admin")
+    admin
+  end
+
+  @doc "The conn with the user's browser session."
+  def browser(conn, user),
+    do: init_test_session(conn, user_token: Accounts.generate_user_session_token(user))
 
   @doc "Marks the user's email confirmed."
   def confirmed(user),
@@ -999,8 +1022,13 @@ const auth_test_helpers = ({
     user
   end
 
-  @doc "An access tag of the given scope."
-  def tag(name, scope), do: Repo.insert!(%AccessTag{name: name, scope: scope})
+  @doc "An access tag of the given scope. A tag the app already has takes that scope."
+  def tag(name, scope) do
+    Repo.insert!(%AccessTag{name: name, scope: scope},
+      on_conflict: [set: [scope: scope]],
+      conflict_target: :name
+    )
+  end
 
   @doc "An access group of the given scope holding the tags."
   def group(name, scope, tags) do
@@ -1041,14 +1069,22 @@ const add_auth_account_access_tests = (appData: ApiAppData) => {
   return generateFiles(
     [
       [AuthTestDir, "account_access_test.exs", account_access_test(appData)],
-      [AuthTestDir, "account_access_api_test.exs", account_access_api_test(appData)],
+      [
+        AuthTestDir,
+        "account_access_api_test.exs",
+        account_access_api_test(appData),
+      ],
       [
         join(AuthTestDir, "plugs"),
         "require_access_through_test.exs",
         require_access_through_test(appData),
       ],
       [AuthTestDir, "api_spec_test.exs", api_spec_test(appData)],
-      [join(AuthAppDir, "test/support"), "auth_test_helpers.ex", auth_test_helpers(appData)],
+      [
+        join(AuthAppDir, "test/support"),
+        "auth_test_helpers.ex",
+        auth_test_helpers(appData),
+      ],
     ],
     "add_auth_account_access_tests",
   );

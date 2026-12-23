@@ -142,7 +142,10 @@ import {
   add_auth_account_access_ui,
   add_auth_account_security,
   add_auth_sign_in_lockout,
+  add_auth_password_sign_in,
   add_auth_admin_dashboard,
+  add_auth_admin_tabs,
+  add_auth_admin_actions,
   add_auth_security_env,
   add_auth_utils,
 } from "../../generators/add_auth";
@@ -168,6 +171,7 @@ import { log } from "../../utils/logger";
 import { timed } from "../../utils/profile";
 import { join } from "../../utils/path";
 import { add_db } from "../add_db";
+import { sync_graphql_auth } from "@/injectors/add_graphql";
 import { add_auth_swagger } from "../../generators/add_auth/add_auth_swagger";
 import { inject_swagger_auth, swagger_update } from "../../injectors/add_auth/inject_swagger_auth";
 
@@ -315,7 +319,10 @@ const add_auth_modules = async (apiAppData: ApiAppData) => {
         add_auth_account_access_ui(apiAppData),
         add_auth_account_security(apiAppData),
         add_auth_sign_in_lockout(apiAppData),
+        add_auth_password_sign_in(apiAppData),
         add_auth_admin_dashboard(apiAppData),
+        add_auth_admin_tabs(apiAppData),
+        add_auth_admin_actions(apiAppData),
         add_auth_security_env(apiAppData),
         add_auth_utils(apiAppData),
       ]),
@@ -385,9 +392,10 @@ const add_auth_config = async (apiAppData: ApiAppData) => {
 /** The shared auth system: auth API app, its database, backend modules and the shared TypeScript lib */
 const add_auth_system = async (apiAppData: ApiAppData) => {
   const modules = await add_auth_modules(apiAppData),
-    config = await add_auth_config(apiAppData);
+    config = await add_auth_config(apiAppData),
+    graphql = await sync_graphql_auth(apiAppData);
 
-  return [...modules, ...config];
+  return [...modules, ...config, ...graphql];
 };
 
 /** The auth app and the shared UserMenu exist only once add_auth has run */

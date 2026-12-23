@@ -16,9 +16,10 @@ const update_list = ({ pluralNameSnake, context, genName, WebModule }: StringOnl
   validate({ pluralNameSnake, context, genName, WebModule }, "update_list");
   return `
     def update(conn, ${genName}_list) when is_list(${genName}_list) do
-      with {:ok, ${pluralNameSnake}, []} <- ${context}.update_${genName}(${genName}_list) do
-        render(conn, :show, ${pluralNameSnake}: ${pluralNameSnake})
-      else
+      case ${context}.update_${genName}(${genName}_list) do
+        {:ok, ${pluralNameSnake}, []} ->
+          render(conn, :show, ${pluralNameSnake}: ${pluralNameSnake})
+
         {:partial_success, updated_${pluralNameSnake}, failed_${pluralNameSnake}} ->
           conn
           |> put_status(:partial_content)

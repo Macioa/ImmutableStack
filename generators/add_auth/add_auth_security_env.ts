@@ -1,5 +1,5 @@
 /**
- * Writes SecurityEnv: every security setting built from env in one documented module, applied by runtime.exs.
+ * Writes SecurityEnv: every security setting built from <App>.Settings in one documented module, applied by runtime.exs.
  *
  * @module generators/add_auth/add_auth_security_env
  * @example
@@ -11,6 +11,9 @@
 import { join } from "@/utils/path";
 import { generateFiles } from "..";
 import { ApiAppData } from "../add_api";
+import { authSecret } from "./prod_secrets";
+
+const oauthKey = authSecret("OAUTH_TOKEN_KEY");
 
 const security_env_module = ({
   AppNameCamel,
@@ -19,9 +22,9 @@ const security_env_module = ({
   ApiNameSnake,
 }: ApiAppData) => `defmodule ${AppNameCamel}.SecurityEnv do
   @moduledoc """
-  Builds the security settings from env, for config/runtime.exs, as \`{app, settings}\` pairs.
+  Builds the security settings from ${AppNameCamel}.Settings, for config/runtime.exs, as \`{app, settings}\` pairs.
 
-  | Env | Default | What it does |
+  | Setting | Default | What it does |
   |---|---|---|
   | \`SIGN_IN_LOCKOUT_ATTEMPTS\` | 10 | Failed sign-ins (password or second factor), per email and per IP, before a lock. 0 turns lockout off |
   | \`SIGN_IN_LOCKOUT_WINDOW_MINUTES\` | 15 | Minutes the failures are counted in |
@@ -30,7 +33,7 @@ const security_env_module = ({
   | \`SESSION_MAX_HOURS\` | 12 | Hours after sign-in a session ends, however active |
   | \`REQUIRE_2FA\` | config file (false) | \`true\` requires two-factor for everyone, over every account's setting |
   | \`ALLOW_EMAIL_CODES\` | true | \`false\` stops emailed codes counting as a second factor, over every account's setting |
-  | \`OAUTH_TOKEN_KEY\` | local key outside prod | Base64 of 32 random bytes (\`openssl rand -base64 32\`) that encrypts stored OAuth tokens |
+  | \`OAUTH_TOKEN_KEY\` | local key outside prod | Base64 of 32 random bytes (${oauthKey.generate}) that encrypts stored OAuth tokens |
 
   The session defaults follow NIST 800-63B AAL2 (12 hours, 30 minutes idle) and the CJIS
   30 minute idle lock. Accounts can still require two-factor, or turn emailed codes off, for
@@ -38,10 +41,12 @@ const security_env_module = ({
 
   ## Examples
 
-      System.get_env()
+      ${AppNameCamel}.Settings.all()
       |> ${AppNameCamel}.SecurityEnv.config(key_required: config_env() == :prod)
       |> Enum.each(fn {app, settings} -> config(app, settings) end)
   """
+  alias ${ApiNameCamel}.Accounts.SessionRotation
+
   alias ${AppNameCamel}.Utils.Env
 
   @doc """
@@ -53,7 +58,7 @@ const security_env_module = ({
       {:ithibati, session_validity: {Env.int(env, "SESSION_IDLE_MINUTES", 30), :minute}},
       {:${AppNameSnake},
        [
-         {${ApiNameCamel}.Accounts.SessionRotation, max_hours: Env.int(env, "SESSION_MAX_HOURS", 12)},
+         {SessionRotation, max_hours: Env.int(env, "SESSION_MAX_HOURS", 12)},
          allow_email_codes: Env.bool(env, "ALLOW_EMAIL_CODES", true)
        ] ++ require_2fa(env)}
     ] ++ oauth_token_key(env, Keyword.get(opts, :key_required, false))
@@ -91,6 +96,8 @@ const security_env_test = ({
 }: ApiAppData) => `defmodule ${AppNameCamel}.SecurityEnvTest do
   use ExUnit.Case, async: true
 
+  alias ${ApiNameCamel}.Accounts.SessionRotation
+
   alias ${AppNameCamel}.SecurityEnv
   alias ${AppNameCamel}.Utils.{Env, RemoteIp}
 
@@ -117,7 +124,7 @@ const security_env_test = ({
            ]
 
     assert config[:ithibati][:session_validity] == {30, :minute}
-    assert config[:${AppNameSnake}][${ApiNameCamel}.Accounts.SessionRotation] == [max_hours: 12]
+    assert config[:${AppNameSnake}][SessionRotation] == [max_hours: 12]
     assert config[:${AppNameSnake}][:allow_email_codes] == true
     refute Keyword.has_key?(config[:${AppNameSnake}], :require_2fa)
     refute Keyword.has_key?(config, :${AppNameSnake}_${ApiNameSnake}_db)

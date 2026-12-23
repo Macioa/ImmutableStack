@@ -1,5 +1,6 @@
 /**
  * Passkeys, recovery codes, invitations and the first-account claim (ithibati).
+ * Templates mirror a verified sample app; app names are interpolated.
  *
  * @module generators/add_auth/add_auth_passkeys
  * @example
@@ -11,9 +12,6 @@
 import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
-
-// Passkeys, recovery codes, invitations and the first-account claim (ithibati).
-// Templates mirror a verified sample app; app names are interpolated.
 
 const add_auth_passkey_handler = async ({
   AppDir,
@@ -55,9 +53,13 @@ const add_auth_passkey_handler = async ({
 
   alias Ecto.Multi
   alias Ithibati.Identity.{Grant, Instance, Invitations, Passkeys}
+
   alias ${ApiNameCamel}.Accounts
+  alias ${ApiNameCamel}.Accounts.Recovery
+  alias ${ApiNameCamel}.Accounts.TwoFactor
   alias ${ApiNameCamel}.Accounts.User
   alias ${ApiNameCamel}.UserAuth
+
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
   @impl true
@@ -106,7 +108,7 @@ const add_auth_passkey_handler = async ({
     |> accept_invitation(params)
     |> Accounts.claim_first_account(get_session(conn, :initial_claim_authorization))
     |> Accounts.create_personal_account()
-    |> Grant.with_key_and_codes(key_attrs, count: ${ApiNameCamel}.Accounts.Recovery.count())
+    |> Grant.with_key_and_codes(key_attrs, count: Recovery.count())
     |> Repo.transaction()
     |> case do
       {:ok, %{account: user, recovery_codes: codes}} ->
@@ -121,18 +123,21 @@ const add_auth_passkey_handler = async ({
   end
 
   @impl true
+  def authenticate(_conn, %User{locked_at: %DateTime{}}), do: {:error, :user_locked}
+
   def authenticate(conn, user), do: {:ok, verify_email_or(conn, user, &signed_in(&1, user))}
 
   defp verify_email_or(conn, user, sign_in) do
-    if ${ApiNameCamel}.Accounts.TwoFactor.email_unverified?(user) do
-      ${ApiNameCamel}.Accounts.TwoFactor.deliver_email_code(user)
-      json(conn, ${ApiNameCamel}.ResponseBodies.two_factor(${ApiNameCamel}.Accounts.TwoFactor.challenge_payload(user)))
+    if TwoFactor.email_unverified?(user) do
+      TwoFactor.deliver_email_code(user)
+      json(conn, ${ApiNameCamel}.ResponseBodies.two_factor(TwoFactor.challenge_payload(user)))
     else
       sign_in.(conn)
     end
   end
 
   @impl true
+  def recovered(_conn, %User{locked_at: %DateTime{}}, _fresh), do: {:error, :user_locked}
   def recovered(conn, user, nil), do: authenticate(conn, user)
   def recovered(conn, user, fresh), do: {:ok, signed_in(conn, user, %{recovery_codes: fresh})}
 
@@ -212,7 +217,7 @@ end
   );
 
 const add_auth_passkey_json_controller = async ({
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   AppDir,
   AppNameSnake,
   ApiNameSnake,
@@ -242,9 +247,11 @@ const add_auth_passkey_json_controller = async ({
   Password accounts may drop their last passkey; passkey-only accounts may not.
   """
   use ${ApiNameCamel}, :controller
-  use ${AppNameCamel}.Utils.DeclareAuth
+  use ImmSpecNSwag.DeclareAuth
 
   alias Ithibati.Identity.Passkeys
+
+  alias ImmSpecNSwag.ImmErrorBody, as: ErrorBody
 
   Module.register_attribute(__MODULE__, :field_types, persist: true)
   @field_types data: {:array, {:map, :string}}
@@ -282,7 +289,7 @@ const add_auth_passkey_json_controller = async ({
   defp reply({:ok, key}, conn), do: json(conn, ${ApiNameCamel}.ResponseBodies.data(${ApiNameCamel}.ResponseBodies.passkey(key)))
 
   defp reply({:error, reason}, conn),
-    do: conn |> put_status(:unprocessable_entity) |> json(${AppNameCamel}.Utils.ErrorBody.error(reason))
+    do: conn |> put_status(:unprocessable_entity) |> json(ErrorBody.error(reason))
 end
 `,
     },
@@ -290,7 +297,7 @@ end
   );
 
 const add_auth_recovery_code_json_controller = async ({
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   AppDir,
   AppNameSnake,
   ApiNameSnake,
@@ -317,9 +324,10 @@ const add_auth_recovery_code_json_controller = async ({
   Issuing codes invalidates the old batch; the new codes are shown once and never again.
   """
   use ${ApiNameCamel}, :controller
-  use ${AppNameCamel}.Utils.DeclareAuth
+  use ImmSpecNSwag.DeclareAuth
 
   alias Ithibati.Identity.RecoveryCodes
+
   alias ${ApiNameCamel}.Accounts.Recovery
   alias ${ApiNameCamel}.ApiSchemas
 
@@ -382,11 +390,14 @@ const add_auth_invitation_json_controller = async ({
   With an email the invitation is locked to it, and emailed to them; without one the invitee picks their own.
   """
   use ${ApiNameCamel}, :controller
-  use ${AppNameCamel}.Utils.DeclareAuth
+  use ImmSpecNSwag.DeclareAuth
 
   alias Ithibati.Identity.Invitations
+
   alias ${ApiNameCamel}.Accounts.{Invitation, UserNotifier}
+
   alias ${AppNameCamel}.AuthRepo, as: Repo
+  alias ImmSpecNSwag.ImmErrorBody, as: ErrorBody
 
   alias ${ApiNameCamel}.ApiSchemas
 
@@ -432,7 +443,7 @@ const add_auth_invitation_json_controller = async ({
         json(conn, ${ApiNameCamel}.ResponseBodies.data(${ApiNameCamel}.ResponseBodies.created_invitation(invitation)))
 
       {:error, changeset} ->
-        conn |> put_status(:unprocessable_entity) |> json(${AppNameCamel}.Utils.ErrorBody.field_errors(changeset))
+        conn |> put_status(:unprocessable_entity) |> json(ErrorBody.field_errors(changeset))
     end
   end
 
@@ -461,7 +472,7 @@ end
   );
 
 const add_auth_setup_json_controller = async ({
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   AppDir,
   AppNameSnake,
   ApiNameSnake,
@@ -486,9 +497,11 @@ const add_auth_setup_json_controller = async ({
   The schema is a local call: PhoenixSpec reads a zero-arity remote call as a schema field, ignoring @field_types.
   """
   use ${ApiNameCamel}, :controller
-  use ${AppNameCamel}.Utils.DeclareAuth
+  use ImmSpecNSwag.DeclareAuth
 
   alias Ithibati.Identity.Instance
+
+  alias ImmSpecNSwag.ImmErrorBody, as: ErrorBody
 
   Module.register_attribute(__MODULE__, :field_types, persist: true)
   @field_types needs_setup: :boolean
@@ -501,7 +514,7 @@ const add_auth_setup_json_controller = async ({
         conn |> put_session(:initial_claim_authorization, proof) |> json(${ApiNameCamel}.ResponseBodies.status("authorized"))
 
       {:error, reason} ->
-        conn |> put_status(:unprocessable_entity) |> json(${AppNameCamel}.Utils.ErrorBody.error(reason))
+        conn |> put_status(:unprocessable_entity) |> json(ErrorBody.error(reason))
     end
   end
 
@@ -537,11 +550,13 @@ const add_auth_setup_code_task = async ({
   """
   use Mix.Task
 
+  alias Ithibati.Identity.Instance
+
   @requirements ["app.start"]
 
   @impl true
   def run(_args) do
-    case Ithibati.Identity.Instance.issue_code() do
+    case Instance.issue_code() do
       {:ok, code} -> Mix.shell().info(code)
       {:error, reason} -> Mix.raise("No code issued: #{reason}")
     end
@@ -552,7 +567,11 @@ end
     "add_auth_setup_code_task",
   );
 
-const add_auth_credo = async ({ AppDir, AppNameSnake, ApiNameSnake }: ApiAppData) =>
+const add_auth_credo = async ({
+  AppDir,
+  AppNameSnake,
+  ApiNameSnake,
+}: ApiAppData) =>
   generateFile(
     {
       dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}`),
@@ -601,6 +620,7 @@ const add_auth_ithibati_helpers = async ({
   """
   alias Ecto.Multi
   alias Ithibati.Identity.Instance
+
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.User
 
@@ -658,13 +678,17 @@ const add_auth_sessions_test = async ({
   """
   use ${ApiNameCamel}.ConnCase, async: false
 
-  alias ${AppNameCamel}.AuthRepo, as: Repo
+  alias Ecto.Adapters.SQL.Sandbox
+  alias Ithibati.Web.Gate
+
   alias ${ApiNameCamel}.Accounts
+
+  alias ${AppNameCamel}.AuthRepo, as: Repo
 
   @password "a valid long password"
 
   setup do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
+    :ok = Sandbox.checkout(Repo)
     email = "user#{System.unique_integer([:positive])}@example.com"
     {:ok, user} = Accounts.register_user(%{email: email, password: @password})
     {:ok, user: user}
@@ -704,7 +728,7 @@ const add_auth_sessions_test = async ({
 
   test "sign out everywhere revokes every session and disconnects sockets", %{user: user} do
     [first, second] = [log_in(user), log_in(user)]
-    topic = second |> Base.url_decode64!() |> Ithibati.Web.Gate.live_socket_id()
+    topic = second |> Base.url_decode64!() |> Gate.live_socket_id()
     ${ApiNameCamel}.Endpoint.subscribe(topic)
 
     build_conn() |> put_req_header("authorization", "Bearer " <> first) |> delete("/api/users/sessions")
@@ -736,8 +760,10 @@ const add_auth_ceremony_test = async ({
       content: `defmodule ${ApiNameCamel}.Ithibati.CeremonyTest do
   use ${ApiNameCamel}.ConnCase, async: false
 
+  alias Ecto.Adapters.SQL.Sandbox
+
   setup do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(${AppNameCamel}.AuthRepo)
+    :ok = Sandbox.checkout(${AppNameCamel}.AuthRepo)
     ${ApiNameCamel}.IthibatiHelpers.claim_instance!()
     :ok
   end
@@ -785,12 +811,15 @@ const add_auth_passkey_management_test = async ({
       content: `defmodule ${ApiNameCamel}.Ithibati.PasskeyManagementTest do
   use ${ApiNameCamel}.ConnCase, async: false
 
+  alias Ecto.Adapters.SQL.Sandbox
   alias Ithibati.Identity.{Passkeys, Sessions}
+
   alias ${ApiNameCamel}.Accounts.User
+
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
   setup do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
+    :ok = Sandbox.checkout(Repo)
   end
 
   defp user(attrs) do
@@ -872,12 +901,15 @@ const add_auth_recovery_codes_test = async ({
       content: `defmodule ${ApiNameCamel}.Ithibati.RecoveryCodesTest do
   use ${ApiNameCamel}.ConnCase, async: false
 
+  alias Ecto.Adapters.SQL.Sandbox
   alias Ithibati.Identity.{RecoveryCodes, Sessions}
+
   alias ${ApiNameCamel}.Accounts.User
+
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
   setup do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
+    :ok = Sandbox.checkout(Repo)
     {:ok, user: Repo.insert!(%User{email: "user#{System.unique_integer([:positive])}@example.com"})}
   end
 
@@ -939,13 +971,16 @@ const add_auth_invitations_test = async ({
       content: `defmodule ${ApiNameCamel}.Ithibati.InvitationsTest do
   use ${ApiNameCamel}.ConnCase, async: false
 
+  alias Ecto.Adapters.SQL.Sandbox
   alias Ecto.Multi
   alias Ithibati.Identity.{Invitations, Sessions}
+
   alias ${ApiNameCamel}.Accounts.{AccessTag, Invitation, User, UserAccess}
+
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
   setup do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
+    :ok = Sandbox.checkout(Repo)
     Repo.insert!(%AccessTag{name: "invitations"}, on_conflict: :nothing)
     inviter = Repo.insert!(%User{email: "inviter#{System.unique_integer([:positive])}@example.com"})
     {:ok, inviter: inviter}
@@ -1047,10 +1082,11 @@ const add_auth_operator_guard_test = async ({
   """
   use ${ApiNameCamel}.ConnCase, async: false
 
+  alias Ecto.Adapters.SQL.Sandbox
   alias Ithibati.Identity.Instance
 
   setup do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(${AppNameCamel}.AuthRepo)
+    :ok = Sandbox.checkout(${AppNameCamel}.AuthRepo)
     Application.put_env(:ithibati, :initial_claim, :operator_code)
     on_exit(fn -> Application.delete_env(:ithibati, :initial_claim) end)
   end
@@ -1103,7 +1139,11 @@ end
     "add_auth_operator_guard_test",
   );
 
-const add_auth_browser_test = async ({ WebDir, AppNameCamel, ApiNameCamel }: ApiAppData) =>
+const add_auth_browser_test = async ({
+  WebDir,
+  AppNameCamel,
+  ApiNameCamel,
+}: ApiAppData) =>
   generateFile(
     {
       dir: join(WebDir || "", `test/browser`),
@@ -1121,21 +1161,25 @@ const add_auth_browser_test = async ({ WebDir, AppNameCamel, ApiNameCamel }: Api
   The Playwright server gets a free port, so another project's cannot collide with it. Closing
   the port does not stop node on Windows, so its process tree is killed. Tests wait for it to listen
   before connecting.
+
+  Run with: BROWSER_TESTS=1 mix test --only e2e
   """
-  # Run with: BROWSER_TESTS=1 mix test --only e2e
   use PhoenixTest.Playwright.Case, async: false
 
   import Ithibati.Testing.Passkeys
 
+  alias Ecto.Adapters.SQL.Sandbox
   alias Ithibati.Identity.Passkeys
+
   alias ${ApiNameCamel}.Accounts.{User, UserAccess}
+
   alias ${AppNameCamel}.AuthRepo
 
   @moduletag :e2e
 
   setup do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(AuthRepo)
-    Ecto.Adapters.SQL.Sandbox.mode(AuthRepo, {:shared, self()})
+    :ok = Sandbox.checkout(AuthRepo)
+    Sandbox.mode(AuthRepo, {:shared, self()})
   end
 
   defp menu(conn, item),
@@ -1356,7 +1400,11 @@ end
     "add_auth_web_test_helper",
   );
 
-const add_auth_passkey_requests = async ({ LibDir, AppNameSnake, ApiNameSnake }: ApiAppData) =>
+const add_auth_passkey_requests = async ({
+  LibDir,
+  AppNameSnake,
+  ApiNameSnake,
+}: ApiAppData) =>
   generateFile(
     {
       dir: join(LibDir || "", `lib/typescript/requests`),

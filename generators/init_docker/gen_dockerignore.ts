@@ -1,5 +1,5 @@
 /**
- * Writes the umbrella project's .dockerignore.
+ * Writes the umbrella project's .dockerignore. It keeps local settings (.env, keys and connections files) out of every image.
  *
  * @module generators/init_docker/gen_dockerignore
  * @example
@@ -19,7 +19,10 @@ deps
 node_modules
 **/node_modules
 **/_build
-docker`;
+docker
+.env
+config/*/external_service_keys
+config/*/connections`;
 
   return generateFile({ filename, dir, content }, "gen_docker_ignore");
 };

@@ -2,6 +2,9 @@
  * Writes the project's Docker files; sync_docker regenerates them, and the README's app list, for the
  * current components.
  *
+ * Each generator that adds a component runs sync_docker after declaring it. Only new components get
+ * a dockerfile; the compose files are rewritten.
+ *
  * @module composite/init_docker/index
  * @example
  * ```ts
@@ -29,9 +32,6 @@ import { execute } from "@/runners/index";
 const init_package_json = async ({ UmbrellaDir }: AppData) =>
   execute({ dir: UmbrellaDir, command: "npm init -y" }, "init_package_json");
 
-// Every component's dockerfile (new ones only), all three compose files and the README's apps, from
-// the components list.
-// Each generator that adds a component runs it after declaring the component.
 const sync_docker = async (appData: AppData) => {
   const components = get_components(appData),
     services = servable(components),
@@ -45,7 +45,6 @@ const sync_docker = async (appData: AppData) => {
   return files.flat().filter((file): file is string => Boolean(file));
 };
 
-// The shared stages, settings and build/<env> folders, then the compose files (sync_docker)
 const init_docker = async (appData: AppData) => {
   const init = await Promise.all([
       gen_docker_shared(appData),

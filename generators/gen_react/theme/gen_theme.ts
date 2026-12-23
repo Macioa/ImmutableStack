@@ -109,7 +109,10 @@ const gen_theme = async ({ LibDir }: AppData) => {
       generateFile({ filename: `${name}.css`, dir, content: themeCss(name, theme) }),
       generateFile({ filename: `${name}.ts`, dir, content: themeTs(name, theme) }),
     ]);
-  return Promise.all([...themeFiles, generateFile({ filename: "base.css", dir, content: baseCss })]);
+  return Promise.all([
+    ...themeFiles,
+    generateFile({ filename: "base.css", dir, content: baseCss }),
+  ]);
 };
 
 export { gen_theme, DEFAULT_THEME, THEME_NAMES };

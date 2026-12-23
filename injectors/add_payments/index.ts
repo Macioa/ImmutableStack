@@ -3,6 +3,10 @@
  * mishka_installer's Mnesia folder is set in config/runtime.exs, one per node name: Mnesia ties its
  * files to the node that made them, so a named node or a release never opens another node's files.
  *
+ * Webhooks arrive at /pay/webhooks/<provider>/<master account id>, signed by the provider. They
+ * need the raw body, so their plug goes before Plug.Parsers. The other routes are signed in with an
+ * auth token.
+ *
  * @module injectors/add_payments/index
  * @example
  * ```ts
@@ -26,6 +30,7 @@ import {
   envKeyFile,
   envKeysDir,
 } from "@/utils/config_paths";
+import { inject_after_settings } from "@/injectors/shared/runtime_config";
 import type { PaymentsAppData } from "@/generators/add_payments";
 import { edit_once } from "@/utils/edit_once";
 import { AUTH_API } from "@/generators/add_payments/payments_app_data";
@@ -112,14 +117,12 @@ const add_payments_application = ({ BillingDir, BillingApp, Web }: PaymentsAppDa
       (m) =>
         m.replace(
           `${Web}.Endpoint`,
-          `# Payments (immutable -add_payments)\n        MishkaPay.Registry,\n        ${Web}.Payments.Keys,\n        ${Web}.Payments.WebhookListener,\n        ${Web}.Endpoint`,
+          `MishkaPay.Registry,\n        ${Web}.Payments.Keys,\n        ${Web}.Payments.WebhookListener,\n        ${Web}.Endpoint`,
         ),
       "add_payments_application",
     ),
   );
 
-/** Webhooks need the raw body, so the plug goes before Plug.Parsers
- */
 const add_payments_endpoint = ({ BillingDir, BillingApp }: PaymentsAppData) =>
   formatted(
     edit_once(
@@ -129,15 +132,13 @@ const add_payments_endpoint = ({ BillingDir, BillingApp }: PaymentsAppData) =>
       (m) =>
         m.replace(
           /plug\(?Plug\.Parsers/,
-          (p) =>
-            `# Payment providers' signed webhooks: /pay/webhooks/<provider>/<master account id>\n  plug(MishkaPay.Webhook, at: "/pay/webhooks")\n\n  ${p}`,
+          (p) => `plug(MishkaPay.Webhook, at: "/pay/webhooks")\n\n  ${p}`,
         ),
       "add_payments_endpoint",
     ),
   );
 
-const ROUTES = (Web: string) => `
-  # Plans, checkout, payments and entitlements (immutable -add_payments): signed in with an auth token
+const signedInPaymentRoutes = (Web: string) => `
   pipeline :payments_api do
     plug(:accepts, ["json"])
     plug(${AUTH_API.ApiNameCamel}.Plugs.ApiAuth)
@@ -162,7 +163,7 @@ const add_payments_router = ({ BillingDir, BillingApp, Web }: PaymentsAppData) =
       join(BillingDir, `lib/${BillingApp}/router.ex`),
       "PaymentsJSONController",
       /(\n\s*if Application\.compile_env\(:\w+, :dev_routes\) do)/,
-      (m) => `${ROUTES(Web)}${m}`,
+      (m) => `${signedInPaymentRoutes(Web)}${m}`,
       "add_payments_router",
     ),
   );
@@ -263,14 +264,21 @@ const add_payments_env_keys = ({ UmbrellaDir, AppNameSnake }: PaymentsAppData, e
 
 const RUNTIME_MARKER = "# Payments (external_service_keys/payments.exs)";
 
-const add_payments_runtime_keys = ({ UmbrellaDir, BillingApp }: PaymentsAppData) =>
+/** Elixir's [stripe: [:secret_key, ...], ...], the settings the gateway reads */
+const paymentGroups = PAYMENT_GROUPS.map(
+  ({ group, keys }) => `${group}: [${keys.map(([key]) => `:${key}`).join(", ")}]`,
+).join(", ");
+
+const runtimePayments = ({ BillingApp, AppNameCamel }: PaymentsAppData) => `
+${RUNTIME_MARKER}: a provider takes payments once its secret resolves
+config :${BillingApp}, payments: ${AppNameCamel}.Settings.groups(${paymentGroups})
+`;
+
+const add_payments_runtime_keys = (data: PaymentsAppData) =>
   formatted(
-    edit_once(
-      join(UmbrellaDir, "config", "runtime.exs"),
-      RUNTIME_MARKER,
-      /(_ = \{key, keys[^}]*\}\n)/,
-      (m) =>
-        `${m}\n${RUNTIME_MARKER}: a provider takes payments once its secret resolves\nconfig :${BillingApp}, payments: keys.(:payments)\n`,
+    inject_after_settings(
+      data,
+      { marker: RUNTIME_MARKER, block: runtimePayments(data) },
       "add_payments_runtime_keys",
     ),
   );
@@ -289,7 +297,7 @@ const add_payments_seeds = ({ SeedsFile, Web }: PaymentsAppData) =>
         "Payments.Seeds",
         /\s*$/,
         () =>
-          `\n\n# Example billing at $0.01: plans, a demo account tree, subscriptions, purchases and payments (immutable -add_payments)\nif Code.ensure_loaded?(${Web}.Payments.Seeds), do: ${Web}.Payments.Seeds.run()\n`,
+          `\n\n# Example billing at $0.50: plans, a demo account tree, subscriptions, purchases and payments (immutable -add_payments)\nif Code.ensure_loaded?(${Web}.Payments.Seeds), do: ${Web}.Payments.Seeds.run()\n`,
         "add_payments_seeds",
       )
     : [];

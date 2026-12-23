@@ -14,7 +14,7 @@ import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 
 const swagger_oauth_controller = ({
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   ApiNameCamel,
 }: ApiAppData) => `defmodule ${ApiNameCamel}.SwaggerOAuthController do
   @moduledoc """
@@ -34,10 +34,11 @@ const swagger_oauth_controller = ({
   Without PKCE there is nothing to check; with it, the verifier must hash to the challenge.
   """
   use ${ApiNameCamel}, :controller
-  use ${AppNameCamel}.Utils.DeclareAuth
+  use ImmSpecNSwag.DeclareAuth
 
   alias ${ApiNameCamel}.Accounts
-  alias ${ApiNameCamel}.Accounts.{ApiToken, TwoFactor}
+  alias ${ApiNameCamel}.Accounts.{ApiToken, PasswordSignIn}
+  alias ${ApiNameCamel}.OAuth.Adapter
 
   @code_salt "swagger oauth code"
   @code_max_age 60
@@ -104,9 +105,10 @@ const swagger_oauth_controller = ({
   @doc "Trades a password or an authorization code for an access token."
   @auth :public
   def token(conn, %{"grant_type" => "password", "username" => email, "password" => password}) do
-    case Accounts.get_user_by_email_and_password(email, password) do
-      nil -> oauth_error(conn, "invalid_grant", "Invalid email or password")
-      user -> if TwoFactor.required?(user), do: two_factor_error(conn), else: grant(conn, user)
+    case PasswordSignIn.check(email, password, conn.remote_ip) do
+      {:ok, user} -> grant(conn, user)
+      {:two_factor, _user} -> two_factor_error(conn)
+      {:error, _reason, message} -> oauth_error(conn, "invalid_grant", message)
     end
   end
 
@@ -144,7 +146,7 @@ const swagger_oauth_controller = ({
   defp sign_in_first(conn, params) do
     back = ${ApiNameCamel}.Endpoint.url() <> "/oauth/authorize?" <> URI.encode_query(params)
 
-    case ${ApiNameCamel}.OAuth.Adapter.public_providers() do
+    case Adapter.public_providers() do
       [] -> conn |> put_status(:bad_request) |> text("No OAuth provider is configured; use the password flow.")
       [%{name: name}] -> redirect(conn, to: provider_path(name, back))
       providers -> conn |> put_resp_content_type("text/html") |> send_resp(200, chooser(providers, back))
@@ -177,8 +179,11 @@ const swagger_oauth_controller_test = ({
 }: ApiAppData) => `defmodule ${ApiNameCamel}.SwaggerOAuthControllerTest do
   use ${ApiNameCamel}.ConnCase, async: false
 
+  alias Ecto.Adapters.SQL.Sandbox
+
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.ApiToken
+
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
   @password "correct horse battery"
@@ -186,7 +191,7 @@ const swagger_oauth_controller_test = ({
   @verifier "a-long-enough-pkce-code-verifier-for-the-swagger-ui-test"
 
   setup do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
+    :ok = Sandbox.checkout(Repo)
     ${ApiNameCamel}.IthibatiHelpers.claim_instance!()
 
     {:ok, user} =

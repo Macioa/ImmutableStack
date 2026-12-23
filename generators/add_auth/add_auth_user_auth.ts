@@ -15,12 +15,15 @@ import { ApiAppData } from "../add_api";
 const add_auth_user_auth = async ({
   AppDir,
   AppNameSnake,
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   ApiNameSnake,
   ApiNameCamel,
 }: ApiAppData) => {
   const apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
-    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`),
+    dir = join(
+      AppDir || "",
+      `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`,
+    ),
     filename = "user_auth.ex",
     content = `defmodule ${ApiNameCamel}.UserAuth do
   @moduledoc """
@@ -53,7 +56,13 @@ const add_auth_user_auth = async ({
   import Plug.Conn
   import Phoenix.Controller
 
+  alias Ithibati.Identity.Sessions
+  alias Ithibati.Web.Gate
+
   alias ${ApiNameCamel}.Accounts
+  alias ${ApiNameCamel}.Accounts.ApiToken
+
+  alias ImmSpecNSwag.ImmErrorBody, as: ErrorBody
 
   @max_age 60 * 60 * 24 * 60
   @remember_me_cookie "_${apiAppName}_user_remember_me"
@@ -80,12 +89,12 @@ const add_auth_user_auth = async ({
 
     @access_cookie_defaults
     |> Keyword.merge(config)
-    |> Keyword.put(:max_age, ${ApiNameCamel}.Accounts.ApiToken.ttl())
+    |> Keyword.put(:max_age, ApiToken.ttl())
   end
 
   @doc "Sets the HttpOnly access cookie to a PASETO token granted for the session token."
   def put_access_cookie(conn, session_token) do
-    case ${ApiNameCamel}.Accounts.ApiToken.grant(session_token) do
+    case ApiToken.grant(session_token) do
       %{access_token: access} -> put_resp_cookie(conn, @access_cookie, access, access_cookie_options())
       _gone -> delete_access_cookie(conn)
     end
@@ -104,7 +113,7 @@ const add_auth_user_auth = async ({
   @doc "Refresh cookie options: the defaults, then config :${AppNameSnake}, ${ApiNameCamel}.UserAuth, refresh_cookie: [...]."
   def refresh_cookie_options do
     config = Application.get_env(:${AppNameSnake}, __MODULE__, [])[:refresh_cookie] || []
-    @refresh_cookie_defaults |> Keyword.merge(config) |> Keyword.put(:max_age, Ithibati.Identity.Sessions.max_age())
+    @refresh_cookie_defaults |> Keyword.merge(config) |> Keyword.put(:max_age, Sessions.max_age())
   end
 
   @doc "Sets the HttpOnly refresh cookie to the session token."
@@ -208,7 +217,7 @@ const add_auth_user_auth = async ({
 
   defp bearer_token(conn) do
     with ["Bearer " <> encoded] <- get_req_header(conn, "authorization"),
-         false <- ${ApiNameCamel}.Accounts.ApiToken.access_token?(encoded),
+         false <- ApiToken.access_token?(encoded),
          {:ok, token} <- Base.url_decode64(encoded) do
       {:ok, token}
     else
@@ -219,8 +228,8 @@ const add_auth_user_auth = async ({
   end
 
   defp access_user(["Bearer " <> token]) do
-    case ${ApiNameCamel}.Accounts.ApiToken.user_from_token(token) do
-      %{id: id} -> {:access, ${AppNameCamel}.AuthRepo.get(${ApiNameCamel}.Accounts.User, id)}
+    case ApiToken.user_from_token(token) do
+      %{id: id} -> {:access, id |> Accounts.find_user() |> Accounts.unlocked()}
       nil -> {:ok, nil}
     end
   end
@@ -345,14 +354,14 @@ const add_auth_user_auth = async ({
   defp put_token_in_session(conn, token) do
     conn
     |> put_session(:user_token, token)
-    |> put_session(:live_socket_id, Ithibati.Web.Gate.live_socket_id(token))
+    |> put_session(:live_socket_id, Gate.live_socket_id(token))
   end
 
   defp revoke_token(nil), do: :ok
 
   defp revoke_token(token) do
     Accounts.delete_user_session_token(token)
-    ${ApiNameCamel}.Endpoint.broadcast(Ithibati.Web.Gate.live_socket_id(token), "disconnect", %{})
+    ${ApiNameCamel}.Endpoint.broadcast(Gate.live_socket_id(token), "disconnect", %{})
   end
 
   defp maybe_store_return_to(%{method: "GET"} = conn) do
@@ -424,7 +433,7 @@ const add_auth_user_auth = async ({
     else
       conn
       |> put_status(:unauthorized)
-      |> json(${AppNameCamel}.Utils.ErrorBody.error("Not authenticated"))
+      |> json(ErrorBody.error("Not authenticated"))
       |> halt()
     end
   end

@@ -99,9 +99,13 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
       ${Web}.Payments.Gateway.MishkaPay.providers()
       ${Web}.Payments.Gateway.MishkaPay.fetch_checkout("stripe", checkout_id, tenant)
 
-  A completed checkout has been paid; whether the money settled is the payment's own status.
+  A completed checkout has been paid; whether it was refunded since is the payment's own status.
+  Canceling ends a subscription with its paid period, or at once where the provider has no such
+  cancel (PayPal).
   """
   @behaviour ${Web}.Payments.Gateway
+
+  alias MishkaPay.Errors.Unsupported
 
   @impl true
   def providers, do: MishkaPay.Application.plugins() |> Enum.map(&provider_id/1)
@@ -150,10 +154,21 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
 
   @impl true
   def fetch_checkout(provider, id, tenant) do
-    with {:ok, checkout} <- MishkaPay.fetch_checkout(provider, id, tenant) do
-      {:ok, %{status: checkout_status(checkout.status), payment_id: checkout.payment_id, subscription_id: checkout.subscription_id}}
+    with {:ok, checkout} <- MishkaPay.fetch_checkout(provider, id, tenant),
+         {:ok, status} <- payment_status(provider, checkout, tenant) do
+      {:ok, %{status: status, payment_id: checkout.payment_id, subscription_id: checkout.subscription_id}}
     end
   end
+
+  defp payment_status(provider, %{status: :complete, payment_id: id}, tenant) when is_binary(id) do
+    case MishkaPay.fetch_payment(provider, id, tenant) do
+      {:ok, %{status: status}} when status in [:refunded, :partially_refunded] -> {:ok, Atom.to_string(status)}
+      {:ok, _payment} -> {:ok, "paid"}
+      error -> error
+    end
+  end
+
+  defp payment_status(_provider, checkout, _tenant), do: {:ok, checkout_status(checkout.status)}
 
   defp checkout_status(:complete), do: "paid"
   defp checkout_status(:expired), do: "canceled"
@@ -166,7 +181,14 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
 
   @impl true
   def cancel_subscription(provider, id, tenant) do
-    with {:ok, subscription} <- MishkaPay.cancel_subscription(provider, id, tenant), do: {:ok, subscription_status(subscription)}
+    with {:ok, subscription} <- cancel_at_period_end(provider, id, tenant), do: {:ok, subscription_status(subscription)}
+  end
+
+  defp cancel_at_period_end(provider, id, tenant) do
+    case MishkaPay.cancel_subscription(provider, id, tenant, at: :period_end) do
+      {:error, %Unsupported{}} -> MishkaPay.cancel_subscription(provider, id, tenant, at: :now)
+      answer -> answer
+    end
   end
 
   defp subscription_status(subscription) do
@@ -316,6 +338,7 @@ const keys = ({ Web, BillingApp }: PaymentsAppData) => `defmodule ${Web}.Payment
   config/<env>/external_service_keys/payments.exs, Infisical, or env vars (STRIPE_SECRET_KEY,
   PAYPAL_CLIENT_ID...). Answer per tenant here to give each master account its own.
   A provider whose secret is blank answers nil, so mishka_pay reports MissingCredentials.
+  Stripe's merchant of record (Managed Payments) is off: it refuses items without a tax code.
 
   ## Examples
 
@@ -331,6 +354,7 @@ const keys = ({ Web, BillingApp }: PaymentsAppData) => `defmodule ${Web}.Payment
       secret_key: stripe[:secret_key],
       publishable_key: stripe[:publishable_key],
       webhook_secret: stripe[:webhook_secret],
+      merchant_of_record: false,
       mode: mode(stripe[:secret_key])
     })
   end

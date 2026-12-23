@@ -12,7 +12,11 @@ import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 
-const add_auth_response_bodies = async ({ AuthLibDir, AppNameCamel, ApiNameCamel }: ApiAppData) =>
+const add_auth_response_bodies = async ({
+  AuthLibDir,
+  AppNameCamel: _AppNameCamel,
+  ApiNameCamel,
+}: ApiAppData) =>
   generateFile(
     {
       dir: join(AuthLibDir, "controllers"),
@@ -21,7 +25,7 @@ const add_auth_response_bodies = async ({ AuthLibDir, AppNameCamel, ApiNameCamel
   @moduledoc """
   The typed JSON success bodies the auth API answers with. Each payload's type lives with the
   function that builds it (\`${ApiNameCamel}.Accounts\`, \`${ApiNameCamel}.Accounts.TwoFactor\`, ...); this module
-  types the envelopes around them. Error bodies are \`${AppNameCamel}.Utils.ErrorBody\`.
+  types the envelopes around them. Error bodies are \`ImmSpecNSwag.ImmErrorBody\`.
 
   ## Examples
 

@@ -44,6 +44,9 @@ import {
 import { sync_docker } from "@/composite/init_docker";
 import { gen_api_spec, apiSwagger } from "@/generators/init_phoenix/gen_swagger";
 import { inject_swagger_route } from "@/injectors/init_phoenix/inject_swagger_route";
+import { inject_api_auth_scheme } from "@/injectors/add_auth/inject_swagger_auth";
+import { has_auth_app } from "@/utils/auth_app";
+import { AUTH_API } from "@/generators/add_payments/payments_app_data";
 import { log } from "../../utils/logger";
 import { timed } from "../../utils/profile";
 
@@ -88,11 +91,16 @@ const injectApi = (apiAppData: ApiAppData) => {
   );
 };
 
+/** Signing in through auth, once there is an auth app; the auth app gets its own from add_auth */
+const signs_in = (apiAppData: ApiAppData) =>
+  has_auth_app(apiAppData) && apiAppData.ApiNameSnake !== AUTH_API.ApiNameSnake;
+
 /** Its ApiSpec, and Swagger's routes in its router (add_auth adds them again to its own router) */
 const addSwagger = async (apiAppData: ApiAppData) => {
   const swaggerApp = apiSwagger(apiAppData, apiAppData);
   return [
     await gen_api_spec(apiAppData, swaggerApp),
+    signs_in(apiAppData) ? await inject_api_auth_scheme(apiAppData, swaggerApp) : [],
     await inject_swagger_route(apiAppData, swaggerApp),
   ];
 };

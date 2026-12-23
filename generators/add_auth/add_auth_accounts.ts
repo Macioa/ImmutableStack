@@ -32,6 +32,12 @@ const add_auth_accounts_context = async ({
 
   import Ecto.Query, warn: false
   import ${AppNameCamel}.Utils.Expiry, only: [unexpired: 1]
+  alias Ithibati.Identity.Instance
+  alias Ithibati.Identity.Sessions
+  alias Ithibati.Web.Gate
+
+  alias ${ApiNameCamel}.Accounts.SessionRotation
+
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
   alias ${ApiNameCamel}.Accounts.{
@@ -46,8 +52,6 @@ const add_auth_accounts_context = async ({
     UserToken,
     UserNotifier
   }
-
-  ## Database getters
 
   @doc """
   Gets a user by email.
@@ -106,8 +110,6 @@ const add_auth_accounts_context = async ({
   """
   def get_user!(id), do: Repo.get!(User, id)
 
-  ## User registration
-
   @doc """
   Registers a user.
 
@@ -141,9 +143,9 @@ const add_auth_accounts_context = async ({
   carries the operator's proof claims; elsewhere the first sign-up of any kind does.
   """
   def claim_first_account(multi, authorization \\\\ nil) do
-    if Ithibati.Identity.Instance.needs_setup?() and (authorization || not operator_claim?()) do
+    if Instance.needs_setup?() and (authorization || not operator_claim?()) do
       multi
-      |> Ithibati.Identity.Instance.claim(authorization: authorization)
+      |> Instance.claim(authorization: authorization)
       |> Ecto.Multi.insert(:admin, &%UserAccess{user_id: &1.account.id, tag_id: "invitations"})
       |> Ecto.Multi.insert(:admin_app, &%UserAccess{user_id: &1.account.id, tag_id: "admin"})
     else
@@ -166,8 +168,6 @@ const add_auth_accounts_context = async ({
   def change_user_registration(%User{} = user, attrs \\\\ %{}) do
     User.registration_changeset(user, attrs, hash_password: false, validate_email: false)
   end
-
-  ## Settings
 
   @doc """
   Returns an %Ecto.Changeset{} for changing the user email.
@@ -301,38 +301,39 @@ const add_auth_accounts_context = async ({
   def set_user_password(user, current_password, attrs),
     do: update_user_password(user, current_password || "", attrs)
 
-  ## Session
-
   @doc """
   Generates a session token that opens a new rotation family.
   """
-  def generate_user_session_token(user), do: ${ApiNameCamel}.Accounts.SessionRotation.start(user)
+  def generate_user_session_token(user), do: SessionRotation.start(user)
 
   @doc """
   Trades a session (refresh) token for a new one: {:ok, token, user}, {:error, :rotated | :reused} or :error.
   """
-  def rotate_user_session_token(token), do: ${ApiNameCamel}.Accounts.SessionRotation.rotate(token)
+  def rotate_user_session_token(token), do: SessionRotation.rotate(token)
 
   @doc """
   Gets the user with the given signed token.
   """
-  def get_user_by_session_token(token), do: Ithibati.Identity.Sessions.get_user_by_session_token(token)
+  def get_user_by_session_token(token),
+    do: token |> Sessions.get_user_by_session_token() |> unlocked()
+
+  @doc "The user, or nil when there is none or an admin locked them."
+  def unlocked(%User{locked_at: nil} = user), do: user
+  def unlocked(_locked_or_missing), do: nil
 
   @doc """
   Deletes the signed token with the given context.
   """
-  def delete_user_session_token(token), do: Ithibati.Identity.Sessions.delete_session_token(token)
+  def delete_user_session_token(token), do: Sessions.delete_session_token(token)
 
   @doc """
   Revokes every session of the user and disconnects their sockets.
   """
   def revoke_all_user_sessions(user) do
     user
-    |> Ithibati.Identity.Sessions.revoke_all()
-    |> then(&Ithibati.Web.Gate.disconnect_sessions(${ApiNameCamel}.Endpoint, &1))
+    |> Sessions.revoke_all()
+    |> then(&Gate.disconnect_sessions(${ApiNameCamel}.Endpoint, &1))
   end
-
-  ## Confirmation
 
   @doc ~S"""
   Delivers the confirmation email instructions to the given user.
@@ -378,8 +379,6 @@ const add_auth_accounts_context = async ({
     |> Ecto.Multi.update(:user, User.confirm_changeset(user))
     |> Ecto.Multi.delete_all(:tokens, UserToken.by_user_and_contexts_query(user, ["confirm"]))
   end
-
-  ## Reset password
 
   @doc ~S"""
   Delivers the reset password email to the given user.
@@ -440,8 +439,6 @@ const add_auth_accounts_context = async ({
       {:error, :user, changeset, _} -> {:error, changeset}
     end
   end
-
-  ## Access control
 
   @doc """
   Grants an app tag to the user everywhere. Granting twice returns the existing grant.
@@ -524,8 +521,6 @@ const add_auth_accounts_context = async ({
       where: is_nil(ua.group_id) or not is_nil(gt.group_id)
     )
   end
-
-  ## Account membership
 
   def add_account_member(%Account{id: id}, %User{} = user, role \\\\ "member") do
     %AccountMember{}
@@ -643,8 +638,6 @@ const add_auth_accounts_context = async ({
   defp account_names(ids),
     do: from(a in Account, where: a.id in ^ids, select: {a.id, a.name}) |> Repo.all() |> Map.new()
 
-  ## Account tree
-
   def max_account_depth, do: Application.get_env(:${AppNameSnake}, :account_max_depth, 10)
 
   def descendant_ids(account_id), do: Account.descendant_ids(account_id, max_account_depth())
@@ -653,12 +646,22 @@ const add_auth_accounts_context = async ({
 
   @doc """
   The user's role in the account: its own, or the nearest one inherited from above. An account's
-  owner counts as its owner even without a member row.
+  owner counts as its owner even without a member row. Nobody has a role in a disabled account or
+  beneath one.
   """
   def effective_role(%User{} = user, account_id) do
     chain = [account_id | ancestor_ids(account_id)]
-    user |> memberships(chain) |> nearest_role(chain)
+    if any_disabled?(chain), do: nil, else: user |> memberships(chain) |> nearest_role(chain)
   end
+
+  @doc "Whether the account or one above it is disabled."
+  def account_disabled?(account_id), do: any_disabled?([account_id | ancestor_ids(account_id)])
+
+  defp any_disabled?(ids),
+    do: Repo.exists?(from(a in Account, where: a.id in ^ids and not is_nil(a.disabled_at)))
+
+  @doc "The given account ids without the disabled ones and those beneath them."
+  def active_ids(ids), do: ids -- Account.disabled_ids(max_account_depth())
 
   def account_member?(account_id, %User{} = user), do: effective_role(user, account_id) != nil
 
@@ -687,8 +690,6 @@ const add_auth_accounts_context = async ({
   end
 
   defp nearest_role(roles, chain), do: Enum.find_value(chain, &Map.get(roles, &1))
-
-  ## Accounts
 
   @doc "Creates an account owned by the user, beneath \`parent_account_id\` when given."
   def create_account(%User{} = owner, attrs) do
@@ -752,7 +753,7 @@ const add_auth_accounts_context = async ({
     roles = memberships(user)
     admin_of = Offers.admin_reach(user)
     direct_ids = Map.keys(roles)
-    ids = Enum.uniq(direct_ids ++ Enum.flat_map(direct_ids, &descendant_ids/1))
+    ids = active_ids(Enum.uniq(direct_ids ++ Enum.flat_map(direct_ids, &descendant_ids/1)))
 
     from(a in Account, where: a.id in ^ids)
     |> Repo.all()
@@ -865,8 +866,6 @@ const add_auth_accounts_context = async ({
       {:error, _step, reason, _changes} -> {:error, reason}
     end
   end
-
-  ## OAuth
 
   @doc """
   Creates an OAuth state for CSRF protection.
@@ -1014,6 +1013,7 @@ const add_auth_user_schema = async ({ AuthLibDir, AppNameCamel, ApiNameCamel }: 
           email: String.t() | nil,
           hashed_password: String.t() | nil,
           confirmed_at: DateTime.t() | nil,
+          locked_at: DateTime.t() | nil,
           two_factor_enabled: boolean(),
           totp_secret: binary() | nil,
           totp_enabled_at: DateTime.t() | nil,
@@ -1032,6 +1032,7 @@ const add_auth_user_schema = async ({ AuthLibDir, AppNameCamel, ApiNameCamel }: 
     field :hashed_password, :string, redact: true
     field :current_password, :string, virtual: true, redact: true
     field :confirmed_at, :utc_datetime
+    field :locked_at, :utc_datetime
 
     field :two_factor_enabled, :boolean, default: false
     field :totp_secret, :binary, redact: true
@@ -1089,10 +1090,6 @@ const add_auth_user_schema = async ({ AuthLibDir, AppNameCamel, ApiNameCamel }: 
     changeset
     |> validate_required([:password])
     |> validate_length(:password, min: 12, max: 72)
-    # Examples of additional password validation:
-    # |> validate_format(:password, ~r/[a-z]/, message: "at least one lower case character")
-    # |> validate_format(:password, ~r/[A-Z]/, message: "at least one upper case character")
-    # |> validate_format(:password, ~r/[!?@#$%^&*_0-9]/, message: "at least one digit or punctuation character")
     |> maybe_hash_password(opts)
   end
 
@@ -1538,6 +1535,7 @@ const add_auth_email_change = async ({ AuthLibDir, AppNameCamel, ApiNameCamel }:
   import Ecto.Query, warn: false
 
   alias ${ApiNameCamel}.Accounts.{TwoFactor, User, UserNotifier, UserToken}
+
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
   @context "change_email"
@@ -1625,14 +1623,13 @@ const add_auth_oauth_accounts = async ({ AuthLibDir, AppNameCamel, ApiNameCamel 
 
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.{OAuthToken, TwoFactor, User, UserNotifier}
+
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
   @pending_salt "oauth_signup"
   @pending_seconds 900
   @link_salt "oauth_link"
   @link_seconds 300
-
-  ## Linked accounts
 
   @doc "The provider accounts linked to the user, oldest first."
   def list(%User{id: id}),
@@ -1684,8 +1681,6 @@ const add_auth_oauth_accounts = async ({ AuthLibDir, AppNameCamel, ApiNameCamel 
   end
 
   def link_user(_token), do: :error
-
-  ## Sign-up
 
   @doc "An encrypted token holding a provider sign-up until the user picks an email."
   def pending(provider, profile, token_data),
@@ -1750,8 +1745,6 @@ const add_auth_oauth_accounts = async ({ AuthLibDir, AppNameCamel, ApiNameCamel 
 
     n |> rem(1_000_000) |> Integer.to_string() |> String.pad_leading(6, "0")
   end
-
-  ## Helpers
 
   @doc "The provider user id from a profile (id or sub), as a string."
   def provider_user_id(profile), do: to_string(profile["id"] || profile["sub"] || "")
@@ -1839,6 +1832,7 @@ const add_auth_user_notifier = async ({
   import Swoosh.Email
 
   alias ${ApiNameCamel}.Accounts.EmailTemplate
+
   alias ${AppNameCamel}.Mailer
 
   defp sender,
@@ -2062,6 +2056,7 @@ const add_auth_account_schema = async ({ AuthLibDir, ApiNameCamel, AppNameCamel 
   import Ecto.Query
 
   alias ${ApiNameCamel}.Accounts.{Account, AccountAccess, User}
+
   alias ${AppNameCamel}.AuthRepo, as: AuthRepo
 
   @primary_key {:id, :binary_id, autogenerate: false, read_after_writes: true}
@@ -2073,6 +2068,7 @@ const add_auth_account_schema = async ({ AuthLibDir, ApiNameCamel, AppNameCamel 
           parent_account_id: Ecto.UUID.t() | nil,
           owner_id: Ecto.UUID.t() | nil,
           require_2fa: boolean(),
+          disabled_at: DateTime.t() | nil,
           parent_account: Account.t() | nil,
           owner: %User{} | nil,
           master_account: Account.t() | nil,
@@ -2087,6 +2083,7 @@ const add_auth_account_schema = async ({ AuthLibDir, ApiNameCamel, AppNameCamel 
     belongs_to(:owner, User, foreign_key: :owner_id)
     field(:require_2fa, :boolean, default: false)
     field(:allow_email_codes, :boolean, default: true)
+    field(:disabled_at, :utc_datetime)
     field(:master_account, :any, virtual: true, default: nil)
     field(:parent_accounts, {:array, :map}, virtual: true, default: [])
     field(:access_tags, {:array, :map}, virtual: true, default: [])
@@ -2131,13 +2128,24 @@ const add_auth_account_schema = async ({ AuthLibDir, ApiNameCamel, AppNameCamel 
     |> Kernel.||(0)
   end
 
-  defp descendants_query(account_id, max_depth) do
-    base =
+  @doc "Ids of every disabled account and every account beneath one."
+  def disabled_ids(max_depth) do
+    from(a in Account, where: not is_nil(a.disabled_at), select: %{id: a.id, depth: 0})
+    |> tree_query(max_depth)
+    |> select([a, _t], a.id)
+    |> distinct(true)
+    |> AuthRepo.all()
+  end
+
+  defp descendants_query(account_id, max_depth),
+    do:
       from(a in Account,
         where: a.parent_account_id == ^account_id,
         select: %{id: a.id, depth: 1}
       )
+      |> tree_query(max_depth)
 
+  defp tree_query(base, max_depth) do
     step =
       from(a in Account,
         join: t in "account_tree",

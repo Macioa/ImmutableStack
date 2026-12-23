@@ -12,9 +12,13 @@ import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 
-const buildControllersDir = (AuthLibDir: string) => join(AuthLibDir, "controllers");
+const buildControllersDir = (AuthLibDir: string) =>
+  join(AuthLibDir, "controllers");
 
-const add_auth_user_confirmation_controller = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
+const add_auth_user_confirmation_controller = async ({
+  AuthLibDir,
+  ApiNameCamel,
+}: ApiAppData) => {
   const dir = buildControllersDir(AuthLibDir),
     filename = "user_confirmation_controller.ex",
     content = `defmodule ${ApiNameCamel}.UserConfirmationController do
@@ -85,10 +89,16 @@ const add_auth_user_confirmation_controller = async ({ AuthLibDir, ApiNameCamel 
   end
 end`;
 
-  return generateFile({ dir, filename, content }, "add_auth_user_confirmation_controller");
+  return generateFile(
+    { dir, filename, content },
+    "add_auth_user_confirmation_controller",
+  );
 };
 
-const add_auth_user_registration_controller = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
+const add_auth_user_registration_controller = async ({
+  AuthLibDir,
+  ApiNameCamel,
+}: ApiAppData) => {
   const dir = buildControllersDir(AuthLibDir),
     filename = "user_registration_controller.ex",
     content = `defmodule ${ApiNameCamel}.UserRegistrationController do
@@ -132,7 +142,10 @@ const add_auth_user_registration_controller = async ({ AuthLibDir, ApiNameCamel 
   end
 end`;
 
-  return generateFile({ dir, filename, content }, "add_auth_user_registration_controller");
+  return generateFile(
+    { dir, filename, content },
+    "add_auth_user_registration_controller",
+  );
 };
 
 const add_auth_user_reset_password_controller = async ({
@@ -214,10 +227,16 @@ const add_auth_user_reset_password_controller = async ({
   end
 end`;
 
-  return generateFile({ dir, filename, content }, "add_auth_user_reset_password_controller");
+  return generateFile(
+    { dir, filename, content },
+    "add_auth_user_reset_password_controller",
+  );
 };
 
-const add_auth_user_session_controller = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
+const add_auth_user_session_controller = async ({
+  AuthLibDir,
+  ApiNameCamel,
+}: ApiAppData) => {
   const dir = buildControllersDir(AuthLibDir),
     filename = "user_session_controller.ex",
     content = `defmodule ${ApiNameCamel}.UserSessionController do
@@ -231,8 +250,8 @@ const add_auth_user_session_controller = async ({ AuthLibDir, ApiNameCamel }: Ap
   """
   use ${ApiNameCamel}, :controller
 
-  alias ${ApiNameCamel}.Accounts
-  alias ${ApiNameCamel}.UserAuth
+  alias ${ApiNameCamel}.Accounts.PasswordSignIn
+  alias ${ApiNameCamel}.{UIUrl, UserAuth}
 
   @doc "GET /users/log_in: renders the log-in form."
   def new(conn, _params) do
@@ -242,19 +261,31 @@ const add_auth_user_session_controller = async ({ AuthLibDir, ApiNameCamel }: Ap
   @doc """
   POST /users/log_in: logs the user in with email and password, or re-renders the form with an error.
 
-  The error never discloses whether the email is registered, to prevent user enumeration.
+  The error never discloses whether the email is registered, to prevent user enumeration. A locked
+  out email or IP is refused, and a sign-in that needs a second factor continues in the UI.
   """
   def create(conn, %{"user" => user_params}) do
     %{"email" => email, "password" => password} = user_params
 
-    if user = Accounts.get_user_by_email_and_password(email, password) do
-      conn
-      |> put_flash(:info, "Welcome back!")
-      |> UserAuth.log_in_user(user, user_params)
-    else
-      render(conn, :new, error_message: "Invalid email or password")
+    case PasswordSignIn.check(email, password, conn.remote_ip) do
+      {:ok, user} ->
+        conn |> put_flash(:info, "Welcome back!") |> UserAuth.log_in_user(user, user_params)
+
+      {:two_factor, _user} ->
+        redirect(conn, external: UIUrl.origin(conn))
+
+      {:error, :locked_out, message} ->
+        refuse(conn, :too_many_requests, message)
+
+      {:error, :user_locked, message} ->
+        refuse(conn, :forbidden, message)
+
+      {:error, :invalid_credentials, message} ->
+        render(conn, :new, error_message: message)
     end
   end
+
+  defp refuse(conn, status, message), do: conn |> put_status(status) |> text(message)
 
   @doc "DELETE /users/log_out: logs the user out."
   def delete(conn, _params) do
@@ -264,10 +295,16 @@ const add_auth_user_session_controller = async ({ AuthLibDir, ApiNameCamel }: Ap
   end
 end`;
 
-  return generateFile({ dir, filename, content }, "add_auth_user_session_controller");
+  return generateFile(
+    { dir, filename, content },
+    "add_auth_user_session_controller",
+  );
 };
 
-const add_auth_user_settings_controller = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
+const add_auth_user_settings_controller = async ({
+  AuthLibDir,
+  ApiNameCamel,
+}: ApiAppData) => {
   const dir = buildControllersDir(AuthLibDir),
     filename = "user_settings_controller.ex",
     content = `defmodule ${ApiNameCamel}.UserSettingsController do
@@ -356,11 +393,16 @@ const add_auth_user_settings_controller = async ({ AuthLibDir, ApiNameCamel }: A
   end
 end`;
 
-  return generateFile({ dir, filename, content }, "add_auth_user_settings_controller");
+  return generateFile(
+    { dir, filename, content },
+    "add_auth_user_settings_controller",
+  );
 };
 
 /** The OpenAPI schemas the JSON controllers declare in __openapi__/0 */
-const api_schemas = (ApiNameCamel: string) => `defmodule ${ApiNameCamel}.ApiSchemas do
+const api_schemas = (
+  ApiNameCamel: string,
+) => `defmodule ${ApiNameCamel}.ApiSchemas do
   @moduledoc """
   OpenAPI schemas shared by the JSON controllers' \`__openapi__/0\` declarations: the user that
   ${ApiNameCamel}.UserJSON renders and the bodies every sign-in path answers with.
@@ -739,7 +781,11 @@ end`;
 };
 
 /** Email links open the UI (?reset=, ?confirm=, ?invite=) on an origin CORS allows */
-const add_auth_ui_url = async ({ AuthLibDir, AppNameSnake, ApiNameCamel }: ApiAppData) =>
+const add_auth_ui_url = async ({
+  AuthLibDir,
+  AppNameSnake,
+  ApiNameCamel,
+}: ApiAppData) =>
   generateFile(
     {
       dir: AuthLibDir,
@@ -774,7 +820,7 @@ end
 
 /** Confirms an account from the ?confirm=<token> link */
 const add_auth_user_confirmation_json_controller = async ({
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   AuthLibDir,
   ApiNameCamel,
 }: ApiAppData) =>
@@ -792,7 +838,7 @@ const add_auth_user_confirmation_json_controller = async ({
       post("/users/confirm/:token", UserConfirmationJSONController, :update)
   """
   use ${ApiNameCamel}, :controller
-  use ${AppNameCamel}.Utils.DeclareAuth
+  use ImmSpecNSwag.DeclareAuth
 
   @doc false
   def __openapi__,
@@ -805,6 +851,8 @@ const add_auth_user_confirmation_json_controller = async ({
 
   alias ${ApiNameCamel}.Accounts
 
+  alias ImmSpecNSwag.ImmErrorBody, as: ErrorBody
+
   @doc "POST /api/users/confirm/:token: confirms the account the token belongs to."
   @auth :public
   def update(conn, %{"token" => token}) do
@@ -815,7 +863,7 @@ const add_auth_user_confirmation_json_controller = async ({
       :error ->
         conn
         |> put_status(:unprocessable_entity)
-        |> json(${AppNameCamel}.Utils.ErrorBody.error("Confirmation link is invalid or it has expired."))
+        |> json(ErrorBody.error("Confirmation link is invalid or it has expired."))
     end
   end
 end
@@ -827,7 +875,7 @@ end
 /** Changes the signed-in user's email */
 const add_auth_account_email_json_controller = async ({
   AuthLibDir,
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   ApiNameCamel,
 }: ApiAppData) =>
   generateFile(
@@ -847,7 +895,7 @@ const add_auth_account_email_json_controller = async ({
       put("/users/email", AccountEmailJSONController, :update)
   """
   use ${ApiNameCamel}, :controller
-  use ${AppNameCamel}.Utils.DeclareAuth
+  use ImmSpecNSwag.DeclareAuth
 
   @email_status %{
     type: "object",
@@ -874,6 +922,8 @@ const add_auth_account_email_json_controller = async ({
 
   alias ${ApiNameCamel}.Accounts.EmailChange
 
+  alias ImmSpecNSwag.ImmErrorBody, as: ErrorBody
+
   @doc "POST /api/users/email: saves the new email, or emails a verification code to it first."
   @auth :user
   def create(conn, %{"email" => email}) do
@@ -892,7 +942,7 @@ const add_auth_account_email_json_controller = async ({
         json(conn, ${ApiNameCamel}.ResponseBodies.email_status("changed", user.email))
 
       {:error, :invalid_code} ->
-        conn |> put_status(:unprocessable_entity) |> json(${AppNameCamel}.Utils.ErrorBody.error("invalid_code"))
+        conn |> put_status(:unprocessable_entity) |> json(ErrorBody.error("invalid_code"))
 
       {:error, changeset} ->
         errors(conn, changeset)
@@ -903,7 +953,7 @@ const add_auth_account_email_json_controller = async ({
     do:
       conn
       |> put_status(:unprocessable_entity)
-      |> json(${AppNameCamel}.Utils.ErrorBody.field_errors(changeset))
+      |> json(ErrorBody.field_errors(changeset))
 end
 `,
     },
@@ -913,7 +963,7 @@ end
 /** Lists, links and removes OAuth accounts; finishes OAuth sign-up */
 const add_auth_oauth_account_json_controller = async ({
   AuthLibDir,
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   ApiNameCamel,
 }: ApiAppData) =>
   generateFile(
@@ -934,11 +984,13 @@ const add_auth_oauth_account_json_controller = async ({
       post("/oauth/signup", OAuthAccountJSONController, :signup)
   """
   use ${ApiNameCamel}, :controller
-  use ${AppNameCamel}.Utils.DeclareAuth
+  use ImmSpecNSwag.DeclareAuth
 
   alias ${ApiNameCamel}.Accounts.OAuthAccounts
   alias ${ApiNameCamel}.Accounts.Recovery
   alias ${ApiNameCamel}.ApiSchemas
+
+  alias ImmSpecNSwag.ImmErrorBody, as: ErrorBody
 
   Module.register_attribute(__MODULE__, :field_types, persist: true)
   @field_types data: {:array, {:map, :string}}
@@ -1003,7 +1055,7 @@ const add_auth_oauth_account_json_controller = async ({
   def delete(conn, %{"id" => id}) do
     case OAuthAccounts.unlink(conn.assigns.current_user, id) do
       {:ok, _token} -> json(conn, ${ApiNameCamel}.ResponseBodies.status("removed"))
-      {:error, _reason} -> conn |> put_status(:not_found) |> json(${AppNameCamel}.Utils.ErrorBody.error("not_found"))
+      {:error, _reason} -> conn |> put_status(:not_found) |> json(ErrorBody.error("not_found"))
     end
   end
 
@@ -1020,7 +1072,7 @@ const add_auth_oauth_account_json_controller = async ({
         json(conn, ${ApiNameCamel}.ResponseBodies.status("sent"))
 
       {:error, reason} ->
-        conn |> put_status(:unprocessable_entity) |> json(${AppNameCamel}.Utils.ErrorBody.error(to_string(reason)))
+        conn |> put_status(:unprocessable_entity) |> json(ErrorBody.error(to_string(reason)))
     end
   end
 
@@ -1038,10 +1090,10 @@ const add_auth_oauth_account_json_controller = async ({
       {:error, %Ecto.Changeset{} = changeset} ->
         conn
         |> put_status(:unprocessable_entity)
-        |> json(${AppNameCamel}.Utils.ErrorBody.field_errors(changeset))
+        |> json(ErrorBody.field_errors(changeset))
 
       {:error, reason} ->
-        conn |> put_status(:unprocessable_entity) |> json(${AppNameCamel}.Utils.ErrorBody.error(to_string(reason)))
+        conn |> put_status(:unprocessable_entity) |> json(ErrorBody.error(to_string(reason)))
     end
   end
 end
@@ -1051,7 +1103,7 @@ end
   );
 
 const add_auth_user_registration_json_controller = async ({
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   AuthLibDir,
   ApiNameCamel,
 }: ApiAppData) => {
@@ -1066,7 +1118,7 @@ const add_auth_user_registration_json_controller = async ({
       post("/users/register", UserRegistrationJSONController, :create)
   """
   use ${ApiNameCamel}, :controller
-  use ${AppNameCamel}.Utils.DeclareAuth
+  use ImmSpecNSwag.DeclareAuth
 
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.{Recovery, TwoFactor}
@@ -1113,11 +1165,14 @@ const add_auth_user_registration_json_controller = async ({
 end
 `;
 
-  return generateFile({ dir, filename, content }, "add_auth_user_registration_json_controller");
+  return generateFile(
+    { dir, filename, content },
+    "add_auth_user_registration_json_controller",
+  );
 };
 
 const add_auth_user_session_json_controller = async ({
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   AuthLibDir,
   ApiNameCamel,
 }: ApiAppData) => {
@@ -1137,11 +1192,13 @@ const add_auth_user_session_json_controller = async ({
   user, or the second-factor challenge when 2FA is on.
   """
   use ${ApiNameCamel}, :controller
-  use ${AppNameCamel}.Utils.DeclareAuth
+  use ImmSpecNSwag.DeclareAuth
 
   alias ${ApiNameCamel}.Accounts
-  alias ${ApiNameCamel}.Accounts.{SignInLockout, TwoFactor}
+  alias ${ApiNameCamel}.Accounts.{PasswordSignIn, SignInLockout, TwoFactor}
   alias ${ApiNameCamel}.UserAuth
+
+  alias ImmSpecNSwag.ImmErrorBody, as: ErrorBody
 
   action_fallback(${ApiNameCamel}.FallbackController)
 
@@ -1198,37 +1255,31 @@ const add_auth_user_session_json_controller = async ({
     email = user_params["email"]
     password = user_params["password"]
 
-    lock_keys = SignInLockout.keys(email, conn.remote_ip)
-
-    cond do
-      !(email && password) ->
-        conn
-        |> put_status(:unprocessable_entity)
-        |> json(${AppNameCamel}.Utils.ErrorBody.error("Email and password are required"))
-
-      SignInLockout.locked?(lock_keys) ->
-        locked(conn)
-
-      user = Accounts.get_user_by_email_and_password(email, password) ->
-        if TwoFactor.challenge?(user),
-          do: two_factor_challenge(conn, user),
-          else: signed_in(conn, user, user_params)
-
-      true ->
-        SignInLockout.failed(lock_keys)
-
-        conn
-        |> put_status(:unauthorized)
-        |> json(${AppNameCamel}.Utils.ErrorBody.error("Invalid email or password"))
+    if email && password do
+      email |> PasswordSignIn.check(password, conn.remote_ip) |> answer(conn, user_params)
+    else
+      conn
+      |> put_status(:unprocessable_entity)
+      |> json(ErrorBody.error("Email and password are required"))
     end
   end
+
+  defp answer({:two_factor, user}, conn, _params), do: two_factor_challenge(conn, user)
+  defp answer({:ok, user}, conn, params), do: signed_in(conn, user, params)
+  defp answer({:error, :locked_out, _message}, conn, _params), do: locked(conn)
+
+  defp answer({:error, :user_locked, message}, conn, _params),
+    do: conn |> put_status(:forbidden) |> json(ErrorBody.error(message))
+
+  defp answer({:error, :invalid_credentials, message}, conn, _params),
+    do: conn |> put_status(:unauthorized) |> json(ErrorBody.error(message))
 
   @doc "Answers a sign-in refused while its email or IP is locked out."
   def locked(conn),
     do:
       conn
       |> put_status(:too_many_requests)
-      |> json(${AppNameCamel}.Utils.ErrorBody.error("Too many failed sign-ins. Try again later."))
+      |> json(ErrorBody.error(SignInLockout.message()))
 
   @doc "Signs the user in with HttpOnly cookies and renders the user, as every sign-in path answers."
   def signed_in(conn, user, params \\\\ %{}, extra \\\\ %{}) do
@@ -1256,11 +1307,14 @@ const add_auth_user_session_json_controller = async ({
 end
 `;
 
-  return generateFile({ dir, filename, content }, "add_auth_user_session_json_controller");
+  return generateFile(
+    { dir, filename, content },
+    "add_auth_user_session_json_controller",
+  );
 };
 
 const add_auth_user_settings_json_controller = async ({
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   AuthLibDir,
   ApiNameCamel,
 }: ApiAppData) => {
@@ -1279,7 +1333,9 @@ const add_auth_user_settings_json_controller = async ({
   token fields come with a session.
   """
   use ${ApiNameCamel}, :controller
-  use ${AppNameCamel}.Utils.DeclareAuth
+  use ImmSpecNSwag.DeclareAuth
+
+  alias ${ApiNameCamel}.Plugs.ApiAuth
 
   action_fallback ${ApiNameCamel}.FallbackController
 
@@ -1315,16 +1371,23 @@ const add_auth_user_settings_json_controller = async ({
 
   defp token_account(conn) do
     case get_req_header(conn, "authorization") do
-      ["Bearer " <> token] -> ${ApiNameCamel}.Plugs.ApiAuth.token_account(token)
-      _none -> ${ApiNameCamel}.Plugs.ApiAuth.token_account(conn.req_cookies[${ApiNameCamel}.UserAuth.access_cookie()])
+      ["Bearer " <> token] -> ApiAuth.token_account(token)
+      _none -> ApiAuth.token_account(conn.req_cookies[${ApiNameCamel}.UserAuth.access_cookie()])
     end
   end
 end`;
 
-  return generateFile({ dir, filename, content }, "add_auth_user_settings_json_controller");
+  return generateFile(
+    { dir, filename, content },
+    "add_auth_user_settings_json_controller",
+  );
 };
 
-const add_auth_changeset_json = async ({ AppNameCamel, AuthLibDir, ApiNameCamel }: ApiAppData) => {
+const add_auth_changeset_json = async ({
+  AppNameCamel: _AppNameCamel,
+  AuthLibDir,
+  ApiNameCamel,
+}: ApiAppData) => {
   const dir = buildControllersDir(AuthLibDir),
     filename = "changeset_json.ex",
     content = `defmodule ${ApiNameCamel}.ChangesetJSON do
@@ -1336,7 +1399,7 @@ const add_auth_changeset_json = async ({ AppNameCamel, AuthLibDir, ApiNameCamel 
       ${ApiNameCamel}.ChangesetJSON.error(%{changeset: changeset})
       # => %{errors: %{email: ["has already been taken"]}}
   """
-  alias ${AppNameCamel}.Utils.ErrorBody
+  alias ImmSpecNSwag.ImmErrorBody, as: ErrorBody
 
   @doc "Renders changeset errors."
   @spec error(%{changeset: Ecto.Changeset.t()}) :: ErrorBody.field_errors()

@@ -1,5 +1,5 @@
 /**
- * Writes the payments context and controller tests.
+ * Writes the payments context, controller and gateway adapter tests.
  *
  * @module generators/add_payments/gen_payments_tests
  * @example
@@ -17,15 +17,20 @@ const setup = ({
   Repo,
   AuthWeb,
   AuthRepo,
-}: PaymentsAppData) => `  alias ${AuthWeb}.Accounts.{Account, User}
-  alias ${Web}.Payments
-  alias ${Web}.Payments.Gateway.Fake
+}: PaymentsAppData) => `  alias Ecto.Adapters.SQL.Sandbox
+
+  alias ${AuthWeb}.Accounts.{Account, User}
+
   alias ${AuthRepo}, as: AuthRepo
+
   alias ${Repo}, as: Repo
 
+  alias ${Web}.Payments
+  alias ${Web}.Payments.Gateway.Fake
+
   setup do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(AuthRepo)
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
+    :ok = Sandbox.checkout(AuthRepo)
+    :ok = Sandbox.checkout(Repo)
     plans = Payments.Seeds.seed_plans()
     owner = user()
     master = account("Master", owner)
@@ -149,7 +154,7 @@ ${setup(data)}
   end
 
   describe "seeds" do
-    test "build every scenario at $0.01, once" do
+    test "build every scenario at $0.50, once" do
       :ok = Payments.Seeds.run()
       :ok = Payments.Seeds.run()
 
@@ -165,7 +170,7 @@ ${setup(data)}
       assert length(Payments.list_payments(east.id)) == 2
       assert length(Payments.list_payments(acme.id)) == 2
       assert length(Payments.list_payments(west.id)) == 1
-      assert Enum.all?(Payments.list_payments(acme.id), &(Decimal.equal?(&1.amount, "0.01") and &1.status == "paid"))
+      assert Enum.all?(Payments.list_payments(acme.id), &(Decimal.equal?(&1.amount, "0.50") and &1.status == "paid"))
     end
   end
 end
@@ -177,6 +182,7 @@ const controller_test = (
   use ${data.Web}.ConnCase, async: false
 
   alias Ithibati.Identity.Sessions
+
 ${setup(data)}
   defp api(user) do
     token = user |> Sessions.generate_session_token() |> Base.url_encode64()
@@ -221,6 +227,169 @@ ${setup(data)}
 end
 `;
 
+/** The real adapter: mishka_pay's HTTP calls are stubbed, so no keys, network or database */
+const gateway_test = ({
+  Web,
+  BillingApp,
+}: PaymentsAppData) => `defmodule ${Web}.Payments.Gateway.MishkaPayTest do
+  @moduledoc "The real gateway adapter against stubbed Stripe and PayPal answers"
+  use ExUnit.Case, async: false
+
+  alias ${Web}.Payments.Gateway.MishkaPay, as: Adapter
+  alias ${Web}.Payments.Keys
+
+  @tenant "tenant"
+
+  setup do
+    before = Application.get_env(:${BillingApp}, :payments, [])
+
+    Application.put_env(:${BillingApp}, :payments,
+      stripe: [secret_key: "sk_test_x", publishable_key: "pk_test_x", webhook_secret: "whsec_x"],
+      paypal: [client_id: "client", secret: "secret", webhook_id: "WH-1", live: "false"]
+    )
+
+    Enum.each([Keys | MishkaPay.Application.plugins()], &MishkaPay.Test.await_plugin!/1)
+    on_exit(fn -> Application.put_env(:${BillingApp}, :payments, before) end)
+  end
+
+  defp stub(answer) do
+    test = self()
+
+    MishkaPay.Test.stub_http(fn conn ->
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+      send(test, {:request, conn.method, conn.request_path, body})
+      reply(conn, answer.(conn.method, conn.request_path))
+    end)
+  end
+
+  defp reply(conn, :no_content), do: Plug.Conn.send_resp(conn, 204, "")
+
+  defp reply(conn, {status, body}),
+    do: conn |> Plug.Conn.put_status(status) |> Req.Test.json(body)
+
+  defp reply(conn, body), do: Req.Test.json(conn, body)
+
+  defp stub_cancel(answer, status \\\\ "ACTIVE") do
+    stub(fn
+      "POST", "/v1/oauth2/token" ->
+        %{"access_token" => "token", "token_type" => "Bearer", "expires_in" => 3600}
+
+      "POST", "/v1/billing/subscriptions/I-ABCDEFGH1234/cancel" ->
+        answer
+
+      "GET", "/v1/billing/subscriptions/I-ABCDEFGH1234" ->
+        %{"id" => "I-ABCDEFGH1234", "status" => status, "plan_id" => "P-1"}
+    end)
+  end
+
+  defp stub_paid_checkout(refunded) do
+    stub(fn
+      "GET", "/v1/checkout/sessions/cs_test_1" ->
+        %{
+          "id" => "cs_test_1",
+          "object" => "checkout.session",
+          "status" => "complete",
+          "payment_status" => "paid",
+          "payment_intent" => "pi_1"
+        }
+
+      "GET", "/v1/checkout/sessions" ->
+        %{"object" => "list", "data" => []}
+
+      "GET", "/v1/payment_intents/pi_1" ->
+        %{
+          "id" => "pi_1",
+          "object" => "payment_intent",
+          "status" => "succeeded",
+          "amount" => 100,
+          "currency" => "usd",
+          "latest_charge" => %{
+            "id" => "ch_1",
+            "amount" => 100,
+            "amount_refunded" => refunded,
+            "currency" => "usd"
+          }
+        }
+    end)
+  end
+
+  describe "stripe" do
+    test "a checkout turns the merchant of record off" do
+      stub(fn "POST", "/v1/checkout/sessions" ->
+        %{
+          "id" => "cs_test_1",
+          "object" => "checkout.session",
+          "status" => "open",
+          "url" => "https://checkout.stripe.com/c/1"
+        }
+      end)
+
+      assert {:ok, %{id: "cs_test_1"}} =
+               Adapter.checkout(%{
+                 provider: "stripe",
+                 tenant: @tenant,
+                 mode: :payment,
+                 reference: "ref",
+                 name: "Report",
+                 amount: Decimal.new("0.50"),
+                 currency: "USD",
+                 success_url: "https://example.com/ok",
+                 cancel_url: "https://example.com/no",
+                 customer_email: "buyer@example.com"
+               })
+
+      assert_received {:request, "POST", "/v1/checkout/sessions", body}
+      assert URI.decode_query(body)["managed_payments[enabled]"] == "false"
+    end
+
+    test "a completed checkout reads as paid until its payment is refunded" do
+      for {refunded, status} <- [{0, "paid"}, {40, "partially_refunded"}, {100, "refunded"}] do
+        stub_paid_checkout(refunded)
+
+        assert {:ok, %{status: ^status, payment_id: "pi_1"}} =
+                 Adapter.fetch_checkout("stripe", "cs_test_1", @tenant)
+      end
+    end
+  end
+
+  describe "paypal" do
+    test "canceling sends a reason and ends the subscription at once" do
+      stub_cancel(:no_content, "CANCELLED")
+
+      assert {:ok, %{status: "canceled"}} =
+               Adapter.cancel_subscription("paypal", "I-ABCDEFGH1234", @tenant)
+
+      assert_received {:request, "POST", "/v1/billing/subscriptions/I-ABCDEFGH1234/cancel", body}
+      assert %{"reason" => <<_, _::binary>>} = Jason.decode!(body)
+    end
+
+    test "a cancel PayPal refuses answers its error" do
+      for {status, name} <- [
+            {403, "NOT_AUTHORIZED"},
+            {404, "RESOURCE_NOT_FOUND"},
+            {422, "UNPROCESSABLE_ENTITY"},
+            {500, "INTERNAL_SERVER_ERROR"}
+          ] do
+        stub_cancel({status, %{"name" => name, "message" => name}})
+
+        assert {:error, %{status: ^status}} =
+                 Adapter.cancel_subscription("paypal", "I-ABCDEFGH1234", @tenant)
+      end
+    end
+
+    test "a plan or transaction id never reaches PayPal" do
+      stub_cancel(:no_content)
+
+      for id <- ["P-1ABCDEFGH234", "8AB12345CD678901E"] do
+        assert {:error, _invalid} = Adapter.cancel_subscription("paypal", id, @tenant)
+      end
+
+      refute_received {:request, "POST", "/v1/billing/subscriptions/" <> _, _body}
+    end
+  end
+end
+`;
+
 const gen_payments_tests = async (data: PaymentsAppData) =>
   Promise.all([
     generateFile(
@@ -233,6 +402,10 @@ const gen_payments_tests = async (data: PaymentsAppData) =>
         filename: "payments_json_controller_test.exs",
         content: controller_test(data),
       },
+      "gen_payments_tests",
+    ),
+    generateFile(
+      { dir: data.TestDir, filename: "mishka_pay_test.exs", content: gateway_test(data) },
       "gen_payments_tests",
     ),
   ]).then((files) => files.flat());

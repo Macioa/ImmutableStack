@@ -114,8 +114,9 @@ const context = (generator: SecureGenerator) => {
   """
   import Ecto.Query
   import Ecto.Changeset
-  alias ${target.Db.Repo}, as: Repo
   alias ${Schema}, as: Secret
+
+  alias ${target.Db.Repo}, as: Repo
 
   @kind "${name.singleSnake}"
   @fields ~w(${fields.join(" ")})

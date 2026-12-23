@@ -48,8 +48,12 @@ const add_auth_session_rotation = async ({
 
   import Ecto.Query
 
-  alias ${AppNameCamel}.AuthRepo, as: Repo
   alias Ithibati.Identity.Sessions
+  alias Ithibati.Web.Gate
+
+  alias ${ApiNameCamel}.Accounts
+
+  alias ${AppNameCamel}.AuthRepo, as: Repo
 
   @primary_key {:id, :binary_id, autogenerate: true}
   @foreign_key_type :binary_id
@@ -136,7 +140,7 @@ const add_auth_session_rotation = async ({
 
   defp find(hash), do: Repo.one(from(r in __MODULE__, where: r.token_hash == ^hash))
 
-  defp trade(nil, token), do: token |> Sessions.get_user_by_session_token() |> adopt(token)
+  defp trade(nil, token), do: token |> Accounts.get_user_by_session_token() |> adopt(token)
 
   defp trade(%__MODULE__{consumed_at: nil} = row, token) do
     case expired_family?(row.family_id) do
@@ -145,7 +149,7 @@ const add_auth_session_rotation = async ({
         :error
 
       false ->
-        token |> Sessions.get_user_by_session_token() |> swap(row, token)
+        token |> Accounts.get_user_by_session_token() |> swap(row, token)
     end
   end
 
@@ -173,7 +177,7 @@ const add_auth_session_rotation = async ({
 
   defp reused(row) do
     digests = revoke_family(row.family_id)
-    Ithibati.Web.Gate.disconnect_sessions(${ApiNameCamel}.Endpoint, digests)
+    Gate.disconnect_sessions(${ApiNameCamel}.Endpoint, digests)
     {:error, :reused}
   end
 

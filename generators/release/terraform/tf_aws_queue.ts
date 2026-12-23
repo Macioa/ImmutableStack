@@ -13,7 +13,7 @@
 import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
 import { databases, dbEnvPrefix } from "@/generators/init_docker/docker_names";
-import { cloudName, releaseEnv, releaseResource } from "./tf_common";
+import { cloudName, dbSecretsFirst, releaseEnv, releaseResource } from "./tf_common";
 import { attributes, hclName } from "./hcl";
 import { functionWorkers, queueOfWorker, serverComponents, type ReleaseQueue } from "./tf_queues";
 import type { Release } from "../gen_release_dockerfile";
@@ -77,13 +77,14 @@ const lambdaDbHost = (db: Component) =>
 /** Each call is one process, so it needs few connections */
 const FUNCTION_POOL_SIZE = 2;
 
-const lambdaEnv = (appData: AppData, { components }: Release, worker: Component) => [
-  ...releaseEnv(appData, components, worker, lambdaDbHost),
-  ...databases(components).map((db): [string, string] => [
-    `${dbEnvPrefix(appData, db)}_DATABASE_POOL_SIZE`,
-    `"${FUNCTION_POOL_SIZE}"`,
-  ]),
-];
+const lambdaEnv = (appData: AppData, release: Release, worker: Component) =>
+  releaseEnv(appData, release, worker, {
+    dbHost: lambdaDbHost,
+    extra: databases(release.components).map((db): [string, string] => [
+      `${dbEnvPrefix(appData, db)}_DATABASE_POOL_SIZE`,
+      `"${FUNCTION_POOL_SIZE}"`,
+    ]),
+  });
 
 const vpcAccess = (worker: Component, withDb: boolean) =>
   withDb
@@ -140,7 +141,7 @@ resource "aws_lambda_function" "${worker.name}" {
 ${attributes(lambdaEnv(appData, release, worker), 6)}
     }
   }${vpc.config}
-  depends_on = [aws_cloudwatch_log_group.${worker.name}, aws_iam_role_policy_attachment.${worker.name}_sqs]
+  depends_on = [${[`aws_cloudwatch_log_group.${worker.name}`, `aws_iam_role_policy_attachment.${worker.name}_sqs`, ...dbSecretsFirst(release)].join(", ")}]
 }
 
 # Failed messages of a batch go back to the queue alone, then to the dead-letter queue
@@ -153,7 +154,7 @@ resource "aws_lambda_event_source_mapping" "${worker.name}" {
   };
 
 const dbProxy =
-  (appData: AppData, { env }: Release) =>
+  (_appData: AppData, { env }: Release) =>
   (db: Component) => {
     const name = cloudName(env, db.app, "proxy");
     return `resource "aws_secretsmanager_secret" "${db.app}_proxy" {
@@ -241,4 +242,4 @@ const awsQueues = (appData: AppData, release: Release, queues: ReleaseQueue[]) =
     : "";
 };
 
-export { assumeRole, awsQueues };
+export { assumeRole, awsQueues, lambdaDbHost };

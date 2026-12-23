@@ -58,8 +58,7 @@ const gen_security_headers_plug = async ({ AppNameCamel, AppNameSnake, LibDir }:
     config
     |> Keyword.get(:csp, [])
     |> present()
-    |> Enum.map(&directive(&1, config))
-    |> Enum.join("; ")
+    |> Enum.map_join("; ", &directive(&1, config))
   end
 
   defp directive({:connect_src, value}, config) do

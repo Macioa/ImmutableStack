@@ -55,10 +55,7 @@ const add_auth_ui_dependencies = async ({ AppDir }: AppData) => {
 
 /** The access token lives in the store only; boot trades the refresh cookie for one */
 const connectStoreAuth = (content: string) =>
-  content.replace(
-    /\nexport \{ (\w+Store) \};/,
-    "\n// The access token lives in this store only; boot trades the refresh cookie for one\nconnectAuth($1);\n\nexport { $1 };",
-  );
+  content.replace(/\nexport \{ (\w+Store) \};/, "\nconnectAuth($1);\n\nexport { $1 };");
 
 /** UserMenu reads the signed in user from the UserStore slice */
 const add_auth_ui_store = (uiDir: string) =>
@@ -91,7 +88,7 @@ const add_auth_ui_app = ({ TypescriptDir }: Pick<AppData, "TypescriptDir">) =>
       [
         InjectType.AFTER,
         /import ['"]\.\/Home\.css['"];?/,
-        `\nimport { lazy, Suspense } from "react";\n\n// The account menu brings antd and the auth dialogs; load it after first paint\nconst UserMenu = lazy(() => import("./UserMenu").then(({ UserMenu }) => ({ default: UserMenu })));`,
+        `\nimport { lazy, Suspense } from "react";\n\nconst UserMenu = lazy(() => import("./UserMenu").then(({ UserMenu }) => ({ default: UserMenu })));`,
       ],
       [
         InjectType.AFTER,
@@ -111,7 +108,7 @@ const add_auth_ui_main = (uiDir: string) =>
       [
         InjectType.AFTER,
         /import \{ createRoot \} from ['"]react-dom\/client['"];?/,
-        `\n// antd 5 static Modal/message need this to render under React 19.\nimport '@ant-design/v5-patch-for-react-19'`,
+        `\nimport '@ant-design/v5-patch-for-react-19'`,
       ],
     ],
     "add_auth_ui_main",

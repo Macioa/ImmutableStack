@@ -23,11 +23,10 @@ const walk = (dir) =>
 const uniq = (items) => [...new Set(items)].sort();
 const matches = (text, regex, group = 1) => uniq([...text.matchAll(regex)].map((m) => m[group]));
 
-// Text inside backtick template literals: where the generated Elixir/TS lives
-const templates = (source) => matches(source, /`([\s\S]*?)`/g).join("\n");
+const templateLiteralText = (source) => matches(source, /`([\s\S]*?)`/g).join("\n");
 
 const facts = (source) => {
-  const body = templates(source);
+  const body = templateLiteralText(source);
   return {
     exports: matches(source, /export\s*\{([^}]*)\}/g).flatMap((list) =>
       list

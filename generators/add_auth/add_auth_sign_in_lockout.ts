@@ -67,6 +67,9 @@ const sign_in_lockout_context = ({
       ]
       |> Enum.reject(&(&1 in ["email:", "ip:"]))
 
+  @doc "What a locked out sign-in is told."
+  def message, do: "Too many failed sign-ins. Try again later."
+
   @doc "Whether any key is locked right now."
   def locked?(keys) do
     now = now()
@@ -169,11 +172,14 @@ const sign_in_lockout_test = ({
 
   import ${ApiNameCamel}.AuthTestHelpers
 
-  alias ${AppNameCamel}.AuthRepo, as: Repo
+  alias Ecto.Adapters.SQL.Sandbox
+
   alias ${ApiNameCamel}.Accounts.TwoFactor
 
+  alias ${AppNameCamel}.AuthRepo, as: Repo
+
   setup do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
+    :ok = Sandbox.checkout(Repo)
     ${ApiNameCamel}.IthibatiHelpers.claim_instance!()
     previous = Application.get_env(:${AppNameSnake}_${ApiNameSnake}, :sign_in_lockout)
 

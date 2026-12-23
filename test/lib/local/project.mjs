@@ -4,6 +4,7 @@
  * - Home shows the entities, a button per queue and the chat channel
  * - each worker saves an announcement, so a finished job can be seen in the browser
  * - email always goes to Mailpit, the local inbox, even once an email key is in Infisical
+ * - code reloading is off, so a request never waits for the app to look for changed files
  * - the log stream is only on where Kafka's port is set, which is in its own check
  *
  * @module test/lib/local/project
@@ -26,7 +27,6 @@ import {
   addQueueRoute,
   app,
   edit,
-  mix,
   saveFromWorker,
   startApp,
   viteUrls,
@@ -119,6 +119,12 @@ const keepEmailLocal = () => {
   );
 };
 
+/** Nothing is edited while the app runs, and looking for changes takes seconds on a busy computer */
+const stopReloading = () =>
+  edit(join(PROJECT_DIR, "config/dev/config.exs"), (content) =>
+    swap(content, /code_reloader: true/g, "code_reloader: false"),
+  );
+
 const prepareLocal = () => {
   addPanelsToHome(["announcement", "report", "invoice"], ["jobs"]);
   addChat();
@@ -126,6 +132,7 @@ const prepareLocal = () => {
   ["announce", "record_event"].forEach(saveFromWorker);
   writeFileSync(SEEDS, seedsFile() + BILLING_SEEDS);
   keepEmailLocal();
+  stopReloading();
   setKafka();
 };
 
@@ -141,9 +148,6 @@ const localEnv = ({ port, projectId, docker, metricsPort }) => ({
   NO_BROWSER: "1",
   ...(docker ? { METRICS_DATABASE_PORT: String(metricsPort) } : {}),
 });
-
-/** The keys are compiled in, so this is where they are pulled from Infisical */
-const pullKeys = (env) => mix(["infisical.pull"], "infisical_pull", env);
 
 const asNode = (name) => ["elixir", "--sname", name, "-S", "mix"];
 
@@ -190,13 +194,4 @@ const startOtherNodes = (env) => {
 const stopEpmd = () =>
   run("epmd", ["-kill"], { log: "epmd", env: { ERL_EPMD_PORT: EPMD_PORT } }).catch(() => null);
 
-export {
-  NO_LOCK,
-  PORTS,
-  prepareLocal,
-  localEnv,
-  pullKeys,
-  startFirstNode,
-  startOtherNodes,
-  stopEpmd,
-};
+export { NO_LOCK, PORTS, prepareLocal, localEnv, startFirstNode, startOtherNodes, stopEpmd };

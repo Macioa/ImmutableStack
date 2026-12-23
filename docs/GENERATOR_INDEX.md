@@ -30,6 +30,15 @@ dep or route.
 
 - **Exports:** `add_db`
 
+## composite/add_graphql/command.ts
+
+- **Exports:** `parse_graphql_args`, `run_add_graphql`
+- **Elixir modules:** `GraphqlWeb.GraphQL`
+
+## composite/add_graphql/index.ts
+
+- **Exports:** `add_graphql`
+
 ## composite/add_mobile/command.ts
 
 - **Exports:** `run_add_mobile`
@@ -93,6 +102,7 @@ dep or route.
 ## composite/gen_phoenix/index.ts
 
 - **Exports:** `gen_phx`
+- **Elixir modules:** `AppData.AppNameCamel`
 
 ## composite/gen_react/index.ts
 
@@ -160,6 +170,10 @@ dep or route.
 
 - **Exports:** `init_react_app_with_vite`, `scaffold_react_app_with_vite`
 
+## composite/init_react/shared_ui_tasks.ts
+
+- **Exports:** `shared_ui_tasks`
+
 ## composite/links/command.ts
 
 - **Exports:** `run_links`
@@ -202,7 +216,7 @@ dep or route.
 
 - **Exports:** `add_api_error_json`, `add_api_fallback_controller`, `add_api_page_controller`, `add_api_status_controller`
 - **Writes:** `error_json.ex`, `fallback_controller.ex`, `page_controller.ex`, `status_controller.ex`
-- **Elixir modules:** `Phoenix.Controller`, `Plug.Conn`, `Utils.ErrorBody`
+- **Elixir modules:** `ImmSpecNSwag.ImmErrorBody`, `Phoenix.Controller`, `Plug.Conn`
 - **Routes:** `/`, `/nodes`
 
 ## generators/add_api/add_api_endpoint.ts
@@ -271,7 +285,7 @@ dep or route.
 ## generators/add_auth/add_auth_access_scoping.ts
 
 - **Exports:** `add_auth_access_scoping`
-- **Elixir modules:** `Accounts.AccountGroups`, `Accounts.Offers`, `Accounts.Reach`, `Accounts.UserAccountAccess`, `AuthRepo.Migrations.ScopeAccessToAppOrAccount`, `Ecto.Adapters.Postgres`, `Ecto.Changeset`, `Ecto.Migration`, `Ecto.Multi`, `Ecto.Query`, `Ecto.Schema`, `Ecto.Type`, `Ecto.UUID`, `Phoenix.Controller`, `Plug.Conn`, `Plugs.Deny`, `Plugs.RequireAccess`, `Plugs.RequireAccess.Through`, `Utils.DeclareAuth`, `Utils.ErrorBody`, `Utils.Expiry`
+- **Elixir modules:** `Accounts.AccountGroups`, `Accounts.Offers`, `Accounts.Reach`, `Accounts.UserAccountAccess`, `AuthRepo.Migrations.ScopeAccessToAppOrAccount`, `Ecto.Adapters.Postgres`, `Ecto.Changeset`, `Ecto.Migration`, `Ecto.Multi`, `Ecto.Query`, `Ecto.Schema`, `Ecto.Type`, `Ecto.UUID`, `ImmSpecNSwag.DeclareAuth`, `ImmSpecNSwag.ImmErrorBody`, `Phoenix.Controller`, `Plug.Conn`, `Plugs.Deny`, `Plugs.RequireAccess`, `Plugs.RequireAccess.Through`, `Utils.Expiry`
 - **Deps:** `forbidden`, `not_found`
 - **Routes:** `/account_access/:id/users/:user_id`, `/accounts/:id/access`, `/accounts/:id/access_groups`
 
@@ -279,7 +293,7 @@ dep or route.
 
 - **Exports:** `add_auth_email_panel`, `add_auth_connected_accounts_panel`, `add_auth_oauth_signup_modal`, `add_auth_account_identity_test`, `add_auth_login_modal_test`, `add_auth_reset_password_modal`, `add_auth_account_modal_test`, `add_auth_account_modal`, `add_auth_authenticator_panel`, `add_auth_email_codes_panel`, `add_auth_invitations_panel`, `add_auth_overview_panel`, `add_auth_passkeys_panel`, `add_auth_password_panel`, `add_auth_recovery_codes_panel`, `add_auth_sessions_panel`, `add_auth_two_factor_panel`, `add_auth_account_styles`, `add_auth_panel`, `add_auth_forgot_password_form`, `add_auth_recover_account_form`, `add_auth_two_factor_form`, `add_auth_account_requests`, `add_auth_two_factor`, `add_auth_password_json_controller`, `add_auth_security_json_controller`, `add_auth_two_factor_json_controller`, `add_auth_account_security_test`, `add_auth_fake_auth_server`, `listAccounts`, `createAccount`, `renameAccount`, `deleteAccount`, `moveAccount`, `transferAccountOwnership`, `listAccountMembers`, `addAccountMember`, `removeAccountMember`, `completeOAuthSignup`, `confirmEmailChange`, `listOAuthAccounts`, `oauthLinkToken`, `requestEmailChange`, `sendOAuthSignupCode`, `unlinkOAuthAccount`, `confirmAccount`, `getSecurity`, `setTwoFactorRequired`, `newTotpSecret`, `enableTotp`, `disableTotp`, `sendEmailSetupCode`, `enableEmailCodes`, `disableEmailCodes`, `changePassword`, `signOutEverywhere`, `passwordSignIn`, `sendSignInEmailCode`, `completeTwoFactor`, `newSignInTotp`, `completeTotpSetup`, `getAccountSecurity`, `updateAccountSecurity`, `requestPasswordReset`, `resetPassword`
 - **Writes:** `Account.tsx`, `AccountModal.test.tsx`, `AccountModal.tsx`, `AuthenticatorPanel.tsx`, `ConnectedAccountsPanel.tsx`, `EmailCodesPanel.tsx`, `EmailPanel.tsx`, `ForgotPasswordForm.tsx`, `InvitationsPanel.tsx`, `LoginModal.test.tsx`, `OAuthSignupModal.tsx`, `OverviewPanel.tsx`, `PasskeysPanel.tsx`, `PasswordPanel.tsx`, `RecoverAccountForm.tsx`, `RecoveryCodesPanel.tsx`, `ResetPasswordModal.tsx`, `SessionsPanel.tsx`, `TwoFactorForm.tsx`, `TwoFactorPanel.tsx`, `account.css`, `account_identity_test.exs`, `account_security_test.exs`, `fakeAuthServer.tsx`, `panel.tsx`, `password_json_controller.ex`, `security_json_controller.ex`, `two_factor.ex`, `two_factor_json_controller.ex`
-- **Elixir modules:** `Accounts.Offers`, `Accounts.TwoFactor`, `Accounts.User`, `Descriptions.Item`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Changeset`, `Ecto.Query`, `Ecto.UUID`, `Form.Item`, `Input.Password`, `Ithibati.Identity`, `Ithibati.Identity.RecoveryCodes`, `Ithibati.Identity.Sessions`, `List.Item`, `List.Item.Meta`, `Phoenix.Token`, `React.FC`, `React.ReactElement`, `React.ReactNode`, `Request.API`, `Space.Compact`, `Typography.Paragraph`, `Typography.Text`, `Typography.Title`, `Utils.DeclareAuth`, `Utils.ErrorBody`
+- **Elixir modules:** `Accounts.Offers`, `Accounts.TwoFactor`, `Accounts.User`, `Descriptions.Item`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Changeset`, `Ecto.Query`, `Ecto.UUID`, `Form.Item`, `ImmSpecNSwag.DeclareAuth`, `ImmSpecNSwag.ImmErrorBody`, `Input.Password`, `Ithibati.Identity`, `Ithibati.Identity.RecoveryCodes`, `Ithibati.Identity.Sessions`, `List.Item`, `List.Item.Meta`, `Phoenix.Token`, `React.FC`, `React.ReactElement`, `React.ReactNode`, `Request.API`, `Space.Compact`, `Typography.Paragraph`, `Typography.Text`, `Typography.Title`
 - **Config:** `:${AppNameSnake}`
 - **Deps:** `param`
 - **Routes:** `/api/accounts/#{Ecto.UUID.generate()}/require_2fa`, `/api/accounts/#{mine.id}/require_2fa`, `/api/oauth/signup`, `/api/oauth/signup/code`, `/api/users/email`, `/api/users/log_in`, `/api/users/log_in/two_factor`, `/api/users/log_in/two_factor/email`, `/api/users/oauth`, `/api/users/oauth/#{first[`, `/api/users/oauth/#{token.id}`, `/api/users/oauth/link`, `/api/users/password`, `/api/users/register`, `/api/users/reset_password`, `/api/users/reset_password/#{token}`, `/api/users/security`, `/api/users/security/email`, `/api/users/security/totp`, `/users/log_in/two_factor`, `/users/log_in/two_factor/email`, `/users/log_in/two_factor/totp`, `/users/password`, `/users/reset_password`, `/users/security`, `/users/security/totp`
@@ -300,7 +314,7 @@ dep or route.
 
 - **Exports:** `add_auth_account_member`, `add_auth_account_json_controller`, `add_auth_current_account_plug`
 - **Writes:** `account_json_controller.ex`, `account_member.ex`, `current_account.ex`
-- **Elixir modules:** `Accounts.AccountMember`, `Ecto.Changeset`, `Ecto.Schema`, `Ecto.UUID`, `MyApp.Repo`, `Plug.Conn`, `Plugs.CurrentAccount`, `Plugs.Deny`, `Utils.DeclareAuth`
+- **Elixir modules:** `Accounts.AccountMember`, `Ecto.Changeset`, `Ecto.Schema`, `Ecto.UUID`, `ImmSpecNSwag.DeclareAuth`, `MyApp.Repo`, `Plug.Conn`, `Plugs.CurrentAccount`, `Plugs.Deny`
 - **Deps:** `param`
 - **Routes:** `/accounts`, `/accounts/:id/members`, `/accounts/:id/parent`
 
@@ -325,22 +339,33 @@ dep or route.
 - **Config:** `:recovery_code_count`
 - **Deps:** `error`
 
+## generators/add_auth/add_auth_admin_actions.ts
+
+- **Exports:** `add_auth_admin_actions`
+- **Elixir modules:** `Accounts.Account`, `Accounts.User`, `Admin.AccountTree`, `Admin.Gate`, `Admin.Locks`, `Admin.OnMount`, `Admin.Roles`, `AuthRepo.Migrations.AddUserLockAndAccountDisable`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Changeset`, `Ecto.Migration`, `Ecto.Query`, `Phoenix.Controller`, `Phoenix.LiveView.Socket`, `Phoenix.LiveViewTest`, `Plug.Conn`, `Plugs.Deny`
+- **Routes:** `/admin`, `/api/accounts`
+
 ## generators/add_auth/add_auth_admin_dashboard.ts
 
 - **Exports:** `add_auth_admin_dashboard`
-- **Elixir modules:** `Accounts.OAuthAccounts`, `Accounts.Recovery`, `Accounts.User`, `Admin.DashboardPage`, `Admin.OnMount`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Query`, `Ecto.UUID`, `Ithibati.Identity`, `Ithibati.Session`, `Ithibati.Web.Gate`, `Phoenix.Component`, `Phoenix.LiveDashboard.PageBuilder`, `Phoenix.LiveViewTest`, `Plug.Conn`
+- **Elixir modules:** `Accounts.User`, `Admin.DashboardPage`, `Admin.OnMount`, `Admin.Roles`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Query`, `Ecto.UUID`, `Ithibati.Identity`, `Ithibati.Session`, `Ithibati.Web.Gate`, `Phoenix.Component`, `Phoenix.LiveDashboard.PageBuilder`, `Phoenix.LiveView`, `Phoenix.LiveViewTest`, `Plug.CSRFProtection`, `Plug.Conn`
 - **Deps:** `ok`
 - **Routes:** `/dev/dashboard`, `/dev/dashboard/home`
+
+## generators/add_auth/add_auth_admin_tabs.ts
+
+- **Exports:** `add_auth_admin_tabs`
+- **Elixir modules:** `Admin.AccountsTab`, `Admin.Components`, `Admin.InvitationsTab`, `Admin.SignIn`, `Admin.UsersTab`, `Phoenix.Component`
 
 ## generators/add_auth/add_auth_api_auth_plug.ts
 
 - **Exports:** `add_auth_api_auth_plug`, `api_auth`
-- **Elixir modules:** `Accounts.ApiToken`, `Ithibati.Web.Gate`, `MyAppWeb.UserSocket`, `Phoenix.Controller`, `Phoenix.Socket`, `Plug.Conn`, `Plug.Session`, `Plug.Session.Store`, `Plugs.AccessCookieStore`, `Plugs.ApiAuth`, `Plugs.RequireAccess`, `Utils.ErrorBody`
+- **Elixir modules:** `Accounts.ApiToken`, `ImmSpecNSwag.ImmErrorBody`, `Ithibati.Web.Gate`, `MyAppWeb.UserSocket`, `Phoenix.Controller`, `Phoenix.Socket`, `Plug.Conn`, `Plug.Session`, `Plug.Session.Store`, `Plugs.AccessCookieStore`, `Plugs.ApiAuth`, `Plugs.RequireAccess`
 
 ## generators/add_auth/add_auth_api_token.ts
 
 - **Exports:** `add_auth_api_token`
-- **Elixir modules:** `Accounts.ApiToken`, `Accounts.SessionRotation`, `Accounts.User`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Changeset`, `Ecto.Query`, `Ecto.UUID`, `ExUnit.Assertions`, `ExUnit.Case`, `Ithibati.Identity.Sessions`, `Ithibati.Session`, `Ithibati.Web.Gate`, `Phoenix.ConnTest`, `Phoenix.Controller`, `Phoenix.Socket`, `Plug.Conn`, `Plug.Test`, `Plugs.ApiAuth`, `Plugs.ApiAuthTest`, `Plugs.RequireAccess`, `Utils.DeclareAuth`, `Utils.ErrorBody`
+- **Elixir modules:** `Accounts.ApiToken`, `Accounts.SessionRotation`, `Accounts.User`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Changeset`, `Ecto.Query`, `Ecto.UUID`, `ExUnit.Assertions`, `ExUnit.Case`, `ImmSpecNSwag.DeclareAuth`, `ImmSpecNSwag.ImmErrorBody`, `Ithibati.Identity.Sessions`, `Ithibati.Session`, `Ithibati.Web.Gate`, `Phoenix.ConnTest`, `Phoenix.Controller`, `Phoenix.Socket`, `Plug.Conn`, `Plug.Test`, `Plugs.ApiAuth`, `Plugs.ApiAuthTest`, `Plugs.RequireAccess`
 - **Config:** `:ttl`
 - **Routes:** `/api/users/log_in`, `/api/users/log_out`, `/api/users/settings`, `/api/users/token`, `/users/token`
 
@@ -348,7 +373,7 @@ dep or route.
 
 - **Exports:** `add_auth_user_confirmation_controller`, `add_auth_user_registration_controller`, `add_auth_user_reset_password_controller`, `add_auth_user_session_controller`, `add_auth_user_settings_controller`, `add_auth_user_json`, `add_auth_user_registration_json_controller`, `add_auth_user_confirmation_json_controller`, `add_auth_ui_url`, `add_auth_account_email_json_controller`, `add_auth_oauth_account_json_controller`, `add_auth_user_session_json_controller`, `add_auth_user_settings_json_controller`, `add_auth_changeset_json`
 - **Writes:** `changeset_json.ex`, `user_confirmation_controller.ex`, `user_json.ex`, `user_registration_controller.ex`, `user_registration_json_controller.ex`, `user_reset_password_controller.ex`, `user_session_controller.ex`, `user_session_json_controller.ex`, `user_settings_controller.ex`, `user_settings_json_controller.ex`, `account_email_json_controller.ex`, `api_schemas.ex`, `oauth_account_json_controller.ex`, `ui_url.ex`, `user_confirmation_json_controller.ex`
-- **Elixir modules:** `Accounts.ApiToken`, `Accounts.EmailChange`, `Accounts.OAuthAccounts`, `Accounts.Recovery`, `Accounts.User`, `Ecto.Association.NotLoaded`, `Ecto.Changeset`, `Ecto.UUID`, `Plug.Conn`, `Plugs.ApiAuth`, `Utils.DeclareAuth`, `Utils.ErrorBody`
+- **Elixir modules:** `Accounts.ApiToken`, `Accounts.EmailChange`, `Accounts.OAuthAccounts`, `Accounts.PasswordSignIn`, `Accounts.Recovery`, `Accounts.User`, `Ecto.Association.NotLoaded`, `Ecto.Changeset`, `Ecto.UUID`, `ImmSpecNSwag.DeclareAuth`, `ImmSpecNSwag.ImmErrorBody`, `Plug.Conn`, `Plugs.ApiAuth`
 - **Routes:** `/oauth/signup`, `/users/confirm`, `/users/confirm/:token`, `/users/email`, `/users/log_in`, `/users/log_out`, `/users/oauth`, `/users/register`, `/users/reset_password`, `/users/reset_password/:token`, `/users/sessions`, `/users/settings`, `/users/settings/confirm_email/:token`
 
 ## generators/add_auth/add_auth_mailpit.ts
@@ -359,7 +384,6 @@ dep or route.
 ## generators/add_auth/add_auth_migration.ts
 
 - **Exports:** `migrationFilename`, `add_auth_admin_tag_migration`, `add_auth_session_rotations_migration`, `add_auth_migration`, `add_auth_oauth_tokens_migration`, `add_auth_oauth_states_migration`, `add_auth_accounts_migration`, `add_auth_access_control_migration`, `add_auth_ithibati_migration`, `add_auth_invitations_migration`, `add_auth_two_factor_migration`
-- **Writes:** `${migrationVersion(baseName)}_${baseName}`
 - **Elixir modules:** `AuthRepo.Migrations.AddAdminAccessTag`, `AuthRepo.Migrations.AddIthibati`, `AuthRepo.Migrations.AddTwoFactorToUsers`, `AuthRepo.Migrations.CreateAccessControlTables`, `AuthRepo.Migrations.CreateAccountsTable`, `AuthRepo.Migrations.CreateInvitations`, `AuthRepo.Migrations.CreateOAuthStates`, `AuthRepo.Migrations.CreateOAuthTokens`, `AuthRepo.Migrations.CreateSessionRotations`, `AuthRepo.Migrations.CreateUsersAuthTables`, `Ecto.Adapters.Postgres`, `Ecto.Migration`, `Ithibati.Migration`
 
 ## generators/add_auth/add_auth_modal.ts
@@ -385,7 +409,7 @@ dep or route.
 
 - **Exports:** `add_auth_oauth_controller`
 - **Writes:** `oauth_controller.ex`
-- **Elixir modules:** `Accounts.OAuthAccounts`, `OAuth.Adapter`, `Utils.DeclareAuth`
+- **Elixir modules:** `Accounts.OAuthAccounts`, `ImmSpecNSwag.DeclareAuth`, `OAuth.Adapter`
 - **Deps:** `error`
 - **Routes:** `/oauth/:provider`, `/oauth/:provider/callback`, `/oauth/providers`
 
@@ -399,9 +423,15 @@ dep or route.
 
 - **Exports:** `add_auth_passkey_handler`, `add_auth_invitation_schema`, `add_auth_passkey_json_controller`, `add_auth_recovery_code_json_controller`, `add_auth_invitation_json_controller`, `add_auth_setup_json_controller`, `add_auth_setup_code_task`, `add_auth_credo`, `add_auth_ithibati_helpers`, `add_auth_sessions_test`, `add_auth_ceremony_test`, `add_auth_passkey_management_test`, `add_auth_recovery_codes_test`, `add_auth_invitations_test`, `add_auth_operator_guard_test`, `add_auth_browser_test`, `add_auth_web_test_helper`, `add_auth_passkey_requests`, `add_auth_ithibati_types`, `add_auth_recovery_codes`, `api`, `signedIn`, `authorizeSetup`, `listInvitations`, `createInvitation`, `withdrawInvitation`, `inviteLink`, `recoverWithCode`, `remainingRecoveryCodes`, `regenerateRecoveryCodes`, `registerPasskey`, `signInWithPasskey`, `addPasskey`, `listPasskeys`, `renamePasskey`, `deletePasskey`
 - **Writes:** `.credo.exs`, `Passkeys.tsx`, `RecoveryCodes.tsx`, `ceremony_test.exs`, `invitation.ex`, `invitation_json_controller.ex`, `invitations_test.exs`, `ithibati.d.ts`, `ithibati_helpers.ex`, `operator_guard_test.exs`, `passkey_json_controller.ex`, `passkey_management_test.exs`, `passkeys.ex`, `passkeys_test.exs`, `recovery_code_json_controller.ex`, `recovery_codes_test.exs`, `sessions_test.exs`, `setup_code.ex`, `setup_json_controller.ex`, `test_helper.exs`
-- **Elixir modules:** `Accounts.ApiToken`, `Accounts.Invitation`, `Accounts.Recovery`, `Accounts.TwoFactor`, `Accounts.User`, `Accounts.UserAccess`, `Auth.SetupCode`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Changeset`, `Ecto.Multi`, `Ecto.Schema`, `Ithibati.CeremonyTest`, `Ithibati.Credo.NoDirectTableAccess`, `Ithibati.Credo.NoInternalCalls`, `Ithibati.Credo.NoWaxConfiguration`, `Ithibati.Identity`, `Ithibati.Identity.Instance`, `Ithibati.Identity.Invitations`, `Ithibati.Identity.Passkeys`, `Ithibati.Identity.RecoveryCodes`, `Ithibati.InvitationsTest`, `Ithibati.OperatorGuardTest`, `Ithibati.PasskeyManagementTest`, `Ithibati.RecoveryCodesTest`, `Ithibati.Schema.Identifier`, `Ithibati.Schema.Invitation`, `Ithibati.Schema.User`, `Ithibati.Session`, `Ithibati.SessionsTest`, `Ithibati.Testing.Passkeys`, `Ithibati.Web.Gate`, `Ithibati.Web.Handler`, `Mix.Task`, `Mix.Tasks`, `Phoenix.Controller`, `Phoenix.Socket.Broadcast`, `PhoenixTest.Playwright.Case`, `PhoenixTest.Playwright.Supervisor`, `Plug.Conn`, `Typography.Paragraph`, `Utils.DeclareAuth`, `Utils.ErrorBody`, `Web.Browser.PasskeysTest`, `Web.Endpoint`
+- **Elixir modules:** `Accounts.ApiToken`, `Accounts.Invitation`, `Accounts.Recovery`, `Accounts.TwoFactor`, `Accounts.User`, `Accounts.UserAccess`, `Auth.SetupCode`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Changeset`, `Ecto.Multi`, `Ecto.Schema`, `ImmSpecNSwag.DeclareAuth`, `ImmSpecNSwag.ImmErrorBody`, `Ithibati.CeremonyTest`, `Ithibati.Credo.NoDirectTableAccess`, `Ithibati.Credo.NoInternalCalls`, `Ithibati.Credo.NoWaxConfiguration`, `Ithibati.Identity`, `Ithibati.Identity.Instance`, `Ithibati.Identity.Invitations`, `Ithibati.Identity.Passkeys`, `Ithibati.Identity.RecoveryCodes`, `Ithibati.InvitationsTest`, `Ithibati.OperatorGuardTest`, `Ithibati.PasskeyManagementTest`, `Ithibati.RecoveryCodesTest`, `Ithibati.Schema.Identifier`, `Ithibati.Schema.Invitation`, `Ithibati.Schema.User`, `Ithibati.Session`, `Ithibati.SessionsTest`, `Ithibati.Testing.Passkeys`, `Ithibati.Web.Gate`, `Ithibati.Web.Handler`, `Mix.Task`, `Mix.Tasks`, `Phoenix.Controller`, `Phoenix.Socket.Broadcast`, `PhoenixTest.Playwright.Case`, `PhoenixTest.Playwright.Supervisor`, `Plug.Conn`, `Typography.Paragraph`, `Web.Browser.PasskeysTest`, `Web.Endpoint`
 - **Config:** `:ithibati`
 - **Routes:** `/api/invitations`, `/api/invitations/#{id}`, `/api/users/log_in`, `/api/users/log_out`, `/api/users/passkeys`, `/api/users/passkeys/#{laptop.id}`, `/api/users/passkeys/#{only.id}`, `/api/users/passkeys/#{theirs.id}`, `/api/users/recovery_codes`, `/api/users/sessions`, `/api/users/settings`, `/auth/recovery`, `/auth/registration`, `/auth/registration/challenge`, `/auth/setup`, `/invitations`, `/invitations/:id`, `/setup`, `/users/passkeys`, `/users/passkeys/:id`, `/users/recovery_codes`
+
+## generators/add_auth/add_auth_password_sign_in.ts
+
+- **Exports:** `add_auth_password_sign_in`
+- **Writes:** `password_sign_in.ex`
+- **Elixir modules:** `Accounts.PasswordSignIn`
 
 ## generators/add_auth/add_auth_plug.ts
 
@@ -425,8 +455,8 @@ dep or route.
 
 - **Exports:** `add_auth_router`
 - **Writes:** `router.ex`
-- **Elixir modules:** `Admin.DashboardPage`, `Admin.OnMount`, `Ithibati.Web.Router`, `Phoenix.LiveDashboard.Router`, `Plug.CSRFProtection`, `Plugs.RequireAccess`
-- **Routes:** `/`, `/account_access/:id`, `/account_access/:id/users/:user_id`, `/account_access_groups/:id`, `/accounts`, `/accounts/:id`, `/accounts/:id/access`, `/accounts/:id/access_groups`, `/accounts/:id/members`, `/accounts/:id/members/:user_id`, `/accounts/:id/owner`, `/accounts/:id/parent`, `/accounts/:id/require_2fa`, `/accounts/:id/security`, `/invitations`, `/invitations/:id`, `/nodes`, `/oauth/:provider`, `/oauth/:provider/callback`, `/oauth/authorize`, `/oauth/providers`, `/oauth/signup`, `/oauth/signup/code`, `/oauth/token`, `/setup`, `/users/confirm`, `/users/confirm/:token`, `/users/email`, `/users/log_in`, `/users/log_in/two_factor`, `/users/log_in/two_factor/email`, `/users/log_in/two_factor/totp`, `/users/log_out`, `/users/oauth`, `/users/oauth/:id`, `/users/oauth/link`, `/users/passkeys`, `/users/passkeys/:id`, `/users/password`, `/users/recovery_codes`, `/users/register`, `/users/reset_password`, `/users/reset_password/:token`, `/users/security`, `/users/security/email`, `/users/security/totp`, `/users/sessions`, `/users/settings`, `/users/settings/confirm_email/:token`, `/users/token`
+- **Elixir modules:** `Admin.DashboardPage`, `Admin.Gate`, `Admin.OnMount`, `Ithibati.Web.Router`, `Phoenix.LiveDashboard.Router`, `Plug.CSRFProtection`, `Plugs.RequireAccess`
+- **Routes:** `/`, `/account_access/:id`, `/account_access/:id/users/:user_id`, `/account_access_groups/:id`, `/accounts`, `/accounts/:id`, `/accounts/:id/access`, `/accounts/:id/access_groups`, `/accounts/:id/members`, `/accounts/:id/members/:user_id`, `/accounts/:id/owner`, `/accounts/:id/parent`, `/accounts/:id/require_2fa`, `/accounts/:id/security`, `/admin`, `/invitations`, `/invitations/:id`, `/nodes`, `/oauth/:provider`, `/oauth/:provider/callback`, `/oauth/authorize`, `/oauth/providers`, `/oauth/signup`, `/oauth/signup/code`, `/oauth/token`, `/setup`, `/users/confirm`, `/users/confirm/:token`, `/users/email`, `/users/log_in`, `/users/log_in/two_factor`, `/users/log_in/two_factor/email`, `/users/log_in/two_factor/totp`, `/users/log_out`, `/users/oauth`, `/users/oauth/:id`, `/users/oauth/link`, `/users/passkeys`, `/users/passkeys/:id`, `/users/password`, `/users/recovery_codes`, `/users/register`, `/users/reset_password`, `/users/reset_password/:token`, `/users/security`, `/users/security/email`, `/users/security/totp`, `/users/sessions`, `/users/settings`, `/users/settings/confirm_email/:token`, `/users/token`
 
 ## generators/add_auth/add_auth_security_env.ts
 
@@ -450,7 +480,7 @@ dep or route.
 
 - **Exports:** `add_auth_swagger`
 - **Writes:** `swagger_oauth_controller.ex`, `swagger_oauth_controller_test.exs`
-- **Elixir modules:** `Accounts.ApiToken`, `Ecto.Adapters.SQL.Sandbox`, `OAuth.Adapter`, `Phoenix.Controller`, `Phoenix.Token`, `Plug.HTML`, `Utils.DeclareAuth`
+- **Elixir modules:** `Accounts.ApiToken`, `Ecto.Adapters.SQL.Sandbox`, `ImmSpecNSwag.DeclareAuth`, `OAuth.Adapter`, `Phoenix.Controller`, `Phoenix.Token`, `Plug.HTML`
 - **Routes:** `/api/oauth/token`, `/oauth/authorize`, `/oauth/token`
 
 ## generators/add_auth/add_auth_tenancy_migrations.ts
@@ -476,7 +506,7 @@ dep or route.
 
 - **Exports:** `add_auth_user_auth`
 - **Writes:** `user_auth.ex`
-- **Elixir modules:** `Accounts.ApiToken`, `Accounts.User`, `Ithibati.Identity.Sessions`, `Ithibati.Web.Gate`, `Phoenix.Component`, `Phoenix.Controller`, `Phoenix.LiveView`, `Plug.Conn`, `Utils.ErrorBody`
+- **Elixir modules:** `Accounts.ApiToken`, `ImmSpecNSwag.ImmErrorBody`, `Ithibati.Identity.Sessions`, `Ithibati.Web.Gate`, `Phoenix.Component`, `Phoenix.Controller`, `Phoenix.LiveView`, `Plug.Conn`
 - **Config:** `:${AppNameSnake}`
 
 ## generators/add_auth/add_auth_utils.ts
@@ -490,19 +520,23 @@ dep or route.
 
 ## generators/add_auth/index.ts
 
-- **Exports:** `add_auth_account_member`, `add_auth_account_json_controller`, `add_auth_current_account_plug`, `add_auth_accounts_api_test`, `add_auth_accounts_tenancy_test`, `add_auth_tenancy_migrations_test`, `add_auth_accounts_context`, `add_auth_user_schema`, `add_auth_user_token`, `add_auth_user_notifier`, `add_auth_email_template`, `add_auth_email_change`, `add_auth_recovery`, `add_auth_oauth_accounts`, `add_auth_oauth_state`, `add_auth_oauth_token`, `add_auth_account_schema`, `add_auth_access_group`, `add_auth_access_tag`, `add_auth_account_access`, `add_auth_user_access`, `add_auth_group_tag`, `add_auth_migration`, `add_auth_oauth_tokens_migration`, `add_auth_oauth_states_migration`, `add_auth_accounts_migration`, `add_auth_access_control_migration`, `add_auth_ithibati_migration`, `add_auth_invitations_migration`, `add_auth_two_factor_migration`, `add_auth_session_rotations_migration`, `add_auth_admin_tag_migration`, `add_auth_oauth_adapter`, `add_auth_oauth_provider_behaviour`, `add_auth_passkey_handler`, `add_auth_invitation_schema`, `add_auth_passkey_json_controller`, `add_auth_recovery_code_json_controller`, `add_auth_invitation_json_controller`, `add_auth_setup_json_controller`, `add_auth_setup_code_task`, `add_auth_credo`, `add_auth_ithibati_helpers`, `add_auth_sessions_test`, `add_auth_ceremony_test`, `add_auth_passkey_management_test`, `add_auth_recovery_codes_test`, `add_auth_invitations_test`, `add_auth_operator_guard_test`, `add_auth_browser_test`, `add_auth_web_test_helper`, `add_auth_passkey_requests`, `add_auth_ithibati_types`, `add_auth_recovery_codes`, `add_auth_team_panel`, `add_auth_new_account_modal`, `add_auth_account_errors`, `add_auth_team_panel_test`, `add_auth_reload`, `add_auth_user_access_rebuild_migration`, `add_auth_account_members_migration`, `add_auth_account_access_groups_migration`, `add_auth_user_confirmation_controller`, `add_auth_user_registration_controller`, `add_auth_user_reset_password_controller`, `add_auth_user_session_controller`, `add_auth_user_settings_controller`, `add_auth_user_json`, `add_auth_user_registration_json_controller`, `add_auth_user_confirmation_json_controller`, `add_auth_ui_url`, `add_auth_account_email_json_controller`, `add_auth_oauth_account_json_controller`, `add_auth_user_session_json_controller`, `add_auth_user_settings_json_controller`, `add_auth_changeset_json`, `add_auth_user_menu`, `add_auth_login_modal`, `add_auth_register_modal`, `add_auth_index`, `add_auth_user_requests`, `add_auth_user_response`, `add_auth_user_state`, `add_auth_user_state_test`, `add_auth_user_refresh_test`, `add_auth_access_scoping`, `add_auth_account_access_tests`, `add_auth_account_access_ui`, `add_auth_account_security`, `add_auth_admin_dashboard`, `add_auth_api_auth_plug`, `add_auth_api_token`, `add_auth_modal`, `add_auth_styles`, `add_auth_oauth_buttons`, `add_auth_oauth_controller`, `add_auth_oauth_providers`, `add_auth_plug`, `add_auth_router`, `add_auth_security_env`, `add_auth_session_rotation`, `add_auth_sign_in_lockout`, `add_auth_user_auth`, `add_auth_utils`
+- **Exports:** `add_auth_account_member`, `add_auth_account_json_controller`, `add_auth_current_account_plug`, `add_auth_accounts_api_test`, `add_auth_accounts_tenancy_test`, `add_auth_tenancy_migrations_test`, `add_auth_accounts_context`, `add_auth_user_schema`, `add_auth_user_token`, `add_auth_user_notifier`, `add_auth_email_template`, `add_auth_email_change`, `add_auth_recovery`, `add_auth_oauth_accounts`, `add_auth_oauth_state`, `add_auth_oauth_token`, `add_auth_account_schema`, `add_auth_access_group`, `add_auth_access_tag`, `add_auth_account_access`, `add_auth_user_access`, `add_auth_group_tag`, `add_auth_migration`, `add_auth_oauth_tokens_migration`, `add_auth_oauth_states_migration`, `add_auth_accounts_migration`, `add_auth_access_control_migration`, `add_auth_ithibati_migration`, `add_auth_invitations_migration`, `add_auth_two_factor_migration`, `add_auth_session_rotations_migration`, `add_auth_admin_tag_migration`, `add_auth_oauth_adapter`, `add_auth_oauth_provider_behaviour`, `add_auth_passkey_handler`, `add_auth_invitation_schema`, `add_auth_passkey_json_controller`, `add_auth_recovery_code_json_controller`, `add_auth_invitation_json_controller`, `add_auth_setup_json_controller`, `add_auth_setup_code_task`, `add_auth_credo`, `add_auth_ithibati_helpers`, `add_auth_sessions_test`, `add_auth_ceremony_test`, `add_auth_passkey_management_test`, `add_auth_recovery_codes_test`, `add_auth_invitations_test`, `add_auth_operator_guard_test`, `add_auth_browser_test`, `add_auth_web_test_helper`, `add_auth_passkey_requests`, `add_auth_ithibati_types`, `add_auth_recovery_codes`, `add_auth_team_panel`, `add_auth_new_account_modal`, `add_auth_account_errors`, `add_auth_team_panel_test`, `add_auth_reload`, `add_auth_user_access_rebuild_migration`, `add_auth_account_members_migration`, `add_auth_account_access_groups_migration`, `add_auth_user_confirmation_controller`, `add_auth_user_registration_controller`, `add_auth_user_reset_password_controller`, `add_auth_user_session_controller`, `add_auth_user_settings_controller`, `add_auth_user_json`, `add_auth_user_registration_json_controller`, `add_auth_user_confirmation_json_controller`, `add_auth_ui_url`, `add_auth_account_email_json_controller`, `add_auth_oauth_account_json_controller`, `add_auth_user_session_json_controller`, `add_auth_user_settings_json_controller`, `add_auth_changeset_json`, `add_auth_user_menu`, `add_auth_login_modal`, `add_auth_register_modal`, `add_auth_index`, `add_auth_user_requests`, `add_auth_user_response`, `add_auth_user_state`, `add_auth_user_state_test`, `add_auth_user_refresh_test`, `add_auth_access_scoping`, `add_auth_account_access_tests`, `add_auth_account_access_ui`, `add_auth_account_security`, `add_auth_admin_actions`, `add_auth_admin_dashboard`, `add_auth_admin_tabs`, `add_auth_api_auth_plug`, `add_auth_api_token`, `add_auth_modal`, `add_auth_styles`, `add_auth_oauth_buttons`, `add_auth_oauth_controller`, `add_auth_oauth_providers`, `add_auth_password_sign_in`, `add_auth_plug`, `add_auth_router`, `add_auth_security_env`, `add_auth_session_rotation`, `add_auth_sign_in_lockout`, `add_auth_user_auth`, `add_auth_utils`
 
 ## generators/add_auth/oauth_providers.ts
 
 - **Exports:** `OAUTH_PROVIDERS`, `OAuthPrivacy`, `OAuthProvider`, `OAuthStep`, `PrivacyRating`
 - **Elixir modules:** `User.Read`
 
+## generators/add_auth/prod_secrets.ts
+
+- **Exports:** `AUTH_PROD_SECRETS`, `authSecret`
+
 ## generators/add_db/adapters.ts
 
 - **Exports:** `add_db_time_series_adapter`, `add_db_vector_adapter`
 - **Writes:** `postgres.ex`, `time_series.ex`, `vector.ex`
 - **Elixir modules:** `Ecto.Adapters.SQL`, `TimeSeries.Postgres`, `Vector.Postgres`
-- **Config:** `:${app}`
+- **Config:** `:${AppNameSnake}`, `:${app}`
 
 ## generators/add_db/index.ts
 
@@ -510,6 +544,30 @@ dep or route.
 - **Writes:** `.formatter.exs`, `.gitignore`, `application.ex`, `data_case.ex`, `mix.exs`, `seeds.exs`, `${version}_enable_${aspect}.exs`
 - **Elixir modules:** `Ecto.Adapters.SQL.Sandbox`, `Ecto.Changeset`, `Ecto.Migration`, `Ecto.Query`, `Ecto.Repo`, `ExUnit.CaseTemplate`, `Mix.Project`
 - **Deps:** `ecto_sql`, `jason`, `postgrex`, `scrivener`, `scrivener_ecto`
+
+## generators/add_graphql/gen_graphql_auth.ts
+
+- **Exports:** `gen_graphql_auth`
+- **Writes:** `auth.ex`
+- **Elixir modules:** `GraphqlWeb.GraphQL.Auth`, `ImmQL.Auth`
+- **Deps:** `error`
+
+## generators/add_graphql/gen_graphql_module.ts
+
+- **Exports:** `gen_graphql_module`
+- **Writes:** `graphql.ex`
+- **Elixir modules:** `GraphqlWeb.GraphQL`
+
+## generators/add_graphql/gen_graphql_test.ts
+
+- **Exports:** `gen_graphql_test`, `with_signed_out_test`
+- **Writes:** `graphql_test.exs`
+- **Elixir modules:** `GraphqlWeb.ConnCase`, `GraphqlWeb.GraphQL`, `GraphqlWeb.GraphQLTest`
+- **Routes:** `/graphql`
+
+## generators/add_graphql/index.ts
+
+- **Exports:** `gen_graphql_auth`, `gen_graphql_module`, `gen_graphql_test`, `with_signed_out_test`
 
 ## generators/add_mobile/gen_mobile_app.ts
 
@@ -535,8 +593,9 @@ dep or route.
 
 - **Exports:** `gen_payments_gateway`
 - **Writes:** `fake.ex`, `gateway.ex`, `keys.ex`, `mishka_pay.ex`, `webhook_listener.ex`
-- **Elixir modules:** `MishkaInstaller.Event.Hook`, `MishkaPay.Application`, `MishkaPay.Credentials`, `MishkaPay.Payment`, `MishkaPay.Providers.PayPal`, `MishkaPay.Providers.Stripe`, `MishkaPay.Subscription`, `Payments.Gateway`, `Payments.Gateway.Fake`, `Payments.Gateway.MishkaPay`, `Payments.Keys`, `Payments.WebhookListener`
+- **Elixir modules:** `MishkaInstaller.Event.Hook`, `MishkaPay.Application`, `MishkaPay.Credentials`, `MishkaPay.Errors.Unsupported`, `MishkaPay.Payment`, `MishkaPay.Providers.PayPal`, `MishkaPay.Providers.Stripe`, `MishkaPay.Subscription`, `Payments.Gateway`, `Payments.Gateway.Fake`, `Payments.Gateway.MishkaPay`, `Payments.Keys`, `Payments.WebhookListener`
 - **Config:** `:${BillingApp}, :payments_gateway`
+- **Deps:** `ok`
 
 ## generators/add_payments/gen_payments_migration.ts
 
@@ -552,8 +611,9 @@ dep or route.
 ## generators/add_payments/gen_payments_tests.ts
 
 - **Exports:** `gen_payments_tests`
-- **Writes:** `payments_json_controller_test.exs`, `payments_test.exs`
-- **Elixir modules:** `Ecto.Adapters.SQL.Sandbox`, `Ithibati.Identity.Sessions`, `Payments.Gateway.Fake`, `Payments.Seeds`, `Payments.Subscription`, `Payments.SubscriptionPlan`
+- **Writes:** `mishka_pay_test.exs`, `payments_json_controller_test.exs`, `payments_test.exs`
+- **Elixir modules:** `Ecto.Adapters.SQL.Sandbox`, `ExUnit.Case`, `Ithibati.Identity.Sessions`, `MishkaPay.Application`, `MishkaPay.Test`, `Payments.Gateway.Fake`, `Payments.Gateway.MishkaPay`, `Payments.Gateway.MishkaPayTest`, `Payments.Keys`, `Payments.Seeds`, `Payments.Subscription`, `Payments.SubscriptionPlan`, `Plug.Conn`, `Req.Test`
+- **Deps:** `request`
 - **Routes:** `/api/payments`, `/api/payments/#{id}`, `/api/payments/checkout`, `/api/payments/entitlements`, `/api/payments/plans`
 
 ## generators/add_payments/gen_payments_typescript.ts
@@ -625,6 +685,11 @@ dep or route.
 - **Exports:** `gen_react_channel`
 - **Writes:** `${singleUpperCamel}Channel.ts`
 
+## generators/gen_phoenix/gen_access_tags_migration.ts
+
+- **Exports:** `gen_access_tags_migration`
+- **Elixir modules:** `AuthRepo.Migrations.Register`, `Ecto.Migration`
+
 ## generators/gen_phoenix/gen_embedded_setup.ts
 
 - **Exports:** `gen_embedded_setup`, `postgrexTypesModule`
@@ -673,9 +738,13 @@ dep or route.
 - **Exports:** `broadcast`, `broadcast_deleted`, `live_pubsub`
 - **Elixir modules:** `Utils.Broadcast`
 
+## generators/gen_phoenix/gen_phx_context/requested_apis.ts
+
+- **Exports:** `requested_apis`, `render_apis`
+
 ## generators/gen_phoenix/gen_phx_context/test/attrs.ts
 
-- **Exports:** `module_attrs`, `filter_field`, `update_assertions`
+- **Exports:** `module_attrs`, `invalid_attrs`, `filter_field`, `update_assertions`
 
 ## generators/gen_phoenix/gen_phx_context/test/create.ts
 
@@ -731,13 +800,13 @@ dep or route.
 
 - **Exports:** `gen_json_handler`
 - **Writes:** `${singleSnake}_json.ex`
-- **Elixir modules:** `Utils.ErrorBody`, `Utils.MapUtil`
+- **Elixir modules:** `ImmSpecNSwag.ImmErrorBody`, `Utils.MapUtil`
 
 ## generators/gen_phoenix/gen_phx_controller/index.ts
 
 - **Exports:** `auth_declaration`, `auth_plug`, `gen_json_handler`, `gen_phx_controller`
 - **Writes:** `${snakeController}.ex`
-- **Elixir modules:** `Plug.Conn`, `Plugs.ListAsJSON`, `Plugs.RequireAccess`, `Plugs.ValidateBinaryId`, `Utils.DeclareAuth`, `Utils.Paginate`
+- **Elixir modules:** `ImmSpecNSwag.DeclareAuth`, `Plug.Conn`, `Plugs.ListAsJSON`, `Plugs.RequireAccess`, `Plugs.ValidateBinaryId`, `Utils.Paginate`
 
 ## generators/gen_phoenix/gen_phx_controller/index_route.ts
 
@@ -768,7 +837,7 @@ dep or route.
 
 - **Exports:** `gen_tenant_runtime`
 - **Writes:** `tenancy.ex`, `tenancy_controller.ex`, `tenancy_test.exs`, `tenant_required_error.ex`, `${AppNameSnake}.purge_account.ex`
-- **Elixir modules:** `Accounts.ApiToken`, `Accounts.SessionRotation`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Query`, `Ecto.UUID`, `Ithibati.Identity.Sessions`, `Mix.Task`, `Mix.Tasks`, `Utils.DeclareAuth`, `Utils.ErrorBody`, `Web.ConnCase`, `Web.TenancyController`, `Web.TenancyTest`
+- **Elixir modules:** `Accounts.ApiToken`, `Accounts.SessionRotation`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Query`, `Ecto.UUID`, `ImmSpecNSwag.DeclareAuth`, `ImmSpecNSwag.ImmErrorBody`, `Ithibati.Identity.Sessions`, `Mix.Task`, `Mix.Tasks`, `Web.ConnCase`, `Web.TenancyController`, `Web.TenancyTest`
 - **Routes:** `/api/tenancy/#{id}`, `/tenancy/:id`
 
 ## generators/gen_phoenix/phx_gen_context.ts
@@ -781,7 +850,7 @@ dep or route.
 
 ## generators/gen_phoenix/phx_gen_schema.ts
 
-- **Exports:** `gen_schema`, `schema_exists`, `spec_type`
+- **Exports:** `gen_schema`, `schema_exists`, `spec_type`, `invalid_when_missing`
 - **Writes:** `${migration_timestamp()}_create_${table}.exs`, `${underscore(name)}.ex`
 - **Elixir modules:** `Ecto.Changeset`, `Ecto.Migration`, `Migrations.Create`
 
@@ -979,12 +1048,12 @@ dep or route.
 
 ## generators/init_docker/compose_parts.ts
 
-- **Exports:** `HEADER`, `indent`, `yamlEnv`, `portMappings`, `sharedBuild`, `MIX_ENV_ARG`, `BUILD_SECRETS`, `APP_ENV`, `POSTGRES_ENV`, `portEnv`, `mailpitService`, `healthy`
+- **Exports:** `HEADER`, `indent`, `yamlEnv`, `portMappings`, `sharedBuild`, `MIX_ENV_ARG`, `ENV_FILES`, `settingsSources`, `LOCAL_ENV`, `POSTGRES_ENV`, `portEnv`, `mailpitService`, `healthy`
 - **Config:** `:imm_release_manager`
 
 ## generators/init_docker/docker_names.ts
 
-- **Exports:** `IMAGES`, `CONTAINER_PORT`, `SYNTAX`, `buildEnvRun`, `pgStage`, `baseStages`, `componentFile`, `dbEnvPrefix`, `portEnvs`, `runnable`, `servable`, `mobiles`, `databases`
+- **Exports:** `IMAGES`, `CONTAINER_PORT`, `SYNTAX`, `pgStage`, `baseStages`, `componentFile`, `dbEnvPrefix`, `containerPort`, `runnable`, `servable`, `mobiles`, `databases`
 
 ## generators/init_docker/gen_docker_component.ts
 
@@ -1081,7 +1150,7 @@ dep or route.
 
 ## generators/init_phoenix/gen_custom_formatter.ts
 
-- **Exports:** `MIX_FORMAT_AND_LINT`, `CODE_EXTENSIONS`
+- **Exports:** `MIX_FORMAT_AND_LINT`, `MIX_PROJECT_DOC`, `CODE_EXTENSIONS`
 - **Elixir modules:** `Mix.Task`, `Mix.Tasks.Format`
 
 ## generators/init_phoenix/gen_env_utils.ts
@@ -1093,7 +1162,7 @@ dep or route.
 
 - **Exports:** `fallback_controller_content`, `gen_fallback_controller`
 - **Writes:** `fallback_controller.ex`
-- **Elixir modules:** `Ecto.Changeset`, `Plug.Conn`, `Utils.ErrorBody`
+- **Elixir modules:** `Ecto.Changeset`, `ImmSpecNSwag.ImmErrorBody`, `Plug.Conn`
 
 ## generators/init_phoenix/gen_id_validation_plug.ts
 
@@ -1104,7 +1173,7 @@ dep or route.
 ## generators/init_phoenix/gen_infisical.ts
 
 - **Exports:** `gen_infisical`
-- **Elixir modules:** `Config.Reader`, `Infisical.Api`, `Infisical.BrowserLogin`, `Infisical.Project`, `Infisical.Pull`, `Mix.Project`, `Mix.Task`, `Mix.Tasks.Infisical.AddLocalKeys`, `Mix.Tasks.Infisical.Pull`
+- **Elixir modules:** `Infisical.Api`, `Infisical.BrowserLogin`, `Infisical.Project`, `Mix.Task`, `Mix.Tasks.Infisical.AddLocalKeys`, `Mix.Tasks.Infisical.Pull`, `Settings.LocalFiles`, `Utils.Env`
 - **Deps:** `error`
 
 ## generators/init_phoenix/gen_lib_formatter.ts
@@ -1142,6 +1211,11 @@ dep or route.
 - **Writes:** `security_headers.ex`
 - **Elixir modules:** `Plug.Conn`, `Plugs.SecurityHeaders`
 
+## generators/init_phoenix/gen_settings.ts
+
+- **Exports:** `gen_settings`
+- **Elixir modules:** `Config.Reader`, `ExUnit.CaptureIO`, `ExUnit.Case`, `Settings.LocalFiles`, `Utils.Env`
+
 ## generators/init_phoenix/gen_status_controller.ts
 
 - **Exports:** `gen_status_controller`
@@ -1152,14 +1226,13 @@ dep or route.
 ## generators/init_phoenix/gen_swagger.ts
 
 - **Exports:** `gen_swagger`, `gen_api_spec`, `webSwagger`, `apiSwagger`
-- **Writes:** `api_spec.ex`, `spec.ex`, `swagger.ex`, `swagger.update.ex`
-- **Elixir modules:** `Mix.Project`, `Mix.Task`, `Mix.Tasks.Swagger.Update`, `Phoenix.Router`, `PhoenixSpec.OpenAPI`, `Plug.Conn`, `Plug.Conn.Status`, `Swagger.Spec`, `Utils.ErrorBody`, `Web.ApiSpec`
-- **Routes:** `/openapi.json`
+- **Writes:** `api_spec.ex`
+- **Elixir modules:** `ImmSpecNSwag.Spec`, `Web.ApiSpec`
 
-## generators/init_phoenix/gen_swagger_types.ts
+## generators/init_phoenix/gen_swagger_requests.ts
 
-- **Exports:** `gen_swagger_types`
-- **Elixir modules:** `Code.Typespec`, `Ecto.UUID`, `Plug.Conn.Status`, `Swagger.Auth`, `Swagger.Docs`, `Swagger.Responses`, `Swagger.Typespec`, `Web.PostController`, `Web.PostJSON`
+- **Exports:** `gen_swagger_requests`
+- **Elixir modules:** `Ecto.Changeset`, `Ecto.Schema`, `ExUnit.Case`, `ImmSpecNSwag.Requests`, `Plug.Conn`, `SwaggerRequestsTest.Item`
 
 ## generators/init_phoenix/gen_user_socket.ts
 
@@ -1185,24 +1258,12 @@ dep or route.
 - **Writes:** `chunk.ex`
 - **Elixir modules:** `Ecto.Changeset`, `Utils.Chunk`
 
-## generators/init_phoenix/phx_utils/gen_declare_auth_util.ts
-
-- **Exports:** `gen_declare_auth_util`
-- **Writes:** `declare_auth.ex`
-- **Elixir modules:** `Macro.Env`, `MyAppWeb.NoteController`, `Utils.DeclareAuth`
-
 ## generators/init_phoenix/phx_utils/gen_dynamic_query_util.ts
 
 - **Exports:** `gen_dynamic_query_util`
 - **Writes:** `dynamic_query.ex`
-- **Elixir modules:** `Ecto.Query`, `Plug.Conn`, `Plugs.ListAsJSON`, `Utils.DynamicQuery`
+- **Elixir modules:** `Ecto.Query`, `Ecto.Type`, `Plug.Conn`, `Plugs.ListAsJSON`, `Utils.DynamicQuery`
 - **Deps:** `error`
-
-## generators/init_phoenix/phx_utils/gen_error_body_util.ts
-
-- **Exports:** `gen_error_body_util`
-- **Writes:** `error_body.ex`
-- **Elixir modules:** `Ecto.Changeset`, `Utils.ErrorBody`
 
 ## generators/init_phoenix/phx_utils/gen_map_util.ts
 
@@ -1272,7 +1333,7 @@ dep or route.
 
 ## generators/init_react/gen_apps_package_json.ts
 
-- **Exports:** `gen_apps_package_json`
+- **Exports:** `gen_apps_package_json`, `appsPackageJson`
 
 ## generators/init_react/gen_apps_pnpm_workspace.ts
 
@@ -1373,7 +1434,7 @@ dep or route.
 
 ## generators/release/terraform/tf_aws_queue.ts
 
-- **Exports:** `assumeRole`, `awsQueues`
+- **Exports:** `assumeRole`, `awsQueues`, `lambdaDbHost`
 
 ## generators/release/terraform/tf_azure.ts
 
@@ -1382,7 +1443,7 @@ dep or route.
 
 ## generators/release/terraform/tf_common.ts
 
-- **Exports:** `CLOUDS`, `SECRET_VARIABLES`, `INFISICAL_PROVIDER`, `infisical`, `dbPasswords`, `hasEndpoint`, `releaseEnv`, `queueVariables`, `COMMON_VARIABLES`, `INGRESS_VARIABLE`, `cloudName`, `releaseResource`, `appEnv`, `header`, `timeSeriesUnsupported`, `timeSeriesWarning`, `timeSeriesComment`
+- **Exports:** `CLOUDS`, `SECRET_VARIABLES`, `INFISICAL_PROVIDER`, `infisical`, `dbPasswords`, `hasEndpoint`, `releaseEnv`, `dbSecrets`, `dbSecretsFirst`, `dependsOn`, `infisicalVariables`, `isProd`, `dbSettings`, `queueVariables`, `COMMON_VARIABLES`, `INGRESS_VARIABLE`, `cloudName`, `releaseResource`, `header`, `timeSeriesUnsupported`, `timeSeriesWarning`, `timeSeriesComment`
 
 ## generators/release/terraform/tf_gcp.ts
 
@@ -1495,7 +1556,6 @@ dep or route.
 
 - **Exports:** `add_auth_email`
 - **Writes:** `mailer.ex`
-- **Edits:** `config`
 - **Elixir modules:** `Swoosh.Adapters`, `Swoosh.Adapters.Logger`, `Swoosh.Adapters.Mailpit`, `Swoosh.Adapters.Test`, `Swoosh.ApiClient.Req`, `Swoosh.Email`, `Swoosh.Mailer`, `Swoosh.TestAssertions`, `Web.Endpoint`
 - **Config:** `:${AppNameSnake}`, `:${AppNameSnake}, :mailpit_url`, `:${AppNameSnake}_web`, `:${app}`, `:${app}, :email`, `:swoosh, :api_client`
 
@@ -1503,9 +1563,7 @@ dep or route.
 
 - **Exports:** `add_auth_keys`
 - **Writes:** `api_token.exs`, `oauth.exs`
-- **Edits:** `config`
 - **Elixir modules:** `Accounts.ApiToken`
-- **Config:** `:${apiAppName}`
 
 ## injectors/add_auth/add_auth_mix_dependency.ts
 
@@ -1542,7 +1600,7 @@ dep or route.
 
 ## injectors/add_auth/inject_swagger_auth.ts
 
-- **Exports:** `inject_swagger_auth`, `swagger_update`
+- **Exports:** `inject_swagger_auth`, `inject_api_auth_scheme`, `swagger_update`
 
 ## injectors/add_db/index.ts
 
@@ -1554,8 +1612,14 @@ dep or route.
 
 ## injectors/add_db/phx_ecto_extras.ts
 
-- **Exports:** `ECTO_ERRORS_POT`, `ECTO_ERRORS_PO`, `ECTO_AGENTS_RULES`, `repoMetrics`
+- **Exports:** `ECTO_ERRORS`, `ECTO_AGENTS_RULES`, `repoMetrics`
 - **Elixir modules:** `Ecto.Changeset`
+
+## injectors/add_graphql/index.ts
+
+- **Exports:** `cover_apis`, `covered_apis`, `inject_graphql_auth`, `inject_graphql_server`, `sync_graphql_auth`, `sync_graphql_entity`
+- **Elixir modules:** `GraphqlWeb.GraphQL`, `ImmQL.Plug`
+- **Routes:** `/`
 
 ## injectors/add_mobile/index.ts
 
@@ -1609,7 +1673,7 @@ dep or route.
 
 ## injectors/add_ui/inject_ui_to_page_controller.ts
 
-- **Exports:** `inject_ui_to_page_controller`, `pageControllerInjection`
+- **Exports:** `inject_ui_to_page_controller`
 
 ## injectors/add_ui/inject_ui_to_page_controller_add_ui.ts
 
@@ -1663,7 +1727,7 @@ dep or route.
 
 ## injectors/gen_phoenix/inject_tenant.ts
 
-- **Exports:** `inject_tenant`
+- **Exports:** `inject_account_plug`, `inject_tenant`, `inject_tenant_error`
 - **Elixir modules:** `Ecto.Query`, `Plug.ErrorHandler`, `Plugs.CurrentAccount`
 - **Routes:** `/tenancy/:id`
 
@@ -1754,7 +1818,7 @@ dep or route.
 
 - **Exports:** `inject_phoenix_deps`
 - **Edits:** `mix.exs`
-- **Deps:** `cors_plug`, `dns_cluster`, `ecto_sql`, `jason`, `open_api_spex`, `phoenix`, `phoenix_live_dashboard`, `phoenix_live_view`, `phoenix_pubsub`, `phoenix_spec`, `postgrex`, `remote_ip`, `req`, `scrivener`, `scrivener_ecto`
+- **Deps:** `cors_plug`, `dns_cluster`, `ecto_sql`, `jason`, `open_api_spex`, `phoenix`, `phoenix_live_dashboard`, `phoenix_live_view`, `phoenix_pubsub`, `postgrex`, `remote_ip`, `req`, `scrivener`, `scrivener_ecto`
 
 ## injectors/init_phoenix/inject_phx_moduledocs.ts
 
@@ -1773,9 +1837,9 @@ dep or route.
 - **Exports:** `inject_runtime_cors`
 - **Config:** `:${appData`
 
-## injectors/init_phoenix/inject_runtime_keys.ts
+## injectors/init_phoenix/inject_runtime_settings.ts
 
-- **Exports:** `inject_runtime_keys`
+- **Exports:** `inject_runtime_settings`
 - **Edits:** `config`
 
 ## injectors/init_phoenix/inject_scrinever_to_repo.ts
@@ -1805,14 +1869,14 @@ dep or route.
 ## injectors/init_phoenix/inject_swagger_config.ts
 
 - **Exports:** `inject_swagger_config`, `inject_swagger_alias`
-- **Edits:** `mix.exs`
-- **Elixir modules:** `Mix.Task`
-- **Config:** `:${AppNameSnake}, :swagger`
+- **Edits:** `config`, `mix.exs`
+- **Elixir modules:** `ImmSpecNSwag.ImmAccess`, `ImmSpecNSwag.ImmErrorBody`, `ImmSpecNSwag.ImmHeaders`, `Mix.Task`, `Utils.DynamicQuery`, `Utils.Paginate`
+- **Config:** `:imm_spec_n_swag`
 
 ## injectors/init_phoenix/inject_swagger_route.ts
 
 - **Exports:** `inject_swagger_route`
-- **Elixir modules:** `OpenApiSpex.Plug.SwaggerUI`, `OpenApiSpex.Plug.SwaggerUIOAuth2Redirect`, `Swagger.Spec`
+- **Elixir modules:** `ImmSpecNSwag.Spec`, `OpenApiSpex.Plug.SwaggerUI`, `OpenApiSpex.Plug.SwaggerUIOAuth2Redirect`
 - **Routes:** `/oauth2-redirect.html`, `/openapi.json`, `/swaggerui`
 
 ## injectors/init_phoenix/inject_test_config.ts
@@ -1854,6 +1918,11 @@ dep or route.
 ## injectors/init_phoenix/mark_router.ts
 
 - **Exports:** `mark_router`
+
+## injectors/init_phoenix/strip_phx_new_comments.ts
+
+- **Exports:** `strip_phx_new_comments`
+- **Edits:** `config`, `mix.exs`
 
 ## injectors/init_react/inject_build_aliases.ts
 
@@ -1913,7 +1982,7 @@ dep or route.
 
 ## injectors/release/inject_components_config.ts
 
-- **Exports:** `inject_component_to_config`, `inject_components_config`, `PACKAGES`, `closing`
+- **Exports:** `inject_component_to_config`, `inject_components_config`, `PACKAGES`
 - **Edits:** `config/config.exs`
 
 ## injectors/release/inject_packages_to_dep_manager.ts
@@ -1928,7 +1997,7 @@ dep or route.
 
 ## injectors/release/inject_release_runtime_config.ts
 
-- **Exports:** `inject_release_runtime_config`
+- **Exports:** `inject_release_runtime_config`, `servesWhen`
 - **Edits:** `config/runtime.exs`
 - **Elixir modules:** `Web.Endpoint`
 - **Config:** `:${app}_web`
@@ -1950,13 +2019,22 @@ dep or route.
 
 - **Exports:** `child_app_dir`, `ui_dir`, `web_dir`
 
+## injectors/shared/elixir_list.ts
+
+- **Exports:** `apply_edits`, `with_list_entry`
+
 ## injectors/shared/mix_deps.ts
 
-- **Exports:** `with_mix_dep`
+- **Exports:** `with_mix_dep`, `DEPS_LIST_START`
+
+## injectors/shared/router_scopes.ts
+
+- **Exports:** `API_SCOPE`
+- **Elixir modules:** `InjectType.AFTER`
 
 ## injectors/shared/runtime_config.ts
 
-- **Exports:** `PROD_BLOCK`, `inject_before_prod`, `insert_once_before`
+- **Exports:** `PROD_BLOCK`, `inject_after_settings`, `inject_before_prod`, `insert_once_before`
 - **Edits:** `config`
 - **Config:** `:my_app, :limit`
 

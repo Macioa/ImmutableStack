@@ -1,5 +1,5 @@
 /**
- * Applies SecurityEnv in config/runtime.exs: sign-in lockout, session limits, REQUIRE_2FA, ALLOW_EMAIL_CODES and the OAuth token key, all read from env at boot. Prod raises without OAUTH_TOKEN_KEY.
+ * Applies SecurityEnv in config/runtime.exs: sign-in lockout, session limits, REQUIRE_2FA, ALLOW_EMAIL_CODES and the OAuth token key, all settings (<App>.Settings) read at boot. Prod raises without OAUTH_TOKEN_KEY.
  *
  * @module injectors/add_auth/add_auth_security_runtime
  * @example
@@ -11,11 +11,7 @@
 import { ApiAppData } from "@/generators/add_api";
 import { inject_before_prod } from "../shared/runtime_config";
 
-const securityConfig = (AppNameCamel: string) => `System.get_env()
-|> Map.put(
-  "OAUTH_TOKEN_KEY",
-  ${AppNameCamel}.Secrets.env("OAUTH_TOKEN_KEY") || System.get_env("OAUTH_TOKEN_KEY")
-)
+const securityConfig = (AppNameCamel: string) => `${AppNameCamel}.Settings.all()
 |> ${AppNameCamel}.SecurityEnv.config(
   key_required: config_env() == :prod and Code.ensure_loaded?(${AppNameCamel}.AuthRepo)
 )

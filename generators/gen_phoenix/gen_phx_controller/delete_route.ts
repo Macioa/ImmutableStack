@@ -16,9 +16,10 @@ const delete_list = ({ context, genName, WebModule }: StringOnlyMap) => {
   validate({ context, genName, WebModule }, "delete_list");
   return `
     def delete(conn, ${genName}_list) when is_list(${genName}_list) do
-      with {:ok, count, _} <- ${context}.delete_${genName}(${genName}_list) do
-        render(conn, :show, count: count)
-      else
+      case ${context}.delete_${genName}(${genName}_list) do
+        {:ok, count, _} ->
+          render(conn, :show, count: count)
+
         {:partial_success, success_count, fail_count} ->
           conn
           |> put_status(:partial_content)

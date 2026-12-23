@@ -54,7 +54,7 @@ const runtimeSecurityHeadersConfig = (app: string, camel: string) =>
   `# More connect-src origins for the security headers' CSP, comma-separated: the API and socket
 # origins the UI calls in prod (other envs take them from config :${app}, :ui)
 config :${app}, :security_headers,
-  extra_connect_src: "CSP_CONNECT_SRC" |> System.get_env() |> ${camel}.Utils.Env.list()
+  extra_connect_src: "CSP_CONNECT_SRC" |> ${camel}.Settings.get() |> ${camel}.Utils.Env.list()
 `;
 
 export { securityHeadersConfig, relaxedSecurityHeadersConfig, runtimeSecurityHeadersConfig };

@@ -29,12 +29,11 @@ import type { SecureGenerator } from "@/readers/secure_genfile";
 import { webLibDir, webModule } from "@/generators/secure_gen/gen_vault_controllers";
 import { with_child } from "@/injectors/shared/app_children";
 import { whole_file } from "@/injectors/shared/whole_file";
+import { API_SCOPE } from "@/injectors/shared/router_scopes";
 
 const VAULT_DEV_ORIGIN = "http://localhost:4100";
 
 const key = () => randomBytes(32).toString("base64url");
-
-const API_SCOPE = /^  scope "\/api", [\w.]+ do\n\s*pipe_through[\s(]{1,3}:api\)?(?=\s*\n)/m;
 
 const kindPath = ({ name }: SecureGenerator) => `/${name.singleSnake}_vault`;
 
@@ -129,14 +128,14 @@ const runtimeVault = ({ AppNameSnake, AppNameCamel }: SecureGenerator["AppData"]
 # ** VAULT **
 if config_env() == :prod do
   config :${AppNameSnake}, ${AppNameCamel}.Vault,
-    token_seed: System.fetch_env!("VAULT_TOKEN_SEED"),
-    encryption_key: System.fetch_env!("VAULT_ENCRYPTION_KEY"),
-    origin: System.fetch_env!("VAULT_ORIGIN")
+    token_seed: ${AppNameCamel}.Settings.fetch!("VAULT_TOKEN_SEED"),
+    encryption_key: ${AppNameCamel}.Settings.fetch!("VAULT_ENCRYPTION_KEY"),
+    origin: ${AppNameCamel}.Settings.fetch!("VAULT_ORIGIN")
 
   config :${AppNameSnake}, CORSPlug,
     origin:
       Enum.uniq([
-        System.fetch_env!("VAULT_ORIGIN") | List.wrap(Application.get_env(:${AppNameSnake}, CORSPlug)[:origin])
+        ${AppNameCamel}.Settings.fetch!("VAULT_ORIGIN") | List.wrap(Application.get_env(:${AppNameSnake}, CORSPlug)[:origin])
       ])
 end
 `;

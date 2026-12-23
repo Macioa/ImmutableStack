@@ -16,6 +16,7 @@ import path from "path";
 import { writeFile } from "fs/promises";
 import { AppData } from "../../readers/get_app_data";
 import { log } from "../../utils/logger";
+import { asJson } from "@/utils/json";
 
 const TYPEDOC_TYPESCRIPT = "6.0.3";
 
@@ -146,8 +147,6 @@ export const load = (app) => {
   app.converter.on(Converter.EVENT_CREATE_DECLARATION, markIfLocal);
 };
 `;
-
-const asJson = (config: object) => `${JSON.stringify(config, null, 2)}\n`;
 
 const gen_apps_typedoc_config = async ({ AppDir }: AppData) => {
   const typedocFile = path.join(AppDir, "typedoc.json"),

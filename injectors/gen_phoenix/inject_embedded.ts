@@ -1,7 +1,7 @@
 /**
  * Wires imm_embed into a genfile's database the first time an entity has an `embedded` field: the
  * imm_embed dep in the database app, its repo's Postgrex types, the Hugging Face key in every env's
- * external_service_keys/embedding.exs and the Torus token read from it in runtime.exs.
+ * external_service_keys/embedding.exs and the Torus token (HUGGINGFACE_API_KEY) set in runtime.exs.
  *
  * @module injectors/gen_phoenix/inject_embedded
  * @example
@@ -18,8 +18,9 @@ import { with_mix_dep } from "@/injectors/shared/mix_deps";
 import { ImmutableGenerator } from "@/commands/immutable_gen";
 import { gen_category_keys, KeyCategory } from "@/generators/init_configs/gen_keys";
 import { postgrexTypesModule } from "@/generators/gen_phoenix/gen_embedded_setup";
+import { immLibDep } from "@/utils/imm_libs";
 
-const IMM_EMBED_DEP = `{:imm_embed, github: "Macioa/imm_embed"}`;
+const IMM_EMBED_DEP = immLibDep("imm_embed");
 
 const embeddingKeys: KeyCategory = {
   category: "embedding",
@@ -44,12 +45,10 @@ const withRepoTypes =
 
 const RUNTIME_MARKER = "# ** EMBEDDED **";
 
-const runtimeToken = `
+const runtimeToken = (camel: string) => `
 ${RUNTIME_MARKER}
-huggingface = &key.(:embedding, :huggingface, &1)
-
-if huggingface.(:api_key),
-  do: config(:torus, Torus.Embeddings.HuggingFace, token: huggingface.(:api_key))
+if token = ${camel}.Settings.get("HUGGINGFACE_API_KEY"),
+  do: config(:torus, Torus.Embeddings.HuggingFace, token: token)
 `;
 
 const appendIfExists = (file: string, marker: string, text: string) =>
@@ -57,12 +56,12 @@ const appendIfExists = (file: string, marker: string, text: string) =>
 
 const inject_embedded = ({ AppData, target }: ImmutableGenerator) => {
   const { Db } = target,
-    { UmbrellaDir } = AppData,
+    { UmbrellaDir, AppNameCamel } = AppData,
     config = join(UmbrellaDir, "config");
   return Promise.all([
     rewrite_if_exists(join(Db.DbDir, "mix.exs"), with_mix_dep(IMM_EMBED_DEP), "inject_embedded"),
     rewrite_if_exists(join(config, "config.exs"), withRepoTypes(Db), "inject_embedded"),
-    appendIfExists(join(config, "runtime.exs"), RUNTIME_MARKER, runtimeToken),
+    appendIfExists(join(config, "runtime.exs"), RUNTIME_MARKER, runtimeToken(AppNameCamel)),
     gen_category_keys(AppData, embeddingKeys),
   ]);
 };

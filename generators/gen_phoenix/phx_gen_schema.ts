@@ -16,16 +16,14 @@ import { generateFile } from "@/generators/index";
 import { arrayInner } from "@/readers/genfile/typedict";
 import { log } from "@/utils/logger";
 import { join } from "@/utils/path";
+import { migration_timestamp } from "@/utils/migration_timestamp";
+import { camelize } from "@/utils/string";
 
 type Field = [name: string, type: string];
 type SchemaOptions = { binaryId: boolean; timestampType: string; tenantRepo?: string };
 
 /** Phoenix's file name for a schema module: OrderItem -> order_item */
 const underscore = (schema: string) => schema.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
-
-/** Macro.camelize: order_items -> OrderItems */
-const camelize = (snake: string) =>
-  snake.replace(/(^|_)([a-z0-9])/g, (_, __, c) => c.toUpperCase());
 
 const schema_file = (schema: string, { LibDir, AppNameSnake }: ImmutableGenerator["AppData"]) =>
   join(LibDir, `lib/${AppNameSnake}/${underscore(schema)}.ex`);
@@ -72,7 +70,12 @@ const field_default = (type: string, { migration = false } = {}) =>
   type === "boolean" ? `, default: false${migration ? ", null: false" : ""}` : "";
 
 /** Schema.required_fields: map fields are optional */
-const required = (fields: Field[]) => fields.filter(([, type]) => type !== "map");
+const is_required = (type: string) => ecto_type(type) !== "map";
+
+const required = (fields: Field[]) => fields.filter(([, type]) => is_required(type));
+
+/** Whether a row without this field is invalid: a required field with a default is never missing */
+const invalid_when_missing = (type: string) => is_required(type) && !field_default(type);
 
 const timestamps = ({ timestampType }: SchemaOptions) =>
   `timestamps(${timestampType === "naive_datetime" ? "" : `type: :${timestampType}`})`;
@@ -227,7 +230,6 @@ end
 };
 
 /** phx.gen.schema's migration timestamp: UTC yyyyMMddHHmmss */
-const migration_timestamp = () => new Date().toISOString().replace(/\D/g, "").slice(0, 14);
 
 const write_schema = async (generator: ImmutableGenerator, genTypes: GenTypes) => {
   const { generate, AppData, target, tenant } = generator,
@@ -283,4 +285,4 @@ const gen_schema = async (generator: ImmutableGenerator, genTypes: GenTypes) => 
   return write_schema(generator, genTypes);
 };
 
-export { gen_schema, schema_exists, spec_type };
+export { gen_schema, schema_exists, spec_type, invalid_when_missing };

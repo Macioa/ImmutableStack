@@ -14,7 +14,10 @@ import { generateFile } from "@/generators/index";
 import { spec_type } from "@/generators/gen_phoenix/phx_gen_schema";
 import { CommentType, mark } from "@/utils/mark";
 
-const gen_json_handler = async (generator: ImmutableGenerator, typeDict: GenTypes) => {
+const gen_json_handler = async (
+  generator: ImmutableGenerator,
+  typeDict: GenTypes,
+) => {
   const { target, generate, name, AppData } = generator,
     { AppNameCamel } = AppData,
     { WebDir, WebLib, WebModule, SchemaOptions } = target,
@@ -33,7 +36,7 @@ const gen_json_handler = async (generator: ImmutableGenerator, typeDict: GenType
     renderKeys = Object.keys(typeSource)
       .map((key) => `${key}: Map.get(${singleSnake}, :${key})`)
       .join(",\n      "),
-    schemaAlias = schema ? `\n  alias ${AppNameCamel}.${schema}` : "",
+    schemaAlias = schema ? `\n\n  alias ${AppNameCamel}.${schema}` : "",
     entityType = schema ? `${schema}.t() | map()` : "map()",
     contentInit = `
 defmodule ${WebModule}.${singleUpperCamel}JSON do
@@ -44,7 +47,7 @@ defmodule ${WebModule}.${singleUpperCamel}JSON do
 
       ${WebModule}.${singleUpperCamel}JSON.show(%{${singleSnake}: ${singleSnake}, query_data: %{}})
   """
-  alias ${AppNameCamel}.Utils.ErrorBody
+  alias ImmSpecNSwag.ImmErrorBody, as: ErrorBody
   alias ${AppNameCamel}.Utils.MapUtil${schemaAlias}
 
   @type ${singleSnake}_payload :: %{

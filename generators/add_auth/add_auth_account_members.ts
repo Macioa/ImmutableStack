@@ -73,12 +73,15 @@ const add_auth_account_member = async ({
 end
 `;
 
-  return generateFile({ dir, filename: "account_member.ex", content }, "add_auth_account_member");
+  return generateFile(
+    { dir, filename: "account_member.ex", content },
+    "add_auth_account_member",
+  );
 };
 
 /** The /api/accounts endpoints */
 const add_auth_account_json_controller = async ({
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   AppDir,
   AppNameSnake,
   ApiNameSnake,
@@ -106,7 +109,7 @@ const add_auth_account_json_controller = async ({
   ${ApiNameCamel}.AccountAccessController gives account_admin.
   """
   use ${ApiNameCamel}, :controller
-  use ${AppNameCamel}.Utils.DeclareAuth
+  use ImmSpecNSwag.DeclareAuth
 
   import ${ApiNameCamel}.AccountErrors, only: [fail: 2]
 
@@ -155,9 +158,8 @@ const add_auth_account_json_controller = async ({
   @doc "POST /api/accounts: creates an account, beneath parent_account_id when given."
   @auth :user
   def create(%{assigns: %{current_user: user}} = conn, params) do
-    with {:ok, account} <- Accounts.create_account(user, params) do
-      conn |> put_status(:created) |> show(account)
-    else
+    case Accounts.create_account(user, params) do
+      {:ok, account} -> conn |> put_status(:created) |> show(account)
       error -> fail(conn, error)
     end
   end
@@ -341,7 +343,7 @@ const add_auth_current_account_plug = async ({
   end
 
   defp put_account(conn, repo, id, :subtree) do
-    repo.put_account_id(id, include: Accounts.descendant_ids(id))
+    repo.put_account_id(id, include: id |> Accounts.descendant_ids() |> Accounts.active_ids())
     assign(conn, :current_account_id, id)
   end
 
@@ -356,4 +358,8 @@ end
   );
 };
 
-export { add_auth_account_member, add_auth_account_json_controller, add_auth_current_account_plug };
+export {
+  add_auth_account_member,
+  add_auth_account_json_controller,
+  add_auth_current_account_plug,
+};

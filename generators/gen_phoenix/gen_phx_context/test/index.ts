@@ -20,7 +20,8 @@ import { gen_delete_api_tests } from "./delete";
 import { gen_list_api_tests } from "./list";
 import { gen_update_api_tests } from "./update";
 import { api_test as custom_api_test } from "./custom";
-import { module_attrs, filter_field, update_assertions } from "./attrs";
+import { module_attrs, invalid_attrs, filter_field, update_assertions } from "./attrs";
+import { camelToSnake } from "@/utils/string";
 
 const gen_api_tests = (requested_apis: string[], gen_ref_data: StringOnlyMap) =>
   compose_apis(
@@ -77,16 +78,14 @@ const gen_phx_context_test = async (generator: ImmutableGenerator, typeDict: any
     } = name,
     { name: camelName, apiFunctions } = generate.context as ImmutableContext,
     contextTestPath = join(LibDir || "", `/test/`),
-    snakeController = camelName
-      .replace(/([a-z0-9]|(?=[A-Z]))([A-Z])/g, "$1_$2")
-      .replace(/^_/, "")
-      .toLowerCase(),
+    snakeController = camelToSnake(camelName),
     fields = (typeDict?.Schema || typeDict?.ImmutableGlobal || typeDict?.DatabaseTable)?.ex || {},
     filter = filter_field(fields),
     dict: StringOnlyMap = {
       filterQuery: filter ? `%{"${filter.field}" => "${filter.value}"}` : "%{}",
       filterResult: filter ? `"${filter.field}" => "= ${filter.value}",` : "",
       updateAssertions: update_assertions(fields, `new_${genName}`),
+      invalidAttrs: invalid_attrs(fields),
       camelName,
       genLowerSnake: genName || "",
       genUpperCamel: genCamelName || "",

@@ -34,9 +34,10 @@ const offers = ({
   import Ecto.Query
   import ${AppNameCamel}.Utils.Expiry, only: [unexpired: 1]
 
-  alias ${AppNameCamel}.AuthRepo, as: Repo
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.{Account, AccountAccess, AccountGroups, Reach, User, UserAccountAccess}
+
+  alias ${AppNameCamel}.AuthRepo, as: Repo
 
   @admin "account_admin"
 
@@ -72,6 +73,24 @@ const offers = ({
     with {:ok, offer} <- offer(%{account_id: id, tag_id: @admin, applies_to: :subaccounts}),
          do: give(offer, user)
   end
+
+  @doc "Takes account_admin in the account from the user. The owner keeps it, and so does who holds it from above."
+  def remove_admin(%Account{id: id}, %User{} = user) do
+    from(a in AccountAccess, where: a.account_id == ^id and a.tag_id == ^@admin)
+    |> Repo.all()
+    |> Enum.map(&take(&1, user))
+    |> removed()
+  end
+
+  defp removed(results) do
+    case Enum.find(results, &match?({:error, _reason}, &1)) do
+      nil -> results |> Enum.map(&elem(&1, 1)) |> Enum.sum() |> removed_count()
+      error -> error
+    end
+  end
+
+  defp removed_count(0), do: {:error, :not_held_here}
+  defp removed_count(count), do: {:ok, count}
 
   @typedoc "An account's offers, the tags and groups an admin may choose from, and its people."
   @type description :: %{
@@ -263,9 +282,10 @@ const reach = ({
   import Ecto.Query
   import ${AppNameCamel}.Utils.Expiry, only: [unexpired: 1]
 
-  alias ${AppNameCamel}.AuthRepo, as: Repo
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.{Account, AccountMember, GroupTag, User, UserAccountAccess}
+
+  alias ${AppNameCamel}.AuthRepo, as: Repo
 
   @doc """
   Every account where the user holds any of the tags or groups, as \`%{account_id => members?}\`.
@@ -297,7 +317,7 @@ const reach = ({
   defp covered(%{account_id: id, applies_to: :account, members: members}), do: [{id, members}]
 
   defp covered(%{account_id: id, applies_to: :subaccounts, members: members}),
-    do: Enum.map([id | Accounts.descendant_ids(id)], &{&1, members})
+    do: [id | Accounts.descendant_ids(id)] |> Accounts.active_ids() |> Enum.map(&{&1, members})
 
   @doc """
   The \`{account_id, member_id}\` pairs in reach that match an owner. Empty means no access.
@@ -416,8 +436,9 @@ const account_groups = ({
   """
   import Ecto.Query
 
-  alias ${AppNameCamel}.AuthRepo, as: Repo
   alias ${ApiNameCamel}.Accounts.{AccessGroup, AccessTag, Account, GroupTag}
+
+  alias ${AppNameCamel}.AuthRepo, as: Repo
 
   @doc "Every account-scoped tag, as name and desc."
   def tags do
@@ -525,14 +546,15 @@ const account_access_controller = ({
   The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
   """
   use ${ApiNameCamel}, :controller
-  use ${AppNameCamel}.Utils.DeclareAuth
+  use ImmSpecNSwag.DeclareAuth
 
   import ${ApiNameCamel}.AccountErrors, only: [fail: 2]
 
-  alias ${AppNameCamel}.AuthRepo, as: Repo
   alias ${ApiNameCamel}.{Accounts, ApiSchemas}
   alias ${ApiNameCamel}.Accounts.{AccessGroup, Account, AccountAccess, AccountGroups, Offers, User}
   alias ${ApiNameCamel}.Plugs.RequireAccess
+
+  alias ${AppNameCamel}.AuthRepo, as: Repo
 
   action_fallback(${ApiNameCamel}.FallbackController)
 
@@ -685,7 +707,7 @@ end
 `;
 
 const account_errors_json = ({
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   ApiNameCamel,
 }: ApiAppData) => `defmodule ${ApiNameCamel}.AccountErrors do
   @moduledoc """
@@ -699,6 +721,8 @@ const account_errors_json = ({
   """
   import Plug.Conn, only: [put_status: 2]
   import Phoenix.Controller, only: [json: 2]
+
+  alias ImmSpecNSwag.ImmErrorBody, as: ErrorBody
 
   @unprocessable [
     :cycle,
@@ -716,7 +740,7 @@ const account_errors_json = ({
 
   def fail(conn, {:error, reason}) do
     {status, message} = describe(reason)
-    conn |> put_status(status) |> json(${AppNameCamel}.Utils.ErrorBody.error(message))
+    conn |> put_status(status) |> json(ErrorBody.error(message))
   end
 
   @spec describe(atom()) :: {Plug.Conn.status(), String.t() | atom()}
@@ -729,7 +753,7 @@ end
 `;
 
 const deny = ({
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   ApiNameCamel,
 }: ApiAppData) => `defmodule ${ApiNameCamel}.Plugs.Deny do
   @moduledoc """
@@ -742,6 +766,8 @@ const deny = ({
   import Plug.Conn
   import Phoenix.Controller, only: [get_format: 1, json: 2]
 
+  alias ImmSpecNSwag.ImmErrorBody, as: ErrorBody
+
   @doc "Answers with the status and message, and halts."
   @spec deny(Plug.Conn.t(), Plug.Conn.status(), String.t()) :: Plug.Conn.t()
   def deny(conn, status, message),
@@ -751,7 +777,7 @@ const deny = ({
   defp respond(conn, "html", message),
     do: conn |> put_resp_content_type("text/plain") |> send_resp(conn.status, message)
 
-  defp respond(conn, _format, message), do: json(conn, ${AppNameCamel}.Utils.ErrorBody.error(message))
+  defp respond(conn, _format, message), do: json(conn, ErrorBody.error(message))
 end
 `;
 
@@ -1265,12 +1291,23 @@ const add_auth_access_scoping = (appData: ApiAppData) => {
         "account_access_controller.ex",
         account_access_controller(appData),
       ],
-      [join(AuthLibDir, "controllers"), "account_errors.ex", account_errors_json(appData)],
+      [
+        join(AuthLibDir, "controllers"),
+        "account_errors.ex",
+        account_errors_json(appData),
+      ],
       [join(AuthLibDir, "plugs"), "deny.ex", deny(appData)],
-      [join(AuthLibDir, "plugs/require_access"), "through.ex", through(appData)],
+      [
+        join(AuthLibDir, "plugs/require_access"),
+        "through.ex",
+        through(appData),
+      ],
       [
         AuthMigrationsDir,
-        migrationFilename(AuthMigrationsDir, "scope_access_to_app_or_account.exs"),
+        migrationFilename(
+          AuthMigrationsDir,
+          "scope_access_to_app_or_account.exs",
+        ),
         scope_access_to_app_or_account(appData),
       ],
     ],

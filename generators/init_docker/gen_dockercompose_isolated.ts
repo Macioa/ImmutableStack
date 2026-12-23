@@ -1,6 +1,12 @@
 /**
  * Writes a docker compose file that runs each component isolated, with its own database.
  *
+ * Each shared stage is one service, built once however many components use it; the migrate service
+ * is the shared elixir_build. Releases hold no mix, so migrations run once from that build before
+ * the components start. <PREFIX>_DATABASE_HOST points each repo at its own server. web holds no UI
+ * here: its UI routes redirect to each UI's container and its Swagger signs in on the auth
+ * container, each at its <NAME>_URL.
+ *
  * @module generators/init_docker/gen_dockercompose_isolated
  * @example
  * ```ts
@@ -15,6 +21,7 @@ import { get_components, type Component } from "@/readers/get_components";
 import {
   CONTAINER_PORT,
   componentFile,
+  containerPort,
   baseStages,
   dbEnvPrefix,
   runnable,
@@ -25,9 +32,9 @@ import {
   indent,
   yamlEnv,
   sharedBuild,
-  BUILD_SECRETS,
+  settingsSources,
   MIX_ENV_ARG,
-  APP_ENV,
+  LOCAL_ENV,
   POSTGRES_ENV,
   portEnv,
   mailpitService,
@@ -41,19 +48,17 @@ const STAGE_FILE: Record<string, string> = {
 };
 const stageFile = (stage: string) => STAGE_FILE[stage] || "postgres.dockerfile";
 
-// Each shared stage is one service, built once however many components build FROM it
-const sharedService = (app: string) => (stage: string) =>
+const stageBuiltOnceService = (app: string) => (stage: string) =>
   `${app}_${stage}:
 ${indent(2)(sharedBuild(stageFile(stage), stage, stage === "elixir_build" ? MIX_ENV_ARG : ""))}
   scale: 0`;
 
-// The migrate service is the shared elixir_build, so the build is not repeated for it
-const stageService = (app: string, stage: string) =>
+const serviceHoldingStage = (app: string, stage: string) =>
   stage === "elixir_build" ? `${app}_migrate` : `${app}_${stage}`;
 
 const contexts = (app: string, component: Component) =>
   baseStages(component)
-    .map((stage) => `${stage}: service:${stageService(app, stage)}`)
+    .map((stage) => `${stage}: service:${serviceHoldingStage(app, stage)}`)
     .join("\n");
 
 const componentBuild = (app: string, component: Component) => `build:
@@ -61,15 +66,15 @@ const componentBuild = (app: string, component: Component) => `build:
   dockerfile: docker/components/${componentFile(component)}
   target: ${component.name}
   additional_contexts:
-${indent(4)(contexts(app, component))}${component.kind === "db" ? "" : "\n  secrets:\n    - build_env"}`;
+${indent(4)(contexts(app, component))}`;
 
-// Every database is its own server: <PREFIX>_DATABASE_HOST points each repo at it
 const dbHosts = (appData: AppData, components: Component[]): [string, string][] =>
   databases(components).map((db) => [`${dbEnvPrefix(appData, db)}_DATABASE_HOST`, db.app]);
 
-// Web holds no UI here: its UI routes redirect to each UI's own container, and its Swagger signs
-// in on the auth container, each at its <NAME>_URL
-const componentUrls = (components: Component[], { name }: Component): [string, string][] =>
+const urlsOfSeparateContainers = (
+  components: Component[],
+  { name }: Component,
+): [string, string][] =>
   name !== "web"
     ? []
     : runnable(components).flatMap((c, i): [string, string][] =>
@@ -78,15 +83,24 @@ const componentUrls = (components: Component[], { name }: Component): [string, s
           : [],
       );
 
+/** A UI is a Node server: it reads no settings */
+const appEnv = (appData: AppData, components: Component[], component: Component) =>
+  component.kind === "ui"
+    ? `environment:\n${indent(2)(yamlEnv(portEnv(component)))}`
+    : settingsSources([
+        ...LOCAL_ENV,
+        ...dbHosts(appData, components),
+        ...urlsOfSeparateContainers(components, component),
+      ]);
+
 const appService =
   (appData: AppData, components: Component[]) => (component: Component, i: number) =>
     `${component.app}:
 ${indent(2)(componentBuild(appData.AppNameSnake, component))}
   restart: unless-stopped
-  environment:
-${indent(4)(yamlEnv([...APP_ENV, ...dbHosts(appData, components), ...portEnv(component), ...componentUrls(components, component)]))}
+${indent(2)(appEnv(appData, components, component))}
   ports:
-    - "${CONTAINER_PORT + i}:${CONTAINER_PORT}"
+    - "${CONTAINER_PORT + i}:${containerPort(component)}"
 ${indent(2)(`depends_on:\n  ${appData.AppNameSnake}_migrate:\n    condition: service_completed_successfully`)}`;
 
 const dbService = (appData: AppData) => (component: Component, i: number) =>
@@ -100,15 +114,13 @@ ${indent(4)(yamlEnv(POSTGRES_ENV))}
   ports:
     - "${5432 + i}:5432"`;
 
-// Releases hold no mix: migrations run once from the shared build before the components start
 const migrateService = (
   appData: AppData,
   components: Component[],
 ) => `${appData.AppNameSnake}_migrate:
 ${indent(2)(sharedBuild("elixir.dockerfile", "elixir_build", MIX_ENV_ARG))}
   command: mix ecto.migrate --no-compile
-  environment:
-${indent(4)(yamlEnv([...APP_ENV, ...dbHosts(appData, components)]))}
+${indent(2)(settingsSources([...LOCAL_ENV, ...dbHosts(appData, components)]))}
 ${indent(2)(healthy(databases(components).map(({ app }) => app)))}`;
 
 const isolatedCompose = (appData: AppData, components: Component[]) => {
@@ -118,7 +130,7 @@ const isolatedCompose = (appData: AppData, components: Component[]) => {
     ),
     services = [
       migrateService(appData, components),
-      ...stages.map(sharedService(app)),
+      ...stages.map(stageBuiltOnceService(app)),
       ...runnable(components).map(appService(appData, components)),
       ...databases(components).map(dbService(appData)),
       mailpitService(appData),
@@ -131,8 +143,6 @@ volumes:
 ${databases(components)
   .map(({ app }) => `  ${app}_data:`)
   .join("\n")}
-
-${BUILD_SECRETS}
 `;
 };
 

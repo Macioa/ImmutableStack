@@ -18,13 +18,14 @@ const providerList = () =>
 
 /** Runs the OAuth flow for every provider; providers themselves are data-only modules */
 const add_auth_oauth_adapter = async (apiAppData: ApiAppData) => {
-  const { AppNameSnake, ApiNameSnake, ApiNameCamel } = apiAppData,
+  const { AppNameSnake, AppNameCamel, ApiNameSnake, ApiNameCamel } = apiAppData,
     apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
     content = `defmodule ${ApiNameCamel}.OAuth.Adapter do
   @moduledoc """
   Runs the OAuth2 authorization code flow for any \`${ApiNameCamel}.OAuth.Provider\`.
 
-  Credentials come from \`config :${apiAppName}, :oauth\` (see \`config/<env>/external_service_keys/oauth.exs\`).
+  Credentials come from \`config :${apiAppName}, :oauth\`, else from the settings <NAME>_CLIENT_ID and
+  <NAME>_CLIENT_SECRET (see \`${AppNameCamel}.Settings\` and config/<env>/external_service_keys/oauth.exs).
   A provider without both a client ID and secret is treated as switched off:
   it is left out of \`enabled_providers/0\` and \`fetch_provider/1\` refuses it.
 
@@ -42,14 +43,13 @@ const add_auth_oauth_adapter = async (apiAppData: ApiAppData) => {
 
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.OAuth.Providers
+  alias ${AppNameCamel}.Settings
 
   @providers [
 ${providerList()}
   ]
 
   @user_agent "${apiAppName}-oauth/1.0"
-
-  ## Providers
 
   @doc "Providers whose keys are configured, with their credentials attached."
   def enabled_providers, do: @providers |> Enum.map(&with_credentials/1) |> Enum.filter(&enabled?/1)
@@ -70,21 +70,16 @@ ${providerList()}
 
   defp with_credentials(module) do
     spec = module.spec()
+    prefix = spec.name |> to_string() |> String.upcase()
     keys = :${apiAppName} |> Application.get_env(:oauth, []) |> Keyword.get(spec.name, [])
 
     Map.merge(spec, %{
-      client_id: resolve(keys[:client_id]),
-      client_secret: resolve(keys[:client_secret])
+      client_id: keys[:client_id] || Settings.get("#{prefix}_CLIENT_ID", ""),
+      client_secret: keys[:client_secret] || Settings.get("#{prefix}_CLIENT_SECRET", "")
     })
   end
 
-  defp resolve({:system, var}), do: System.get_env(var, "")
-  defp resolve(value) when is_binary(value), do: value
-  defp resolve(_value), do: ""
-
   defp enabled?(%{client_id: id, client_secret: secret}), do: id != "" and secret != ""
-
-  ## Flow
 
   @doc "Stores a CSRF state and returns the provider's authorization URL."
   def authorization_url(spec, redirect_uri) do
@@ -128,8 +123,6 @@ ${providerList()}
     end
   end
 
-  ## Client authentication and PKCE
-
   defp client_credentials(%{token_auth: :basic, client_id: id}), do: %{client_id: id}
   defp client_credentials(%{client_id: id, client_secret: secret}), do: %{client_id: id, client_secret: secret}
 
@@ -147,8 +140,6 @@ ${providerList()}
   defp verifier(spec, state), do: :hmac |> :crypto.mac(:sha256, spec.client_secret, state) |> encode()
 
   defp sha256(value), do: :sha256 |> :crypto.hash(value) |> encode()
-
-  ## Profile normalization
 
   defp normalize(spec, profile, access_token) do
     id = profile |> field(spec.fields[:id]) |> stringify()
@@ -178,8 +169,6 @@ ${providerList()}
 
   defp placeholder_email(_spec, nil), do: nil
   defp placeholder_email(spec, id), do: "#{id}@#{spec.name}.oauth.invalid"
-
-  ## HTTP
 
   defp get(url, access_token),
     do: request(url: url, method: :get, headers: [{"authorization", "Bearer #{access_token}"} | headers()])

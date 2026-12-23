@@ -55,6 +55,7 @@ const kind_controller = (generator: SecureGenerator) => {
   use ${target.WebModule}, :controller
 
   alias ${contextModule(generator)}, as: Vault
+
   alias ${generator.AppData.AppNameCamel}.Vault.{Guard, Tokens}
 
   ${auth_plug(auth_tags)}
@@ -221,8 +222,9 @@ const io_controller_test = (generator: SecureGenerator) => {
   return `defmodule ${webModule(generator)}.VaultIoController${generator.name.singleUpperCamel}Test do
   use ${webModule(generator)}.ConnCase, async: true
 
-  alias ${contextModule(generator)}, as: Vault
   alias ${AppNameCamel}.Vault.Tokens
+
+  alias ${contextModule(generator)}, as: Vault
 
   setup %{conn: conn} do
     {:ok, record} = Vault.create_for_user("u1")
@@ -292,8 +294,9 @@ const step_up_controller = (generator: SecureGenerator) => {
   """
   use ${webModule(generator)}, :controller
 
-  alias ${AppNameCamel}.Vault.{Guard, TokenStore}
   alias Ithibati.Identity.Passkeys
+
+  alias ${AppNameCamel}.Vault.{Guard, TokenStore}
 
   @challenge_seconds 120
 

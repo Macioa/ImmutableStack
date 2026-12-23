@@ -25,7 +25,7 @@ import {
 import { db } from "@/utils/database";
 import { DbAppData } from "@/utils/db_names";
 
-import { ECTO_ERRORS_POT, ECTO_ERRORS_PO, ECTO_AGENTS_RULES, repoMetrics } from "./phx_ecto_extras";
+import { ECTO_ERRORS, ECTO_AGENTS_RULES, repoMetrics } from "./phx_ecto_extras";
 import { inject_component_to_config } from "@/injectors/release/inject_components_config";
 
 /**
@@ -206,11 +206,11 @@ const inject_db_env_configs = (dbData: DbAppData) =>
  * Every env reads each database's connection at boot through ImmReleaseManager.Db: DATABASE_<OPTION>
  * shared by every database, <NAME>_DATABASE_<OPTION> overriding it for one. Moving a database onto or
  * off a shared server is then an env change only. A release without the repo (tree shaken out) skips it.
- * A setting in config/<env>/connections/databases.exs (or pulled from Infisical) wins over the env var
  */
-const RUNTIME_DB_HELPER = `# Databases: DATABASE_<OPTION> is shared by every database, <NAME>_DATABASE_<OPTION> overrides
-# it for one (e.g. DATABASE_HOST, AUTH_DATABASE_HOST). A value in connections/databases.exs, or
-# pulled from Infisical, wins over the env var. Only releases that hold a repo configure it.
+const runtimeDbHelper = ({
+  AppNameCamel,
+}: DbAppData) => `# Databases: DATABASE_<OPTION> is shared by every database, <NAME>_DATABASE_<OPTION> overrides
+# it for one (e.g. DATABASE_HOST, AUTH_DATABASE_HOST). Only releases that hold a repo configure it.
 db = fn prefix ->
   ImmReleaseManager.Db.config(
     prefix,
@@ -218,7 +218,7 @@ db = fn prefix ->
       skip: if(config_env() == :test, do: [:pool_size], else: []),
       required: if(config_env() == :prod, do: [:hostname], else: [])
     ],
-    Map.merge(System.get_env(), connection_env)
+    ${AppNameCamel}.Settings.all()
   )
 end
 `;
@@ -227,12 +227,12 @@ const runtimeLine = ({ OtpApp, Repo, EnvPrefix }: DbAppData) =>
   `if Code.ensure_loaded?(${Repo}), do: config(:${OtpApp}, ${Repo}, db.("${EnvPrefix}"))\n`;
 
 /** The helper goes once, just before the prod-only block */
-const withRuntimeHelper = (content: string) =>
+const withRuntimeHelper = (dbData: DbAppData) => (content: string) =>
   content.includes("ImmReleaseManager.Db.config(")
     ? content
     : content.replace(
         /\nif config_env\(\) == :prod do\n/,
-        (prod) => `\n${RUNTIME_DB_HELPER}${prod}`,
+        (prod) => `\n${runtimeDbHelper(dbData)}${prod}`,
       );
 
 /** Each database's line follows the helper and the lines already there */
@@ -247,13 +247,13 @@ const withRuntimeLine = (dbData: DbAppData) => (content: string) =>
 const inject_db_runtime_config = (dbData: DbAppData) =>
   injectIf(
     join(dbData.UmbrellaDir, "config/runtime.exs"),
-    (content) => withRuntimeLine(dbData)(withRuntimeHelper(content)),
+    (content) => withRuntimeLine(dbData)(withRuntimeHelper(dbData)(content)),
     "inject_db_runtime_config",
   );
 
 /**
  * config/<env>/connections/databases.exs: the shared database group once, then one group per
- * database, so its settings are pulled from Infisical as <NAME>_DATABASE_<OPTION>
+ * database, each setting named <NAME>_DATABASE_<OPTION>
  */
 const withDatabaseGroups =
   ({ EnvPrefix }: DbAppData) =>
@@ -331,7 +331,10 @@ const withEctoErrors =
 const withRepoMetrics = (app: string) => (content: string) =>
   content.includes(`"${app}.repo.query.`)
     ? content
-    : content.replace(/\n( *# VM Metrics\n)/, (_, vm) => `\n${repoMetrics(app)}${vm}`);
+    : content.replace(
+        /\n( *(?:# VM Metrics\n *)?summary\("vm\.memory\.total")/,
+        (_, vm) => `\n${repoMetrics(app)}${vm}`,
+      );
 
 const withEctoRules = (content: string) =>
   content.includes("<!-- phoenix:ecto-start -->")
@@ -364,10 +367,10 @@ const inject_main_db_extras = ({
       webUsesMainDbViaPhoenixEctoAndTestAliasNotAppDep,
       "inject_db_web_mix",
     ),
-    injectIf(join(gettext, "errors.pot"), withEctoErrors(ECTO_ERRORS_POT), "inject_db_gettext"),
+    injectIf(join(gettext, "errors.pot"), withEctoErrors(ECTO_ERRORS), "inject_db_gettext"),
     injectIf(
       join(gettext, "en/LC_MESSAGES/errors.po"),
-      withEctoErrors(ECTO_ERRORS_PO, "\n"),
+      withEctoErrors(ECTO_ERRORS, "\n"),
       "inject_db_gettext",
     ),
     injectIf(

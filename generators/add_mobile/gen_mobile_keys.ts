@@ -1,6 +1,12 @@
 /**
  * Writes the key file for a mobile app's external service keys.
  *
+ * Each mobile app has its own file and a group named after it, so two apps' keys never share an env
+ * var (mobile: MOBILE_ANDROID_KEYSTORE_BASE64). Infisical holds the values, and the mobile
+ * dockerfile reads them as build secrets. Only prod gets the file: only the prod Android build
+ * reads the keys, and a blank key in dev would make the dev server pull from Infisical, and open
+ * its login page, for keys Phoenix never uses.
+ *
  * @module generators/add_mobile/gen_mobile_keys
  * @example
  * ```ts
@@ -12,9 +18,6 @@ import { AppData } from "@/readers/get_app_data";
 import { gen_key_file, KeyCategory } from "@/generators/init_configs/gen_keys";
 import type { MobileNames } from "@/utils/mobile_names";
 
-// One file per mobile app (config/<env>/external_service_keys/<name>.exs), its group named after it,
-// so two apps' keys never share an env var: mobile -> MOBILE_ANDROID_KEYSTORE_BASE64.
-// Infisical holds the values; the mobile dockerfile reads them as build secrets.
 const mobileKeys = ({ name, app }: MobileNames): KeyCategory => ({
   category: name,
   title: `${app} signing`,
@@ -36,8 +39,6 @@ const mobileKeys = ({ name, app }: MobileNames): KeyCategory => ({
   ],
 });
 
-// Prod only: only the prod Android build reads them, and a blank key in dev would make the dev
-// server pull from Infisical (and open its login page) for keys Phoenix never uses
 const gen_mobile_keys = (appData: AppData, names: MobileNames) =>
   gen_key_file(appData, "prod", mobileKeys(names));
 

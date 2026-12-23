@@ -24,13 +24,15 @@ type RunGenOptions = { quick: boolean };
 /** Starts quick mode, then reads the genfile
  */
 const startGen = async (filePath: string, { quick }: RunGenOptions) => {
-  start_quick_mode((await getAppData())?.AppNameSnake || "app", "gen", { quick });
+  start_quick_mode((await getAppData())?.AppNameSnake || "app", "gen", {
+    quick,
+  });
 
   log({ level: 1, color: "GREEN" }, `\n\n Reading genfile...\n\n`);
   return timed("read genfile", () => readGenFile(filePath));
 };
 
-/** Tags are not checked against the database (they may be added later), only that auth exists
+/** Tags need the auth app; gen registers them there (gen_access_tags_migration)
  */
 const require_auth_for_tags = ({ generate, AppData }: ImmutableGenerator) => {
   const tags = [

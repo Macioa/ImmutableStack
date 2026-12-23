@@ -38,7 +38,8 @@ const NOT_TESTED = {
       "Signing in at a provider",
       "providers block automated sign-ins; the keys are checked instead",
     ],
-    ["Payment webhooks", "the provider has to reach this computer"],
+    ["Paying with PayPal", "a person has to log in and approve it; its page is checked"],
+    ["Webhooks from a provider", "it can't reach this computer; a signed copy is checked"],
     ["Real email", "email goes to Mailpit, the local inbox"],
     ["Android and iOS builds", "need an emulator or a phone; the web build is checked"],
     ["Deploying to a cloud", "the Terraform files are checked, not applied"],
@@ -123,7 +124,6 @@ const prepareApp = async ({ modules, step }, env) => {
   const { local, commands, project } = modules;
   await commands.discardEdits();
   local.project.prepareLocal();
-  await step("Pull the live keys from Infisical", () => local.project.pullKeys(env));
   await step("Compile, migrate and seed", () => project.setupDatabase(env));
   return step("Ask the providers about the keys", () => local.scripts.runScript("keys", env));
 };

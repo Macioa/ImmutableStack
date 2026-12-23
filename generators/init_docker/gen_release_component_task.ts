@@ -22,7 +22,11 @@ const releaseComponentTask = () => `defmodule Mix.Tasks.Release.Component do
   so their repos start with it, and moves the release to a directory. A database joins only
   when it is declared in \`config :imm_release_manager, components:\` (\`db: {:my_app_db, db: []}\`)
   and the component reaches its app through \`in_umbrella\` deps. Others stay out. The release
-  is started as \`bin/<name>\` whichever databases it holds.
+  is started as \`bin/<name>\` whichever databases it holds: its own script is named after the
+  release (web__db).
+
+  imm_release_manager is the umbrella root's dep, so it is loaded when the task runs there, not
+  when this app compiles.
 
   ## Examples
 
@@ -32,7 +36,6 @@ const releaseComponentTask = () => `defmodule Mix.Tasks.Release.Component do
   use Mix.Task
   alias ImmReleaseManager.{Ui, Umbrella}
 
-  # imm_release_manager is the umbrella root's dep: loaded when the task runs there, not when this app compiles
   @compile {:no_warn_undefined, [Ui, Umbrella]}
 
   @impl Mix.Task
@@ -57,7 +60,6 @@ const releaseComponentTask = () => `defmodule Mix.Tasks.Release.Component do
     [name | for({db, db_app, _aspects} <- Umbrella.dbs(), db_app in needs, do: Atom.to_string(db))]
   end
 
-  # The release script is named after the release (web__db): start it as bin/<name> too
   defp start_as(dest, built, name) do
     bin = Path.join(dest, "bin/#{name}")
     File.cp!(Path.join(dest, "bin/#{built}"), bin)

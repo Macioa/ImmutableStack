@@ -11,15 +11,14 @@
 import { existsSync, readdirSync } from "fs";
 import { generateFile } from "..";
 import type { PaymentsAppData } from "./payments_app_data";
+import { migration_timestamp } from "@/utils/migration_timestamp";
 
 const BASE_NAME = "create_billing_tables.exs";
-
-const version = () => new Date().toISOString().replace(/\D/g, "").slice(0, 14);
 
 /** A rerun keeps the migration's first version, so Ecto never sees it twice */
 const migrationFilename = (dir: string) =>
   (existsSync(dir) && readdirSync(dir).find((name) => name.endsWith(BASE_NAME))) ||
-  `${version()}_${BASE_NAME}`;
+  `${migration_timestamp()}_${BASE_NAME}`;
 
 const PLAN_COLUMNS = `      add :name, :string, null: false
       add :description, :text
@@ -152,7 +151,7 @@ const gen_payments_migration = async (data: PaymentsAppData) =>
   );
 
 /**
- * Every scenario at $0.01: plans for each coverage, a demo tree (Acme > East, West), an individual
+ * Every scenario at $0.50: plans for each coverage, a demo tree (Acme > East, West), an individual
  * and an account subscription, an individual and an account purchase, each with its payments
  */
 const seeds = ({
@@ -162,8 +161,8 @@ const seeds = ({
   AuthRepo,
 }: PaymentsAppData) => `defmodule ${Web}.Payments.Seeds do
   @moduledoc """
-  Example billing data, every price $0.01. Plans are offered to every account. The demo user
-  demo@example.com owns Acme, which has two subaccounts, East and West:
+  Example billing data, every price $0.50, Stripe's minimum. Plans are offered to every account.
+  The demo user demo@example.com owns Acme, which has two subaccounts, East and West:
 
     * individual subscription: Individual Monthly (coverage self) on Acme East, 2 payments
     * account subscription: Team Monthly (coverage subtree) on Acme, covers East and West, 1 payment
@@ -178,13 +177,16 @@ const seeds = ({
   """
   import Ecto.Query
 
-  alias ${AuthWeb}.Accounts.{Account, User}
-  alias ${Web}.Payments
-  alias ${Web}.Payments.{Payment, Purchase, PurchasePlan, Subscription, SubscriptionPlan}
   alias ${AuthRepo}, as: AuthRepo
+
+  alias ${AuthWeb}.Accounts.{Account, User}
+
   alias ${Repo}, as: Repo
 
-  @cent Decimal.new("0.01")
+  alias ${Web}.Payments
+  alias ${Web}.Payments.{Payment, Purchase, PurchasePlan, Subscription, SubscriptionPlan}
+
+  @price Decimal.new("0.50")
   @email "demo@example.com"
 
   @subscription_plans [
@@ -218,7 +220,7 @@ const seeds = ({
 
   defp plan(schema, %{name: name} = attrs) do
     Repo.one(from p in schema, where: p.name == ^name and is_nil(p.billing_account_id)) ||
-      schema |> struct() |> schema.changeset(Map.merge(attrs, %{price: @cent, currency: "USD"})) |> Repo.insert!()
+      schema |> struct() |> schema.changeset(Map.merge(attrs, %{price: @price, currency: "USD"})) |> Repo.insert!()
   end
 
   defp seed_tree do
@@ -286,7 +288,7 @@ const seeds = ({
         user_id: user.id,
         provider: "fake",
         status: "paid",
-        amount: @cent,
+        amount: @price,
         currency: "USD",
         provider_payment_id: "seed_pi_" <> Ecto.UUID.generate(),
         paid_at: paid_at

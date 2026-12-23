@@ -8,7 +8,7 @@
  * ```ts
  * import { devCorsConfig } from "@/utils/cors";
  * const config = devCorsConfig("my_app_web", { mobile: true });
- * const prod = prodCorsConfig("my_app", "MyApp");
+ * const runtime = runtimeCorsConfig("my_app", "MyApp");
  * ```
  */
 const EXPO_PORT = 8081;
@@ -16,22 +16,34 @@ const EXPO_PORT = 8081;
 const PROD_ORIGIN = "https://app.example.com";
 
 /**
- * Credentialed browser requests require explicit origins, so dev allows local UI and node ports,
- * the web endpoint's PORT when a project runs on another port, and any CORS_ORIGINS (comma-separated).
+ * Credentialed browser requests require explicit origins, so dev allows local UI and node ports.
+ * runtimeCorsConfig adds the web endpoint's PORT and any CORS_ORIGINS.
  */
 const devCorsConfig = (app: string, { mobile = false }: { mobile?: boolean } = {}) =>
   `config :${app}, CORSPlug,
-  origin: for(host <- ["localhost", "127.0.0.1"], port <- Enum.uniq([String.to_integer(System.get_env("PORT", "4000")), 4000, 4100, 4200, 4300${mobile ? `, ${EXPO_PORT}` : ""} | Enum.to_list(5173..5183)]), do: "http://#{host}:#{port}") ++ String.split(System.get_env("CORS_ORIGINS", ""), ",", trim: true),
+  origin: for(host <- ["localhost", "127.0.0.1"], port <- [4000, 4100, 4200, 4300${mobile ? `, ${EXPO_PORT}` : ""} | Enum.to_list(5173..5183)], do: "http://#{host}:#{port}"),
   credentials: true`;
 
-/** Prod (config/runtime.exs): only the UI origins named in CORS_ORIGINS */
-const prodCorsConfig = (app: string, camel: string) => `if config_env() == :prod do
-  # Credentialed requests (the refresh cookie) need exact origins, never "*".
-  # Set CORS_ORIGINS to a comma-separated list of the UI origins.
-  config :${app}, CORSPlug,
-    origin: "CORS_ORIGINS" |> System.get_env("${PROD_ORIGIN}") |> ${camel}.Utils.Env.list(),
-    credentials: true
-end
+/** Every env (config/runtime.exs), once <App>.Settings is loaded */
+const runtimeCorsConfig = (
+  app: string,
+  camel: string,
+) => `# Credentialed requests (the refresh cookie) need exact origins, never "*". A prod build allows only
+# CORS_ORIGINS (comma-separated); others add them, and the web port, to config/<env>/config.exs's
+cors_origins = "CORS_ORIGINS" |> ${camel}.Settings.get("") |> ${camel}.Utils.Env.list()
+web_port = ${camel}.Settings.get("PORT", "4000")
+
+config :${app}, CORSPlug,
+  credentials: true,
+  origin:
+    if(config_env() == :prod,
+      do: if(cors_origins == [], do: ["${PROD_ORIGIN}"], else: cors_origins),
+      else:
+        Enum.uniq(
+          List.wrap(Application.get_env(:${app}, CORSPlug)[:origin]) ++
+            ["http://localhost:#{web_port}", "http://127.0.0.1:#{web_port}"] ++ cors_origins
+        )
+    )
 `;
 
-export { devCorsConfig, prodCorsConfig, EXPO_PORT, PROD_ORIGIN };
+export { devCorsConfig, runtimeCorsConfig, EXPO_PORT, PROD_ORIGIN };

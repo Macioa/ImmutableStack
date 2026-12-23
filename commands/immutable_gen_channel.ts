@@ -21,7 +21,6 @@ import { run_gen_channel } from "@/composite/gen_channel/command";
 setLogLevel(5);
 applyPinnedVersions(__dirname);
 
-// Args: flags can go anywhere on the command line
 const argv = process.argv.slice(2),
   { quick } = parseFlags(argv),
   [nameArg] = positionalArgs(argv);

@@ -1,5 +1,5 @@
 /**
- * Adds release settings to config/runtime.exs: the endpoints start only with PHX_SERVER, component releases without the Repo or web endpoint skip DATABASE_URL and SECRET_KEY_BASE, and SECRET_KEY_BASE comes from the compiled <App>.Secrets.
+ * Adds release settings to config/runtime.exs: the endpoints start with PHX_SERVER or APP_ENV=prod, component releases without the Repo or web endpoint skip DATABASE_URL and SECRET_KEY_BASE, and SECRET_KEY_BASE comes from <App>.Settings.
  *
  * @module injectors/release/inject_release_runtime_config
  * @example
@@ -13,35 +13,37 @@ import { inject_file, Injection, InjectType as T } from "..";
 import { AppData } from "@/readers/get_app_data";
 import { PROD_BLOCK } from "../shared/runtime_config";
 
-const IPV6 = `  maybe_ipv6 = if System.get_env("ECTO_IPV6") in ~w(true 1), do: [:inet6], else: []\n`;
+const ipv6 = (camel: string) =>
+  `  maybe_ipv6 = if ${camel}.Settings.get("ECTO_IPV6") in ~w(true 1), do: [:inet6], else: []\n`;
 
-const phxServer = (app: string, camel: string) => `if System.get_env("PHX_SERVER") do
+/** Shared by every endpoint: PHX_SERVER, and always with APP_ENV=prod, where the image's env is ignored */
+const servesWhen = (camel: string) =>
+  `${camel}.Settings.get("PHX_SERVER") || ${camel}.Settings.prod?()`;
+
+const phxServer = (app: string, camel: string) => `if ${servesWhen(camel)} do
   config :${app}_web, ${camel}Web.Endpoint, server: true
 end
 
 `;
 
-// Releases run the endpoints only with PHX_SERVER set (the prod Dockerfiles' bin/<name> start)
 const withPhxServer = (app: string, camel: string) => (content: string) =>
-  content.includes(`System.get_env("PHX_SERVER")`)
+  content.includes(servesWhen(camel))
     ? content
     : content.replace(PROD_BLOCK, `${phxServer(app, camel)}${PROD_BLOCK}`);
 
-// A component release without the Repo (tree shaken out) needs no DATABASE_URL
 const withRepoGuard = (camel: string) => (content: string) =>
   content.includes(`Code.ensure_loaded?(${camel}.Repo)`)
     ? content
     : content
-        .replace(`\n${IPV6}`, "")
+        .replace(`\n${ipv6(camel)}`, "")
         .replace(
           `${PROD_BLOCK}  database_url =`,
-          `${PROD_BLOCK}${IPV6}\n  # Only releases that hold the Repo need a database\n  if Code.ensure_loaded?(${camel}.Repo) do\n  database_url =`,
+          `${PROD_BLOCK}${ipv6(camel)}\n  # Only releases that hold the Repo need a database\n  if Code.ensure_loaded?(${camel}.Repo) do\n  database_url =`,
         )
         .replace(/(socket_options: maybe_ipv6\n)/, "$1  end\n");
 
 const SECRET = "  # The secret key base is used";
 
-// A component release without the web endpoint (an API, a worker) needs no SECRET_KEY_BASE
 const withEndpointGuard = (camel: string) => (content: string) =>
   content.includes(`Code.ensure_loaded?(${camel}Web.Endpoint)`)
     ? content
@@ -52,13 +54,13 @@ const withEndpointGuard = (camel: string) => (content: string) =>
         )
         .replace(/(\n\s*secret_key_base: secret_key_base\n)/, "$1  end\n");
 
-// The web endpoint's secret, compiled into <App>.Secrets: never read from the env at start
-const withCompiledSecret = (camel: string) => (content: string) =>
+/** phx.new's own check asks for an env var; Settings.fetch! says where the value belongs */
+const withSecretSetting = (camel: string) => (content: string) =>
   content
-    .replace('System.get_env("SECRET_KEY_BASE") ||', `${camel}.Secrets.env("SECRET_KEY_BASE") ||`)
+    .replace(/ *# The secret key base is used[\s\S]*?\n *""" *\n\n/, "")
     .replace(
-      "environment variable SECRET_KEY_BASE is missing.",
-      "SECRET_KEY_BASE was not set when this release was built (env var or Infisical at build).",
+      "secret_key_base: secret_key_base",
+      `secret_key_base: ${camel}.Settings.fetch!("SECRET_KEY_BASE")`,
     );
 
 const inject_release_runtime_config = ({ UmbrellaDir, AppNameSnake, AppNameCamel }: AppData) => {
@@ -67,7 +69,7 @@ const inject_release_runtime_config = ({ UmbrellaDir, AppNameSnake, AppNameCamel
       T.REPLACE,
       /[\s\S]*/,
       (content: string) =>
-        withCompiledSecret(AppNameCamel)(
+        withSecretSetting(AppNameCamel)(
           withEndpointGuard(AppNameCamel)(
             withRepoGuard(AppNameCamel)(withPhxServer(AppNameSnake, AppNameCamel)(content)),
           ),
@@ -80,4 +82,4 @@ const inject_release_runtime_config = ({ UmbrellaDir, AppNameSnake, AppNameCamel
   );
 };
 
-export { inject_release_runtime_config };
+export { inject_release_runtime_config, servesWhen };

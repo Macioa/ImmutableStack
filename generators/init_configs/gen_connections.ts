@@ -1,5 +1,5 @@
 /**
- * Writes config/<env>/connections/<type>.exs files, each holding a connection type's groups whose env var fallback is <GROUP>_<KEY>. Existing files are left alone.
+ * Writes config/<env>/connections/<type>.exs files, each holding a connection type's groups, read at boot as <GROUP>_<KEY>. Existing files are left alone.
  *
  * @module generators/init_configs/gen_connections
  * @example
@@ -29,10 +29,10 @@ const connectionsHeader = (appName: string, env: ConfigEnv, title: string) => `i
 
 # ${title} connection settings for the ${env} environment.
 #
-# Compiled into ${toUpperCamel(appName)}.Secrets at build time, never read by the running app. Resolved once,
-# when the app compiles: the environment variable <GROUP>_<KEY> (e.g. cluster: [hosts: ""] ->
-# CLUSTER_HOSTS), then the value written here, then Infisical, then the built-in default.
-# mix infisical.add_local_keys pushes the values written here. Never commit real passwords.
+# Read by ${toUpperCamel(appName)}.Settings when the app starts, and named <GROUP>_<KEY> (email: [api_key: ""] is
+# EMAIL_API_KEY). A value here wins over the env var of that name, which wins over Infisical; a blank
+# one leaves it to them. With APP_ENV=prod this file is ignored: set the value in Infisical, or push
+# it there with MIX_ENV=prod mix infisical.add_local_keys. Never commit real secrets.
 `;
 
 const connectionsFile = (
@@ -75,27 +75,25 @@ const withConnectionGroup = (group: KeyGroup) => (content: string) =>
 /** Infisical slug per env: only prod reads the prod environment */
 const infisicalSlug = (env: ConfigEnv) => (env === "prod" ? "prod" : "dev");
 
-const infisicalAuth = (camel: string, env: ConfigEnv) =>
-  env === "dev"
-    ? `# Auth: the saved browser session. mix infisical.pull logs in and rebuilds ${camel}.Secrets.`
-    : `# Auth: INFISICAL_CLIENT_ID, INFISICAL_CLIENT_SECRET and INFISICAL_PROJECT_ID, given to the
-# build (a Docker build secret), never to the running app. Unset means nothing is pulled.`;
+/** A prod app takes these from its env vars only; the file still serves add_local_keys */
+const infisicalReaders = (camel: string, env: ConfigEnv) =>
+  env === "prod"
+    ? `# How mix infisical.add_local_keys reaches the prod environment. The running app (APP_ENV=prod) ignores
+# this file: give it INFISICAL_PROJECT_ID, INFISICAL_ENV and INFISICAL_SITE_URL as env vars.`
+    : `# How ${camel}.Settings and mix infisical.add_local_keys reach Infisical in the ${env} environment. The env
+# vars INFISICAL_PROJECT_ID, INFISICAL_ENV and INFISICAL_SITE_URL win over the values here.`;
 
 const infisicalFile = (AppNameSnake: string, env: ConfigEnv) => `import Config
 
-# Infisical connection for the ${env} environment. Every blank key in external_service_keys/ and
-# every blank setting in the other connections/ files is pulled from Infisical when the app
-# compiles, as <GROUP>_<KEY> (e.g. email: [api_key: ""] -> EMAIL_API_KEY), into ${toUpperCamel(AppNameSnake)}.Secrets.
-${infisicalAuth(toUpperCamel(AppNameSnake), env)}
-infisical_base_url = System.get_env("INFISICAL_API_URL", "https://app.infisical.com")
-
+${infisicalReaders(toUpperCamel(AppNameSnake), env)}
+# Never put a login here: dev uses mix infisical.pull, servers INFISICAL_CLIENT_ID and
+# INFISICAL_CLIENT_SECRET (a machine identity) or INFISICAL_TOKEN.
 config :${AppNameSnake}, :infisical,
-  base_url: infisical_base_url,
-  # Filled in on the first dev compile with a saved login: the project named after this app, found or created
-  # in Infisical (or set INFISICAL_PROJECT_ID)
-  project_id: System.get_env("INFISICAL_PROJECT_ID", ""),
-  # Infisical environment slug (or set INFISICAL_ENVIRONMENT)
-  environment: "${infisicalSlug(env)}"
+  site_url: "https://app.infisical.com",
+  # Filled in by mix infisical.pull: the project named after this app, found or created
+  project_id: "",
+  # The Infisical environment's slug
+  env: "${infisicalSlug(env)}"
 `;
 
 /** Never overwrite: the project id may already be pasted in */

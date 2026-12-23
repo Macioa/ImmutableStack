@@ -11,6 +11,7 @@
 import { StringOnlyMap, validate } from "@/utils/map";
 import { compute_header } from "@/utils/gen_header";
 import { ImmAPI, ApiIdMap, ApiGenFunction } from ".";
+import { requested_apis, render_apis } from "../requested_apis";
 
 const delete_many_test = ({ camelName, genLowerSnakePlural, genLowerSnake }: StringOnlyMap) => {
   validate({ camelName, genLowerSnakePlural, genLowerSnake }, "delete_many_test");
@@ -77,16 +78,8 @@ const definition_map: ApiIdMap = {
 };
 
 const gen_delete_api_tests: ApiGenFunction = (apis, dict) => {
-  const computed_apis = delete_api_tests
-      .map(({ id, fn, header }) => ({ id, def: fn(dict), header: header(dict) }))
-      .filter(({ header }) => apis.includes(header)),
-    requested_ids = computed_apis.map(({ id }) => id || ""),
-    definitions = requested_ids.map((id) => definition_map[id](dict)).join("\n");
-
-  return {
-    result: definitions,
-    remaining_apis: apis.filter((api) => !computed_apis.map(({ header }) => header).includes(api)),
-  };
+  const { requested_ids, remaining_apis } = requested_apis(delete_api_tests, apis, dict);
+  return { result: render_apis(requested_ids, definition_map, dict), remaining_apis };
 };
 
 export { gen_delete_api_tests };

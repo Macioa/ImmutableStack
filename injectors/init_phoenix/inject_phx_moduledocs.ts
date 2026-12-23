@@ -45,7 +45,7 @@ end`,
     path.join(LibDir, "lib", AppNameSnake, "application.ex"),
     `${AppNameCamel}.Application`,
     {
-      purpose: `Starts the lib app: joins the cluster hosts (${AppNameCamel}.Secrets or CLUSTER_HOSTS) through
+      purpose: `Starts the lib app: joins the cluster hosts (CLUSTER_HOSTS) through
 libcluster, and supervises the cluster monitor and ${AppNameCamel}.PubSub.`,
       examples: `# Started by OTP from mix.exs (mod: {${AppNameCamel}.Application, []})
 CLUSTER_HOSTS=a@localhost,b@localhost iex --sname a -S mix phx.server
@@ -82,7 +82,8 @@ end`,
       path.join(lib, "application.ex"),
       `${web}.Application`,
       {
-        purpose: `Starts the web app: telemetry, the endpoint and, in dev, the Vite dev servers for the UIs.`,
+        purpose: `Starts the web app: telemetry, the endpoint and, in dev, the Vite dev servers for the UIs.
+Their supervisor compiles only in dev, since releases have no Mix.`,
         examples: `# Started by OTP from mix.exs (mod: {${web}.Application, []})
 iex -S mix phx.server
 Supervisor.which_children(${web}.Supervisor)`,
@@ -93,7 +94,8 @@ Supervisor.which_children(${web}.Supervisor)`,
       `${web}.Endpoint`,
       {
         purpose: `The web app's HTTP endpoint: serves static files and the UIs, the /socket channels and
-the router, with the session and request plugs in front.`,
+the router, with the session and request plugs in front. The Phoenix and LiveView JS clients are
+served from their packages under /vendor.`,
         examples: `${web}.Endpoint.url()
 ${web}.Endpoint.broadcast("room:lobby", "new_msg", %{body: "hi"})`,
       },
@@ -103,7 +105,8 @@ ${web}.Endpoint.broadcast("room:lobby", "new_msg", %{body: "hi"})`,
       `${web}.Router`,
       {
         purpose: `Routes requests to the web app's controllers: the UI at /, cluster status at /nodes and
-JSON under /api. Generated routes are added below the IMMUTABLE ROUTER marker.`,
+JSON under /api. LiveView pages, live("/path", SomeLive), go in a scope that pipes through
+:browser. Generated routes are added below the IMMUTABLE ROUTER marker.`,
         examples: `scope "/api", ${web} do
   pipe_through(:api)
   get("/notes", NoteController, :index)

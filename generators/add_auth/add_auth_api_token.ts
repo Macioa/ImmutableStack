@@ -1,6 +1,9 @@
 /**
  * Writes the API token module, its JSON controller and their tests.
  *
+ * Short-lived PASETO v4.public access tokens for API nodes. The session token stays the
+ * refresh token (database-backed, revocable); POST /api/users/token trades it for a new one.
+ *
  * @module generators/add_auth/add_auth_api_token
  * @example
  * ```ts
@@ -13,9 +16,9 @@ import { edit_once } from "../../utils/edit_once";
 import { join } from "../../utils/path";
 import { generateFiles, type FileTable } from "..";
 import { ApiAppData } from "../add_api";
+import { authSecret } from "./prod_secrets";
 
-// Short-lived PASETO v4.public access tokens for API nodes. The session token stays the
-// refresh token (database-backed, revocable); POST /api/users/token trades it for a new one.
+const signingSeed = authSecret("API_TOKEN_SIGNING_SEED");
 
 const api_token_module = ({
   AppNameCamel: _AppNameCamel,
@@ -37,7 +40,7 @@ const api_token_module = ({
   the user is still a member. Switch account at POST /api/users/token with account_id.
 
   The signing seed is the api_token keys file (API_TOKEN_SIGNING_SEED),
-  32 bytes in url-safe base64.
+  32 bytes in url-safe base64. Generate one with ${signingSeed.generate}.
 
   ## Examples
 
@@ -46,6 +49,8 @@ const api_token_module = ({
 
   Signing uses the PASETO spec's pre-authentication encoding: a count, then each piece with its length.
   """
+  alias Ithibati.Web.Gate
+
   alias ${ApiNameCamel}.Accounts
 
   @header "v4.public."
@@ -129,7 +134,7 @@ const api_token_module = ({
       "email" => user.email,
       "tags" => access.tags,
       "groups" => access.groups,
-      "sid" => Ithibati.Web.Gate.live_socket_id(session_token),
+      "sid" => Gate.live_socket_id(session_token),
       "iat" => DateTime.to_iso8601(now),
       "exp" => now |> DateTime.add(ttl(), :second) |> DateTime.to_iso8601()
     }
@@ -228,7 +233,7 @@ end
 `;
 
 const api_token_controller = ({
-  AppNameCamel,
+  AppNameCamel: _AppNameCamel,
   ApiNameCamel,
 }: ApiAppData) => `defmodule ${ApiNameCamel}.ApiTokenJSONController do
   @moduledoc """
@@ -238,15 +243,20 @@ const api_token_controller = ({
 
       post("/users/token", ApiTokenJSONController, :create)
 
+  Only a body that names account_id switches the session's account; null clears it. With no session
+  (a parallel refresh already rotated the cookie) the answer is 409 or 401, as for any refresh.
+
   The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
   """
   use ${ApiNameCamel}, :controller
-  use ${AppNameCamel}.Utils.DeclareAuth
+  use ImmSpecNSwag.DeclareAuth
 
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.ApiToken
   alias ${ApiNameCamel}.Accounts.SessionRotation
   alias ${ApiNameCamel}.UserAuth
+
+  alias ImmSpecNSwag.ImmErrorBody, as: ErrorBody
 
   @doc false
   def __openapi__,
@@ -282,7 +292,7 @@ const api_token_controller = ({
   def create(conn, params) do
     case select_account(conn, params) do
       :ok -> refresh(conn)
-      {:error, status, message} -> conn |> put_status(status) |> json(${AppNameCamel}.Utils.ErrorBody.error(message))
+      {:error, status, message} -> conn |> put_status(status) |> json(ErrorBody.error(message))
     end
   end
 
@@ -296,17 +306,15 @@ const api_token_controller = ({
   defp rotated({:ok, conn, _token}), do: json(conn, ${ApiNameCamel}.ResponseBodies.expires_in(ApiToken.ttl()))
 
   defp rotated({:error, conn, :rotated}),
-    do: conn |> put_status(:conflict) |> json(${AppNameCamel}.Utils.ErrorBody.error("Refresh token already rotated"))
+    do: conn |> put_status(:conflict) |> json(ErrorBody.error("Refresh token already rotated"))
 
   defp rotated({:error, conn, _reason}), do: answer(%{}, conn)
 
   defp answer(grant, conn) when map_size(grant) == 0,
-    do: conn |> put_status(:unauthorized) |> json(${AppNameCamel}.Utils.ErrorBody.error("Not authenticated"))
+    do: conn |> put_status(:unauthorized) |> json(ErrorBody.error("Not authenticated"))
 
   defp answer(grant, conn), do: json(conn, grant)
 
-  # Only a body that names account_id switches the session's account; null clears it. With no session
-  # (a parallel refresh already rotated the cookie) refresh answers, 409 or 401, as for any refresh.
   defp select_account(conn, %{"account_id" => id} = params) do
     token = UserAuth.refresh_token(conn) || session_token(conn)
 
@@ -347,15 +355,19 @@ const api_token_test = ({
 
   import Ecto.Query
 
+  alias Ecto.Adapters.SQL.Sandbox
   alias Ithibati.Identity.Sessions
+  alias Ithibati.Web.Gate
+
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.ApiToken
+
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
   @password "correct horse battery"
 
   setup do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
+    :ok = Sandbox.checkout(Repo)
     ${ApiNameCamel}.IthibatiHelpers.claim_instance!()
 
     {:ok, user: ${ApiNameCamel}.IthibatiHelpers.register_user!(@password)}
@@ -393,7 +405,7 @@ const api_token_test = ({
 
       assert {:ok, %{"sub" => sub, "sid" => sid}} = ApiToken.verify(token)
       assert sub == to_string(user.id)
-      assert sid == Ithibati.Web.Gate.live_socket_id(session)
+      assert sid == Gate.live_socket_id(session)
       assert ApiToken.user_from_token(token).id == user.id
 
       later = DateTime.add(DateTime.utc_now(), ApiToken.ttl() + 1, :second)
@@ -619,13 +631,16 @@ const api_auth_test = ({
   import Plug.Conn
   import Plug.Test
 
+  alias Ecto.Adapters.SQL.Sandbox
   alias Ithibati.Identity.Sessions
+  alias Ithibati.Web.Gate
+
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.ApiToken
   alias ${ApiNameCamel}.Plugs.ApiAuth
 
   setup do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(${AppNameCamel}.AuthRepo)
+    :ok = Sandbox.checkout(${AppNameCamel}.AuthRepo)
     user = ${ApiNameCamel}.IthibatiHelpers.register_user!()
 
     {:ok, user: user, session: Sessions.generate_session_token(user)}
@@ -652,7 +667,7 @@ const api_auth_test = ({
   end
 
   test "names the socket after the session for either token", %{user: user, session: session} do
-    sid = Ithibati.Web.Gate.live_socket_id(session)
+    sid = Gate.live_socket_id(session)
 
     assert ApiAuth.socket_id(ApiToken.issue(user, session)) == sid
     assert ApiAuth.socket_id(Base.url_encode64(session)) == sid
@@ -668,12 +683,16 @@ const socket_auth_test = ({
   use ExUnit.Case, async: false
   @moduletag :db
 
+  alias Ecto.Adapters.SQL.Sandbox
   alias Ithibati.Identity.Sessions
+
   alias ${ApiNameCamel}.Accounts.ApiToken
+  alias ${ApiNameCamel}.Plugs.ApiAuth
+  alias ${ApiNameCamel}.Plugs.RequireAccess
   alias ${ApiNameCamel}.SocketAuth
 
   setup do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(${AppNameCamel}.AuthRepo)
+    :ok = Sandbox.checkout(${AppNameCamel}.AuthRepo)
     owner = ${ApiNameCamel}.IthibatiHelpers.claim_instance!()
     user = ${ApiNameCamel}.IthibatiHelpers.register_user!()
 
@@ -725,8 +744,8 @@ const socket_auth_test = ({
     pipeline = fn conn ->
       conn
       |> Phoenix.Controller.put_format("json")
-      |> ${ApiNameCamel}.Plugs.ApiAuth.call([])
-      |> then(&if(&1.halted, do: &1, else: ${ApiNameCamel}.Plugs.RequireAccess.call(&1, ${ApiNameCamel}.Plugs.RequireAccess.init(tag: :admin))))
+      |> ApiAuth.call([])
+      |> then(&if(&1.halted, do: &1, else: RequireAccess.call(&1, RequireAccess.init(tag: :admin))))
     end
 
     assert Plug.Test.conn(:get, "/api") |> pipeline.() |> Map.get(:status) == 401
@@ -778,15 +797,27 @@ const add_auth_api_token = (apiAppData: ApiAppData) => {
   const { AuthLibDir, AuthTestDir, AuthAppDir, ApiNameCamel } = apiAppData,
     support = join(AuthAppDir, "test/support"),
     files: FileTable = [
-      [join(AuthLibDir, "accounts"), "api_token.ex", api_token_module(apiAppData)],
+      [
+        join(AuthLibDir, "accounts"),
+        "api_token.ex",
+        api_token_module(apiAppData),
+      ],
       [
         join(AuthLibDir, "controllers"),
         "api_token_json_controller.ex",
         api_token_controller(apiAppData),
       ],
       [AuthTestDir, "api_token_test.exs", api_token_test(apiAppData)],
-      [join(AuthTestDir, "plugs"), "api_auth_test.exs", api_auth_test(apiAppData)],
-      [join(AuthTestDir, "plugs"), "socket_auth_test.exs", socket_auth_test(apiAppData)],
+      [
+        join(AuthTestDir, "plugs"),
+        "api_auth_test.exs",
+        api_auth_test(apiAppData),
+      ],
+      [
+        join(AuthTestDir, "plugs"),
+        "socket_auth_test.exs",
+        socket_auth_test(apiAppData),
+      ],
       [support, "auth_cookie_helpers.ex", auth_cookie_helpers(apiAppData)],
     ];
 

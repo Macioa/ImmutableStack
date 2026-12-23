@@ -1,6 +1,10 @@
 /**
  * Names for a mobile app: every name ends in mobile, so add_mobile driver creates <app>_driver_mobile (component driver_mobile), with its dir and app id.
  *
+ * For add_mobile driver in my_app: name is driver_mobile, app is my_app_driver_mobile, dir is
+ * apps/my_app_driver_mobile, and appId (the Android package and iOS bundle id) is
+ * com.my_app.driver_mobile.
+ *
  * @module utils/mobile_names
  * @example
  * ```ts
@@ -12,10 +16,10 @@ import { AppData, appFolder } from "@/readers/get_app_data";
 import { toCleanSnake } from "@/utils/string";
 
 type MobileNames = {
-  name: string; // the component: mobile, driver_mobile
-  app: string; // its folder in apps/: my_app_mobile, my_app_driver_mobile
-  dir: string; // apps/my_app_mobile
-  appId: string; // Android package and iOS bundle id: com.my_app.driver_mobile
+  name: string;
+  app: string;
+  dir: string;
+  appId: string;
 };
 
 /** Every mobile app's name ends in mobile: add_mobile driver creates <app>_driver_mobile (component driver_mobile) */
