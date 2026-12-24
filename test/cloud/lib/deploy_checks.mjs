@@ -13,7 +13,7 @@
 import { randomBytes } from "node:crypto";
 import { attempt, waitFor } from "./exec.mjs";
 import { askInside, findContainer, logsOf, runImage } from "./containers.mjs";
-import { IMAGE_TAG, trustDatabase, trustedName } from "./sample.mjs";
+import { APIS, IMAGE_TAG, trustDatabase, trustedName } from "./sample.mjs";
 
 const PASSWORD = "cloud-test-password";
 
@@ -61,9 +61,13 @@ const saveSettings = ({ cloud, project, env }) =>
     ...cloud.settings,
   });
 
-/** Asks the deployed web container, from its own network */
-const askWeb = async (cloud, path, options) =>
-  askInside(await findContainer(cloud.web), 4000, path, options);
+/** Asks a deployed API's container, from its own network */
+const askApi = async (cloud, name, path, options) =>
+  askInside(await findContainer(cloud.containerOf(name)), APIS[name], path, options);
+
+const askWeb = (cloud, path, options) => askApi(cloud, "web", path, options);
+
+const forEachApi = (action) => Promise.all(Object.keys(APIS).map(action));
 
 /** The notes whose title is given, through the deployed API */
 const notesTitled = async ({ cloud }, title) => {
@@ -158,19 +162,37 @@ const migrateCheck = (context) => ({
 });
 
 const hostingCheck = (context) => ({
-  name: "The API answers from the cloud's container service",
+  name: "Every API answers from the cloud's container service",
   required: true,
   run: async () => {
     const { cloud } = context,
-      { body } = await waitFor(
-        "the API",
-        async () => {
-          const answer = await askWeb(cloud, "/nodes");
-          return answer.status === 200 && answer;
-        },
-        120,
+      answered = await forEachApi((name) =>
+        waitFor(
+          `the ${name} API`,
+          async () => (await askApi(cloud, name, "/nodes")).status === 200 && name,
+          120,
+        ),
       );
-    return quote(body);
+    return answered.join(", ");
+  },
+});
+
+/** Where the cloud's public address can be called on this computer */
+const publicAddressCheck = (context) => ({
+  name: "Every API answers at the release's public address",
+  run: async () => {
+    const { cloud, terraform } = context,
+      answered = await forEachApi((name) =>
+        waitFor(
+          `the ${name} API at its public address`,
+          async () => {
+            const { status } = await cloud.askPublicly(terraform, name, "/nodes");
+            return status === 200 && name;
+          },
+          90,
+        ),
+      );
+    return answered.join(", ");
   },
 });
 
@@ -189,9 +211,9 @@ const databaseCheck = (context) => ({
 
 /** Adds what the web container said to a failure */
 const withLogs =
-  ({ web }) =>
+  ({ containerOf }) =>
   async ({ message }) => {
-    throw new Error(`${message}\n${await logsOf(await findContainer(web))}`);
+    throw new Error(`${message}\n${await logsOf(await findContainer(containerOf("web")))}`);
   };
 
 const queueCheck = (context) => ({
@@ -276,13 +298,18 @@ const neighbourCheck = (context) => ({
   },
 });
 
-/** Emulators let everyone in, so this reads who may call the service */
+/** Emulators let everyone in, so this reads who may call each API */
 const publicCheck = (context) => ({
-  name: "Anyone may call the web service",
+  name: "Anyone may call every API of a public release",
   run: async () => {
-    const members = await context.cloud.callers(context.terraform);
-    if (!members.includes("allUsers")) throw new Error(`Only: ${members.join(", ") || "nobody"}`);
-    return "allUsers";
+    const { cloud, terraform } = context,
+      closed = await forEachApi(async (name) => {
+        const callers = await cloud.callers(terraform, name);
+        return callers.includes(cloud.anyone) ? "" : `${name}: ${callers.join(", ") || "nobody"}`;
+      }),
+      problems = closed.filter(Boolean);
+    if (problems.length) throw new Error(`Only ${problems.join("; ")}`);
+    return `${cloud.anyone} for ${Object.keys(APIS).join(", ")}`;
   },
 });
 
@@ -312,7 +339,8 @@ const deployChecks = (context) => [
   migrateCheck(context),
   deployedCheck(context),
   hostingCheck(context),
-  ...(context.cloud.callers ? [publicCheck(context)] : []),
+  publicCheck(context),
+  ...(context.cloud.askPublicly ? [publicAddressCheck(context)] : []),
   databaseCheck(context),
   driftCheck(context),
   ...queueChecks(context),

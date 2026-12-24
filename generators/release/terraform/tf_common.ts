@@ -1,8 +1,7 @@
 /**
  * Shared Terraform pieces for every cloud: common variables, names, app env and the file header.
  *
- * INGRESS_VARIABLE has no default, so a release never opens the apps to the whole internet by
- * accident. Cloud names take dashes (prod-my-app-auth-db). Each repo is pointed at its own managed
+ * Only a release made with -public opens its apps to the whole internet by default. Cloud names take dashes (prod-my-app-auth-db). Each repo is pointed at its own managed
  * database. Cloud SQL and RDS have no TimescaleDB, so a time series database there gets a warning
  * above its resource.
  *
@@ -13,19 +12,25 @@
  * const top = header("gcp", "prod__web");
  * ```
  */
-import { createHash } from "crypto";
 import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
 import { attributes } from "./hcl";
 import type { FunctionQueue } from "@/readers/get_process_on";
-import { CONTAINER_PORT, dbEnvPrefix, databases } from "@/generators/init_docker/docker_names";
+import { shortName } from "@/utils/string";
+import {
+  CONTAINER_PORT,
+  dbEnvPrefix,
+  databases,
+  runnable,
+} from "@/generators/init_docker/docker_names";
 
 type Cloud = "gcp" | "aws" | "azure";
 const CLOUDS: Cloud[] = ["gcp", "aws", "azure"];
 
-const INGRESS_VARIABLE = `variable "ingress_cidrs" {
+/** Everyone in a -public release; otherwise there is no default, so Terraform asks */
+const ingressVariable = ({ isPublic }: { isPublic?: boolean }) => `variable "ingress_cidrs" {
   type        = list(string)
-  description = "CIDR blocks allowed to reach the app containers, e.g. a load balancer's subnet"
+  description = "CIDR blocks allowed to reach the app containers, e.g. a load balancer's subnet"${isPublic ? `\n  default     = ["0.0.0.0/0"]` : ""}
 }`;
 
 const cloudName = (...parts: string[]) => parts.join("-").replace(/_/g, "-");
@@ -40,13 +45,8 @@ const MAX_RELEASE_NAME = 45;
 const releaseResource = (
   { AppNameSnake }: AppData,
   { env, components }: { env: string; components: Component[] },
-) => {
-  const full = cloudName(env, AppNameSnake, ...components.map(({ name }) => name)),
-    hash = createHash("sha256").update(full).digest("hex").slice(0, 6);
-  return full.length <= MAX_RELEASE_NAME
-    ? full
-    : `${full.slice(0, MAX_RELEASE_NAME - 7).replace(/-+$/, "")}-${hash}`;
-};
+) =>
+  shortName(cloudName(env, AppNameSnake, ...components.map(({ name }) => name)), MAX_RELEASE_NAME);
 
 const SECRET_VARIABLES = `variable "image_tag" {
   type    = string
@@ -146,6 +146,10 @@ ${attributes(dbs.map(dbPassword(appData)), 4)}
 /** A UI, or an Elixir app with a router (AppData.WebApiDirs) */
 const hasEndpoint = ({ WebApiDirs = [] }: AppData, { kind, app }: Component) =>
   kind === "ui" || WebApiDirs.some((dir) => dir.replace(/\\/g, "/").endsWith(`/${app}`));
+
+/** The release's components that can be called */
+const endpointsOf = (appData: AppData, { components }: { components: Component[] }) =>
+  runnable(components).filter((component) => hasEndpoint(appData, component));
 
 /** A setting the containers read, and its value as an HCL expression */
 type Setting = [string, string];
@@ -315,7 +319,7 @@ const timeSeriesComment = (cloud: Cloud, db: Component) =>
 const header = (
   cloud: Cloud,
   release: string,
-) => `# ${release} on ${cloud.toUpperCase()}: written once by immutable -release, never overwritten.
+) => `# ${release} on ${cloud.toUpperCase()}: written once by immutable -release; only -force overwrites it.
 # Images: build each target of ${release}.dockerfile and push it as <component>:\${var.image_tag}.
 # Each database component is its own managed Postgres server, as in compose.isolated.yaml.
 `;
@@ -327,6 +331,7 @@ export {
   infisical,
   dbPasswords,
   hasEndpoint,
+  endpointsOf,
   releaseEnv,
   secretKey,
   savedSettings,
@@ -335,7 +340,7 @@ export {
   isProd,
   dbSettings,
   queueVariables,
-  INGRESS_VARIABLE,
+  ingressVariable,
   cloudName,
   releaseResource,
   header,

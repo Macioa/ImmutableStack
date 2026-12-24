@@ -1432,6 +1432,14 @@ dep or route.
 
 - **Exports:** `tf_aws`
 
+## generators/release/terraform/tf_aws_ingress.ts
+
+- **Exports:** `ingressRule`, `FROM_CALLERS`, `FROM_LOAD_BALANCER`
+
+## generators/release/terraform/tf_aws_public.ts
+
+- **Exports:** `PUBLIC_VARIABLES`, `publicRoutes`, `awsLoadBalancer`, `loadBalanced`, `listenerName`
+
 ## generators/release/terraform/tf_aws_queue.ts
 
 - **Exports:** `assumeRole`, `awsQueues`, `awsTls`, `LAMBDA_DB`
@@ -1451,7 +1459,7 @@ dep or route.
 
 ## generators/release/terraform/tf_common.ts
 
-- **Exports:** `CLOUDS`, `SECRET_VARIABLES`, `INFISICAL_PROVIDER`, `infisical`, `dbPasswords`, `hasEndpoint`, `releaseEnv`, `secretKey`, `savedSettings`, `savedSettingsFirst`, `dependsOn`, `isProd`, `dbSettings`, `queueVariables`, `INGRESS_VARIABLE`, `cloudName`, `releaseResource`, `header`, `timeSeriesUnsupported`, `timeSeriesWarning`, `timeSeriesComment`
+- **Exports:** `CLOUDS`, `SECRET_VARIABLES`, `INFISICAL_PROVIDER`, `infisical`, `dbPasswords`, `hasEndpoint`, `endpointsOf`, `releaseEnv`, `secretKey`, `savedSettings`, `savedSettingsFirst`, `dependsOn`, `isProd`, `dbSettings`, `queueVariables`, `ingressVariable`, `cloudName`, `releaseResource`, `header`, `timeSeriesUnsupported`, `timeSeriesWarning`, `timeSeriesComment`
 
 ## generators/release/terraform/tf_gcp.ts
 
@@ -2049,7 +2057,7 @@ dep or route.
 
 ## injectors/shared/runtime_config.ts
 
-- **Exports:** `PROD_BLOCK`, `inject_after_settings`, `inject_before_prod`, `insert_once_before`
+- **Exports:** `PROD_BLOCK`, `inject_after_settings`, `inject_before_prod`, `insert_once_before`, `releaseHolds`, `secretKeyBase`
 - **Edits:** `config`
 - **Config:** `:my_app, :limit`
 

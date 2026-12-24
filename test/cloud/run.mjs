@@ -48,12 +48,13 @@ const startEmulator = (name) => {
     : run("sh", [`${script}.sh`, "start"], { log: "emulators" });
 };
 
-const terraformFor = (context, folders) => {
-  const { cloud, env, project } = context;
+const terraformFor = async (context, folders) => {
+  const { cloud, env, project } = context,
+    more = await cloud.moreVariables?.();
   return terraformIn(folders[env], {
     override: cloud.override,
     certificate: cloud.certificate,
-    variables: variablesFor(context),
+    variables: { ...variablesFor(context), ...more },
     env: {
       ...cloud.terraform?.env,
       INFISICAL_UNIVERSAL_AUTH_CLIENT_ID: project.clientId,

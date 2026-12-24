@@ -11,7 +11,7 @@
 import { join } from "@/utils/path";
 import { inject_file, Injection, InjectType as T } from "..";
 import { AppData } from "@/readers/get_app_data";
-import { PROD_BLOCK } from "../shared/runtime_config";
+import { PROD_BLOCK, releaseHolds, secretKeyBase } from "../shared/runtime_config";
 
 const ipv6 = (camel: string) =>
   `  maybe_ipv6 = if ${camel}.Settings.get("ECTO_IPV6") in ~w(true 1), do: [:inet6], else: []\n`;
@@ -32,25 +32,25 @@ const withPhxServer = (app: string, camel: string) => (content: string) =>
     : content.replace(PROD_BLOCK, `${phxServer(app, camel)}${PROD_BLOCK}`);
 
 const withRepoGuard = (camel: string) => (content: string) =>
-  content.includes(`Code.ensure_loaded?(${camel}.Repo)`)
+  content.includes(releaseHolds(`${camel}.Repo`))
     ? content
     : content
         .replace(`\n${ipv6(camel)}`, "")
         .replace(
           `${PROD_BLOCK}  database_url =`,
-          `${PROD_BLOCK}${ipv6(camel)}\n  # Only releases that hold the Repo need a database\n  if Code.ensure_loaded?(${camel}.Repo) do\n  database_url =`,
+          `${PROD_BLOCK}${ipv6(camel)}\n  # Only releases that hold the Repo need a database\n  if ${releaseHolds(`${camel}.Repo`)} do\n  database_url =`,
         )
         .replace(/(socket_options: maybe_ipv6\n)/, "$1  end\n");
 
 const SECRET = "  # The secret key base is used";
 
 const withEndpointGuard = (camel: string) => (content: string) =>
-  content.includes(`Code.ensure_loaded?(${camel}Web.Endpoint)`)
+  content.includes(releaseHolds(`${camel}Web.Endpoint`))
     ? content
     : content
         .replace(
           SECRET,
-          `  # Only releases that hold the web endpoint need its secret\n  if Code.ensure_loaded?(${camel}Web.Endpoint) do\n${SECRET}`,
+          `  # Only releases that hold the web endpoint need its secret\n  if ${releaseHolds(`${camel}Web.Endpoint`)} do\n${SECRET}`,
         )
         .replace(/(\n\s*secret_key_base: secret_key_base\n)/, "$1  end\n");
 
@@ -58,10 +58,7 @@ const withEndpointGuard = (camel: string) => (content: string) =>
 const withSecretSetting = (camel: string) => (content: string) =>
   content
     .replace(/ *# The secret key base is used[\s\S]*?\n *""" *\n\n/, "")
-    .replace(
-      "secret_key_base: secret_key_base",
-      `secret_key_base: ${camel}.Settings.fetch!("SECRET_KEY_BASE")`,
-    );
+    .replace("secret_key_base: secret_key_base", secretKeyBase(camel));
 
 const inject_release_runtime_config = ({ UmbrellaDir, AppNameSnake, AppNameCamel }: AppData) => {
   const injections: Injection[] = [

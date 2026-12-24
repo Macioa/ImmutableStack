@@ -1,5 +1,5 @@
 /**
- * AWS on floci: ECS, ECR, RDS, SQS and Lambda.
+ * AWS on floci: ECS, ECR, RDS, SQS, Lambda and a load balancer.
  *
  * @module test/cloud/lib/clouds/aws
  * @example
@@ -9,14 +9,17 @@
  * ```
  */
 import { docker, run, waitFor } from "../exec.mjs";
-import { findContainer } from "../containers.mjs";
+import { askInside, findContainer } from "../containers.mjs";
 import { IMAGES, IMAGE_TAG, trustedName } from "../sample.mjs";
 
 const ENDPOINT = "http://localhost:4566";
 /** The same emulator, from a container */
 const INSIDE = "http://host.docker.internal:4566";
-const WEB = /ecs-.*-web$/;
-const SERVICES = "ec2 ecr ecs iam lambda logs rds secretsmanager sqs sts".split(" ");
+const containerOf = (name) => new RegExp(`ecs-.*-${name}$`);
+const WEB = containerOf("web");
+const EMULATOR = /imm_cloud_aws$/;
+const DOMAIN = "cloud.test";
+const SERVICES = "ec2 ecr ecs elbv2 iam lambda logs rds secretsmanager sqs sts".split(" ");
 const LOGIN = { AWS_ACCESS_KEY_ID: "test", AWS_SECRET_ACCESS_KEY: "test", AWS_PAGER: "" };
 
 const override = `provider "aws" {
@@ -65,7 +68,8 @@ const forceNewTasks = async (env) => {
   );
 };
 
-/** New tasks, which read their settings again. Done when the old one is gone and a new one answers */
+/** New tasks, which read their settings again. Done when the old one is gone, 5 minutes after leaving
+ * the load balancer, and a new one runs */
 const restart = async ({ env }) => {
   const old = await findContainer(WEB);
   await forceNewTasks(env);
@@ -75,7 +79,7 @@ const restart = async ({ env }) => {
       const running = await docker(["ps", "-q", "--no-trunc"]);
       return !running.includes(old) && findContainer(WEB);
     },
-    180,
+    480,
   );
 };
 
@@ -86,6 +90,45 @@ const deadLetters = async (env) => {
       ...["--attribute-names", "ApproximateNumberOfMessages"],
     ]);
   return Number(Attributes.ApproximateNumberOfMessages);
+};
+
+/** The public address's certificate, which a release's owner has before deploying */
+const certificate = async () => {
+  const { CertificateSummaryList: held } = await cli(["acm", "list-certificates"]),
+    found = held.find(({ DomainName }) => DomainName === DOMAIN);
+  return found || cli(["acm", "request-certificate", "--domain-name", DOMAIN]);
+};
+
+const rangesAllowedAt =
+  (port) =>
+  ({ IpPermissions }) =>
+    IpPermissions.filter(({ FromPort }) => FromPort === port).flatMap(({ IpRanges }) =>
+      IpRanges.map(({ CidrIp }) => CidrIp),
+    );
+
+/** The addresses the load balancer's port for an API takes calls from, when it faces the internet */
+const callers = async (terraform, name) => {
+  const { arn } = await terraform.show("aws_lb.public"),
+    { port } = await terraform.show(`aws_lb_listener.${name}`),
+    { LoadBalancers } = await cli([
+      ...["elbv2", "describe-load-balancers", "--load-balancer-arns", arn],
+    ]),
+    [balancer] = LoadBalancers,
+    { Scheme, SecurityGroups } = balancer,
+    { SecurityGroups: groups } = await cli([
+      ...["ec2", "describe-security-groups", "--group-ids", ...SecurityGroups],
+    ]);
+  return Scheme === "internet-facing" ? groups.flatMap(rangesAllowedAt(port)) : [Scheme];
+};
+
+/** Through the load balancer, which the emulator runs in its own container, by its public name */
+const askPublicly = async (terraform, name, path) => {
+  const { dns_name } = await terraform.show("aws_lb.public"),
+    { port } = await terraform.show(`aws_lb_listener.${name}`);
+  return askInside(await findContainer(EMULATOR), port, path, {
+    scheme: "https",
+    headers: { host: dns_name },
+  });
 };
 
 const aws = {
@@ -109,7 +152,11 @@ const aws = {
     const { address, port } = await terraform.show("aws_db_instance.cloud_db");
     return { host: address, port };
   },
-  web: WEB,
+  containerOf,
+  anyone: "0.0.0.0/0",
+  callers,
+  askPublicly,
+  moreVariables: async () => ({ certificate_arn: (await certificate()).CertificateArn }),
   webResource: "aws_ecs_task_definition.web",
   webEnv: ({ container_definitions }) => JSON.parse(container_definitions)[0].environment,
   authorities: "/etc/ssl/aws-databases.pem",

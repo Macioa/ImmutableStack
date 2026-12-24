@@ -16,7 +16,7 @@ import type { Component } from "@/readers/get_components";
 import { containerPort, databases } from "@/generators/init_docker/docker_names";
 import {
   INFISICAL_PROVIDER,
-  INGRESS_VARIABLE,
+  ingressVariable,
   SECRET_VARIABLES,
   cloudName,
   dbPasswords,
@@ -140,7 +140,7 @@ variable "location" {
   default = "eastus"
 }
 
-${INGRESS_VARIABLE}
+${ingressVariable(release)}
 
 ${SECRET_VARIABLES}
 

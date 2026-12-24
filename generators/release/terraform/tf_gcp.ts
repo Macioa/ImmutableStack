@@ -21,6 +21,7 @@ import {
   infisical,
   dbPasswords,
   hasEndpoint,
+  endpointsOf,
   releaseEnv,
   dbSettings,
   secretKey,
@@ -84,10 +85,12 @@ const publisherServiceAccount = (component: Component, queues: ReleaseQueue[]) =
     ? `\n    service_account = google_service_account.${serviceAccountName(component)}.email`
     : "";
 
-const PUBLIC_ACCESS_VARIABLE = `# Lets anyone call the web services. Cloud Run refuses calls without a Google login otherwise
+const publicAccessVariable = ({
+  isPublic = false,
+}: Release) => `# Lets anyone call the web services. Cloud Run refuses calls without a Google login otherwise
 variable "public_access" {
   type    = bool
-  default = true
+  default = ${isPublic}
 }`;
 
 const publicInvoker = ({ name }: Component) =>
@@ -142,7 +145,7 @@ const tf_gcp = (appData: AppData, release: Release, name: string) => {
       ...queueSettings(appData, release, queues, "gcp"),
     ],
     servers = serverComponents(release, queues),
-    endpoints = servers.filter((component) => hasEndpoint(appData, component));
+    endpoints = endpointsOf(appData, release);
   return `${header("gcp", name)}
 terraform {
   required_providers {
@@ -176,7 +179,7 @@ variable "subnetwork" {
   default = "default"
 }
 
-${endpoints.length ? `${PUBLIC_ACCESS_VARIABLE}\n\n` : ""}${SECRET_VARIABLES}
+${endpoints.length ? `${publicAccessVariable(release)}\n\n` : ""}${SECRET_VARIABLES}
 ${queues.length ? `\n${queueVariables(queues)}\n` : ""}
 ${infisical(release.env)}
 

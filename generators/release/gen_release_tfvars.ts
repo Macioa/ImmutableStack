@@ -14,8 +14,7 @@ import { generateFileOnce } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { terraformName, terraformDir, type Release } from "./gen_release_dockerfile";
 import { functionWorkers, releaseQueues, type ReleaseQueue } from "./terraform/tf_queues";
-import { hasEndpoint, isProd, type Cloud } from "./terraform/tf_common";
-import { runnable } from "@/generators/init_docker/docker_names";
+import { endpointsOf, isProd, type Cloud } from "./terraform/tf_common";
 
 const CLOUD_VALUES: Record<Cloud, string[]> = {
   aws: [
@@ -23,19 +22,25 @@ const CLOUD_VALUES: Record<Cloud, string[]> = {
     `# vpc_id     = "vpc-..."       # empty: the account's default VPC`,
     `# subnet_ids = ["subnet-..."]  # empty: that VPC's subnets`,
     `# ingress_cidrs = ["0.0.0.0/0"]`,
+    `# certificate_arn = "arn:aws:acm:..."  # required by a -public release`,
+    `# public_subnet_ids = ["subnet-..."]   # -public: empty, subnet_ids`,
   ],
   gcp: [
     `region = "us-central1"`,
     `# project    = "my-project"  # empty: the project of the gcloud credentials`,
     `# network    = "default"`,
     `# subnetwork = "default"`,
-    `# public_access = true       # false: only callers with a Google login`,
+    `# public_access = true       # anyone may call; false: only callers with a Google login`,
   ],
-  azure: [`# location = "eastus"`, `# subscription_id = "..."`],
+  azure: [
+    `# location = "eastus"`,
+    `# subscription_id = "..."`,
+    `# ingress_cidrs = ["203.0.113.0/24"]  # who may call; required unless the release is -public`,
+  ],
 };
 
 /** Values that only matter to a release with something to call */
-const WEB_ONLY = /ingress_cidrs|public_access/;
+const WEB_ONLY = /ingress_cidrs|public_access|certificate_arn|public_subnet_ids/;
 
 const passwordSources = ({ env }: Release) => [
   `# Secrets never go here. Database passwords, most specific first:`,
@@ -84,7 +89,7 @@ const queueValues = (queues: ReleaseQueue[], cloud: Cloud) => {
 
 const tfvars = (appData: AppData, release: Release, cloud: Cloud) => {
   const queues = releaseQueues(appData, release, cloud),
-    web = runnable(release.components).some((c) => hasEndpoint(appData, c));
+    web = endpointsOf(appData, release).length > 0;
   return [
     `# ${terraformName(release, cloud)}: plain values, written once by immutable -release, then yours.`,
     `# image_tag = "<git sha>"  # set by the image pipeline`,

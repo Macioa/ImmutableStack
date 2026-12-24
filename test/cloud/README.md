@@ -1,6 +1,6 @@
 # Cloud tests
 
-Deploys one generated project to local emulators of AWS, GCP and Azure and checks it there. It needs
+Deploys one generated project, with its three APIs released `-public`, to local emulators of AWS, GCP and Azure and checks it there. It needs
 no cloud account and no outside login.
 
 This folder stands alone. It imports nothing from the stack: it runs the built `immutable` commands as
@@ -49,12 +49,12 @@ the same with `--target cloud_sql -t imm_cloud_sql:17` for GCP.
 
 ## What is checked
 
-| Stage         | Checks                                                                                                                                                                              |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| staging, prod | Apply to an empty account, push images, connect, migrate, serve the API, read and write the database, deliver through the cloud's queue, dead-letter a failure, plan again, destroy |
-| staging       | The app starts without Infisical, and prod's queue fits beside staging's                                                                                                            |
-| prod          | Terraform saves the database settings in Infisical, and the containers read them there                                                                                              |
-| queue         | One queue moves from the server to a stand-alone runner to the database by its config line alone                                                                                    |
+| Stage         | Checks                                                                                                                                                                                          |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| staging, prod | Apply to an empty account, push images, connect, migrate, serve every API to anyone, read and write the database, deliver through the cloud's queue, dead-letter a failure, plan again, destroy |
+| staging       | The app starts without Infisical, and prod's queue fits beside staging's                                                                                                                        |
+| prod          | Terraform saves the database settings in Infisical, and the containers read them there                                                                                                          |
+| queue         | One queue moves from the server to a stand-alone runner to the database by its config line alone                                                                                                |
 
 The generated Terraform runs unedited. The emulators' addresses go in an override file beside it.
 When a check fails, the run puts right by hand what the next one needs, so one fault does not hide
@@ -66,7 +66,9 @@ signed the database's certificate, which goes in the images' own list on AWS and
 
 ## What a pass does not prove
 
-- **Permissions and networks.** The emulators accept nearly any IAM policy, security group and VPC.
+- **Permissions and networks.** The emulators accept nearly any IAM policy, security group and VPC. Who
+  may call an API is read from the deployed settings. AWS's load balancer really forwards; its own
+  certificate is the emulator's, for `cloud.test`.
 - **Artifact Registry, Service Networking and global addresses on GCP.** floci-gcp has none, so
   `lib/gcp_stand_in.mjs` answers for them. Cloud SQL's user, address and certificate answers are adjusted there too. Who may
   call a service is recorded, never enforced.

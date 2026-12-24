@@ -42,13 +42,18 @@ const addressOf = (container) =>
   ]).then((addresses) => addresses.split(" ")[0]);
 
 /** Asks from inside the container's own network, as a load balancer beside it would */
-const askInside = async (container, port, path, { method = "GET", json, headers = {} } = {}) => {
+const askInside = async (
+  container,
+  port,
+  path,
+  { method = "GET", scheme = "http", json, headers = {} } = {},
+) => {
   const sent = json ? ["-H", "content-type: application/json", "-d", JSON.stringify(json)] : [],
     output = await docker([
       ...["run", "--rm", "--network", `container:${container}`, CURL],
-      ...["-sS", "--max-time", "20", "-X", method, "-w", `${STATUS_LINE}%{http_code}`],
+      ...["-sSk", "--max-time", "20", "-X", method, "-w", `${STATUS_LINE}%{http_code}`],
       ...headerArgs({ accept: "application/json", ...headers }),
-      ...[...sent, `http://localhost:${port}${path}`],
+      ...[...sent, `${scheme}://localhost:${port}${path}`],
     ]),
     [text, status] = output.split(STATUS_LINE);
   return { status: Number(status), body: parsed(text) };

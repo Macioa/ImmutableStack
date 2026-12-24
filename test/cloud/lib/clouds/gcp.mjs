@@ -115,9 +115,9 @@ const setPassword = async (terraform, password) => {
   ]);
 };
 
-/** Who may call the web service */
-const callers = async (terraform) => {
-  const { id } = await terraform.show("google_cloud_run_v2_service.web"),
+/** Who may call an API */
+const callers = async (terraform, name) => {
+  const { id } = await terraform.show(`google_cloud_run_v2_service.${name}`),
     { bindings = [] } = await expectOk(`http://localhost:${STAND_IN_PORT}/v2/${id}:getIamPolicy`);
   return bindings
     .filter(({ role }) => role === "roles/run.invoker")
@@ -156,9 +156,10 @@ const gcp = {
   },
   database,
   setPassword,
-  web: /docker\.pkg\.dev\S*\/web:run-/,
+  containerOf: (name) => new RegExp(`docker\\.pkg\\.dev\\S*/${name}:run-`),
   webResource: "google_cloud_run_v2_service.web",
   webEnv: ({ template }) => template[0].containers[0].env,
+  anyone: "allUsers",
   callers,
   deadLetters,
 };

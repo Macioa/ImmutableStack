@@ -54,6 +54,16 @@ const pushImage = async (terraform, component) => {
   ]);
 };
 
+const containerOf = (name) => new RegExp(`azurecr\\.io/${name}:run-`);
+
+/** The addresses an API with an external ingress takes calls from */
+const callers = async (terraform, name) => {
+  const { id } = await terraform.show(`azurerm_container_app.${name}`),
+    { properties } = await expectOk(`${EMULATOR}${id}?${VERSION}`),
+    { external, ipSecurityRestrictions = [] } = properties.configuration.ingress;
+  return external ? ipSecurityRestrictions.map(({ ipAddressRange }) => ipAddressRange) : [];
+};
+
 const DATABASE = /imm_cloud_postgres:17 .*floci-az|floci-az-(pg|postgres)/;
 
 const database = async (terraform) => {
@@ -64,9 +74,7 @@ const database = async (terraform) => {
 /** The apps that run: some may have failed to start */
 const findApps = async () => {
   const found = await Promise.all(
-    IMAGES.map((component) =>
-      attempt(() => findContainer(new RegExp(`azurecr\\.io/${component}:run-`))),
-    ),
+    IMAGES.map((component) => attempt(() => findContainer(containerOf(component)))),
   );
   return found.filter(Boolean);
 };
@@ -125,7 +133,6 @@ const azure = {
   terraform: { env: { SSL_CERT_DIR: "/release" } },
   variables: {
     subscription_id: SUBSCRIPTION,
-    ingress_cidrs: '["0.0.0.0/0"]',
     announce_worker_min_replicas: 1,
   },
   firstTargets: [
@@ -141,7 +148,9 @@ const azure = {
   restart,
   recover,
   removeProtected: removeApps,
-  web: /azurecr\.io\/web:run-/,
+  containerOf,
+  anyone: "0.0.0.0/0",
+  callers,
   webResource: "azurerm_container_app.web",
   webEnv: ({ template }) => template[0].container[0].env,
   authorities: "/etc/ssl/certs/ca-certificates.crt",

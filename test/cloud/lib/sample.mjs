@@ -1,7 +1,7 @@
 /**
  * The one project every cloud is tested with, made by this checkout's immutable commands: a web API,
- * a database, a queue and its worker. A copy per cloud differs only in its queue's handler and in
- * the release files written for that cloud.
+ * an added API, a GraphQL server, a database, a queue and its worker, released with -public. A copy
+ * per cloud differs only in its queue's handler and in the release files written for that cloud.
  *
  * The edits are a developer's: an endpoint that puts a message on the queue, and a worker that saves
  * a note, so a delivered message can be seen through the API. Emulator addresses are read from
@@ -24,7 +24,9 @@ import { REPO_DIR, WORK_DIR, docker, run } from "./exec.mjs";
 const APP = "cloud";
 const TOOL_DIR = join(REPO_DIR, ".build");
 const BASE_DIR = join(WORK_DIR, `${APP}_umbrella`);
-const COMPONENTS = ["web", "db", "jobs_queue", "announce_worker"];
+/** What anyone may call, and the port of each */
+const APIS = { web: 4000, partner: 4003, graphql: 4004 };
+const COMPONENTS = [...Object.keys(APIS), "db", "jobs_queue", "announce_worker"];
 /** Components with a program to run: the db component is the cloud's own server */
 const IMAGES = COMPONENTS.filter((name) => name !== "db");
 
@@ -153,6 +155,8 @@ const buildTool = async () => {
 const COMMANDS = [
   ["genfile", ["note", "-quick"]],
   ["gen", [".genfile_note.ts", "-quick"]],
+  ["add_api", ["partner", String(APIS.partner), "-quick"]],
+  ["add_graphql", ["web", String(APIS.graphql), "-quick"]],
   ["add_queue", ["jobs", "-quick"]],
   ["add_worker", ["announce", "-queue", "jobs", "-quick"]],
 ];
@@ -192,6 +196,7 @@ const copySample = async (name) => {
 const releaseDir = (dir, env) => join(dir, "docker", "build", env);
 
 const writeReleases = async (cloud, dir, { handler, processOn }) => {
+  const released = [COMPONENTS.join(","), "-cloud", cloud, "-public"];
   if (handler) setQueue(dir, `handler: :${handler}`);
   if (processOn)
     await immutable(
@@ -199,8 +204,8 @@ const writeReleases = async (cloud, dir, { handler, processOn }) => {
       ["announce", "-process_on", processOn, "-env", "prod", "-quick"],
       dir,
     );
-  await immutable("release", ["staging", COMPONENTS.join(","), "-cloud", cloud], dir);
-  await immutable("release", ["prod", COMPONENTS.join(","), "-cloud", cloud], dir);
+  await immutable("release", ["staging", ...released], dir);
+  await immutable("release", ["prod", ...released], dir);
   await commit(dir, `release for ${cloud}`);
 };
 
@@ -281,6 +286,7 @@ const buildServer = async (folder) => {
 };
 
 export {
+  APIS,
   IMAGE_TAG,
   IMAGES,
   makeSample,
