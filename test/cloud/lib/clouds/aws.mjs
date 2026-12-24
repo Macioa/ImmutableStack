@@ -10,7 +10,7 @@
  */
 import { docker, run, waitFor } from "../exec.mjs";
 import { findContainer } from "../containers.mjs";
-import { IMAGES, IMAGE_TAG, imageName } from "../sample.mjs";
+import { IMAGES, IMAGE_TAG, trustedName } from "../sample.mjs";
 
 const ENDPOINT = "http://localhost:4566";
 /** The same emulator, from a container */
@@ -41,7 +41,7 @@ const cli = async (args) => {
 const pushImage = async (terraform, component) => {
   const { repository_url } = await terraform.show(`aws_ecr_repository.${component}`),
     target = `${repository_url}:${IMAGE_TAG}`;
-  await docker(["tag", imageName("aws", component), target]);
+  await docker(["tag", trustedName("aws", component), target]);
   return docker(["push", target], { log: "push_aws" });
 };
 
@@ -79,8 +79,8 @@ const restart = async ({ env }) => {
   );
 };
 
-const deadLetters = async () => {
-  const { QueueUrl } = await cli(["sqs", "get-queue-url", "--queue-name", "jobs-dlq"]),
+const deadLetters = async (env) => {
+  const { QueueUrl } = await cli(["sqs", "get-queue-url", "--queue-name", `${env}-jobs-dlq`]),
     { Attributes } = await cli([
       ...["sqs", "get-queue-attributes", "--queue-url", QueueUrl],
       ...["--attribute-names", "ApproximateNumberOfMessages"],
@@ -110,10 +110,13 @@ const aws = {
     return { host: address, port };
   },
   web: WEB,
+  webResource: "aws_ecs_task_definition.web",
+  webEnv: ({ container_definitions }) => JSON.parse(container_definitions)[0].environment,
+  authorities: "/etc/ssl/aws-databases.pem",
   deadLetters,
   /** The generated queue retries after function_timeout * 6 seconds: six minutes a try */
-  hurryRetries: async () => {
-    const { QueueUrl } = await cli(["sqs", "get-queue-url", "--queue-name", "jobs"]);
+  hurryRetries: async (env) => {
+    const { QueueUrl } = await cli(["sqs", "get-queue-url", "--queue-name", `${env}-jobs`]);
     return cli([
       ...["sqs", "set-queue-attributes", "--queue-url", QueueUrl],
       ...["--attributes", "VisibilityTimeout=2"],

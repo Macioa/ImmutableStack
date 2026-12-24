@@ -36,6 +36,15 @@ const plannedChanges = (output) =>
     .filter(({ type }) => type === "planned_change")
     .map(({ change }) => `${change.action} ${change.resource.addr}`);
 
+/** One resource's attributes, by its address, in what terraform show -json calls values */
+const resourceIn = ({ root_module }, address) => {
+  const found = root_module.resources.find((resource) => resource.address === address);
+  if (!found) throw new Error(`Terraform has no ${address}`);
+  return found.values;
+};
+
+const PLAN = "emulator.tfplan";
+
 const inContainer = (dir, env, log) => (args) =>
   docker(
     [
@@ -69,12 +78,15 @@ const terraformIn = async (
     /** An empty folder has no state to list, which Terraform calls an error */
     resources: async () =>
       ((await attempt(() => terraform(["state", "list"]))) || "").split("\n").filter(Boolean),
-    /** One resource's attributes, by its address */
     show: async (address) => {
-      const { values: state } = JSON.parse(await terraform(["show", "-json"])),
-        found = state.root_module.resources.find((resource) => resource.address === address);
-      if (!found) throw new Error(`Terraform's state has no ${address}`);
-      return found.values;
+      const { values: state } = JSON.parse(await terraform(["show", "-json"]));
+      return resourceIn(state, address);
+    },
+    /** The same for what Terraform would deploy, whether or not the cloud accepted it yet */
+    planned: async (address) => {
+      const _plan = await terraform(["plan", `-out=${PLAN}`, ...common]),
+        { planned_values } = JSON.parse(await terraform(["show", "-json", PLAN]));
+      return resourceIn(planned_values, address);
     },
   };
 };

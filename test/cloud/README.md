@@ -36,8 +36,9 @@ when a check did not pass. A cloud takes 15 to 40 minutes.
 sh install/aws.sh start     # or stop, status
 ```
 
-Outside `run.mjs`, build the database image once first:
-`docker build -t imm_cloud_postgres:17 -f images/postgres.dockerfile images`.
+Outside `run.mjs`, build the database images once first:
+`docker build --target postgres -t imm_cloud_postgres:17 -f images/postgres.dockerfile images`, and
+the same with `--target cloud_sql -t imm_cloud_sql:17` for GCP.
 
 - The emulators start containers of their own, so they are given the Docker socket. They listen on
   this computer only.
@@ -50,8 +51,8 @@ Outside `run.mjs`, build the database image once first:
 
 | Stage         | Checks                                                                                                                                                                              |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| settings      | A staging container starts on what Terraform gives it                                                                                                                               |
 | staging, prod | Apply to an empty account, push images, connect, migrate, serve the API, read and write the database, deliver through the cloud's queue, dead-letter a failure, plan again, destroy |
+| staging       | The app starts without Infisical, and prod's queue fits beside staging's                                                                                                            |
 | prod          | Terraform saves the database settings in Infisical, and the containers read them there                                                                                              |
 | queue         | One queue moves from the server to a stand-alone runner to the database by its config line alone                                                                                    |
 
@@ -59,11 +60,16 @@ The generated Terraform runs unedited. The emulators' addresses go in an overrid
 When a check fails, the run puts right by hand what the next one needs, so one fault does not hide
 the others.
 
+The app gets the settings Terraform passes it, read from Terraform's own plan. Only what the emulators
+do differently is added: their addresses, a database port other than 5432, and the authority that
+signed the database's certificate, which goes in the images' own list on AWS and Azure.
+
 ## What a pass does not prove
 
 - **Permissions and networks.** The emulators accept nearly any IAM policy, security group and VPC.
 - **Artifact Registry, Service Networking and global addresses on GCP.** floci-gcp has none, so
-  `lib/gcp_stand_in.mjs` answers for them. Cloud SQL's user and address answers are adjusted there too.
+  `lib/gcp_stand_in.mjs` answers for them. Cloud SQL's user, address and certificate answers are adjusted there too. Who may
+  call a service is recorded, never enforced.
 - **Images on AWS.** floci accepts a Lambda function whose image does not exist. AWS does not.
 - **Private DNS on Azure.** The database's name is written into each app's hosts file.
 - **A queue on Azure.** Neither the stack nor `imm_queue` has one, so its queue stays on the server.

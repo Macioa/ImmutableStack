@@ -16,7 +16,7 @@
 import { generateFile, generateFileOnce } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { MAILPIT_VERSION } from "@/generators/add_auth/add_auth_mailpit";
-import { IMAGES, CONTAINER_PORT, SYNTAX } from "./docker_names";
+import { AWS_DB_CA_FILE, IMAGES, CONTAINER_PORT, RDS_AUTHORITIES, SYNTAX } from "./docker_names";
 
 const elixirShared = () => `${SYNTAX}
 # Shared Elixir stages (Alpine). Components build FROM elixir_build and elixir_runtime;
@@ -60,6 +60,9 @@ CMD ["sh", "-c", "mix ecto.migrate --no-compile && mix phx.server --no-compile -
 FROM ${IMAGES.alpine} AS elixir_runtime
 RUN apk add --no-cache libstdc++ openssl ncurses-libs ca-certificates && \\
     addgroup -S app && adduser -S -G app -h /app app
+# AWS signs its databases' certificates itself: DATABASE_SSL_CA names this file there
+RUN wget -qO /tmp/rds.pem ${RDS_AUTHORITIES} && \\
+    cat /etc/ssl/certs/ca-certificates.crt /tmp/rds.pem > ${AWS_DB_CA_FILE} && rm /tmp/rds.pem
 WORKDIR /app
 USER app
 ENV PHX_SERVER=true ERL_CRASH_DUMP_BYTES=0

@@ -23,16 +23,6 @@ import { CONTAINER_PORT, dbEnvPrefix, databases } from "@/generators/init_docker
 type Cloud = "gcp" | "aws" | "azure";
 const CLOUDS: Cloud[] = ["gcp", "aws", "azure"];
 
-const COMMON_VARIABLES = `variable "image_tag" {
-  type    = string
-  default = "latest"
-}
-
-variable "db_password" {
-  type      = string
-  sensitive = true
-}`;
-
 const INGRESS_VARIABLE = `variable "ingress_cidrs" {
   type        = list(string)
   description = "CIDR blocks allowed to reach the app containers, e.g. a load balancer's subnet"
@@ -157,22 +147,64 @@ ${attributes(dbs.map(dbPassword(appData)), 4)}
 const hasEndpoint = ({ WebApiDirs = [] }: AppData, { kind, app }: Component) =>
   kind === "ui" || WebApiDirs.some((dir) => dir.replace(/\\/g, "/").endsWith(`/${app}`));
 
+/** A setting the containers read, and its value as an HCL expression */
+type Setting = [string, string];
+
+/** How a cloud's database is reached */
+type DbAccess = {
+  host: (db: Component) => string;
+  /** the certificate settings its server needs, named without the database's prefix */
+  tls: (db: Component) => Setting[];
+};
+
 /** The settings ImmReleaseManager.Db reads for one database */
 const dbSettings =
-  (appData: AppData, dbHost: (db: Component) => string) =>
-  (db: Component): [string, string][] => {
+  (appData: AppData, { host, tls }: DbAccess) =>
+  (db: Component): Setting[] => {
     const prefix = dbEnvPrefix(appData, db);
     return [
-      [`${prefix}_DATABASE_HOST`, dbHost(db)],
+      [`${prefix}_DATABASE_HOST`, host(db)],
       [`${prefix}_DATABASE_NAME`, `"${db.app}"`],
       [`${prefix}_DATABASE_USER`, `"postgres"`],
       [`${prefix}_DATABASE_PASSWORD`, `local.db_passwords["${db.app}"]`],
       [`${prefix}_DATABASE_SSL`, `"true"`],
+      ...tls(db).map(([name, value]): Setting => [`${prefix}_DATABASE_${name}`, value]),
     ];
   };
 
+/** An Elixir app with a router, which signs its cookies and tokens */
+const hasSecretKey = (appData: AppData, component: Component) =>
+  component.kind !== "ui" && hasEndpoint(appData, component);
+
+/** Infisical's SECRET_KEY_BASE, else a generated one; in prod only Infisical's */
+const secretKeySetting = (
+  appData: AppData,
+  { env }: { env: string },
+  component: Component,
+): Setting[] =>
+  isProd(env) || !hasSecretKey(appData, component)
+    ? []
+    : [
+        [
+          "SECRET_KEY_BASE",
+          `try(local.secrets["SECRET_KEY_BASE"].value, random_password.secret_key_base.result)`,
+        ],
+      ];
+
+const secretKey = (
+  appData: AppData,
+  { env, components }: { env: string; components: Component[] },
+) =>
+  !isProd(env) && components.some((component) => hasSecretKey(appData, component))
+    ? `# SECRET_KEY_BASE, when Infisical has none
+resource "random_password" "secret_key_base" {
+  length  = 64
+  special = false
+}`
+    : "";
+
 /** What <App>.Settings needs to choose its rules and log in to Infisical */
-const bootstrapEnv = (env: string): [string, string][] => [
+const bootstrapEnv = (env: string): Setting[] => [
   ["APP_ENV", `"${env}"`],
   ["INFISICAL_PROJECT_ID", "var.infisical_project_id"],
   ["INFISICAL_ENV", "var.infisical_env"],
@@ -181,50 +213,40 @@ const bootstrapEnv = (env: string): [string, string][] => [
   ["INFISICAL_CLIENT_SECRET", "var.infisical_client_secret"],
 ];
 
-type ReleaseEnv = {
-  /** where a database is reached, as an HCL expression */
-  dbHost: (db: Component) => string;
-  /** more env vars, for every env but prod */
-  extra?: [string, string][];
-};
-
-/** A UI's Node server gets its port; an app the Infisical login and, but in prod, its databases */
+/**
+ * A UI's Node server gets its port; an app the Infisical login and, but in prod, the settings
+ * Terraform knows: its databases, its queues and a secret key
+ */
 const releaseEnv = (
   appData: AppData,
-  { env, components }: { env: string; components: Component[] },
-  { kind }: Component,
-  { dbHost, extra = [] }: ReleaseEnv,
-): [string, string][] => {
+  release: { env: string; components: Component[] },
+  component: Component,
+  settings: Setting[],
+): Setting[] => {
+  const { env } = release;
   switch (true) {
-    case kind === "ui":
+    case component.kind === "ui":
       return [["PORT", `"${CONTAINER_PORT}"`]];
     case isProd(env):
       return bootstrapEnv(env);
     default:
-      return [
-        ...bootstrapEnv(env),
-        ...databases(components).flatMap(dbSettings(appData, dbHost)),
-        ...extra,
-      ];
+      return [...bootstrapEnv(env), ...secretKeySetting(appData, release, component), ...settings];
   }
 };
 
-const writesDbSecrets = ({ env, components }: { env: string; components: Component[] }) =>
-  isProd(env) && databases(components).length > 0;
+/** Prod containers ignore env vars, so Terraform puts what it knows in Infisical */
+const savesSettings = ({ env }: { env: string }, settings: Setting[]) =>
+  isProd(env) && settings.length > 0;
 
-/**
- * Prod containers ignore env vars, so Terraform puts its databases' settings in Infisical, in a
- * folder of its own. A secret of the same name in the project's root wins over these.
- */
-const dbSecrets = (
+/** In a folder of the release's own. A secret of the same name in the project's root wins over these */
+const savedSettings = (
   appData: AppData,
   release: { env: string; components: Component[] },
-  dbHost: (db: Component) => string,
-) => {
-  const settings = databases(release.components).flatMap(dbSettings(appData, dbHost));
-  return writesDbSecrets(release)
-    ? `# How the containers reach the databases. Terraform's Infisical login needs write access here; a
-# secret of the same name in the project's root wins over these
+  settings: Setting[],
+) =>
+  savesSettings(release, settings)
+    ? `# How the containers reach the databases and queues. Terraform's Infisical login needs write access
+# here; a secret of the same name in the project's root wins over these
 resource "infisical_secret_folder" "release" {
   name             = "${releaseResource(appData, release)}"
   environment_slug = var.infisical_env
@@ -233,25 +255,24 @@ resource "infisical_secret_folder" "release" {
 }
 
 locals {
-  db_settings = {
+  release_settings = {
 ${attributes(settings, 4)}
   }
 }
 
-resource "infisical_secret" "db" {
+resource "infisical_secret" "release" {
   for_each     = toset([${settings.map(([name]) => `"${name}"`).join(", ")}])
   name         = each.key
-  value        = local.db_settings[each.key]
+  value        = local.release_settings[each.key]
   env_slug     = var.infisical_env
   workspace_id = var.infisical_project_id
   folder_path  = "/\${infisical_secret_folder.release.name}"
 }`
     : "";
-};
 
 /** A container starts once the settings it reads are in Infisical */
-const dbSecretsFirst = (release: { env: string; components: Component[] }) =>
-  writesDbSecrets(release) ? ["infisical_secret.db"] : [];
+const savedSettingsFirst = (release: { env: string }, settings: Setting[]) =>
+  savesSettings(release, settings) ? ["infisical_secret.release"] : [];
 
 /** A depends_on line at an indent, or nothing to wait for */
 const dependsOn = (resources: string[], indent: number = 2) =>
@@ -307,14 +328,13 @@ export {
   dbPasswords,
   hasEndpoint,
   releaseEnv,
-  dbSecrets,
-  dbSecretsFirst,
+  secretKey,
+  savedSettings,
+  savedSettingsFirst,
   dependsOn,
-  infisicalVariables,
   isProd,
   dbSettings,
   queueVariables,
-  COMMON_VARIABLES,
   INGRESS_VARIABLE,
   cloudName,
   releaseResource,
@@ -323,4 +343,4 @@ export {
   timeSeriesWarning,
   timeSeriesComment,
 };
-export type { Cloud };
+export type { Cloud, DbAccess, Setting };

@@ -18,6 +18,7 @@
  */
 import { cpSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { databaseAuthority } from "./containers.mjs";
 import { REPO_DIR, WORK_DIR, docker, run } from "./exec.mjs";
 
 const APP = "cloud";
@@ -101,7 +102,6 @@ end
 if base_url = Cloud.Settings.get("CLOUD_TEST_PUBSUB") do
   config :imm_queue,
     google_pubsub: [
-      project: "floci-local",
       base_url: base_url,
       token_generator: {List, :to_tuple, [[:ok, "test"]]}
     ]
@@ -231,6 +231,31 @@ const buildImages = (cloud) =>
     return buildTarget(cloud, target, imageName(cloud, target));
   }, Promise.resolve());
 
+/** The images as deployed: the emulator's databases are signed by an authority made on the spot */
+const trustedName = (cloud, component) => `imm_cloud_${cloud}_${component}:trusted`;
+
+const trustScript = (file) => (file ? `printf '%s\\n' "$AUTHORITY" >> ${file}` : "true");
+
+/** Adds the database's authority to the image's own list, where the real cloud's already is */
+const trustDatabase = async ({ name, authorities }, { address, host, port }) => {
+  const authority = await databaseAuthority(address || host, port);
+  return Promise.all(
+    IMAGES.map((component) =>
+      docker(["build", "--build-arg", "AUTHORITY", "-t", trustedName(name, component), "-"], {
+        env: { AUTHORITY: authority },
+        input: [
+          `FROM ${imageName(name, component)}`,
+          "ARG AUTHORITY",
+          "USER root",
+          `RUN ${trustScript(authorities)}`,
+          "USER app",
+        ].join("\n"),
+        log: `trust_${name}`,
+      }),
+    ),
+  );
+};
+
 /** The whole project as one server */
 const buildServer = async (folder) => {
   if (!findDockerfile(folder))
@@ -247,5 +272,6 @@ export {
   releaseFor,
   buildImages,
   buildServer,
-  imageName,
+  trustedName,
+  trustDatabase,
 };

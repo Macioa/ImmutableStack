@@ -2,9 +2,10 @@
  * Stands in for the Google APIs floci-gcp does not emulate, so the generated Terraform runs unedited:
  * Artifact Registry repositories, global addresses, Service Networking connections and billing. They are
  * records in memory: created, read back and deleted, nothing more. A result that rests on them says
- * so in the report. Permissions on Pub/Sub subscriptions are records too. Google's Terraform provider has one address for all of Compute, so every other
- * Compute request is passed on to floci-gcp. So is Cloud SQL, whose path the provider doubles when
- * the address is not https.
+ * so in the report. Permissions on Pub/Sub subscriptions and Cloud Run services are records too.
+ * Google's Terraform provider has one address for all of Compute, so every other Compute request is
+ * passed on to floci-gcp. So is Cloud Run, and Cloud SQL, whose path the provider doubles when the
+ * address is not https; a database's answer gets the authority that signed its certificate.
  *
  * @module test/cloud/lib/gcp_stand_in
  * @example
@@ -14,6 +15,8 @@
  * ```
  */
 import { createServer } from "node:http";
+import { databaseAuthority } from "./containers.mjs";
+import { attempt } from "./exec.mjs";
 
 const PORT = 4589;
 const EMULATOR = "http://localhost:4588";
@@ -90,8 +93,8 @@ const connection = ({ store, method, url, body }) => {
 
 const billing = () => [200, { billingEnabled: true, billingAccountName: "" }];
 
-/** Who may use a subscription: kept as given, never enforced */
-const subscriptionPolicy = ({ store, url, body }) => {
+/** Who may use a subscription or a service: kept as given, never enforced */
+const policy = ({ store, url, body }) => {
   const [name, action] = url.pathname.split(":");
   if (action === "setIamPolicy") store.set(name, { etag: "stand-in", ...body.policy });
   return [200, store.get(name) || { etag: "stand-in", version: 1, bindings: [] }];
@@ -106,6 +109,15 @@ const asPrivate = (text) => JSON.parse(text.replaceAll('"type":"PRIMARY"', '"typ
 /** Google sets the password of a user that exists; floci-gcp refuses to make one again */
 const SQL_USERS = /\/users$/;
 
+/** The authority of the database at an instance's address, which floci-gcp does not know */
+const INSTANCE = /\/instances\/[^/]+$/;
+
+const withAuthority = async (instance) => {
+  const [address] = instance.ipAddresses || [],
+    cert = address && (await attempt(() => databaseAuthority(address.ipAddress, 5432)));
+  return cert ? { ...instance, serverCaCert: { ...instance.serverCaCert, cert } } : instance;
+};
+
 const askEmulator = ({ method, path, search, body }) =>
   fetch(`${EMULATOR}${path}${search}`, {
     method,
@@ -118,8 +130,10 @@ const passOn = async ({ method, url, body }) => {
     first = await askEmulator({ method, path, search: url.search, body }),
     exists = first.status === 409 && SQL_USERS.test(path),
     search = `?name=${encodeURIComponent(body.name)}`,
-    response = exists ? await askEmulator({ method: "PUT", path, search, body }) : first;
-  return [response.status, asPrivate(await response.text())];
+    response = exists ? await askEmulator({ method: "PUT", path, search, body }) : first,
+    answered = asPrivate(await response.text()),
+    isInstance = method === "GET" && INSTANCE.test(path);
+  return [response.status, isInstance ? await withAuthority(answered) : answered];
 };
 
 const ROUTES = [
@@ -128,8 +142,8 @@ const ROUTES = [
   [CONNECTIONS, connection],
   [/\/billingInfo$/, billing],
   [/\/operations\/(operation-)?done$/, operation],
-  [/\/subscriptions\/[^/]+:(get|set)IamPolicy$/, subscriptionPolicy],
-  [/^\/(compute|sql)\/|\/(topics|subscriptions|snapshots)\b/, passOn],
+  [/\/(subscriptions|services)\/[^/]+:(get|set)IamPolicy$/, policy],
+  [/^\/(compute|sql|v2)\/|\/(topics|subscriptions|snapshots)\b/, passOn],
 ];
 
 const readBody = async (incoming) => {

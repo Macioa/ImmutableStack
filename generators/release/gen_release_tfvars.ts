@@ -29,26 +29,25 @@ const CLOUD_VALUES: Record<Cloud, string[]> = {
     `# project    = "my-project"  # empty: the project of the gcloud credentials`,
     `# network    = "default"`,
     `# subnetwork = "default"`,
+    `# public_access = true       # false: only callers with a Google login`,
   ],
   azure: [`# location = "eastus"`, `# subscription_id = "..."`],
 };
 
-const CLOUDS_WITHOUT_INFISICAL_PROVIDER: Cloud[] = ["azure"];
+/** Values that only matter to a release with something to call */
+const WEB_ONLY = /ingress_cidrs|public_access/;
 
-const passwordSources = (cloud: Cloud, { env }: Release) =>
-  CLOUDS_WITHOUT_INFISICAL_PROVIDER.includes(cloud)
-    ? [`# Secrets never go here. TF_VAR_db_password is every database's password.`]
-    : [
-        `# Secrets never go here. Database passwords, most specific first:`,
-        `#   TF_VAR_db_password (infisical run --env=${env} -- terraform apply),`,
-        `#   <PREFIX>_DATABASE_PASSWORD in the Infisical project below, or a generated one.`,
-      ];
+const passwordSources = ({ env }: Release) => [
+  `# Secrets never go here. Database passwords, most specific first:`,
+  `#   TF_VAR_db_password (infisical run --env=${env} -- terraform apply),`,
+  `#   <PREFIX>_DATABASE_PASSWORD in the Infisical project below, or a generated one.`,
+];
 
-const secretValues = (cloud: Cloud, release: Release) => {
+const secretValues = (release: Release) => {
   const { env } = release;
   return [
     ``,
-    ...passwordSources(cloud, release),
+    ...passwordSources(release),
     `# TF_VAR_infisical_client_id and TF_VAR_infisical_client_secret are the machine identity the`,
     `# containers read their settings with${isProd(env) ? ", all of them from this project (required)" : " (optional)"}.`,
     `# infisical_project_id = "..."`,
@@ -75,8 +74,8 @@ const tfvars = (appData: AppData, release: Release, cloud: Cloud) => {
   return [
     `# ${terraformName(release, cloud)}: plain values, written once by immutable -release, then yours.`,
     `# image_tag = "<git sha>"  # set by the image pipeline`,
-    ...CLOUD_VALUES[cloud].filter((line) => web || !line.includes("ingress_cidrs")),
-    ...secretValues(cloud, release),
+    ...CLOUD_VALUES[cloud].filter((line) => web || !WEB_ONLY.test(line)),
+    ...secretValues(release),
     ...queueValues(queues),
     ``,
   ].join("\n");

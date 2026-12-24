@@ -13,7 +13,7 @@
 import { attempt, docker } from "../exec.mjs";
 import { expectOk } from "../http.mjs";
 import { addressOf, findContainer } from "../containers.mjs";
-import { IMAGES, IMAGE_TAG, imageName } from "../sample.mjs";
+import { IMAGES, IMAGE_TAG, trustedName } from "../sample.mjs";
 
 const EMULATOR = "http://localhost:4577";
 const VERSION = "api-version=2025-07-01";
@@ -44,11 +44,11 @@ const pushImage = async (terraform, component) => {
     { properties } = await (await fetch(`${EMULATOR}${id}?api-version=2023-07-01`)).json(),
     [registry] = login_server.split("."),
     local = `localhost:${properties.localPort}/${registry}/${component}:${IMAGE_TAG}`;
-  await docker(["tag", imageName("azure", component), local]);
+  await docker(["tag", trustedName("azure", component), local]);
   await docker(["push", local], { log: "push_azure" });
   return docker([
     "tag",
-    imageName("azure", component),
+    trustedName("azure", component),
     `${login_server}/${component}:${IMAGE_TAG}`,
   ]);
 };
@@ -63,7 +63,9 @@ const database = async (terraform) => {
 /** The apps that run: some may have failed to start */
 const findApps = async () => {
   const found = await Promise.all(
-    IMAGES.map((component) => attempt(() => findContainer(new RegExp(`/${component}:run-`)))),
+    IMAGES.map((component) =>
+      attempt(() => findContainer(new RegExp(`azurecr\\.io/${component}:run-`))),
+    ),
   );
   return found.filter(Boolean);
 };
@@ -126,7 +128,10 @@ const azure = {
   restart,
   recover,
   removeProtected: removeApps,
-  web: /\/web:run-/,
+  web: /azurecr\.io\/web:run-/,
+  webResource: "azurerm_container_app.web",
+  webEnv: ({ template }) => template[0].container[0].env,
+  authorities: "/etc/ssl/certs/ca-certificates.crt",
 };
 
 export { azure };

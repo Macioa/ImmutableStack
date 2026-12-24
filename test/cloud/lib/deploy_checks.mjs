@@ -12,8 +12,8 @@
  */
 import { randomBytes } from "node:crypto";
 import { attempt, waitFor } from "./exec.mjs";
-import { askInside, databaseAuthority, findContainer, logsOf, runImage } from "./containers.mjs";
-import { IMAGE_TAG, imageName } from "./sample.mjs";
+import { askInside, findContainer, logsOf, runImage } from "./containers.mjs";
+import { IMAGE_TAG, trustDatabase, trustedName } from "./sample.mjs";
 
 const PASSWORD = "cloud-test-password";
 
@@ -25,40 +25,23 @@ const MIGRATE =
   "Application.ensure_all_started(:ssl); " +
   "{:ok, _, _} = Ecto.Migrator.with_repo(Cloud.Repo, &Ecto.Migrator.run(&1, :up, all: true))";
 
-const loginEnv = ({ project, env }) => ({
-  APP_ENV: env,
-  INFISICAL_PROJECT_ID: project.id,
-  INFISICAL_ENV: env,
-  INFISICAL_SITE_URL: project.site,
-  INFISICAL_CLIENT_ID: project.clientId,
-  INFISICAL_CLIENT_SECRET: project.clientSecret,
-});
-
-const databaseEnv = (host) => ({
-  CLOUD_DATABASE_HOST: host,
-  CLOUD_DATABASE_NAME: "cloud_db",
-  CLOUD_DATABASE_USER: "postgres",
-  CLOUD_DATABASE_PASSWORD: PASSWORD,
-  CLOUD_DATABASE_SSL: "true",
-});
-
-/** What Terraform passes a container. In prod that is the Infisical login alone */
-const containerEnv = async (context) => {
-  const { cloud, terraform, env } = context,
-    login = loginEnv(context),
-    { host } = await cloud.database(terraform);
-  return env === "prod" ? login : { ...login, ...databaseEnv(host) };
+/** What Terraform passes the web container: its settings, or in prod its Infisical login alone */
+const containerEnv = async ({ cloud, terraform }) => {
+  const env = cloud.webEnv(await terraform.planned(cloud.webResource));
+  return Object.fromEntries(env.map(({ name, value }) => [name, value]));
 };
 
-const evaluate = async (context, code, log) => {
+const runWeb = async (context, settings, code, log) => {
   const { cloud, env, terraform } = context,
-    settings = await containerEnv(context),
     { host, address } = await cloud.database(terraform);
-  return runImage(imageName(cloud.name, "web"), settings, ["bin/web", "eval", code], {
+  return runImage(trustedName(cloud.name, "web"), settings, ["bin/web", "eval", code], {
     log: `${log}_${cloud.name}_${env}`,
     hosts: address ? { [host]: address } : {},
   });
 };
+
+const evaluate = async (context, code, log) =>
+  runWeb(context, await containerEnv(context), code, log);
 
 const variablesFor = ({ project, env, cloud }) => ({
   db_password: PASSWORD,
@@ -71,9 +54,10 @@ const variablesFor = ({ project, env, cloud }) => ({
   ...cloud.variables,
 });
 
+/** Only prod needs a secret key from its owner: Terraform makes one elsewhere */
 const saveSettings = ({ cloud, project, env }) =>
   project.save(env, {
-    SECRET_KEY_BASE: randomBytes(48).toString("base64url"),
+    ...(env === "prod" ? { SECRET_KEY_BASE: randomBytes(48).toString("base64url") } : {}),
     ...cloud.settings,
   });
 
@@ -111,6 +95,7 @@ const publishCheck = (context) => ({
   run: async () => {
     const { cloud, terraform } = context;
     await terraform.apply(cloud.firstTargets);
+    await trustDatabase(cloud, await cloud.database(terraform));
     await cloud.publishImages(terraform);
     await terraform.apply();
     return "complete";
@@ -163,20 +148,10 @@ const connectCheck = (context) => ({
   },
 });
 
-/** Done by hand where Terraform does not: prod containers read these from Infisical alone */
-const saveDatabase = async ({ project }, host) =>
-  (await savedDatabaseNames(project)).length ? null : project.save("prod", databaseEnv(host));
-
 const migrateCheck = (context) => ({
-  name: "The release image migrates the database, once given its certificate authority",
+  name: "The release image migrates the database",
   required: true,
   run: async () => {
-    const { cloud, env, project, terraform } = context,
-      { host, port, address = host } = await cloud.database(terraform);
-    await project.save(env, {
-      CLOUD_DATABASE_SSL_CA: await databaseAuthority(address, port),
-    });
-    if (env === "prod") await saveDatabase(context, host);
     await evaluate(context, MIGRATE, "migrate");
     return "through bin/web eval: no command is generated for it";
   },
@@ -237,11 +212,11 @@ const queueCheck = (context) => ({
 const deadLetterCheck = (context) => ({
   name: "A failing message is retried, then dead-lettered",
   run: async () => {
-    const { cloud } = context,
-      before = await cloud.deadLetters();
-    await attempt(cloud.hurryRetries);
+    const { cloud, env } = context,
+      before = await cloud.deadLetters(env);
+    await attempt(() => cloud.hurryRetries(env));
     await send(context, { title: "fails", fail: true });
-    await waitFor("a dead letter", async () => (await cloud.deadLetters()) > before, 45);
+    await waitFor("a dead letter", async () => (await cloud.deadLetters(env)) > before, 45);
     return "in the dead-letter queue";
   },
 });
@@ -292,9 +267,22 @@ const neighbourCheck = (context) => ({
       { id } = await terraform.show(cloud.queueTarget),
       _applied = await other.apply([cloud.queueTarget]),
       { id: otherId } = await other.show(cloud.queueTarget);
-    await other.forget(cloud.queueTarget);
-    if (id === otherId) throw new Error(`Both envs now own one queue: ${id}`);
+    if (id === otherId) {
+      await other.forget(cloud.queueTarget);
+      throw new Error(`Both envs now own one queue: ${id}`);
+    }
+    await other.destroy();
     return "separate queues";
+  },
+});
+
+/** Emulators let everyone in, so this reads who may call the service */
+const publicCheck = (context) => ({
+  name: "Anyone may call the web service",
+  run: async () => {
+    const members = await context.cloud.callers(context.terraform);
+    if (!members.includes("allUsers")) throw new Error(`Only: ${members.join(", ") || "nobody"}`);
+    return "allUsers";
   },
 });
 
@@ -304,14 +292,27 @@ const queueChecks = (context) => {
   return [queueCheck(context), deadLetterCheck(context), ...neighbours];
 };
 
+/** Without Infisical a non-prod release has only what Terraform passes it */
+const bootCheck = (context) => ({
+  name: "The app starts without Infisical, on Terraform's settings alone",
+  run: async () => {
+    const settings = Object.entries(await containerEnv(context)),
+      own = settings.filter(([name]) => !name.startsWith("INFISICAL_"));
+    await runWeb(context, Object.fromEntries(own), ":ok", "boot");
+    return "boots";
+  },
+});
+
 const deployChecks = (context) => [
   applyCheck(context),
   publishCheck(context),
+  ...(context.env === "prod" ? [] : [bootCheck(context)]),
   ...(context.env === "prod" ? [infisicalCheck(context)] : []),
   connectCheck(context),
   migrateCheck(context),
   deployedCheck(context),
   hostingCheck(context),
+  ...(context.cloud.callers ? [publicCheck(context)] : []),
   databaseCheck(context),
   driftCheck(context),
   ...queueChecks(context),
@@ -319,16 +320,4 @@ const deployChecks = (context) => [
   cleanUpCheck(context),
 ];
 
-/** Without Infisical a non-prod release has only what Terraform passes it */
-const settingsCheck = (cloud) => ({
-  name: "A staging container boots on the settings Terraform gives it",
-  run: async () => {
-    const env = { APP_ENV: "staging", ...databaseEnv("db.invalid") };
-    await runImage(imageName(cloud.name, "web"), env, ["bin/web", "eval", ":ok"], {
-      log: `settings_${cloud.name}`,
-    });
-    return "boots";
-  },
-});
-
-export { cleanUp, deployChecks, settingsCheck, variablesFor, saveSettings };
+export { cleanUp, deployChecks, variablesFor, saveSettings };

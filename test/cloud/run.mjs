@@ -18,13 +18,7 @@ import { TEST_DIR, docker, isWindows, run } from "./lib/exec.mjs";
 import { aws } from "./lib/clouds/aws.mjs";
 import { azure } from "./lib/clouds/azure.mjs";
 import { gcp } from "./lib/clouds/gcp.mjs";
-import {
-  cleanUp,
-  deployChecks,
-  saveSettings,
-  settingsCheck,
-  variablesFor,
-} from "./lib/deploy_checks.mjs";
+import { cleanUp, deployChecks, saveSettings, variablesFor } from "./lib/deploy_checks.mjs";
 import { projectFor, startInfisical } from "./lib/infisical.mjs";
 import { queueStages, stopQueueDatabase } from "./lib/queue_checks.mjs";
 import { runChecks, saveResults } from "./lib/results.mjs";
@@ -93,12 +87,8 @@ const checkCloud = async (infisical, cloud) => {
     stop = await cloud.prepare(),
     envs = ENVS.filter((env) => !ONLY || env === ONLY);
   try {
-    const settings = await runChecks([settingsCheck(cloud)], {
-        cloud: cloud.name,
-        stage: "settings",
-      }),
-      deployed = await inOrder(envs, (env) => checkEnv({ cloud, project, folders }, env)),
-      results = [...settings, ...deployed.flat()];
+    const deployed = await inOrder(envs, (env) => checkEnv({ cloud, project, folders }, env)),
+      results = deployed.flat();
     saveResults(cloud.name, results);
     return results;
   } finally {
@@ -116,18 +106,21 @@ const checkQueue = async () => {
   return results;
 };
 
+const DATABASES = { postgres: "imm_cloud_postgres:17", cloud_sql: "imm_cloud_sql:17" };
+
+const buildDatabases = () =>
+  inOrder(Object.entries(DATABASES), ([target, image]) =>
+    docker([
+      ...["build", "--target", target, "-t", image],
+      ...["-f", "images/postgres.dockerfile", "images"],
+    ]),
+  );
+
 const main = async () => {
   if (!NAMED.length) throw new Error("Name what to test: aws, gcp, azure, queue or all");
   if (spawnSync("docker", ["info"], { stdio: "ignore" }).status !== 0)
     throw new Error("Docker is not running");
-  await docker([
-    "build",
-    "-t",
-    "imm_cloud_postgres:17",
-    "-f",
-    "images/postgres.dockerfile",
-    "images",
-  ]);
+  await buildDatabases();
   await makeSample();
   const infisical = await startInfisical(),
     clouds = Object.values(CLOUDS).filter(({ name }) => wanted(name)),

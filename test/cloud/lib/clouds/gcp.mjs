@@ -12,7 +12,7 @@
 import { attempt, docker } from "../exec.mjs";
 import { startStandIn, STAND_IN_PORT } from "../gcp_stand_in.mjs";
 import { expectOk, request } from "../http.mjs";
-import { IMAGES, IMAGE_TAG, imageName } from "../sample.mjs";
+import { IMAGES, IMAGE_TAG, trustedName } from "../sample.mjs";
 
 const EMULATOR = "http://localhost:4588";
 /** The same emulator, from a container, and the stand-in for what it lacks */
@@ -23,7 +23,7 @@ const PROJECT = "floci-local";
 const ENDPOINTS = {
   artifact_registry: `${STAND_IN}/v1/`,
   cloud_billing: `${STAND_IN}/`,
-  cloud_run_v2: `${INSIDE}/v2/`,
+  cloud_run_v2: `${STAND_IN}/v2/`,
   compute: `${STAND_IN}/compute/v1/`,
   iam: `${INSIDE}/`,
   iam_beta: `${INSIDE}/v1/`,
@@ -90,11 +90,11 @@ const removeByHand = async (terraform, pattern) => {
   return held.length ? terraform.forget(...held) : null;
 };
 
-const DEAD_LETTERS = `${EMULATOR}/v1/projects/${PROJECT}/subscriptions/jobs-dlq`;
+const SUBSCRIPTIONS = `${EMULATOR}/v1/projects/${PROJECT}/subscriptions`;
 
 /** Pub/Sub has no count to ask for, so waiting messages are pulled without acknowledging them */
-const deadLetters = async () => {
-  const { receivedMessages = [] } = await expectOk(`${DEAD_LETTERS}:pull`, {
+const deadLetters = async (env) => {
+  const { receivedMessages = [] } = await expectOk(`${SUBSCRIPTIONS}/${env}-jobs-dlq:pull`, {
     method: "POST",
     json: { maxMessages: 100, returnImmediately: true },
   });
@@ -113,6 +113,15 @@ const setPassword = async (terraform, password) => {
     ...["run", "--rm", "-e", "PGPASSWORD=postgres", "imm_cloud_postgres:17", "psql"],
     ...["-h", host, "-U", "postgres", "-c", `ALTER USER postgres PASSWORD '${password}'`],
   ]);
+};
+
+/** Who may call the web service */
+const callers = async (terraform) => {
+  const { id } = await terraform.show("google_cloud_run_v2_service.web"),
+    { bindings = [] } = await expectOk(`http://localhost:${STAND_IN_PORT}/v2/${id}:getIamPolicy`);
+  return bindings
+    .filter(({ role }) => role === "roles/run.invoker")
+    .flatMap(({ members }) => members);
 };
 
 const gcp = {
@@ -141,13 +150,16 @@ const gcp = {
       registry = `${location}-docker.pkg.dev/${project}/${repository_id}`;
     return Promise.all(
       IMAGES.map((component) =>
-        docker(["tag", imageName("gcp", component), `${registry}/${component}:${IMAGE_TAG}`]),
+        docker(["tag", trustedName("gcp", component), `${registry}/${component}:${IMAGE_TAG}`]),
       ),
     );
   },
   database,
   setPassword,
-  web: /\/web:run-/,
+  web: /docker\.pkg\.dev\S*\/web:run-/,
+  webResource: "google_cloud_run_v2_service.web",
+  webEnv: ({ template }) => template[0].containers[0].env,
+  callers,
   deadLetters,
 };
 

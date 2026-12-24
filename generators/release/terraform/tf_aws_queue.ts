@@ -12,10 +12,24 @@
  */
 import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
-import { databases, dbEnvPrefix } from "@/generators/init_docker/docker_names";
-import { cloudName, dbSecretsFirst, releaseEnv, releaseResource } from "./tf_common";
+import { AWS_DB_CA_FILE, databases, dbEnvPrefix } from "@/generators/init_docker/docker_names";
+import {
+  cloudName,
+  dbSettings,
+  releaseEnv,
+  releaseResource,
+  savedSettingsFirst,
+  type DbAccess,
+  type Setting,
+} from "./tf_common";
 import { attributes, hclName } from "./hcl";
-import { functionWorkers, queueOfWorker, serverComponents, type ReleaseQueue } from "./tf_queues";
+import {
+  functionWorkers,
+  queueOfWorker,
+  queueSettings,
+  serverComponents,
+  type ReleaseQueue,
+} from "./tf_queues";
 import type { Release } from "../gen_release_dockerfile";
 
 const queueRef = ({ id, owned }: ReleaseQueue) =>
@@ -30,13 +44,13 @@ const assumeRole = (service: string) => `jsonencode({
 const broker = (q: ReleaseQueue) =>
   q.owned
     ? `resource "aws_sqs_queue" "${hclName(q.id)}_dlq" {
-  name                      = "${q.id}-dlq"
+  name                      = "${q.cloudId}-dlq"
   message_retention_seconds = 1209600
 }
 
-# Named by the queue id, as imm_queue finds it. Visible longer than a function call may run
+# Named as imm_queue finds it. Visible longer than a function call may run
 resource "aws_sqs_queue" "${hclName(q.id)}" {
-  name                       = "${q.id}"
+  name                       = "${q.cloudId}"
   visibility_timeout_seconds = var.function_timeout * 6
   redrive_policy = jsonencode({
     deadLetterTargetArn = aws_sqs_queue.${hclName(q.id)}_dlq.arn
@@ -44,7 +58,7 @@ resource "aws_sqs_queue" "${hclName(q.id)}" {
   })
 }`
     : `data "aws_sqs_queue" "${hclName(q.id)}" {
-  name = "${q.id}"
+  name = "${q.cloudId}"
 }`;
 
 const publishPolicy = (q: ReleaseQueue) =>
@@ -70,21 +84,30 @@ resource "aws_cloudwatch_log_group" "tasks" {
   retention_in_days = 14
 }`;
 
+/** The image holds the authorities of RDS and of its proxy (docker/shared/elixir.dockerfile) */
+const awsTls = (_db: Component): Setting[] => [["SSL_CA", `"${AWS_DB_CA_FILE}"`]];
+
 /** Functions open many short connections, which the RDS Proxy pools when var.db_proxy is on */
-const lambdaDbHost = (db: Component) =>
-  `var.db_proxy ? aws_db_proxy.${db.app}[0].endpoint : aws_db_instance.${db.app}.address`;
+const LAMBDA_DB: DbAccess = {
+  host: (db) =>
+    `var.db_proxy ? aws_db_proxy.${db.app}[0].endpoint : aws_db_instance.${db.app}.address`,
+  tls: awsTls,
+};
 
 /** Each call is one process, so it needs few connections */
 const FUNCTION_POOL_SIZE = 2;
 
-const lambdaEnv = (appData: AppData, release: Release, worker: Component) =>
-  releaseEnv(appData, release, worker, {
-    dbHost: lambdaDbHost,
-    extra: databases(release.components).map((db): [string, string] => [
+const lambdaSettings = (appData: AppData, release: Release, queues: ReleaseQueue[]): Setting[] => {
+  const dbs = databases(release.components);
+  return [
+    ...dbs.flatMap(dbSettings(appData, LAMBDA_DB)),
+    ...dbs.map((db): Setting => [
       `${dbEnvPrefix(appData, db)}_DATABASE_POOL_SIZE`,
       `"${FUNCTION_POOL_SIZE}"`,
     ]),
-  });
+    ...queueSettings(appData, release, queues, "aws"),
+  ];
+};
 
 const vpcAccess = (worker: Component, withDb: boolean) =>
   withDb
@@ -107,6 +130,7 @@ const lambdaWorker =
   (appData: AppData, release: Release, queues: ReleaseQueue[]) => (worker: Component) => {
     const name = cloudName(release.env, appData.AppNameSnake, worker.name),
       q = queueOfWorker(queues, worker),
+      settings = lambdaSettings(appData, release, queues),
       vpc = vpcAccess(worker, databases(release.components).length > 0);
     return `resource "aws_ecr_repository" "${worker.name}" {
   name = "${name}"
@@ -138,10 +162,10 @@ resource "aws_lambda_function" "${worker.name}" {
   reserved_concurrent_executions = var.${worker.name}_max_concurrency
   environment {
     variables = {
-${attributes(lambdaEnv(appData, release, worker), 6)}
+${attributes(releaseEnv(appData, release, worker, settings), 6)}
     }
   }${vpc.config}
-  depends_on = [${[`aws_cloudwatch_log_group.${worker.name}`, `aws_iam_role_policy_attachment.${worker.name}_sqs`, ...dbSecretsFirst(release)].join(", ")}]
+  depends_on = [${[`aws_cloudwatch_log_group.${worker.name}`, `aws_iam_role_policy_attachment.${worker.name}_sqs`, ...savedSettingsFirst(release, settings)].join(", ")}]
 }
 
 # Failed messages of a batch go back to the queue alone, then to the dead-letter queue
@@ -242,4 +266,4 @@ const awsQueues = (appData: AppData, release: Release, queues: ReleaseQueue[]) =
     : "";
 };
 
-export { assumeRole, awsQueues, lambdaDbHost };
+export { assumeRole, awsQueues, awsTls, LAMBDA_DB };

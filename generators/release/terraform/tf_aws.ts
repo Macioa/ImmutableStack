@@ -20,21 +20,34 @@ import {
   dbPasswords,
   hasEndpoint,
   releaseEnv,
-  dbSecrets,
-  dbSecretsFirst,
+  dbSettings,
+  secretKey,
+  savedSettings,
+  savedSettingsFirst,
   dependsOn,
   queueVariables,
   cloudName,
   releaseResource,
   header,
   timeSeriesComment,
+  type DbAccess,
+  type Setting,
 } from "./tf_common";
 import { attributes } from "./hcl";
-import { functionWorkers, releaseQueues, serverComponents, type ReleaseQueue } from "./tf_queues";
-import { assumeRole, awsQueues, lambdaDbHost } from "./tf_aws_queue";
+import {
+  functionWorkers,
+  queueSettings,
+  releaseQueues,
+  serverComponents,
+  type ReleaseQueue,
+} from "./tf_queues";
+import { assumeRole, awsQueues, awsTls, LAMBDA_DB } from "./tf_aws_queue";
 import type { Release } from "../gen_release_dockerfile";
 
-const dbHost = (db: Component) => `aws_db_instance.${db.app}.address`;
+const SERVER_DB: DbAccess = {
+  host: (db) => `aws_db_instance.${db.app}.address`,
+  tls: awsTls,
+};
 
 const database = (env: string) => (db: Component) =>
   `${timeSeriesComment("aws", db)}resource "aws_db_instance" "${db.app}" {
@@ -91,7 +104,8 @@ const publisherRoleAndLogs = (component: Component, publishes: boolean) =>
     : { role: "", logs: "" };
 
 const service =
-  (appData: AppData, release: Release, queues: ReleaseQueue[]) => (component: Component) => {
+  (appData: AppData, release: Release, queues: ReleaseQueue[], settings: Setting[]) =>
+  (component: Component) => {
     const { env } = release,
       extras = publisherRoleAndLogs(component, queues.length > 0),
       ports = hasEndpoint(appData, component)
@@ -123,7 +137,7 @@ resource "aws_ecs_task_definition" "${component.name}" {
     {
 ${attributes(definition, 6)}
       environment = [
-${containerEnv(releaseEnv(appData, release, component, { dbHost }))}
+${containerEnv(releaseEnv(appData, release, component, settings))}
       ]${extras.logs}
     }
   ])
@@ -139,7 +153,7 @@ resource "aws_ecs_service" "${component.name}" {
     subnets          = local.subnet_ids
     security_groups  = [aws_security_group.app.id]
     assign_public_ip = var.assign_public_ip
-  }${dependsOn(dbSecretsFirst(release))}
+  }${dependsOn(savedSettingsFirst(release, settings))}
 }`;
   };
 
@@ -162,9 +176,16 @@ resource "aws_iam_role_policy_attachment" "task_execution" {
 
 const tf_aws = (appData: AppData, release: Release, name: string) => {
   const queues = releaseQueues(appData, release, "aws"),
-    servers = serverComponents(release, queues).map(service(appData, release, queues)),
+    dbs = databases(release.components),
+    settingsFor = (access: DbAccess) => [
+      ...dbs.flatMap(dbSettings(appData, access)),
+      ...queueSettings(appData, release, queues, "aws"),
+    ],
+    servers = serverComponents(release, queues).map(
+      service(appData, release, queues, settingsFor(SERVER_DB)),
+    ),
     endpoints = runnable(release.components).filter((c) => hasEndpoint(appData, c)),
-    host = functionWorkers(queues).length ? lambdaDbHost : dbHost;
+    saved = settingsFor(functionWorkers(queues).length ? LAMBDA_DB : SERVER_DB);
   return `${header("aws", name)}
 terraform {
   required_providers {
@@ -250,7 +271,7 @@ resource "aws_db_subnet_group" "app" {
   subnet_ids = local.subnet_ids
 }
 
-${[...databases(release.components).map(database(release.env)), dbSecrets(appData, release, host), ...servers, awsQueues(appData, release, queues)].filter(Boolean).join("\n\n")}
+${[secretKey(appData, release), ...dbs.map(database(release.env)), savedSettings(appData, release, saved), ...servers, awsQueues(appData, release, queues)].filter(Boolean).join("\n\n")}
 `;
 };
 
