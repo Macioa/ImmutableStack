@@ -30,7 +30,7 @@ const elixirShared = () => `${SYNTAX}
 # starts. Crash dumps are off, since one would write them to disk.
 
 FROM ${IMAGES.elixir} AS elixir_toolchain
-RUN apk add --no-cache build-base git nodejs npm bash postgresql-dev inotify-tools && npm install -g pnpm && \\
+RUN apk add --no-cache build-base cmake git nodejs npm bash postgresql-dev inotify-tools && npm install -g pnpm && \\
     mix local.hex --force && mix local.rebar --force
 WORKDIR /app
 
