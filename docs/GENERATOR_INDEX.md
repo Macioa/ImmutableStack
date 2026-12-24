@@ -1441,6 +1441,14 @@ dep or route.
 - **Exports:** `tf_azure`
 - **Elixir modules:** `Microsoft.DBforPostgreSQL`, `Microsoft.Network`
 
+## generators/release/terraform/tf_azure_app.ts
+
+- **Exports:** `containerApp`
+
+## generators/release/terraform/tf_azure_queue.ts
+
+- **Exports:** `azureQueues`, `connectionSetting`
+
 ## generators/release/terraform/tf_common.ts
 
 - **Exports:** `CLOUDS`, `SECRET_VARIABLES`, `INFISICAL_PROVIDER`, `infisical`, `dbPasswords`, `hasEndpoint`, `releaseEnv`, `secretKey`, `savedSettings`, `savedSettingsFirst`, `dependsOn`, `isProd`, `dbSettings`, `queueVariables`, `INGRESS_VARIABLE`, `cloudName`, `releaseResource`, `header`, `timeSeriesUnsupported`, `timeSeriesWarning`, `timeSeriesComment`

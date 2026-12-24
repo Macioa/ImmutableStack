@@ -3,11 +3,11 @@
  * the worker gets its own queue named after it. Runs mix deps.get afterwards. Run from the
  * umbrella root.
  *
- * With -process_on lambda|cloud_run -env <env> it also writes where the queue's workers run in that
- * env (config :imm_queue, process_on: in config/<env>/config.exs). On a worker
- * that already exists it changes only that.
+ * With -process_on lambda|cloud_run|container_app -env <env> it also writes where the queue's workers
+ * run in that env (config :imm_queue, process_on: in config/<env>/config.exs). On a worker that
+ * already exists it changes only that.
  *
- * Usage: immutable -add_worker <worker_name> [-queue <queue_name>] [-process_on lambda|cloud_run -env <env>] [-quick]
+ * Usage: immutable -add_worker <worker_name> [-queue <queue_name>] [-process_on lambda|cloud_run|container_app -env <env>] [-quick]
  *
  * @module commands/immutable_add_worker
  * @example
@@ -28,7 +28,7 @@ setLogLevel(3);
 applyPinnedVersions(__dirname);
 
 const USAGE = [
-  "Usage: immutable -add_worker <worker_name> [-queue <queue_name>] [-process_on lambda|cloud_run -env <env>] [-quick]",
+  "Usage: immutable -add_worker <worker_name> [-queue <queue_name>] [-process_on lambda|cloud_run|container_app -env <env>] [-quick]",
   "Example: immutable -add_worker send_email -queue emails",
   "Example: immutable -add_worker resize_image",
   "Example: immutable -add_worker order -queue orders -process_on lambda -env prod",

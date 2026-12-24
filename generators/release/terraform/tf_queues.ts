@@ -34,7 +34,11 @@ type ReleaseQueue = FunctionQueue & {
   publishers: Component[];
 };
 
-const CLOUD_OF: Record<FunctionProcessOn, Cloud> = { lambda: "aws", cloud_run: "gcp" };
+const CLOUD_OF: Record<FunctionProcessOn, Cloud> = {
+  lambda: "aws",
+  cloud_run: "gcp",
+  container_app: "azure",
+};
 
 const has = (components: Component[]) => (c?: Component) =>
   !!c && components.some(({ name }) => name === c.name);

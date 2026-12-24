@@ -13,7 +13,7 @@
 import { generateFileOnce } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { terraformName, terraformDir, type Release } from "./gen_release_dockerfile";
-import { releaseQueues, type ReleaseQueue } from "./terraform/tf_queues";
+import { functionWorkers, releaseQueues, type ReleaseQueue } from "./terraform/tf_queues";
 import { hasEndpoint, isProd, type Cloud } from "./terraform/tf_common";
 import { runnable } from "@/generators/init_docker/docker_names";
 
@@ -56,17 +56,31 @@ const secretValues = (release: Release) => {
   ];
 };
 
-const queueValues = (queues: ReleaseQueue[]) =>
-  queues.length
+const functionValues = (queues: ReleaseQueue[]) => [
+  `# Function workers (process_on): messages per call and concurrent calls at most`,
+  `# batch_size = 1`,
+  ...queues.flatMap(({ workers, maxConcurrency }) =>
+    workers.map(({ name }) => `# ${name}_max_concurrency = ${maxConcurrency}`),
+  ),
+];
+
+const containerAppValues = (queues: ReleaseQueue[]) => {
+  const workers = functionWorkers(queues);
+  return workers.length
     ? [
-        ``,
-        `# Function workers (process_on): messages per call and concurrent calls at most`,
-        `# batch_size = 1`,
-        ...queues.flatMap(({ workers, maxConcurrency }) =>
-          workers.map(({ name }) => `# ${name}_max_concurrency = ${maxConcurrency}`),
-        ),
+        `# Workers on Container Apps (process_on): copies running with an empty queue, and at most`,
+        ...workers.flatMap(({ name }) => [
+          `# ${name}_min_replicas = 0`,
+          `# ${name}_max_replicas = 1`,
+        ]),
       ]
     : [];
+};
+
+const queueValues = (queues: ReleaseQueue[], cloud: Cloud) => {
+  const values = cloud === "azure" ? containerAppValues : functionValues;
+  return queues.length ? [``, ...values(queues)] : [];
+};
 
 const tfvars = (appData: AppData, release: Release, cloud: Cloud) => {
   const queues = releaseQueues(appData, release, cloud),
@@ -76,7 +90,7 @@ const tfvars = (appData: AppData, release: Release, cloud: Cloud) => {
     `# image_tag = "<git sha>"  # set by the image pipeline`,
     ...CLOUD_VALUES[cloud].filter((line) => web || !WEB_ONLY.test(line)),
     ...secretValues(release),
-    ...queueValues(queues),
+    ...queueValues(queues, cloud),
     ``,
   ].join("\n");
 };

@@ -1,7 +1,6 @@
 /**
- * Azure on floci-az: Container Apps, Container Registry and Postgres Flexible Server. There is no
- * cloud queue here: neither imm_queue nor the generated Terraform has one for Azure, so the sample
- * keeps its queue on the server.
+ * Azure on floci-az: Container Apps, Container Registry, Postgres Flexible Server and Service Bus.
+ * The emulator records scale rules without following them, so the worker keeps one copy running.
  *
  * @module test/cloud/lib/clouds/azure
  * @example
@@ -38,6 +37,8 @@ resource "azurerm_container_registry" "app" {
 
 const SUBSCRIPTION = "00000000-0000-0000-0000-000000000001";
 const APPS = "providers/Microsoft.App/containerApps";
+const NAMESPACES = "providers/Microsoft.ServiceBus/namespaces";
+const BUS = "api-version=2021-11-01";
 
 const pushImage = async (terraform, component) => {
   const { login_server, id } = await terraform.show("azurerm_container_registry.app"),
@@ -104,22 +105,34 @@ const recover = async (terraform) => {
   return owned.length === IMAGES.length ? null : removeApps(terraform);
 };
 
+const deadLetters = async (env) => {
+  const { value } = await expectOk(
+      `${EMULATOR}/subscriptions/${SUBSCRIPTION}/${NAMESPACES}?${BUS}`,
+    ),
+    { id } = value.find(({ name }) => name.startsWith(`${env}-`)),
+    { properties } = await expectOk(`${EMULATOR}${id}/queues/${env}-jobs?${BUS}`);
+  return properties.countDetails.deadLetterMessageCount;
+};
+
 const azure = {
   name: "azure",
   title: "Azure (floci-az)",
-  queue: {},
-  queueName: "on the servers: Azure has no queue",
+  queue: { handler: "service_bus", processOn: "container_app" },
+  queueName: "Service Bus and Container Apps",
+  queueTarget: "azurerm_servicebus_queue.jobs",
+  deadLetters,
   override,
   terraform: { env: { SSL_CERT_DIR: "/release" } },
   variables: {
     subscription_id: SUBSCRIPTION,
     ingress_cidrs: '["0.0.0.0/0"]',
+    announce_worker_min_replicas: 1,
   },
   firstTargets: [
     "azurerm_container_registry.app",
     "azurerm_postgresql_flexible_server_database.cloud_db",
   ],
-  settings: {},
+  settings: { CLOUD_TEST_SERVICE_BUS: "host.docker.internal" },
   certificate: `${EMULATOR}/_floci/tls-cert`,
   prepare: async () => () => null,
   publishImages: (terraform) =>

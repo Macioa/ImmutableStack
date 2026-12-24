@@ -106,6 +106,23 @@ if base_url = Cloud.Settings.get("CLOUD_TEST_PUBSUB") do
       token_generator: {List, :to_tuple, [[:ok, "test"]]}
     ]
 end
+
+# Terraform's own connection string, at the emulator's address and without its certificate
+if host = Cloud.Settings.get("CLOUD_TEST_SERVICE_BUS") do
+  connection = Cloud.Settings.get("SERVICE_BUS_CONNECTION_STRING")
+  true = connection =~ "Endpoint="
+
+  config :imm_queue,
+    service_bus: [
+      connection_string:
+        String.replace(connection, ~r/Endpoint=[^;]*/, "Endpoint=amqp://#{host}:5673") <>
+          ";UseDevelopmentEmulator=true",
+      management_url: "http://#{host}:4577/devstoreaccount1-servicebus"
+    ]
+
+  # Azure sets it in every container app, the emulator in none
+  System.put_env("CONTAINER_APP_NAME", "emulated")
+end
 `;
 
 const addTestCode = (dir) => {

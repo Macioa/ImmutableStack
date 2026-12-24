@@ -72,7 +72,10 @@ signed the database's certificate, which goes in the images' own list on AWS and
   call a service is recorded, never enforced.
 - **Images on AWS.** floci accepts a Lambda function whose image does not exist. AWS does not.
 - **Private DNS on Azure.** The database's name is written into each app's hosts file.
-- **A queue on Azure.** Neither the stack nor `imm_queue` has one, so its queue stays on the server.
+- **Starting from zero on Azure.** floci-az records a worker's scale rule and never follows it, so the
+  worker keeps one copy running (`announce_worker_min_replicas = 1`).
+- **Service Bus over TLS, and ordered queues.** The app reaches the emulator's broker without a
+  certificate, and the sample's queue is unordered.
 
 After `terraform init`, Terraform can reach nothing but the emulators. Docker does ask Google's real
 registry once for the missing image of the project `floci-local`, and is refused.

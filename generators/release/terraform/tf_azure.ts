@@ -1,5 +1,6 @@
 /**
- * Builds the Azure Terraform for a release: Postgres flexible servers, containers and their env.
+ * Builds the Azure Terraform for a release: Postgres flexible servers, containers and their env, and
+ * the Service Bus queues whose workers run on Container Apps.
  *
  * Flexible Server allows pgvector and TimescaleDB once they are on its extension list.
  *
@@ -12,7 +13,7 @@
  */
 import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
-import { containerPort, runnable, databases } from "@/generators/init_docker/docker_names";
+import { containerPort, databases } from "@/generators/init_docker/docker_names";
 import {
   INFISICAL_PROVIDER,
   INGRESS_VARIABLE,
@@ -20,17 +21,16 @@ import {
   cloudName,
   dbPasswords,
   dbSettings,
-  dependsOn,
   header,
   infisical,
-  releaseEnv,
   savedSettings,
-  savedSettingsFirst,
   secretKey,
   type DbAccess,
   type Setting,
 } from "./tf_common";
-import { envBlocks } from "./hcl";
+import { containerApp } from "./tf_azure_app";
+import { azureQueues, connectionSetting } from "./tf_azure_queue";
+import { queueSettings, releaseQueues, serverComponents } from "./tf_queues";
 import type { Release } from "../gen_release_dockerfile";
 
 /** Azure's certificates are publicly signed: the image's own list of authorities has them */
@@ -87,32 +87,7 @@ resource "azurerm_postgresql_flexible_server_database" "${db.app}" {
   server_id = azurerm_postgresql_flexible_server.${db.app}.id
 }${extensions(db)}`;
 
-const app = (appData: AppData, release: Release, settings: Setting[]) => (component: Component) =>
-  `resource "azurerm_container_app" "${component.name}" {
-  name                         = "${cloudName(release.env, component.name)}"
-  container_app_environment_id = azurerm_container_app_environment.app.id
-  resource_group_name          = azurerm_resource_group.app.name
-  revision_mode                = "Single"
-  secret {
-    name  = "registry-password"
-    value = azurerm_container_registry.app.admin_password
-  }
-  registry {
-    server               = azurerm_container_registry.app.login_server
-    username             = azurerm_container_registry.app.admin_username
-    password_secret_name = "registry-password"
-  }
-  template {
-    min_replicas = 1
-    container {
-      name   = "${cloudName(component.name)}"
-      image  = "\${azurerm_container_registry.app.login_server}/${component.name}:\${var.image_tag}"
-      cpu    = 0.5
-      memory = "1Gi"
-${envBlocks(releaseEnv(appData, release, component, settings))}
-    }
-  }
-  ingress {
+const ingress = (component: Component) => `  ingress {
     external_enabled = true
     target_port      = ${containerPort(component)}
     dynamic "ip_security_restriction" {
@@ -127,13 +102,24 @@ ${envBlocks(releaseEnv(appData, release, component, settings))}
       percentage      = 100
       latest_revision = true
     }
-  }${dependsOn(savedSettingsFirst(release, settings))}
-}`;
+  }`;
+
+const app = (appData: AppData, release: Release, settings: Setting[]) => (component: Component) =>
+  containerApp(appData, release, component, {
+    settings,
+    scaling: "    min_replicas = 1",
+    ingress: ingress(component),
+  });
 
 const tf_azure = (appData: AppData, release: Release, name: string) => {
   const dbs = databases(release.components),
-    settings = dbs.flatMap(dbSettings(appData, DB_ACCESS)),
-    apps = runnable(release.components).map(app(appData, release, settings));
+    queues = releaseQueues(appData, release, "azure"),
+    settings = [
+      ...dbs.flatMap(dbSettings(appData, DB_ACCESS)),
+      ...queueSettings(appData, release, queues, "azure"),
+      ...connectionSetting(queues),
+    ],
+    apps = serverComponents(release, queues).map(app(appData, release, settings));
   return `${header("azure", name)}
 terraform {
   required_providers {
@@ -236,7 +222,7 @@ resource "azurerm_container_app_environment" "app" {
   infrastructure_subnet_id   = azurerm_subnet.apps.id
 }
 
-${[secretKey(appData, release), ...dbs.map(database(release.env)), savedSettings(appData, release, settings), ...apps].filter(Boolean).join("\n\n")}
+${[secretKey(appData, release), ...dbs.map(database(release.env)), savedSettings(appData, release, settings), ...apps, azureQueues(appData, release, queues, settings)].filter(Boolean).join("\n\n")}
 `;
 };
 
