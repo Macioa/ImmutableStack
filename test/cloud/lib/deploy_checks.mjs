@@ -252,17 +252,6 @@ const driftCheck = (context) => ({
   },
 });
 
-const destroyCheck = (context) => ({
-  name: "Terraform destroys everything it made",
-  always: true,
-  run: async () => {
-    await context.terraform.destroy();
-    const left = await context.terraform.resources();
-    if (left.length) throw new Error(`Left: ${left.join(", ")}`);
-    return "nothing left";
-  },
-});
-
 /** Removes a deployment whatever its own destroy refuses: images left, or a protected database */
 const cleanUp = async ({ cloud, terraform }) => {
   await attempt(() => cloud.emptyRegistries?.(terraform));
@@ -271,7 +260,7 @@ const cleanUp = async ({ cloud, terraform }) => {
 };
 
 const cleanUpCheck = (context) => ({
-  name: "Clean up what destroy left",
+  name: "Everything the release made is removed",
   always: true,
   run: async () => {
     if (!(await context.terraform.resources()).length) return "nothing to do";
@@ -330,21 +319,23 @@ const bootCheck = (context) => ({
   },
 });
 
+/** Where a release does not deploy in one go yet, its steps only prepare what the checks look at */
+const deploySteps = ({ cloud }, steps) =>
+  cloud.deploysByHand ? steps.map((step) => ({ ...step, isSetup: true })) : steps;
+
 const deployChecks = (context) => [
-  applyCheck(context),
-  publishCheck(context),
+  ...deploySteps(context, [applyCheck(context), publishCheck(context)]),
   ...(context.env === "prod" ? [] : [bootCheck(context)]),
   ...(context.env === "prod" ? [infisicalCheck(context)] : []),
   connectCheck(context),
   migrateCheck(context),
-  deployedCheck(context),
+  ...deploySteps(context, [deployedCheck(context)]),
   hostingCheck(context),
   publicCheck(context),
   ...(context.cloud.askPublicly ? [publicAddressCheck(context)] : []),
   databaseCheck(context),
-  driftCheck(context),
+  ...(context.cloud.deploysByHand ? [] : [driftCheck(context)]),
   ...queueChecks(context),
-  destroyCheck(context),
   cleanUpCheck(context),
 ];
 

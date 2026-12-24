@@ -108,7 +108,11 @@ const KAFKA = `case Application.ensure_all_started(:sample) do
 end
 `;
 
+/** A made-up setting that is nowhere but in the local Infisical */
+const INFISICAL = `say.("setting", Sample.Settings.get("E2E_SETTING"))`;
+
 const SCRIPTS = {
+  infisical: INFISICAL,
   keys: KEYS,
   databases: DATABASES,
   vector: VECTOR,

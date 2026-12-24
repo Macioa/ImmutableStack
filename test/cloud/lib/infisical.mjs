@@ -49,6 +49,9 @@ const startInfisical = async () => {
   return { call, organizationId: organization.id };
 };
 
+/** Stopped, not deleted: the next start keeps its projects and login */
+const stopInfisical = () => docker(["compose", "-f", COMPOSE_FILE, "stop"], { log: "infisical" });
+
 /** The login a release gets: read and write, since Terraform saves database settings in prod */
 const makeIdentity = async ({ call, organizationId }, projectId, name) => {
   const { identity } = await call("POST", "/v1/identities", {
@@ -90,4 +93,4 @@ const projectFor = async (infisical, cloud) => {
   return { id: project.id, site: SITE, ...login, save, names };
 };
 
-export { startInfisical, projectFor };
+export { LOCAL, startInfisical, stopInfisical, projectFor };

@@ -1,6 +1,6 @@
 /**
- * Checks of what is generated for deploying: the single-server compose file, a release image and
- * the Terraform files. Nothing is deployed: Terraform only checks its files, without a login.
+ * Checks of what is generated for deploying: the single-server compose file, a release image, the
+ * Terraform files, and a release deployed to each cloud's emulator. No real cloud is used.
  *
  * Everything gets the imm_e2e name and free ports, and is removed after its check.
  *
@@ -18,6 +18,7 @@ import { run } from "../exec.mjs";
 import { PROJECT_DIR, WORK_DIR } from "../paths.mjs";
 import { freePort } from "../setup.mjs";
 import { needsDocker } from "./checks_app.mjs";
+import { cloudCheck } from "./checks_cloud.mjs";
 import { CLOUDS } from "./commands.mjs";
 import { evidence } from "./evidence.mjs";
 import { docker } from "./services.mjs";
@@ -164,6 +165,11 @@ const terraformCheck = (cloud) => ({
   },
 });
 
-const DOCKER_CHECKS = [composeCheck, releaseCheck, ...CLOUDS.map(terraformCheck)];
+const DOCKER_CHECKS = [
+  composeCheck,
+  releaseCheck,
+  ...CLOUDS.map(terraformCheck),
+  ...CLOUDS.map(cloudCheck),
+];
 
 export { DOCKER_CHECKS };

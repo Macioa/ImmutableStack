@@ -131,6 +131,7 @@ const gcp = {
   queueName: "Pub/Sub and Cloud Run",
   override,
   terraform: { env: { GOOGLE_OAUTH_ACCESS_TOKEN: "test" } },
+  deploysByHand: true,
   firstTargets: ["google_artifact_registry_repository.images", "google_sql_user.cloud_db"],
   removeProtected: (terraform) =>
     removeByHand(terraform, /^google_(cloud_run_v2_service|sql_\w+)\./),

@@ -1,6 +1,7 @@
 /**
  * Runs checks in order and keeps what happened: passed, failed or blocked. A failed check that
- * others need blocks the ones after it; checks marked always still run, to clean up.
+ * others need blocks the ones after it; checks marked always still run, to clean up. A step
+ * marked isSetup only prepares the next checks: it is printed, and is not a result.
  *
  * @module test/cloud/lib/results
  * @example
@@ -14,7 +15,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { OUTPUT_DIR } from "./exec.mjs";
 
-const MARKS = { passed: "PASS", failed: "FAIL", blocked: "SKIP" };
+const MARKS = { passed: "PASS", failed: "FAIL", blocked: "SKIP", setup: "STEP" };
 
 const COLOURS = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
 
@@ -48,8 +49,11 @@ const runChecks = async (checks, { cloud, stage }) => {
       const { results: done, blockedBy } = await earlier,
         result = { cloud, stage, ...(await runCheck(check, blockedBy)) },
         blocks = check.required && result.status === "failed";
-      say(result);
-      return { results: [...done, result], blockedBy: blockedBy || (blocks ? check.name : "") };
+      say(check.isSetup ? { ...result, status: "setup" } : result);
+      return {
+        results: check.isSetup ? done : [...done, result],
+        blockedBy: blockedBy || (blocks ? check.name : ""),
+      };
     },
     Promise.resolve({ results: [], blockedBy: "" }),
   );

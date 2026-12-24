@@ -136,7 +136,7 @@ const prepareLocal = () => {
   setKafka();
 };
 
-const localEnv = ({ port, projectId, docker, metricsPort }) => ({
+const localEnv = ({ port, infisical, docker, metricsPort }) => ({
   PORT: String(PORTS.web),
   AUTH_PORT: String(PORTS.auth),
   BILLING_PORT: String(PORTS.billing),
@@ -144,7 +144,7 @@ const localEnv = ({ port, projectId, docker, metricsPort }) => ({
   DATABASE_PORT: String(port),
   CLUSTER_HOSTS: NODES.join(","),
   ERL_EPMD_PORT: EPMD_PORT,
-  INFISICAL_PROJECT_ID: projectId,
+  ...infisical,
   NO_BROWSER: "1",
   ...(docker ? { METRICS_DATABASE_PORT: String(metricsPort) } : {}),
 });
