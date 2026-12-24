@@ -135,6 +135,7 @@ const azure = {
     subscription_id: SUBSCRIPTION,
     announce_worker_min_replicas: 1,
   },
+  deploysByHand: true,
   firstTargets: [
     "azurerm_container_registry.app",
     "azurerm_postgresql_flexible_server_database.cloud_db",

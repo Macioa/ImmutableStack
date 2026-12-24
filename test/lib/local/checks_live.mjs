@@ -1,5 +1,5 @@
 /**
- * Checks that use live keys: Infisical, the sign-in providers and the local inbox.
+ * Checks of keys and settings: the local Infisical, the sign-in providers and the local inbox.
  * The payment checks run with them, from checks_payments.mjs.
  *
  * A provider without keys is shown as a "No key" warning. Providers block
@@ -18,7 +18,9 @@ import { expectEqual } from "../checks.mjs";
 import { PROVIDERS } from "../oauth.mjs";
 import { PEOPLE } from "../seeds.mjs";
 import { PAYMENT_CHECKS } from "./checks_payments.mjs";
+import { evidence } from "./evidence.mjs";
 import { keysOf, needKeys } from "./keys.mjs";
+import { runScript } from "./scripts.mjs";
 
 /** What each provider's own sign-in page shows once it has accepted the app */
 const SIGN_IN_PAGES = {
@@ -50,8 +52,21 @@ const labels = (providers) => providers.map((provider) => PROVIDERS[provider].la
 
 const infisicalChecks = [
   {
+    area: "Infisical",
+    name: "Infisical: the app reads its settings from it",
+    blank: true,
+    run: async ({ page, env, setting }) => {
+      const { setting: found } = await runScript("infisical", env);
+      expectEqual(found, setting, "The setting saved in Infisical");
+      await evidence(page, "Infisical", [
+        ["Server", env.INFISICAL_SITE_URL],
+        ["Saved there and read by the app", found],
+      ]);
+    },
+  },
+  {
     area: "Live keys",
-    name: "Infisical cloud: only providers with keys there are offered",
+    name: "Infisical: only providers with keys there are offered",
     needs: ({ names }) =>
       configured({ names }).length ? null : "No key: none for sign-in in Infisical",
     run: async ({ page, auth, names }) => {

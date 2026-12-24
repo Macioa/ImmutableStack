@@ -51,12 +51,21 @@ the same with `--target cloud_sql -t imm_cloud_sql:17` for GCP.
 
 | Stage         | Checks                                                                                                                                                                                          |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| staging, prod | Apply to an empty account, push images, connect, migrate, serve every API to anyone, read and write the database, deliver through the cloud's queue, dead-letter a failure, plan again, destroy |
+| staging, prod | Apply to an empty account, push images, connect, migrate, serve every API to anyone, read and write the database, deliver through the cloud's queue, dead-letter a failure, plan again (AWS), remove everything |
 | staging       | The app starts without Infisical, and prod's queue fits beside staging's                                                                                                                        |
 | prod          | Terraform saves the database settings in Infisical, and the containers read them there                                                                                                          |
 | queue         | One queue moves from the server to a stand-alone runner to the database by its config line alone                                                                                                |
 
 The generated Terraform runs unedited. The emulators' addresses go in an override file beside it.
+Not checked, because a release does not support it yet:
+
+- `terraform destroy` on its own, on any cloud. The run clears what stops it first.
+- Deploying in one go, applying again and an unchanged second plan on GCP and Azure. The run still
+  takes those steps, printed as `STEP`, and puts right by hand what stops them.
+
+`node ../local.mjs` runs the three clouds too. It sets `CLOUD_SAMPLES` to the commit it tests, which
+gives that commit new samples in `.work/<commit>`. Without it the samples are made once and kept.
+
 When a check fails, the run puts right by hand what the next one needs, so one fault does not hide
 the others.
 

@@ -16,14 +16,17 @@
  * await buildImages("aws");
  * ```
  */
-import { cpSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { databaseAuthority } from "./containers.mjs";
 import { REPO_DIR, WORK_DIR, docker, run } from "./exec.mjs";
 
 const APP = "cloud";
 const TOOL_DIR = join(REPO_DIR, ".build");
-const BASE_DIR = join(WORK_DIR, `${APP}_umbrella`);
+/** Named by the caller to get samples of its own code; without a name they are kept and used again */
+const SAMPLES = process.env.CLOUD_SAMPLES || "";
+const SAMPLES_DIR = join(WORK_DIR, SAMPLES);
+const BASE_DIR = join(SAMPLES_DIR, `${APP}_umbrella`);
 /** What anyone may call, and the port of each */
 const APIS = { web: 4000, partner: 4003, graphql: 4004 };
 const COMPONENTS = [...Object.keys(APIS), "db", "jobs_queue", "announce_worker"];
@@ -147,7 +150,7 @@ const addTestCode = (dir) => {
 };
 
 const buildTool = async () => {
-  if (existsSync(join(TOOL_DIR, "init_proj.js"))) return;
+  if (!SAMPLES && existsSync(join(TOOL_DIR, "init_proj.js"))) return;
   await run("npm", ["ci", "--no-audit", "--no-fund"], { cwd: REPO_DIR, log: "tool" });
   await run("npm", ["run", "build"], { cwd: REPO_DIR, log: "tool" });
 };
@@ -164,8 +167,9 @@ const COMMANDS = [
 /** Made once: delete .work to start over */
 const makeSample = async () => {
   if (existsSync(BASE_DIR)) return "already made";
+  mkdirSync(SAMPLES_DIR, { recursive: true });
   await buildTool();
-  await immutable("init_proj", [APP, "-cache", "-quick"], WORK_DIR);
+  await immutable("init_proj", [APP, "-cache", "-quick"], SAMPLES_DIR);
   await git(BASE_DIR, ["init", "--quiet"]);
   await commit(BASE_DIR, "init");
   await COMMANDS.reduce(async (earlier, [file, args]) => {
@@ -187,9 +191,9 @@ const setQueue = (dir, options = "") =>
   );
 
 const copySample = async (name) => {
-  const dir = join(WORK_DIR, name);
+  const dir = join(SAMPLES_DIR, name);
   if (existsSync(dir)) return { dir, made: false };
-  await git(WORK_DIR, ["clone", "--quiet", BASE_DIR, dir]);
+  await git(SAMPLES_DIR, ["clone", "--quiet", BASE_DIR, dir]);
   return { dir, made: true };
 };
 
@@ -233,14 +237,14 @@ const imageName = (cloud, component) => `imm_cloud_${cloud}_${component}:latest`
 const IMAGE_TAG = `run-${Date.now().toString(36)}`;
 
 const findDockerfile = (folder) => {
-  const files = releaseDir(join(WORK_DIR, folder), "staging"),
+  const files = releaseDir(join(SAMPLES_DIR, folder), "staging"),
     name = readdirSync(files).find((file) => file.endsWith(".dockerfile"));
   return name && join(files, name);
 };
 
 const buildTarget = (folder, target, image) => {
   return docker(["build", "-f", findDockerfile(folder), "--target", target, "-t", image, "."], {
-    cwd: join(WORK_DIR, folder),
+    cwd: join(SAMPLES_DIR, folder),
     log: `build_${folder}`,
     timeout: 30 * 60_000,
   });
@@ -281,7 +285,7 @@ const trustDatabase = async ({ name, authorities }, { address, host, port }) => 
 /** The whole project as one server */
 const buildServer = async (folder) => {
   if (!findDockerfile(folder))
-    await immutable("release", ["staging", COMPONENTS.join(",")], join(WORK_DIR, folder));
+    await immutable("release", ["staging", COMPONENTS.join(",")], join(SAMPLES_DIR, folder));
   return buildTarget(folder, "elixir_server", `imm_cloud_${folder}:latest`);
 };
 
