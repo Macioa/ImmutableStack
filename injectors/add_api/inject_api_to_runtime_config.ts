@@ -11,6 +11,7 @@
 import path from "path";
 import { inject_file, Injection, InjectType } from "../index";
 import { servesWhen } from "@/injectors/release/inject_release_runtime_config";
+import { releaseHolds, secretKeyBase } from "@/injectors/shared/runtime_config";
 import { ApiAppData } from "../../generators/add_api";
 
 /** The web endpoint's server switch; each API's runtime config follows it */
@@ -19,7 +20,8 @@ const WEB_SERVER_SWITCH =
 
 /**
  * Outside the web endpoint's prod block, so a release of the API alone configures itself:
- * its port from the same setting and default as dev, served as web is, its own secret in prod.
+ * its port from the same setting and default as dev, served as web is, its own secret in prod,
+ * which a release without the API (a worker, a queue) does not have.
  * In prod it binds IPv6 on every interface, as the web endpoint does; dev keeps its own IPv4 bind
  */
 const apiRuntimeConfig = ({
@@ -40,7 +42,7 @@ config :${app}, ${endpoint},
 if config_env() == :prod, do: config(:${app}, ${endpoint}, http: [ip: {0, 0, 0, 0, 0, 0, 0, 0}])
 
 if ${servesWhen(AppNameCamel)}, do: config(:${app}, ${endpoint}, server: true)
-if config_env() == :prod, do: config(:${app}, ${endpoint}, secret_key_base: ${AppNameCamel}.Settings.fetch!("SECRET_KEY_BASE"))
+if config_env() == :prod and ${releaseHolds(endpoint)}, do: config(:${app}, ${endpoint}, ${secretKeyBase(AppNameCamel)})
 `;
 };
 

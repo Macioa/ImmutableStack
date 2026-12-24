@@ -50,10 +50,16 @@ const settingsArgs = ({ action, key, values }: Input) => {
   }
 };
 
-const releaseArgs = ({ env, components, platform, cloud }: Input) => {
+const releaseArgs = ({ env, components, platform, cloud, public: isPublic, force }: Input) => {
   const names = list(components).join(","),
     positionals = str(platform) ? [names, str(platform)] : argIfSet(names);
-  return [str(env), ...positionals, ...flagWithValueIfSet(cloud, "-cloud")];
+  return [
+    str(env),
+    ...positionals,
+    ...flagWithValueIfSet(cloud, "-cloud"),
+    ...flagIfTrue(isPublic, "-public"),
+    ...flagIfTrue(force, "-force"),
+  ];
 };
 
 const ARGV: Record<string, (input: Input) => string[]> = {

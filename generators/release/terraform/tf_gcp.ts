@@ -21,22 +21,34 @@ import {
   infisical,
   dbPasswords,
   hasEndpoint,
+  endpointsOf,
   releaseEnv,
-  dbSecrets,
-  dbSecretsFirst,
+  dbSettings,
+  secretKey,
+  savedSettings,
+  savedSettingsFirst,
   dependsOn,
   queueVariables,
   cloudName,
   releaseResource,
   header,
   timeSeriesComment,
+  type DbAccess,
+  type Setting,
 } from "./tf_common";
 import { envBlocks } from "./hcl";
-import { releaseQueues, serverComponents, type ReleaseQueue } from "./tf_queues";
+import { queueSettings, releaseQueues, serverComponents, type ReleaseQueue } from "./tf_queues";
 import { gcpQueues, serviceAccountName, VPC_ACCESS } from "./tf_gcp_queue";
 import type { Release } from "../gen_release_dockerfile";
 
-const dbHost = (db: Component) => `google_sql_database_instance.${db.app}.private_ip_address`;
+/** Each instance signs its own certificate, which names the instance and not its address */
+const DB_ACCESS: DbAccess = {
+  host: (db) => `google_sql_database_instance.${db.app}.private_ip_address`,
+  tls: (db) => [
+    ["SSL_CA", `google_sql_database_instance.${db.app}.server_ca_cert[0].cert`],
+    ["SSL_VERIFY_HOST", `"false"`],
+  ],
+};
 
 const database = (env: string) => (db: Component) =>
   `${timeSeriesComment("gcp", db)}resource "google_sql_database_instance" "${db.app}" {
@@ -73,8 +85,26 @@ const publisherServiceAccount = (component: Component, queues: ReleaseQueue[]) =
     ? `\n    service_account = google_service_account.${serviceAccountName(component)}.email`
     : "";
 
+const publicAccessVariable = ({
+  isPublic = false,
+}: Release) => `# Lets anyone call the web services. Cloud Run refuses calls without a Google login otherwise
+variable "public_access" {
+  type    = bool
+  default = ${isPublic}
+}`;
+
+const publicInvoker = ({ name }: Component) =>
+  `resource "google_cloud_run_v2_service_iam_member" "${name}_public" {
+  count    = var.public_access ? 1 : 0
+  name     = google_cloud_run_v2_service.${name}.name
+  location = google_cloud_run_v2_service.${name}.location
+  role     = "roles/run.invoker"
+  member   = "allUsers"
+}`;
+
 const service =
-  (appData: AppData, release: Release, queues: ReleaseQueue[]) => (component: Component) =>
+  (appData: AppData, release: Release, queues: ReleaseQueue[], settings: Setting[]) =>
+  (component: Component) =>
     `resource "google_cloud_run_v2_service" "${component.name}" {
   name     = "${cloudName(release.env, appData.AppNameSnake, component.name)}"
   location = var.region${internalOnlyIngress(appData, component)}
@@ -87,10 +117,10 @@ const service =
       ports {
         container_port = ${containerPort(component)}
       }
-${envBlocks(releaseEnv(appData, release, component, { dbHost }))}
+${envBlocks(releaseEnv(appData, release, component, settings))}
     }
 ${VPC_ACCESS}
-  }${dependsOn(dbSecretsFirst(release))}
+  }${dependsOn(savedSettingsFirst(release, settings))}
 }`;
 
 const privateSql = (name: string) => `resource "google_compute_global_address" "sql" {
@@ -110,7 +140,12 @@ resource "google_service_networking_connection" "sql" {
 const tf_gcp = (appData: AppData, release: Release, name: string) => {
   const queues = releaseQueues(appData, release, "gcp"),
     dbs = databases(release.components),
-    servers = serverComponents(release, queues).map(service(appData, release, queues));
+    settings = [
+      ...dbs.flatMap(dbSettings(appData, DB_ACCESS)),
+      ...queueSettings(appData, release, queues, "gcp"),
+    ],
+    servers = serverComponents(release, queues),
+    endpoints = endpointsOf(appData, release);
   return `${header("gcp", name)}
 terraform {
   required_providers {
@@ -144,7 +179,7 @@ variable "subnetwork" {
   default = "default"
 }
 
-${SECRET_VARIABLES}
+${endpoints.length ? `${publicAccessVariable(release)}\n\n` : ""}${SECRET_VARIABLES}
 ${queues.length ? `\n${queueVariables(queues)}\n` : ""}
 ${infisical(release.env)}
 
@@ -175,7 +210,7 @@ data "google_compute_network" "app" {
   name = var.network
 }
 
-${[...(dbs.length ? [privateSql(releaseResource(appData, release))] : []), ...dbs.map(database(release.env)), dbSecrets(appData, release, dbHost), ...servers, gcpQueues(appData, release, queues, dbHost)].filter(Boolean).join("\n\n")}
+${[secretKey(appData, release), ...(dbs.length ? [privateSql(releaseResource(appData, release))] : []), ...dbs.map(database(release.env)), savedSettings(appData, release, settings), ...servers.map(service(appData, release, queues, settings)), ...endpoints.map(publicInvoker), gcpQueues(appData, release, queues, settings)].filter(Boolean).join("\n\n")}
 `;
 };
 
