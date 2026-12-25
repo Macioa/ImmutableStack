@@ -1,5 +1,7 @@
 /**
- * Adds the ViteDevSupervisor child, only when it is compiled (dev), after the endpoint in the web app's application.ex.
+ * Adds the ViteDevSupervisor child after the endpoint in the web app's application.ex, only when it is compiled (dev)
+ * and the server serves pages. When a server stops, its supervisor stops the project's Vite, so a cluster node that
+ * serves none must not start one.
  *
  * @module injectors/init_phoenix/inject_vite_supervisor_to_application_ex
  * @example
@@ -25,7 +27,7 @@ const inject_vite_supervisor_to_application_ex = async (
         new RegExp(`${AppNameCamel}Web\\.Endpoint\\n\\s+\\]`),
         `
       ${AppNameCamel}Web.Endpoint,
-      (if Code.ensure_loaded?(${AppNameCamel}.ViteDevSupervisor), do: {${AppNameCamel}.ViteDevSupervisor, []})
+      (if Code.ensure_loaded?(${AppNameCamel}.ViteDevSupervisor) and Application.get_env(:phoenix, :serve_endpoints, false), do: {${AppNameCamel}.ViteDevSupervisor, []})
     ]
     |> Enum.filter(&(&1 != nil))
 `,
