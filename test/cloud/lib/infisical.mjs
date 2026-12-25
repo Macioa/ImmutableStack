@@ -89,8 +89,9 @@ const projectFor = async (infisical, cloud) => {
         `/v3/secrets/raw?workspaceId=${project.id}&environment=${environment}&recursive=true`,
       );
       return secrets.map(({ secretKey }) => secretKey).sort();
-    };
-  return { id: project.id, site: SITE, ...login, save, names };
+    },
+    remove = () => call("DELETE", `/v1/workspace/${project.id}`);
+  return { id: project.id, site: SITE, ...login, save, names, remove };
 };
 
 export { LOCAL, startInfisical, stopInfisical, projectFor };

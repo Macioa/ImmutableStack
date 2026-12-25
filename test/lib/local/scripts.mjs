@@ -131,15 +131,14 @@ const answers = (file) =>
     ]),
   );
 
-const runScript = async (name, env) => {
+const runHere = (script, log, env) =>
+  mix(["run", "--no-compile", "--no-deps-check", "--no-start", script], log, env);
+
+const runScript = async (name, env, { execute = runHere } = {}) => {
   const script = join(WORK_DIR, `${name}.exs`),
     head = name === "keys" ? "" : `${START}\n`,
     _written = writeFileSync(script, `${head}${say}\n${SCRIPTS[name]}`),
-    { file } = await mix(
-      ["run", "--no-compile", "--no-deps-check", "--no-start", script],
-      `script_${name}`,
-      { ...env, ...NO_LOCK },
-    );
+    { file } = await execute(script, `script_${name}`, { ...env, ...NO_LOCK });
   return answers(file);
 };
 
