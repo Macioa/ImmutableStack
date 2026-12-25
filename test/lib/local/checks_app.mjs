@@ -178,6 +178,15 @@ const checkCluster = async (page, api) => {
   ]);
 };
 
+/** In a window opened only now: a first image build takes minutes and most of the memory */
+const seeEventRow = async (newPage) => {
+  const page = await newPage();
+  await signIn(page, PEOPLE.member);
+  await row(page, "announcement", "Made by the events worker").waitFor();
+  await show(panel(page, "announcement"));
+  return page;
+};
+
 const queueChecks = [
   {
     area: "Queues across servers",
@@ -192,15 +201,14 @@ const queueChecks = [
     area: "Queues across servers",
     name: "Kafka: a log stream message reaches its worker",
     needs: needsDocker,
-    run: async ({ page, env, kafkaPort }) => {
+    blank: true,
+    run: async ({ newPage, env, kafkaPort }) => {
       const kafkaEnv = { ...env, KAFKA_PORT: String(kafkaPort) },
         options = isWindows ? { execute: runInContainer } : {},
         { started, saved } = await runScript("kafka", kafkaEnv, options);
       expectEqual(started, "true", "The app starts with a log stream (logs/script_kafka.log)");
       expectEqual(saved, "true", "The worker got the message");
-      await signIn(page, PEOPLE.member);
-      await row(page, "announcement", "Made by the events worker").waitFor();
-      await show(panel(page, "announcement"));
+      return seeEventRow(newPage);
     },
   },
 ];
