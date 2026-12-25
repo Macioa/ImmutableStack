@@ -2,7 +2,8 @@
 /**
  * The second suite: checks what the first one (run.mjs) can't, on this computer. A local
  * Infisical, emulators of AWS, GCP and Azure, Postgres, TimescaleDB, Kafka, a cluster, mobile, Docker and Terraform files.
- * Results go to test/output/local. Nothing outside test/ changes, and no live key is used.
+ * Results go to test/output/local. Nothing outside test/ changes. Sign-in and payment checks use the
+ * test keys in Infisical cloud, when its CLI is logged in here.
  *
  * Needs Node 22 or newer, git, Postgres with pgvector, Docker, Elixir and the AWS CLI. Terraform is
  * optional: a check without its key or tool is a warning, not a failure. The clouds take most of the
@@ -36,7 +37,7 @@ const NOT_TESTED = {
   why: "These need a person, a phone or a paid account.",
   items: [
     ["Signing in at a provider", "providers have no emulator and block automated sign-ins"],
-    ["Paying with Stripe and PayPal", "they have no emulator, and no live key is used"],
+    ["Paying with real money", "only test keys are used, so no real money moves"],
     ["Webhooks from a provider", "it can't reach this computer"],
     ["Real email", "email goes to Mailpit, the local inbox"],
     ["Android and iOS builds", "need an emulator or a phone; the web build is checked"],

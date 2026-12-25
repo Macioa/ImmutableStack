@@ -11,6 +11,7 @@
  * ```
  */
 import { spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { globSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -20,6 +21,7 @@ import { freePort } from "../setup.mjs";
 import { needsDocker } from "./checks_app.mjs";
 import { cloudCheck } from "./checks_cloud.mjs";
 import { CLOUDS } from "./commands.mjs";
+import { SERVERS, besideKafka } from "./container.mjs";
 import { evidence } from "./evidence.mjs";
 import { docker } from "./services.mjs";
 
@@ -85,6 +87,30 @@ const composeCheck = {
 
 const IMAGE = `${NAME}_web`;
 
+/** What a live release refuses to start without, made up for this run */
+const releaseEnv = (port) => ({
+  ...SERVERS,
+  API_TOKEN_SIGNING_SEED: randomBytes(32).toString("base64url"),
+  OAUTH_TOKEN_KEY: randomBytes(32).toString("base64"),
+  DATABASE_PORT: String(port),
+  DATABASE_USER: "postgres",
+  DATABASE_PASSWORD: "postgres",
+  DATABASE_SSL: "false",
+});
+
+/** Asked from inside: beside Kafka, the release has no port of its own on this computer */
+const answersInside = async (path, tries = 120) => {
+  const { status, stdout } = spawnSync(
+    "docker",
+    ["exec", IMAGE, "wget", "-qO-", `http://localhost:4000${path}`],
+    { encoding: "utf8" },
+  );
+  if (status === 0) return JSON.parse(stdout);
+  if (!tries) throw new Error("The release did not answer: see logs/docker_release_logs.log");
+  await sleep(1000);
+  return answersInside(path, tries - 1);
+};
+
 const imageSize = () => {
   const { stdout } = spawnSync("docker", ["image", "inspect", "-f", "{{.Size}}", IMAGE], {
     encoding: "utf8",
@@ -97,8 +123,8 @@ const releaseCheck = {
   name: "Release: the web image builds and starts",
   blank: true,
   needs: needsDocker,
-  run: async ({ page }) => {
-    const port = await freePort(4850),
+  run: async ({ page, port }) => {
+    const env = releaseEnv(port),
       [file] = globSync("*.dockerfile", { cwd: RELEASE_DIR });
     try {
       await docker(["build", "-f", join(RELEASE_DIR, file), "--target", "web", "-t", IMAGE, "."], {
@@ -106,11 +132,14 @@ const releaseCheck = {
         log: "docker_release",
         timeout: BUILD_TIME,
       }).catch(notBuilt("docker_release"));
-      await docker([
-        ...["run", "-d", "--name", IMAGE, "--env-file", join(PROJECT_DIR, "docker", ".env")],
-        ...["-p", `127.0.0.1:${port}:4000`, IMAGE],
-      ]);
-      const { current_node } = await answersAt(`http://localhost:${port}/nodes`);
+      await docker(
+        [
+          ...["run", "-d", "--name", IMAGE, "--env-file", join(PROJECT_DIR, "docker", ".env")],
+          ...[...besideKafka(env), IMAGE],
+        ],
+        { env },
+      );
+      const { current_node } = await answersInside("/nodes");
       await evidence(page, "Release image", [
         ["Made by", "immutable -release live"],
         ["Image size", imageSize()],

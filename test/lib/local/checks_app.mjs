@@ -14,11 +14,12 @@ import { extname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { signIn } from "../browser.mjs";
 import { create, expectEqual, expectMissing, panel, row, show, workIn } from "../checks.mjs";
-import { run } from "../exec.mjs";
+import { isWindows, run } from "../exec.mjs";
 import { PROJECT_DIR } from "../paths.mjs";
 import { app } from "../project.mjs";
 import { PASSWORD, PEOPLE } from "../seeds.mjs";
 import { freePort } from "../setup.mjs";
+import { runInContainer } from "./container.mjs";
 import { evidence } from "./evidence.mjs";
 import { startOtherNodes } from "./project.mjs";
 import { REPOS, runScript } from "./scripts.mjs";
@@ -177,6 +178,15 @@ const checkCluster = async (page, api) => {
   ]);
 };
 
+/** In a window opened only now: a first image build takes minutes and most of the memory */
+const seeEventRow = async (newPage) => {
+  const page = await newPage();
+  await signIn(page, PEOPLE.member);
+  await row(page, "announcement", "Made by the events worker").waitFor();
+  await show(panel(page, "announcement"));
+  return page;
+};
+
 const queueChecks = [
   {
     area: "Queues across servers",
@@ -191,16 +201,14 @@ const queueChecks = [
     area: "Queues across servers",
     name: "Kafka: a log stream message reaches its worker",
     needs: needsDocker,
-    run: async ({ page, env, kafkaPort }) => {
-      const { started, saved } = await runScript("kafka", {
-        ...env,
-        KAFKA_PORT: String(kafkaPort),
-      });
+    blank: true,
+    run: async ({ newPage, env, kafkaPort }) => {
+      const kafkaEnv = { ...env, KAFKA_PORT: String(kafkaPort) },
+        options = isWindows ? { execute: runInContainer } : {},
+        { started, saved } = await runScript("kafka", kafkaEnv, options);
       expectEqual(started, "true", "The app starts with a log stream (logs/script_kafka.log)");
       expectEqual(saved, "true", "The worker got the message");
-      await signIn(page, PEOPLE.member);
-      await row(page, "announcement", "Made by the events worker").waitFor();
-      await show(panel(page, "announcement"));
+      return seeEventRow(newPage);
     },
   },
 ];
