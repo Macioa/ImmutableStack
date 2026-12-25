@@ -20,12 +20,19 @@ const HOST = "host.docker.internal";
 /** A first build downloads and compiles everything inside the image */
 const BUILD_TIME = 40 * 60_000;
 
-/** The same settings, with this computer's servers at the address containers know */
+/** The suite's Postgres and Kafka, at the addresses a container beside Kafka knows */
+const SERVERS = { DATABASE_HOST: HOST, KAFKA_PORT: String(KAFKA_INSIDE_PORT) };
+
+/** Only names are in the command, so no value shows in a process list or a log */
+const besideKafka = (env) => [
+  ...["--network", `container:${KAFKA}`],
+  ...Object.keys(env).flatMap((name) => ["-e", name]),
+];
+
 const insideEnv = (env) => ({
   ...env,
-  DATABASE_HOST: HOST,
+  ...SERVERS,
   INFISICAL_SITE_URL: env.INFISICAL_SITE_URL.replace("localhost", HOST),
-  KAFKA_PORT: String(KAFKA_INSIDE_PORT),
 });
 
 const buildImage = () =>
@@ -37,18 +44,16 @@ const buildImage = () =>
     { cwd: PROJECT_DIR, log: "docker_kafka_client", timeout: BUILD_TIME },
   );
 
-/** Only names are in the command, so no value shows in a process list or a log */
 const runInContainer = async (script, log, env) => {
   const inside = insideEnv(env),
     _built = await buildImage();
   return docker(
     [
-      ...["run", "--rm", "--network", `container:${KAFKA}`, "-v", `${script}:/e2e.exs:ro`],
-      ...Object.keys(inside).flatMap((name) => ["-e", name]),
+      ...["run", "--rm", "-v", `${script}:/e2e.exs:ro`, ...besideKafka(inside)],
       ...[IMAGE, "mix", "run", "--no-compile", "--no-deps-check", "--no-start", "/e2e.exs"],
     ],
     { log, env: inside },
   );
 };
 
-export { runInContainer };
+export { SERVERS, besideKafka, runInContainer };
