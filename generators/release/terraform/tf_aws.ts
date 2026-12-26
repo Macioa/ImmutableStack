@@ -12,29 +12,51 @@
  */
 import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
-import { containerPort, runnable, databases } from "@/generators/init_docker/docker_names";
+import { containerPort, databases } from "@/generators/init_docker/docker_names";
 import {
   SECRET_VARIABLES,
   INFISICAL_PROVIDER,
   infisical,
   dbPasswords,
   hasEndpoint,
+  endpointsOf,
   releaseEnv,
-  dbSecrets,
-  dbSecretsFirst,
+  dbSettings,
+  secretKey,
+  savedSettings,
+  savedSettingsFirst,
   dependsOn,
   queueVariables,
   cloudName,
   releaseResource,
   header,
   timeSeriesComment,
+  type DbAccess,
+  type Setting,
 } from "./tf_common";
 import { attributes } from "./hcl";
-import { functionWorkers, releaseQueues, serverComponents, type ReleaseQueue } from "./tf_queues";
-import { assumeRole, awsQueues, lambdaDbHost } from "./tf_aws_queue";
+import {
+  functionWorkers,
+  queueSettings,
+  releaseQueues,
+  serverComponents,
+  type ReleaseQueue,
+} from "./tf_queues";
+import { assumeRole, awsQueues, awsTls, LAMBDA_DB } from "./tf_aws_queue";
+import { FROM_CALLERS, FROM_LOAD_BALANCER, ingressRule } from "./tf_aws_ingress";
+import {
+  PUBLIC_VARIABLES,
+  awsLoadBalancer,
+  listenerName,
+  loadBalanced,
+  publicRoutes,
+} from "./tf_aws_public";
 import type { Release } from "../gen_release_dockerfile";
 
-const dbHost = (db: Component) => `aws_db_instance.${db.app}.address`;
+const SERVER_DB: DbAccess = {
+  host: (db) => `aws_db_instance.${db.app}.address`,
+  tls: awsTls,
+};
 
 const database = (env: string) => (db: Component) =>
   `${timeSeriesComment("aws", db)}resource "aws_db_instance" "${db.app}" {
@@ -56,22 +78,15 @@ const containerEnv = (pairs: [string, string][]) =>
 
 const WEB_INGRESS_VARIABLE = `variable "ingress_cidrs" {
   type        = list(string)
-  description = "CIDR blocks allowed to reach the web containers, e.g. a load balancer's subnet"
+  description = "CIDR blocks allowed to reach the web containers, or the load balancer of a public release"
   default     = ["0.0.0.0/0"]
 }`;
 
-/** One rule per port the release's endpoints listen on */
-const webIngress = (endpoints: Component[]) =>
+/** One rule per port the release's endpoints listen on, for its load balancer alone when it is public */
+const webIngress = (endpoints: Component[], { isPublic }: Release) =>
   [...new Set(endpoints.map(containerPort))]
-    .map(
-      (port) => `
-  ingress {
-    from_port   = ${port}
-    to_port     = ${port}
-    protocol    = "tcp"
-    cidr_blocks = var.ingress_cidrs
-  }`,
-    )
+    .map(ingressRule(isPublic ? FROM_LOAD_BALANCER : FROM_CALLERS))
+    .map((rule) => `\n${rule}`)
     .join("");
 
 const publisherRoleAndLogs = (component: Component, publishes: boolean) =>
@@ -91,9 +106,11 @@ const publisherRoleAndLogs = (component: Component, publishes: boolean) =>
     : { role: "", logs: "" };
 
 const service =
-  (appData: AppData, release: Release, queues: ReleaseQueue[]) => (component: Component) => {
+  (appData: AppData, release: Release, queues: ReleaseQueue[], settings: Setting[]) =>
+  (component: Component) => {
     const { env } = release,
       extras = publisherRoleAndLogs(component, queues.length > 0),
+      isBalanced = Boolean(release.isPublic) && hasEndpoint(appData, component),
       ports = hasEndpoint(appData, component)
         ? [
             ["portMappings", `[{ containerPort = ${containerPort(component)} }]`] as [
@@ -123,7 +140,7 @@ resource "aws_ecs_task_definition" "${component.name}" {
     {
 ${attributes(definition, 6)}
       environment = [
-${containerEnv(releaseEnv(appData, release, component, { dbHost }))}
+${containerEnv(releaseEnv(appData, release, component, settings))}
       ]${extras.logs}
     }
   ])
@@ -139,7 +156,10 @@ resource "aws_ecs_service" "${component.name}" {
     subnets          = local.subnet_ids
     security_groups  = [aws_security_group.app.id]
     assign_public_ip = var.assign_public_ip
-  }${dependsOn(dbSecretsFirst(release))}
+  }${isBalanced ? loadBalanced(component) : ""}${dependsOn([
+    ...savedSettingsFirst(release, settings),
+    ...(isBalanced ? [listenerName(component)] : []),
+  ])}
 }`;
   };
 
@@ -162,9 +182,17 @@ resource "aws_iam_role_policy_attachment" "task_execution" {
 
 const tf_aws = (appData: AppData, release: Release, name: string) => {
   const queues = releaseQueues(appData, release, "aws"),
-    servers = serverComponents(release, queues).map(service(appData, release, queues)),
-    endpoints = runnable(release.components).filter((c) => hasEndpoint(appData, c)),
-    host = functionWorkers(queues).length ? lambdaDbHost : dbHost;
+    dbs = databases(release.components),
+    settingsFor = (access: DbAccess) => [
+      ...dbs.flatMap(dbSettings(appData, access)),
+      ...queueSettings(appData, release, queues, "aws"),
+    ],
+    servers = serverComponents(release, queues).map(
+      service(appData, release, queues, settingsFor(SERVER_DB)),
+    ),
+    endpoints = endpointsOf(appData, release),
+    balancer = release.isPublic ? awsLoadBalancer(appData, release, publicRoutes(endpoints)) : "",
+    saved = settingsFor(functionWorkers(queues).length ? LAMBDA_DB : SERVER_DB);
   return `${header("aws", name)}
 terraform {
   required_providers {
@@ -199,7 +227,7 @@ variable "assign_public_ip" {
   default = false
 }
 
-${endpoints.length ? `${WEB_INGRESS_VARIABLE}\n\n` : ""}${SECRET_VARIABLES}
+${endpoints.length ? `${WEB_INGRESS_VARIABLE}\n\n` : ""}${release.isPublic ? `${PUBLIC_VARIABLES}\n\n` : ""}${SECRET_VARIABLES}
 ${queues.length ? `\n${queueVariables(queues)}\n` : ""}
 ${infisical(release.env)}
 
@@ -236,7 +264,7 @@ resource "aws_security_group" "app" {
     to_port   = 0
     protocol  = "-1"
     self      = true
-  }${webIngress(endpoints)}
+  }${webIngress(endpoints, release)}
   egress {
     from_port   = 0
     to_port     = 0
@@ -250,7 +278,7 @@ resource "aws_db_subnet_group" "app" {
   subnet_ids = local.subnet_ids
 }
 
-${[...databases(release.components).map(database(release.env)), dbSecrets(appData, release, host), ...servers, awsQueues(appData, release, queues)].filter(Boolean).join("\n\n")}
+${[secretKey(appData, release), ...dbs.map(database(release.env)), savedSettings(appData, release, saved), balancer, ...servers, awsQueues(appData, release, queues)].filter(Boolean).join("\n\n")}
 `;
 };
 

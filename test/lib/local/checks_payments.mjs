@@ -240,6 +240,12 @@ const stripeChecks = [
   ...check,
 }));
 
+/** PayPal's sandbox is slow at times: only a timeout is asked again */
+const askPayPal = async (env, tries = 2) => {
+  const { answer } = await runScript("paypal_cancel", env);
+  return tries && answer.endsWith("timeout") ? askPayPal(env, tries - 1) : answer;
+};
+
 const paypalChecks = [
   {
     name: "PayPal: opens the sandbox checkout",
@@ -257,7 +263,7 @@ const paypalChecks = [
   {
     name: "PayPal: canceling a subscription asks PayPal",
     run: async ({ page, env }) => {
-      const { answer } = await runScript("paypal_cancel", env);
+      const answer = await askPayPal(env);
       expectEqual(answer, "404", "PayPal's answer about a made-up subscription");
       await evidence(page, "PayPal test cancel", [
         ["Subscription", "a made-up one"],

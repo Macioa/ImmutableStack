@@ -11,6 +11,7 @@
 import { gen_queue, baseName, queueApp, queueComponent, QueueOpts } from "@/generators/add_queue";
 import {
   inject_queue_to_core,
+  inject_queue_names,
   inject_queue_entry,
   inject_lib_app_to_umbrella,
   inject_queue_gitignore,
@@ -30,6 +31,7 @@ const add_queue = async (appData: AppData, { name: given, type }: QueueOpts) => 
     _logged = log({ level: 2, color: "BLUE" }, `\nGenerating ${type}: ${app}...`),
     generated = await gen_queue(appData, opts),
     core = await inject_queue_to_core(appData),
+    names = await inject_queue_names(appData),
     umbrella = await inject_lib_app_to_umbrella(appData, { app }),
     gitignore = await inject_queue_gitignore(appData),
     componentConfigAfterCoreWritesConfigExs = await inject_component_to_config(appData, {
@@ -42,6 +44,7 @@ const add_queue = async (appData: AppData, { name: given, type }: QueueOpts) => 
   return [
     generated,
     core,
+    names,
     umbrella,
     gitignore,
     componentConfigAfterCoreWritesConfigExs,

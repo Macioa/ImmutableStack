@@ -28,7 +28,7 @@ defmodule ${AppNameCamel}.ViteDevSupervisor do
 
   ## Examples
 
-      # Started by the web app's application in dev
+      # Started by the web app's application in dev, under \`mix phx.server\`
       children = [{${AppNameCamel}.ViteDevSupervisor, []}]
 
   On start it kills existing Vite servers for every UI, then checks their health every

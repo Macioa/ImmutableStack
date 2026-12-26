@@ -1053,7 +1053,7 @@ dep or route.
 
 ## generators/init_docker/docker_names.ts
 
-- **Exports:** `IMAGES`, `CONTAINER_PORT`, `SYNTAX`, `pgStage`, `baseStages`, `componentFile`, `dbEnvPrefix`, `containerPort`, `runnable`, `servable`, `mobiles`, `databases`
+- **Exports:** `IMAGES`, `CONTAINER_PORT`, `AWS_DB_CA_FILE`, `RDS_AUTHORITIES`, `SYNTAX`, `pgStage`, `baseStages`, `componentFile`, `dbEnvPrefix`, `containerPort`, `runnable`, `servable`, `mobiles`, `databases`
 
 ## generators/init_docker/gen_docker_component.ts
 
@@ -1432,18 +1432,34 @@ dep or route.
 
 - **Exports:** `tf_aws`
 
+## generators/release/terraform/tf_aws_ingress.ts
+
+- **Exports:** `ingressRule`, `FROM_CALLERS`, `FROM_LOAD_BALANCER`
+
+## generators/release/terraform/tf_aws_public.ts
+
+- **Exports:** `PUBLIC_VARIABLES`, `publicRoutes`, `awsLoadBalancer`, `loadBalanced`, `listenerName`
+
 ## generators/release/terraform/tf_aws_queue.ts
 
-- **Exports:** `assumeRole`, `awsQueues`, `lambdaDbHost`
+- **Exports:** `assumeRole`, `awsQueues`, `awsTls`, `LAMBDA_DB`
 
 ## generators/release/terraform/tf_azure.ts
 
 - **Exports:** `tf_azure`
 - **Elixir modules:** `Microsoft.DBforPostgreSQL`, `Microsoft.Network`
 
+## generators/release/terraform/tf_azure_app.ts
+
+- **Exports:** `containerApp`
+
+## generators/release/terraform/tf_azure_queue.ts
+
+- **Exports:** `azureQueues`, `connectionSetting`
+
 ## generators/release/terraform/tf_common.ts
 
-- **Exports:** `CLOUDS`, `SECRET_VARIABLES`, `INFISICAL_PROVIDER`, `infisical`, `dbPasswords`, `hasEndpoint`, `releaseEnv`, `dbSecrets`, `dbSecretsFirst`, `dependsOn`, `infisicalVariables`, `isProd`, `dbSettings`, `queueVariables`, `COMMON_VARIABLES`, `INGRESS_VARIABLE`, `cloudName`, `releaseResource`, `header`, `timeSeriesUnsupported`, `timeSeriesWarning`, `timeSeriesComment`
+- **Exports:** `CLOUDS`, `SECRET_VARIABLES`, `INFISICAL_PROVIDER`, `infisical`, `dbPasswords`, `hasEndpoint`, `endpointsOf`, `releaseEnv`, `secretKey`, `savedSettings`, `savedSettingsFirst`, `dependsOn`, `isProd`, `dbSettings`, `queueVariables`, `ingressVariable`, `cloudName`, `releaseResource`, `header`, `timeSeriesUnsupported`, `timeSeriesWarning`, `timeSeriesComment`
 
 ## generators/release/terraform/tf_gcp.ts
 
@@ -1455,7 +1471,8 @@ dep or route.
 
 ## generators/release/terraform/tf_queues.ts
 
-- **Exports:** `releaseQueues`, `queueWarnings`, `functionWorkers`, `serverComponents`, `queueOfWorker`
+- **Exports:** `releaseQueues`, `queueSettings`, `queueWarnings`, `functionWorkers`, `serverComponents`, `queueOfWorker`
+- **Edits:** `config`
 
 ## generators/secure_gen/gen_vault_controllers.ts
 
@@ -1638,7 +1655,7 @@ dep or route.
 
 ## injectors/add_queue/index.ts
 
-- **Exports:** `inject_lib_app_to_umbrella`, `inject_queue_gitignore`, `inject_queue_entry`, `inject_queue_to_core`
+- **Exports:** `inject_lib_app_to_umbrella`, `inject_queue_gitignore`, `inject_queue_entry`, `inject_queue_names`, `inject_queue_to_core`
 
 ## injectors/add_queue/inject_lib_app_to_umbrella.ts
 
@@ -1649,6 +1666,12 @@ dep or route.
 
 - **Exports:** `inject_queue_entry`
 - **Edits:** `config/config.exs`
+
+## injectors/add_queue/inject_queue_names.ts
+
+- **Exports:** `inject_queue_names`
+- **Edits:** `config`
+- **Config:** `:imm_queue`
 
 ## injectors/add_queue/inject_queue_to_core.ts
 
@@ -2034,7 +2057,7 @@ dep or route.
 
 ## injectors/shared/runtime_config.ts
 
-- **Exports:** `PROD_BLOCK`, `inject_after_settings`, `inject_before_prod`, `insert_once_before`
+- **Exports:** `PROD_BLOCK`, `inject_after_settings`, `inject_before_prod`, `insert_once_before`, `releaseHolds`, `secretKeyBase`
 - **Edits:** `config`
 - **Config:** `:my_app, :limit`
 

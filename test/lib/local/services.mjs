@@ -22,6 +22,8 @@ const DATA_DIR = join(WORK_DIR, "postgres");
 const KAFKA_IMAGE = "apache/kafka:3.9.0";
 const TIMESCALE_IMAGE = "timescale/timescaledb:latest-pg17";
 const KAFKA = "imm_e2e_kafka";
+/** Where Kafka answers what shares its network */
+const KAFKA_INSIDE_PORT = 9094;
 /** The log stream made by add_queue events */
 const TOPIC = "events";
 const TIMESCALE = "imm_e2e_timescale";
@@ -156,4 +158,4 @@ const startContainers = async () => {
   return { docker: true, kafkaPort, metricsPort, stop: removeContainers };
 };
 
-export { startPostgres, startContainers, docker };
+export { startPostgres, startContainers, docker, KAFKA, KAFKA_INSIDE_PORT };
