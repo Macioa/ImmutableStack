@@ -106,12 +106,15 @@ const add_payments_mix_dependency = async (data: PaymentsAppData) => {
   return formatted([...new Set([...auth, ...mishka])]);
 };
 
-/** mishka_installer's registry (outside Mishka CMS), the keys plugin and the webhook listener, before the endpoint
+/**
+ * mishka_installer's registry (outside Mishka CMS), the keys plugin, the webhook listener and member
+ * billing, before the endpoint. Each is its own edit, so a rerun adds what an earlier version lacked
  */
-const add_payments_application = ({ BillingDir, BillingApp, Web }: PaymentsAppData) =>
-  formatted(
-    edit_once(
-      join(BillingDir, `lib/${BillingApp}/application.ex`),
+const add_payments_application = ({ BillingDir, BillingApp, Web }: PaymentsAppData) => {
+  const file = join(BillingDir, `lib/${BillingApp}/application.ex`);
+  return formatted([
+    ...edit_once(
+      file,
       "MishkaPay.Registry",
       new RegExp(`(\\n\\s*)(${Web}\\.Endpoint\\n)`),
       (m) =>
@@ -121,7 +124,15 @@ const add_payments_application = ({ BillingDir, BillingApp, Web }: PaymentsAppDa
         ),
       "add_payments_application",
     ),
-  );
+    ...edit_once(
+      file,
+      `${Web}.Payments.MemberBilling`,
+      new RegExp(`${Web}\\.Payments\\.WebhookListener,\\n`),
+      (m) => `${m}        ${Web}.Payments.MemberBilling,\n`,
+      "add_payments_application",
+    ),
+  ]);
+};
 
 const add_payments_endpoint = ({ BillingDir, BillingApp }: PaymentsAppData) =>
   formatted(
@@ -157,16 +168,34 @@ const signedInPaymentRoutes = (Web: string) => `
   end
 `;
 
-const add_payments_router = ({ BillingDir, BillingApp, Web }: PaymentsAppData) =>
-  formatted(
-    edit_once(
-      join(BillingDir, `lib/${BillingApp}/router.ex`),
+const PLAN_CHANGE_ROUTES = `
+    delete("/plans/:id", PaymentsJSONController, :retire_plan)
+    get("/subscription", PaymentsJSONController, :subscription)
+    put("/subscription", PaymentsJSONController, :switch_plan)
+    delete("/subscription", PaymentsJSONController, :cancel)
+    post("/subscription/preview", PaymentsJSONController, :preview_switch)
+    post("/subscription/resume", PaymentsJSONController, :resume)`;
+
+/** Plan changes go above "/:id", which would answer them, also in a router made before they existed */
+const add_payments_router = ({ BillingDir, BillingApp, Web }: PaymentsAppData) => {
+  const file = join(BillingDir, `lib/${BillingApp}/router.ex`);
+  return formatted([
+    ...edit_once(
+      file,
       "PaymentsJSONController",
       /(\n\s*if Application\.compile_env\(:\w+, :dev_routes\) do)/,
       (m) => `${signedInPaymentRoutes(Web)}${m}`,
       "add_payments_router",
     ),
-  );
+    ...edit_once(
+      file,
+      ":switch_plan",
+      /\n\s*get\(?\s*"\/", PaymentsJSONController, :index\)?/,
+      (m) => `${PLAN_CHANGE_ROUTES}${m}`,
+      "add_payments_router",
+    ),
+  ]);
+};
 
 const ROOT_CONFIG = `
 # Payments (immutable -add_payments): mishka_pay's providers
@@ -206,19 +235,30 @@ const add_payments_runtime_config = ({ UmbrellaDir }: PaymentsAppData) =>
     ),
   );
 
-/** Tests charge nothing: the Fake gateway, and mishka_pay's HTTP client stubbed if anything reaches it
+/**
+ * Tests charge nothing: the Fake gateway, and mishka_pay's HTTP client stubbed if anything reaches
+ * it. Member billing would use the database outside a test's sandbox, so it is off
  */
-const add_payments_test_config = ({ UmbrellaDir, BillingApp, Web }: PaymentsAppData) =>
-  formatted(
-    edit_once(
-      envConfigFile(UmbrellaDir, "test"),
+const add_payments_test_config = ({ UmbrellaDir, BillingApp, Web }: PaymentsAppData) => {
+  const file = envConfigFile(UmbrellaDir, "test");
+  return formatted([
+    ...edit_once(
+      file,
       ":payments_gateway",
       /(import Config\n)/,
       (m) =>
         `${m}\n# Payments run on the Fake gateway in tests: no keys, no network\nconfig :${BillingApp}, :payments_gateway, ${Web}.Payments.Gateway.Fake\nconfig :mishka_pay, req_options: [plug: {Req.Test, MishkaPay.Client}]\n`,
       "add_payments_test_config",
     ),
-  );
+    ...edit_once(
+      file,
+      ":member_billing",
+      /\nconfig :\w+, :payments_gateway, .*\n/,
+      (m) => `${m}config :${BillingApp}, :member_billing, false\n`,
+      "add_payments_test_config",
+    ),
+  ]);
+};
 
 const PAYMENT_GROUPS: KeyGroup[] = [
   {

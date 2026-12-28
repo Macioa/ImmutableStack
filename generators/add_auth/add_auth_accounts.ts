@@ -28,6 +28,9 @@ const add_auth_accounts_context = async ({
 
       {:ok, user} = ${ApiNameCamel}.Accounts.register_user(%{email: "ada@example.com", password: "a long password"})
       ${ApiNameCamel}.Accounts.get_user_by_email_and_password("ada@example.com", "a long password")
+
+  Changes to who is in an account are announced as {:account_members_changed, account_ids} on
+  \`members_topic/0\`, for apps that count members, such as billing.
   """
 
   import Ecto.Query, warn: false
@@ -35,6 +38,7 @@ const add_auth_accounts_context = async ({
   alias Ithibati.Identity.Instance
   alias Ithibati.Identity.Sessions
   alias Ithibati.Web.Gate
+  alias Phoenix.PubSub
 
   alias ${ApiNameCamel}.Accounts.SessionRotation
 
@@ -531,9 +535,19 @@ const add_auth_accounts_context = async ({
         {:error, :already_member}
 
       result ->
-        result
+        announce_members(result, [id])
     end
   end
+
+  @doc "The topic account member changes are announced on."
+  def members_topic, do: "auth:account_members"
+
+  defp announce_members({:ok, _changed} = result, account_ids) do
+    PubSub.broadcast(${AppNameCamel}.PubSub, members_topic(), {:account_members_changed, account_ids})
+    result
+  end
+
+  defp announce_members(error, _account_ids), do: error
 
   @doc "Removes the member and the access they hold from the account. The owner stays."
   def remove_account_member(%Account{owner_id: owner_id}, %User{id: owner_id}),
@@ -545,7 +559,7 @@ const add_auth_accounts_context = async ({
     |> Ecto.Multi.delete_all(:access, Offers.held_from(id, user_id))
     |> Repo.transaction()
     |> case do
-      {:ok, %{member: {count, _}}} -> {:ok, count}
+      {:ok, %{member: {count, _}}} -> announce_members({:ok, count}, [id])
       {:error, _step, reason, _changes} -> {:error, reason}
     end
   end
@@ -726,7 +740,7 @@ const add_auth_accounts_context = async ({
     end)
     |> Repo.transaction()
     |> case do
-      {:ok, %{account: account}} -> {:ok, account}
+      {:ok, %{account: account}} -> announce_members({:ok, account}, [account.id])
       {:error, _step, changeset, _changes} -> {:error, changeset}
     end
   end
@@ -817,8 +831,12 @@ const add_auth_accounts_context = async ({
 
   @doc "Moves the account and everything beneath it. \`nil\` makes it top-level."
   def move_account(%Account{} = account, new_parent_id) do
-    with :ok <- allow_move(account, new_parent_id),
-         do: account |> Account.changeset(%{parent_account_id: new_parent_id}) |> Repo.update()
+    with :ok <- allow_move(account, new_parent_id) do
+      account
+      |> Account.changeset(%{parent_account_id: new_parent_id})
+      |> Repo.update()
+      |> announce_members(Enum.reject([account.id, account.parent_account_id], &is_nil/1))
+    end
   end
 
   defp allow_move(_account, nil), do: :ok
@@ -837,7 +855,10 @@ const add_auth_accounts_context = async ({
   def delete_account(%Account{id: id} = account) do
     if Repo.exists?(from(a in Account, where: a.parent_account_id == ^id)),
       do: {:error, :has_children},
-      else: Repo.delete(account)
+      else:
+        account
+        |> Repo.delete()
+        |> announce_members(Enum.reject([id, account.parent_account_id], &is_nil/1))
   end
 
   @doc "Whether this is the only account the user is a direct member of."

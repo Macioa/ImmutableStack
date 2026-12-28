@@ -14,7 +14,8 @@ import type { PaymentsAppData } from "./payments_app_data";
 
 /** Requests for every UI: plans offered to an account, checkout, and payment status */
 const requests = ({ ApiPort }: PaymentsAppData) => `/**
- * Requests for the billing API: providers, plans, entitlements, payments and checkout.
+ * Requests for the billing API: providers, plans, the account's subscription, entitlements,
+ * payments and checkout.
  *
  * @module requests/Payments
  * @example
@@ -49,6 +50,10 @@ interface SubscriptionPlan extends Plan {
   interval: "day" | "week" | "month" | "year";
   interval_count: number;
   trial_days: number;
+  pricing: "flat" | "per_member";
+  audience: "solo" | "group" | "both";
+  tier: number;
+  limits: Record<string, unknown>;
 }
 
 interface Plans {
@@ -59,8 +64,18 @@ interface Plans {
 interface Payment {
   id: string;
   provider: string;
-  status: "pending" | "requires_action" | "authorized" | "paid" | "partially_refunded" | "refunded" | "failed" | "canceled";
+  status:
+    | "pending"
+    | "requires_action"
+    | "authorized"
+    | "paid"
+    | "partially_refunded"
+    | "refunded"
+    | "failed"
+    | "canceled";
+  kind: "charge" | "credit";
   amount: string;
+  refunded_amount: string;
   currency: string;
   checkout_id: string | null;
   checkout_url: string | null;
@@ -74,7 +89,17 @@ interface Payment {
 
 interface Subscription {
   id: string;
-  status: "incomplete" | "incomplete_expired" | "trialing" | "active" | "past_due" | "unpaid" | "paused" | "canceled";
+  provider: string;
+  quantity: number;
+  status:
+    | "incomplete"
+    | "incomplete_expired"
+    | "trialing"
+    | "active"
+    | "past_due"
+    | "unpaid"
+    | "paused"
+    | "canceled";
   current_period_start: string | null;
   current_period_end: string | null;
   cancel_at_period_end: boolean;
@@ -95,6 +120,29 @@ interface Purchase {
 interface Entitlements {
   subscriptions: Subscription[];
   purchases: Purchase[];
+}
+
+/** credit_as: taken off today's charge, or paid back after it where the provider sells the plan anew */
+interface SwitchPreview {
+  credit: string;
+  credit_as: "first_bill" | "refund";
+  charge_today: string;
+  next_bill: string;
+  next_bill_at: string;
+  currency: string;
+  quantity: number;
+}
+
+interface PlanSwitch {
+  subscription: Subscription;
+  payment: Payment | null;
+}
+
+interface SwitchParams {
+  account_id: string;
+  plan_id: string;
+  success_url?: string;
+  cancel_url?: string;
 }
 
 interface CheckoutParams {
@@ -122,21 +170,107 @@ const json = (method: string, body?: unknown): RequestInit => ({
 const query = (params: Record<string, string>) => new URLSearchParams(params).toString();
 
 const getProviders = (dispatch?: Dispatch) =>
-  paymentsAPI<{ data: string[] }>({ name: "getPaymentProviders", route: "api/payments/providers", options: json("GET") }, dispatch);
-
-const getPlans = (account_id: string, dispatch?: Dispatch) =>
-  paymentsAPI<{ data: Plans }>(
-    { name: "getPlans", route: \`api/payments/plans?\${query({ account_id })}\`, options: json("GET") },
+  paymentsAPI<{ data: string[] }>(
+    { name: "getPaymentProviders", route: "api/payments/providers", options: json("GET") },
     dispatch,
   );
 
-const createPlan = (kind: PlanKind, account_id: string, plan: Partial<SubscriptionPlan>, dispatch?: Dispatch) =>
-  paymentsAPI<{ data: Plan }>({ name: "createPlan", route: "api/payments/plans", options: json("POST", { kind, account_id, plan }) }, dispatch);
+const getPlans = (account_id: string, dispatch?: Dispatch) =>
+  paymentsAPI<{ data: Plans }>(
+    {
+      name: "getPlans",
+      route: \`api/payments/plans?\${query({ account_id })}\`,
+      options: json("GET"),
+    },
+    dispatch,
+  );
+
+/** App admins only. Without an account the plan is offered to everyone */
+const createPlan = (
+  kind: PlanKind,
+  account_id: string | null,
+  plan: Partial<SubscriptionPlan>,
+  dispatch?: Dispatch,
+) =>
+  paymentsAPI<{ data: Plan }>(
+    {
+      name: "createPlan",
+      route: "api/payments/plans",
+      options: json("POST", { kind, account_id, plan }),
+    },
+    dispatch,
+  );
+
+/** App admins only. Accounts that have the plan keep it */
+const retirePlan = (id: string, dispatch?: Dispatch) =>
+  paymentsAPI<null>(
+    { name: "retirePlan", route: \`api/payments/plans/\${id}\`, options: json("DELETE") },
+    dispatch,
+  );
+
+/** The subscription the account goes by: its own, or one from above that covers it */
+const getSubscription = (account_id: string, dispatch?: Dispatch) =>
+  paymentsAPI<{ data: Subscription | null }>(
+    {
+      name: "getSubscription",
+      route: \`api/payments/subscription?\${query({ account_id })}\`,
+      options: json("GET"),
+    },
+    dispatch,
+  );
+
+const previewSwitch = (params: SwitchParams, dispatch?: Dispatch) =>
+  paymentsAPI<{ data: SwitchPreview }>(
+    {
+      name: "previewSwitch",
+      route: "api/payments/subscription/preview",
+      options: json("POST", params),
+    },
+    dispatch,
+  );
+
+/** Switches at once, or opens the provider's page to approve the new plan */
+const switchPlan = (params: SwitchParams, dispatch?: Dispatch) =>
+  paymentsAPI<{ data: PlanSwitch }>(
+    {
+      name: "switchPlan",
+      route: "api/payments/subscription",
+      options: json("PUT", params),
+      callback: ({ data }: { data: PlanSwitch }) =>
+        data?.payment?.checkout_url && window.location.assign(data.payment.checkout_url),
+    },
+    dispatch,
+  );
+
+/** The plan stays until the period already paid for ends */
+const cancelSubscription = (account_id: string, dispatch?: Dispatch) =>
+  paymentsAPI<{ data: Subscription }>(
+    {
+      name: "cancelSubscription",
+      route: \`api/payments/subscription?\${query({ account_id })}\`,
+      options: json("DELETE"),
+    },
+    dispatch,
+  );
+
+const resumeSubscription = (account_id: string, dispatch?: Dispatch) =>
+  paymentsAPI<{ data: Subscription }>(
+    {
+      name: "resumeSubscription",
+      route: "api/payments/subscription/resume",
+      options: json("POST", { account_id }),
+    },
+    dispatch,
+  );
 
 /** What covers the account now: its own and its ancestors' subtree subscriptions and purchases */
 const getEntitlements = (account_id: string, dispatch?: Dispatch) =>
   paymentsAPI<{ data: Entitlements }>(
-    { name: "getEntitlements", route: \`api/payments/entitlements?\${query({ account_id })}\`, options: json("GET") },
+    {
+      name: "getEntitlements",
+      route: \`api/payments/entitlements?\${query({ account_id })}\`,
+      options: json("GET"),
+    },
     dispatch,
   );
 
@@ -147,7 +281,10 @@ const listPayments = (account_id: string, dispatch?: Dispatch) =>
   );
 
 const getPayment = (id: string, dispatch?: Dispatch) =>
-  paymentsAPI<{ data: Payment }>({ name: "getPayment", route: \`api/payments/\${id}\`, options: json("GET") }, dispatch);
+  paymentsAPI<{ data: Payment }>(
+    { name: "getPayment", route: \`api/payments/\${id}\`, options: json("GET") },
+    dispatch,
+  );
 
 /** Opens the provider's checkout page once the payment is recorded */
 const checkout = (params: CheckoutParams, dispatch?: Dispatch) =>
@@ -156,13 +293,41 @@ const checkout = (params: CheckoutParams, dispatch?: Dispatch) =>
       name: "checkout",
       route: "api/payments/checkout",
       options: json("POST", params),
-      callback: ({ data }: { data: Payment }) => data?.checkout_url && window.location.assign(data.checkout_url),
+      callback: ({ data }: { data: Payment }) =>
+        data?.checkout_url && window.location.assign(data.checkout_url),
     },
     dispatch,
   );
 
-export { getProviders, getPlans, createPlan, getEntitlements, listPayments, getPayment, checkout };
-export type { Plan, SubscriptionPlan, Plans, Payment, Subscription, Purchase, Entitlements, PlanKind, CheckoutParams };
+export {
+  getProviders,
+  getPlans,
+  createPlan,
+  retirePlan,
+  getSubscription,
+  previewSwitch,
+  switchPlan,
+  cancelSubscription,
+  resumeSubscription,
+  getEntitlements,
+  listPayments,
+  getPayment,
+  checkout,
+};
+export type {
+  Plan,
+  SubscriptionPlan,
+  Plans,
+  Payment,
+  Subscription,
+  Purchase,
+  Entitlements,
+  PlanKind,
+  CheckoutParams,
+  SwitchParams,
+  SwitchPreview,
+  PlanSwitch,
+};
 `;
 
 const gen_payments_typescript = async (data: PaymentsAppData) =>

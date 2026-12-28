@@ -112,13 +112,6 @@ ${setup(data)}
       assert Payments.active_subscriptions(sub.id) == []
     end
 
-    test "canceling ends access", %{owner: owner, sub: sub, plans: plans} do
-      buy(owner, sub, plans["Individual Monthly"])
-      [subscription] = Payments.active_subscriptions(sub.id)
-      assert {:ok, %{status: "canceled", canceled_at: %DateTime{}}} = Payments.cancel_subscription(subscription)
-      assert Payments.active_subscriptions(sub.id) == []
-    end
-
     test "a trial counts until trial_end", %{owner: owner, sub: sub} do
       {:ok, plan} = Payments.create_plan("subscription", nil, %{"name" => "Trial", "price" => "0.01", "trial_days" => 7})
       buy(owner, sub, plan)
@@ -183,6 +176,8 @@ const controller_test = (
 
   alias Ithibati.Identity.Sessions
 
+  alias ${data.AuthWeb}.Accounts
+
 ${setup(data)}
   defp api(user) do
     token = user |> Sessions.generate_session_token() |> Base.url_encode64()
@@ -204,10 +199,74 @@ ${setup(data)}
     assert user() |> api() |> get("/api/payments/plans", %{account_id: sub.id}) |> response(403)
   end
 
-  test "adds an account's own plan", %{owner: owner, master: master} do
-    plan = %{name: "Custom", price: "0.01", coverage: "subtree"}
-    %{"data" => %{"name" => "Custom", "coverage" => "subtree"}} =
-      owner |> api() |> post("/api/payments/plans", %{kind: "purchase", account_id: master.id, plan: plan}) |> json_response(201)
+  test "only app admins add and retire plans", %{owner: owner, master: master} do
+    params = %{
+      kind: "purchase",
+      account_id: master.id,
+      plan: %{name: "Custom", price: "0.01", coverage: "subtree"}
+    }
+
+    assert owner |> api() |> post("/api/payments/plans", params) |> response(403)
+
+    admin = user()
+    {:ok, _} = Accounts.grant_access(admin, "admin")
+
+    %{"data" => %{"id" => id, "name" => "Custom", "coverage" => "subtree"}} =
+      admin |> api() |> post("/api/payments/plans", params) |> json_response(201)
+
+    everyone = %{params | plan: %{name: "All", price: "1.00"}} |> Map.delete(:account_id)
+
+    %{"data" => %{"billing_account_id" => nil}} =
+      admin |> api() |> post("/api/payments/plans", everyone) |> json_response(201)
+
+    assert owner |> api() |> delete("/api/payments/plans/#{id}") |> response(403)
+    assert admin |> api() |> delete("/api/payments/plans/#{id}") |> response(204)
+  end
+
+  test "preview, switch, cancel and resume a subscription", %{
+    owner: owner,
+    master: master,
+    plans: plans
+  } do
+    account = %{account_id: master.id}
+    member = user()
+    {:ok, _} = Accounts.add_account_member(master, member)
+    path = "/api/payments/subscription"
+
+    assert %{"data" => nil} = owner |> api() |> get(path, account) |> json_response(200)
+    buy = Map.merge(account, %{plan_kind: "subscription", plan_id: plans["Team Monthly"].id})
+
+    %{"data" => %{"id" => id, "checkout_id" => checkout_id}} =
+      owner |> api() |> post("/api/payments/checkout", buy) |> json_response(201)
+
+    Fake.complete(checkout_id)
+    assert owner |> api() |> get("/api/payments/#{id}") |> json_response(200)
+    assert owner |> api() |> post("/api/payments/checkout", buy) |> response(409)
+
+    switch = Map.put(account, :plan_id, plans["Individual Monthly"].id)
+
+    %{"data" => %{"credit_as" => "first_bill", "next_bill" => next_bill}} =
+      owner |> api() |> post(path <> "/preview", switch) |> json_response(200)
+
+    assert Decimal.equal?(next_bill, "0.50")
+
+    assert member |> api() |> put(path, switch) |> response(403)
+
+    %{"data" => %{"payment" => nil, "subscription" => %{"plan" => %{"name" => name}}}} =
+      owner |> api() |> put(path, switch) |> json_response(200)
+
+    assert name == "Individual Monthly"
+    assert owner |> api() |> put(path, switch) |> response(409)
+    assert member |> api() |> delete(path <> "?account_id=" <> master.id) |> response(403)
+
+    %{"data" => %{"cancel_at_period_end" => true}} =
+      owner |> api() |> delete(path <> "?account_id=" <> master.id) |> json_response(200)
+
+    %{"data" => %{"cancel_at_period_end" => true, "quantity" => 1}} =
+      member |> api() |> get(path, account) |> json_response(200)
+
+    %{"data" => %{"cancel_at_period_end" => false}} =
+      owner |> api() |> post(path <> "/resume", account) |> json_response(200)
   end
 
   test "checkout, pay, then entitlements and payments", %{owner: owner, master: master, sub: sub, plans: plans} do

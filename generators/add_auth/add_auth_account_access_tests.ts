@@ -342,6 +342,24 @@ const account_access_test = ({
     end
   end
 
+  test "changes to who is in an account are announced", %{a: a, b: b, c: c} do
+    Phoenix.PubSub.subscribe(${AppNameCamel}.PubSub, Accounts.members_topic())
+    [a_id, b_id, c_id] = [a.id, b.id, c.id]
+    joiner = user()
+
+    {:ok, _} = Accounts.add_account_member(a, joiner)
+    assert_received {:account_members_changed, [^a_id]}
+    {:error, :already_member} = Accounts.add_account_member(a, joiner)
+    refute_received {:account_members_changed, [^a_id]}
+    {:ok, 1} = Accounts.remove_account_member(a, joiner)
+    assert_received {:account_members_changed, [^a_id]}
+
+    {:ok, moved} = Accounts.move_account(c, a_id)
+    assert_received {:account_members_changed, [^c_id, ^b_id]}
+    {:ok, _} = Accounts.delete_account(moved)
+    assert_received {:account_members_changed, [^c_id, ^a_id]}
+  end
+
   test "grants and account access stay in their own tables", %{owner: owner, a: a} do
     {:ok, _} = Accounts.grant_access(owner, "app_tag")
     a |> offer(tag: "reports") |> hold(owner)

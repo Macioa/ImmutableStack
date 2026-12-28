@@ -13,12 +13,10 @@ import { generateFile } from "..";
 import type { PaymentsAppData } from "./payments_app_data";
 import { migration_timestamp } from "@/utils/migration_timestamp";
 
-const BASE_NAME = "create_billing_tables.exs";
-
-/** A rerun keeps the migration's first version, so Ecto never sees it twice */
-const migrationFilename = (dir: string) =>
-  (existsSync(dir) && readdirSync(dir).find((name) => name.endsWith(BASE_NAME))) ||
-  `${migration_timestamp()}_${BASE_NAME}`;
+/** A rerun keeps a migration's first version, so Ecto never sees it twice */
+const migrationFilename = (dir: string, baseName: string, { secondsLater = 0 } = {}) =>
+  (existsSync(dir) && readdirSync(dir).find((name) => name.endsWith(baseName))) ||
+  `${migration_timestamp({ secondsLater })}_${baseName}`;
 
 const PLAN_COLUMNS = `      add :name, :string, null: false
       add :description, :text
@@ -140,15 +138,56 @@ ${PLAN_COLUMNS}
 end
 `;
 
-const gen_payments_migration = async (data: PaymentsAppData) =>
-  generateFile(
-    {
-      dir: data.MigrationsDir,
-      filename: migrationFilename(data.MigrationsDir),
-      content: migration(data),
-    },
-    "gen_payments_migration",
-  );
+/** A migration of its own, so a project that ran the first one gets these columns on a rerun */
+const plan_changes_migration = ({
+  AppNameCamel,
+}: PaymentsAppData) => `defmodule ${AppNameCamel}.BillingRepo.Migrations.Add${AppNameCamel}ToBilling do
+  use Ecto.Migration
+
+  def change do
+    alter table(:subscription_plans) do
+      add :pricing, :string, null: false, default: "flat"
+      add :audience, :string, null: false, default: "both"
+      add :tier, :integer, null: false, default: 0
+      add :limits, :map, null: false, default: %{}
+    end
+
+    alter table(:subscriptions) do
+      add :quantity, :integer, null: false, default: 1
+      add :replaces_id, references(:subscriptions, type: :uuid, on_delete: :nilify_all)
+      add :credit_due, :decimal, precision: 12, scale: 2
+      add :credit_paid_at, :utc_datetime
+    end
+
+    create index(:subscriptions, [:replaces_id])
+
+    alter table(:payments) do
+      add :kind, :string, null: false, default: "charge"
+      add :provider_invoice_id, :string
+      add :refunded_amount, :decimal, precision: 12, scale: 2, null: false, default: 0
+    end
+
+    create unique_index(:payments, [:provider, :provider_invoice_id])
+  end
+end
+`;
+
+const gen_payments_migration = async (data: PaymentsAppData) => {
+  const { MigrationsDir: dir } = data,
+    files = [
+      {
+        filename: migrationFilename(dir, "create_billing_tables.exs"),
+        content: migration(data),
+      },
+      {
+        filename: migrationFilename(dir, "add_plan_changes_to_billing.exs", { secondsLater: 1 }),
+        content: plan_changes_migration(data),
+      },
+    ];
+  return Promise.all(
+    files.map((file) => generateFile({ dir, ...file }, "gen_payments_migration")),
+  ).then((all) => all.flat());
+};
 
 /**
  * Every scenario at $0.50: plans for each coverage, a demo tree (Acme > East, West), an individual

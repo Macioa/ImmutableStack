@@ -1,0 +1,390 @@
+/**
+ * Writes the tests for switching plans, canceling, member billing and bills, on the Fake gateway.
+ *
+ * @module generators/add_payments/gen_payments_subscription_tests
+ * @example
+ * ```ts
+ * import { gen_payments_subscription_tests } from "@/generators/add_payments/gen_payments_subscription_tests";
+ * gen_payments_subscription_tests(paymentsAppData(appData));
+ * ```
+ */
+import { generateFile } from "..";
+import type { PaymentsAppData } from "./payments_app_data";
+
+const subscriptions_test = ({
+  Web,
+  Repo,
+  AuthWeb,
+  AuthRepo,
+}: PaymentsAppData) => `defmodule ${Web}.Payments.SubscriptionsTest do
+  @moduledoc "Switching plans, canceling, member billing and bills, on the Fake gateway"
+  use ${Web}.ConnCase, async: false
+
+  alias Ecto.Adapters.SQL.Sandbox
+
+  alias ${AuthWeb}.Accounts
+  alias ${AuthWeb}.Accounts.{Account, Offers, User}
+
+  alias ${AuthRepo}, as: AuthRepo
+
+  alias ${Repo}, as: Repo
+
+  alias ${Web}.Payments
+  alias ${Web}.Payments.{Bills, MemberBilling, Subscription, SubscriptionPlan, Subscriptions}
+  alias ${Web}.Payments.Gateway.Fake
+
+  setup do
+    :ok = Sandbox.checkout(AuthRepo)
+    :ok = Sandbox.checkout(Repo)
+    owner = user()
+    group = account("Group", owner)
+
+    plans = %{
+      basic: plan("Basic", "30.00"),
+      pro: plan("Pro", "50.00"),
+      mini: plan("Mini", "10.00"),
+      seats: plan("Seats", "10.00", %{"pricing" => "per_member", "coverage" => "subtree"})
+    }
+
+    {:ok, owner: owner, group: group, plans: plans}
+  end
+
+  defp user,
+    do: AuthRepo.insert!(%User{email: "payer#{System.unique_integer([:positive])}@example.com"})
+
+  defp account(name, owner, parent \\\\ nil),
+    do:
+      AuthRepo.insert!(%Account{
+        name: name,
+        owner_id: owner.id,
+        parent_account_id: parent && parent.id
+      })
+
+  defp plan(name, price, more \\\\ %{}) do
+    {:ok, plan} =
+      Payments.create_plan("subscription", nil, Map.merge(%{"name" => name, "price" => price}, more))
+
+    plan
+  end
+
+  defp order(account, plan, more \\\\ %{}),
+    do:
+      Map.merge(
+        %{"account_id" => account.id, "plan_kind" => "subscription", "plan_id" => plan.id},
+        more
+      )
+
+  defp pay(payment) do
+    Fake.complete(payment.checkout_id)
+    {:ok, payment} = Payments.sync_payment(payment.id)
+    payment
+  end
+
+  defp subscribe(user, account, plan, provider \\\\ "stripe") do
+    {:ok, payment} = Payments.checkout(user, order(account, plan, %{"provider" => provider}))
+    pay(payment)
+    Subscriptions.held(account.id)
+  end
+
+  defp pass_days(subscription, days) do
+    Fake.pass_days(subscription.provider_subscription_id, days)
+    {:ok, subscription} = Subscriptions.sync(subscription)
+    subscription
+  end
+
+  defp period_ended(subscription) do
+    ended = DateTime.add(DateTime.utc_now(:second), -1, :day)
+    subscription |> Subscription.changeset(%{current_period_end: ended}) |> Repo.update!()
+  end
+
+  defp plan_names(account), do: Enum.map(Payments.active_subscriptions(account.id), & &1.plan.name)
+
+  defp history(account) do
+    account.id
+    |> Payments.list_payments()
+    |> Enum.map(&{&1.kind, &1.status, &1.amount |> Decimal.round(2) |> Decimal.to_string()})
+    |> Enum.sort()
+  end
+
+  defp close?(amount, expected),
+    do: amount |> Decimal.sub(expected) |> Decimal.abs() |> Decimal.lt?("0.02")
+
+  describe "who may change billing" do
+    test "an account admin may, a member may only look, a stranger neither", %{group: group, plans: plans} do
+      [admin, member] = [user(), user()]
+      {:ok, _} = Accounts.add_account_member(group, admin)
+      {:ok, _} = Accounts.add_account_member(group, member)
+      {:ok, _} = Offers.make_admin(group, admin)
+
+      assert {:ok, _payment} = Payments.checkout(admin, order(group, plans.basic))
+      assert {:error, :forbidden} = Payments.checkout(member, order(group, plans.basic))
+      assert Payments.Access.view?(member, group.id)
+      refute Payments.Access.manage?(member, group.id)
+      refute Payments.Access.view?(user(), group.id)
+    end
+  end
+
+  describe "one subscription per account" do
+    test "a second checkout is refused", %{owner: owner, group: group, plans: plans} do
+      subscribe(owner, group, plans.basic)
+      assert {:error, :already_subscribed} = Payments.checkout(owner, order(group, plans.pro))
+    end
+
+    test "when two open checkouts are both paid, the later one ends and is refunded", %{owner: owner, group: group, plans: plans} do
+      {:ok, first} = Payments.checkout(owner, order(group, plans.basic))
+      {:ok, second} = Payments.checkout(owner, order(group, plans.pro))
+      [first, second] = Enum.sort_by([first, second], &{DateTime.to_unix(&1.inserted_at), &1.subscription_id})
+      pay(first)
+      %{amount: amount} = pay(second)
+
+      assert Subscriptions.held(group.id).id == first.subscription_id
+      assert [{_paid_as, ^amount}] = Map.values(Fake.refunds())
+      assert Repo.get!(Subscription, second.subscription_id).status == "canceled"
+      assert Payments.get_payment(second.id).status == "refunded"
+    end
+  end
+
+  describe "switching at a provider that changes plans in place" do
+    test "the unused time comes off the first bill", %{owner: owner, group: group, plans: plans} do
+      owner |> subscribe(group, plans.basic) |> pass_days(20)
+
+      {:ok, preview} = Subscriptions.preview(owner, order(group, plans.pro))
+      assert close?(preview.credit, "10") and close?(preview.charge_today, "40")
+      assert Decimal.equal?(preview.next_bill, 50) and preview.credit_as == "first_bill"
+      assert Subscriptions.held(group.id).plan.name == "Basic"
+
+      {:ok, %{subscription: subscription, payment: nil}} = Subscriptions.switch(owner, order(group, plans.pro))
+      assert subscription.plan.name == "Pro"
+      assert DateTime.diff(subscription.current_period_end, DateTime.utc_now(), :day) in 29..30
+      assert plan_names(group) == ["Pro"]
+
+      assert [%{amount: charged}] =
+               Enum.filter(Payments.list_payments(group.id), &(not Decimal.equal?(&1.amount, 30)))
+
+      assert Decimal.equal?(charged, preview.charge_today)
+    end
+
+    test "credit above the new price is kept for later bills", %{owner: owner, group: group, plans: plans} do
+      owner |> subscribe(group, plans.basic) |> pass_days(10)
+      {:ok, preview} = Subscriptions.preview(owner, order(group, plans.mini))
+      assert close?(preview.credit, "20") and Decimal.equal?(preview.charge_today, 0)
+      assert Decimal.equal?(preview.next_bill, 0)
+
+      {:ok, _switched} = Subscriptions.switch(owner, order(group, plans.mini))
+      assert [{"charge", "paid", "30.00"}, {"credit", "paid", _left}] = history(group)
+    end
+
+    test "a declined payment leaves the old plan", %{owner: owner, group: group, plans: plans} do
+      subscribe(owner, group, plans.basic)
+      Fake.decline(true)
+      assert {:error, %{status: 402}} = Subscriptions.switch(owner, order(group, plans.pro))
+      assert plan_names(group) == ["Basic"]
+      assert [_only_the_first] = history(group)
+    end
+
+    test "a trial goes on, with nothing credited or charged", %{owner: owner, group: group, plans: plans} do
+      subscribe(owner, group, plan("Trial", "30.00", %{"trial_days" => 7}))
+      {:ok, preview} = Subscriptions.preview(owner, order(group, plans.pro))
+      assert Decimal.equal?(preview.credit, 0) and Decimal.equal?(preview.charge_today, 0)
+      {:ok, %{subscription: subscription}} = Subscriptions.switch(owner, order(group, plans.pro))
+      assert %{status: "trialing", plan: %{name: "Pro"}} = subscription
+    end
+
+    test "a switch takes back a cancel", %{owner: owner, group: group, plans: plans} do
+      subscribe(owner, group, plans.basic)
+      {:ok, _} = Subscriptions.cancel(owner, group.id)
+      {:ok, %{subscription: subscription}} = Subscriptions.switch(owner, order(group, plans.pro))
+      assert %{cancel_at_period_end: false, status: "active"} = subscription
+    end
+
+    test "a refunded charge is not credited again", %{owner: owner, group: group, plans: plans} do
+      subscription = subscribe(owner, group, plans.basic)
+      {:ok, %{status: "refunded"}} = subscription |> Bills.last_charge() |> Payments.refund()
+      {:ok, preview} = Subscriptions.preview(owner, order(group, plans.pro))
+      assert Decimal.equal?(preview.credit, 0) and Decimal.equal?(preview.charge_today, 50)
+    end
+
+    test "is refused for the same plan, an open bill, another currency and no subscription", %{owner: owner, group: group, plans: plans} do
+      assert {:error, :no_subscription} = Subscriptions.switch(owner, order(group, plans.pro))
+      subscription = subscribe(owner, group, plans.basic)
+      euro = plan("Euro", "30.00", %{"currency" => "EUR"})
+      assert {:error, :same_plan} = Subscriptions.switch(owner, order(group, plans.basic))
+      assert {:error, :other_currency} = Subscriptions.switch(owner, order(group, euro))
+      assert {:error, :forbidden} = Subscriptions.switch(user(), order(group, plans.pro))
+
+      Fake.set_subscription_status(subscription.provider_subscription_id, "past_due")
+      {:ok, _} = Subscriptions.sync(subscription)
+      assert {:error, :payment_overdue} = Subscriptions.switch(owner, order(group, plans.pro))
+    end
+  end
+
+  describe "switching at a provider that sells the plan anew" do
+    test "the old plan stays until the new one is paid, then its unused time is refunded", %{owner: owner, group: group, plans: plans} do
+      old = owner |> subscribe(group, plans.basic, "paypal") |> pass_days(20)
+
+      {:ok, preview} = Subscriptions.preview(owner, order(group, plans.pro))
+      assert close?(preview.credit, "10") and preview.credit_as == "refund"
+      assert Decimal.equal?(preview.charge_today, 50)
+
+      {:ok, %{payment: payment}} = Subscriptions.switch(owner, order(group, plans.pro))
+      assert payment.checkout_url
+      assert plan_names(group) == ["Basic"]
+
+      pay(payment)
+      assert plan_names(group) == ["Pro"]
+      assert [{_paid_as, refunded}] = Map.values(Fake.refunds())
+      assert close?(refunded, "10")
+      assert {"charge", "partially_refunded", "30.00"} in history(group)
+
+      {:ok, old} = Subscriptions.sync(Repo.get!(Subscription, old.id))
+      assert old.status == "canceled" and old.credit_paid_at
+      assert plan_names(group) == ["Pro"]
+      {:ok, _again} = Payments.sync_payment(payment.id)
+      assert map_size(Fake.refunds()) == 1
+    end
+
+    test "a refund the app never recorded is settled later, and paid once", %{
+      owner: owner,
+      group: group,
+      plans: plans
+    } do
+      old = owner |> subscribe(group, plans.basic, "paypal") |> pass_days(20)
+      {:ok, %{payment: payment}} = Subscriptions.switch(owner, order(group, plans.pro))
+      pay(payment)
+      paid = Bills.last_charge(old)
+      paid |> Ecto.Changeset.change(status: "paid", refunded_amount: Decimal.new(0)) |> Repo.update!()
+
+      Subscription
+      |> Repo.get!(old.id)
+      |> Ecto.Changeset.change(credit_paid_at: nil)
+      |> Repo.update!()
+
+      Subscriptions.reconcile_all()
+      assert Repo.get!(Subscription, old.id).credit_paid_at
+      assert Payments.get_payment(paid.id).status == "partially_refunded"
+      assert map_size(Fake.refunds()) == 1
+    end
+
+    test "a new plan after a cancel takes over from the paid time left", %{owner: owner, group: group, plans: plans} do
+      owner |> subscribe(group, plans.basic, "paypal") |> pass_days(15)
+      {:ok, _} = Subscriptions.cancel(owner, group.id)
+      {:ok, payment} = Payments.checkout(owner, order(group, plans.basic, %{"provider" => "paypal"}))
+      pay(payment)
+      assert plan_names(group) == ["Basic"]
+      assert [{_paid_as, refunded}] = Map.values(Fake.refunds())
+      assert close?(refunded, "15")
+    end
+
+    test "per_member plans are refused", %{owner: owner, group: group, plans: plans} do
+      paypal = order(group, plans.seats, %{"provider" => "paypal"})
+      assert {:error, :per_member_unsupported} = Payments.checkout(owner, paypal)
+      subscribe(owner, group, plans.basic, "paypal")
+      assert {:error, :per_member_unsupported} = Subscriptions.switch(owner, paypal)
+    end
+  end
+
+  describe "canceling" do
+    for provider <- ["stripe", "paypal"] do
+      test "keeps the plan until the paid period ends (#{provider})", %{owner: owner, group: group, plans: plans} do
+        ends = subscribe(owner, group, plans.basic, unquote(provider)).current_period_end
+        {:ok, canceled} = Subscriptions.cancel(owner, group.id)
+        assert canceled.cancel_at_period_end and canceled.current_period_end == ends
+
+        {:ok, canceled} = Subscriptions.sync(canceled)
+        assert canceled.current_period_end == ends
+        assert plan_names(group) == ["Basic"]
+
+        Fake.set_subscription_status(canceled.provider_subscription_id, "canceled")
+        {:ok, canceled} = Subscriptions.sync(canceled)
+        assert plan_names(group) == ["Basic"]
+        period_ended(canceled)
+        assert plan_names(group) == []
+        assert Subscriptions.held(group.id) == nil
+      end
+    end
+
+    test "can be taken back where the provider kept it", %{owner: owner, group: group, plans: plans} do
+      subscribe(owner, group, plans.basic)
+      assert {:error, :not_canceled} = Subscriptions.resume(owner, group.id)
+      {:ok, _} = Subscriptions.cancel(owner, group.id)
+      assert {:ok, %{cancel_at_period_end: false}} = Subscriptions.resume(owner, group.id)
+    end
+
+    test "cannot be taken back where the provider ended it", %{owner: owner, group: group, plans: plans} do
+      subscribe(owner, group, plans.basic, "paypal")
+      {:ok, _} = Subscriptions.cancel(owner, group.id)
+      assert {:error, :already_ended} = Subscriptions.resume(owner, group.id)
+    end
+  end
+
+  describe "per_member plans" do
+    test "count each person once, in the account and beneath it", %{owner: owner, group: group, plans: plans} do
+      team = account("Team", owner, group)
+      member = user()
+      {:ok, _} = Accounts.add_account_member(group, member)
+      {:ok, _} = Accounts.add_account_member(team, member)
+      {:ok, _} = Accounts.add_account_member(team, user())
+      assert subscribe(owner, group, plans.seats).quantity == 3
+      assert [{"charge", "paid", "30.00"}] = history(group)
+    end
+
+    test "follow members added and removed, on the next bill", %{owner: owner, group: group, plans: plans} do
+      subscription = subscribe(owner, group, plans.seats)
+      member = user()
+      members_changed = {:account_members_changed, [group.id]}
+
+      {:ok, _} = Accounts.add_account_member(group, member)
+      {:noreply, _} = MemberBilling.handle_info(members_changed, nil)
+      assert Subscriptions.held(group.id).quantity == 2
+      assert [{"charge", "paid", "10.00"}] = history(group)
+
+      Fake.renew(subscription.provider_subscription_id)
+      {:ok, _} = Subscriptions.sync(subscription)
+      assert {"charge", "paid", "20.00"} in history(group)
+
+      {:ok, 1} = Accounts.remove_account_member(group, member)
+      {:noreply, _} = MemberBilling.handle_info(members_changed, nil)
+      assert Subscriptions.held(group.id).quantity == 1
+    end
+
+    test "a moved subaccount and a missed announcement are counted too", %{owner: owner, group: group, plans: plans} do
+      subscribe(owner, group, plans.seats)
+      other = account("Other", user())
+      {:ok, _} = Accounts.move_account(other, group.id)
+      Subscriptions.reconcile_all()
+      assert Subscriptions.held(group.id).quantity == 2
+    end
+
+    test "a deleted account's subscription is canceled", %{owner: owner, group: group, plans: plans} do
+      subscription = subscribe(owner, group, plans.basic)
+      {:ok, _} = Accounts.delete_account(group)
+      Subscriptions.reconcile_accounts([group.id])
+      assert Repo.get!(Subscription, subscription.id).cancel_at_period_end
+    end
+  end
+
+  describe "plans" do
+    test "a saved plan's price stays, and a retired plan is kept by who has it", %{owner: owner, group: group, plans: plans} do
+      subscribe(owner, group, plans.basic)
+      assert %{valid?: false} = SubscriptionPlan.changeset(plans.basic, %{"price" => "1.00"})
+      {:ok, _} = Payments.retire_plan(plans.basic.id)
+      refute "Basic" in Enum.map(Payments.list_subscription_plans(group.id), & &1.name)
+      assert plan_names(group) == ["Basic"]
+    end
+  end
+end
+`;
+
+const gen_payments_subscription_tests = async (data: PaymentsAppData) => {
+  const { TestDir: dir } = data,
+    files: [string, (d: PaymentsAppData) => string][] = [
+      ["subscriptions_test.exs", subscriptions_test],
+    ];
+  return Promise.all(
+    files.map(([filename, content]) =>
+      generateFile({ dir, filename, content: content(data) }, "gen_payments_subscription_tests"),
+    ),
+  ).then((all) => all.flat());
+};
+
+export { gen_payments_subscription_tests };

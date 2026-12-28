@@ -301,7 +301,7 @@ dep or route.
 ## generators/add_auth/add_auth_account_access_tests.ts
 
 - **Exports:** `add_auth_account_access_tests`
-- **Elixir modules:** `Accounts.AccountGroups`, `Accounts.AccountMember`, `Accounts.Reach`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Changeset`, `Ecto.Query`, `ExUnit.Case`, `Ithibati.Identity.Sessions`, `Phoenix.ConnTest`, `Phoenix.Controller`, `Plug.Conn`, `Plugs.RequireAccess`, `Plugs.RequireAccessThroughTest`
+- **Elixir modules:** `Accounts.AccountGroups`, `Accounts.AccountMember`, `Accounts.Reach`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Changeset`, `Ecto.Query`, `ExUnit.Case`, `Ithibati.Identity.Sessions`, `Phoenix.ConnTest`, `Phoenix.Controller`, `Phoenix.PubSub`, `Plug.Conn`, `Plugs.RequireAccess`, `Plugs.RequireAccessThroughTest`
 - **Deps:** `delete`, `get`, `patch`, `post`, `put`
 - **Routes:** `/api/users/log_in`, `/api/users/security`
 
@@ -335,7 +335,7 @@ dep or route.
 
 - **Exports:** `add_auth_accounts_context`, `add_auth_user_schema`, `add_auth_user_token`, `add_auth_user_notifier`, `add_auth_email_template`, `add_auth_email_change`, `add_auth_recovery`, `add_auth_oauth_accounts`, `add_auth_oauth_state`, `add_auth_oauth_token`, `add_auth_account_schema`, `add_auth_access_group`, `add_auth_access_tag`, `add_auth_account_access`, `add_auth_user_access`, `add_auth_group_tag`
 - **Writes:** `access_group.ex`, `access_tag.ex`, `account.ex`, `account_access.ex`, `accounts.ex`, `group_tag.ex`, `oauth_state.ex`, `oauth_token.ex`, `user.ex`, `user_access.ex`, `user_notifier.ex`, `user_token.ex`, `email_change.ex`, `email_template.ex`, `oauth_accounts.ex`, `recovery.ex`
-- **Elixir modules:** `Accounts.AccessGroup`, `Accounts.AccessTag`, `Accounts.Account`, `Accounts.AccountAccess`, `Accounts.AccountGroups`, `Accounts.EmailChange`, `Accounts.EmailTemplate`, `Accounts.GroupTag`, `Accounts.OAuthAccounts`, `Accounts.OAuthState`, `Accounts.OAuthToken`, `Accounts.Offers`, `Accounts.Recovery`, `Accounts.SessionRotation`, `Accounts.TwoFactor`, `Accounts.User`, `Accounts.UserAccess`, `Accounts.UserNotifier`, `Accounts.UserToken`, `AuthRepo.Encrypted`, `Ecto.Association.NotLoaded`, `Ecto.Changeset`, `Ecto.Enum`, `Ecto.Multi`, `Ecto.NoResultsError`, `Ecto.Query`, `Ecto.Queryable`, `Ecto.Schema`, `Ecto.UUID`, `Ithibati.Identity.Instance`, `Ithibati.Identity.RecoveryCodes`, `Ithibati.Identity.Sessions`, `Ithibati.Schema.Identifier`, `Ithibati.Schema.User`, `Ithibati.Web.Gate`, `Phoenix.Token`, `Plug.Crypto`, `Plug.HTML`, `Swoosh.Email`, `Utils.Expiry`
+- **Elixir modules:** `Accounts.AccessGroup`, `Accounts.AccessTag`, `Accounts.Account`, `Accounts.AccountAccess`, `Accounts.AccountGroups`, `Accounts.EmailChange`, `Accounts.EmailTemplate`, `Accounts.GroupTag`, `Accounts.OAuthAccounts`, `Accounts.OAuthState`, `Accounts.OAuthToken`, `Accounts.Offers`, `Accounts.Recovery`, `Accounts.SessionRotation`, `Accounts.TwoFactor`, `Accounts.User`, `Accounts.UserAccess`, `Accounts.UserNotifier`, `Accounts.UserToken`, `AuthRepo.Encrypted`, `Ecto.Association.NotLoaded`, `Ecto.Changeset`, `Ecto.Enum`, `Ecto.Multi`, `Ecto.NoResultsError`, `Ecto.Query`, `Ecto.Queryable`, `Ecto.Schema`, `Ecto.UUID`, `Ithibati.Identity.Instance`, `Ithibati.Identity.RecoveryCodes`, `Ithibati.Identity.Sessions`, `Ithibati.Schema.Identifier`, `Ithibati.Schema.User`, `Ithibati.Web.Gate`, `Phoenix.PubSub`, `Phoenix.Token`, `Plug.Crypto`, `Plug.HTML`, `Swoosh.Email`, `Utils.Expiry`
 - **Config:** `:recovery_code_count`
 - **Deps:** `error`
 
@@ -577,6 +577,11 @@ dep or route.
 
 - **Exports:** `gen_mobile_keys`
 
+## generators/add_payments/gen_payments_bills.ts
+
+- **Exports:** `gen_payments_bills`
+- **Elixir modules:** `Ecto.Query`, `Payments.Bills`, `Payments.ProviderIds`
+
 ## generators/add_payments/gen_payments_context.ts
 
 - **Exports:** `gen_payments_context`
@@ -588,6 +593,7 @@ dep or route.
 - **Exports:** `api_schemas`, `gen_payments_controller`
 - **Writes:** `api_schemas.ex`, `payments_json_controller.ex`
 - **Elixir modules:** `Ecto.Changeset`, `Payments.Gateway`
+- **Deps:** `conflict`, `forbidden`, `not_found`, `unprocessable_entity`
 
 ## generators/add_payments/gen_payments_gateway.ts
 
@@ -601,12 +607,23 @@ dep or route.
 
 - **Exports:** `gen_payments_migration`, `gen_payments_seeds`
 - **Writes:** `seeds.ex`
-- **Elixir modules:** `BillingRepo.Migrations.CreateBillingTables`, `Ecto.Migration`, `Ecto.Query`, `Ecto.UUID`, `Payments.Seeds`
+- **Elixir modules:** `BillingRepo.Migrations.Add`, `BillingRepo.Migrations.CreateBillingTables`, `Ecto.Migration`, `Ecto.Query`, `Ecto.UUID`, `Payments.Seeds`
 
 ## generators/add_payments/gen_payments_schemas.ts
 
 - **Exports:** `gen_payments_schemas`
 - **Elixir modules:** `Ecto.Changeset`, `Ecto.Schema`, `MishkaPay.Subscription`, `Payments.BillingAccount`, `Payments.Payment`, `Payments.Purchase`, `Payments.PurchasePlan`, `Payments.Subscription`, `Payments.SubscriptionPlan`
+
+## generators/add_payments/gen_payments_subscription_tests.ts
+
+- **Exports:** `gen_payments_subscription_tests`
+- **Elixir modules:** `Ecto.Adapters.SQL.Sandbox`, `Ecto.Changeset`, `Payments.Access`, `Payments.Gateway.Fake`, `Payments.SubscriptionsTest`
+
+## generators/add_payments/gen_payments_subscriptions.ts
+
+- **Exports:** `gen_payments_subscriptions`
+- **Elixir modules:** `Accounts.Account`, `Ecto.Query`, `Payments.Access`, `Payments.MemberBilling`, `Payments.Members`, `Payments.Subscriptions`, `Phoenix.PubSub`
+- **Config:** `:${BillingApp}, :member_billing`
 
 ## generators/add_payments/gen_payments_tests.ts
 
@@ -614,17 +631,17 @@ dep or route.
 - **Writes:** `mishka_pay_test.exs`, `payments_json_controller_test.exs`, `payments_test.exs`
 - **Elixir modules:** `Ecto.Adapters.SQL.Sandbox`, `ExUnit.Case`, `Ithibati.Identity.Sessions`, `MishkaPay.Application`, `MishkaPay.Test`, `Payments.Gateway.Fake`, `Payments.Gateway.MishkaPay`, `Payments.Gateway.MishkaPayTest`, `Payments.Keys`, `Payments.Seeds`, `Payments.Subscription`, `Payments.SubscriptionPlan`, `Plug.Conn`, `Req.Test`
 - **Deps:** `request`
-- **Routes:** `/api/payments`, `/api/payments/#{id}`, `/api/payments/checkout`, `/api/payments/entitlements`, `/api/payments/plans`
+- **Routes:** `/api/payments`, `/api/payments/#{id}`, `/api/payments/checkout`, `/api/payments/entitlements`, `/api/payments/plans`, `/api/payments/plans/#{id}`
 
 ## generators/add_payments/gen_payments_typescript.ts
 
-- **Exports:** `gen_payments_typescript`, `getProviders`, `getPlans`, `createPlan`, `getEntitlements`, `listPayments`, `getPayment`, `checkout`
+- **Exports:** `getProviders`, `getPlans`, `createPlan`, `retirePlan`, `getSubscription`, `previewSwitch`, `switchPlan`, `cancelSubscription`, `resumeSubscription`, `getEntitlements`, `listPayments`, `getPayment`, `checkout`, `gen_payments_typescript`
 - **Writes:** `Payments.tsx`
 - **Elixir modules:** `Request.API`
 
 ## generators/add_payments/index.ts
 
-- **Exports:** `gen_payments_context`, `gen_payments_controller`, `gen_payments_gateway`, `gen_payments_migration`, `gen_payments_seeds`, `gen_payments_schemas`, `gen_payments_tests`, `gen_payments_typescript`, `paymentsAppData`, `AUTH_API`, `BILLING_API`
+- **Exports:** `gen_payments_bills`, `gen_payments_context`, `gen_payments_controller`, `gen_payments_gateway`, `gen_payments_migration`, `gen_payments_seeds`, `gen_payments_schemas`, `gen_payments_subscription_tests`, `gen_payments_subscriptions`, `gen_payments_tests`, `gen_payments_typescript`, `paymentsAppData`, `AUTH_API`, `BILLING_API`
 
 ## generators/add_payments/payments_app_data.ts
 
@@ -1648,10 +1665,10 @@ dep or route.
 - **Exports:** `add_payments_mix_dependency`, `add_payments_application`, `add_payments_endpoint`, `add_payments_router`, `add_payments_config`, `add_payments_runtime_config`, `add_payments_test_config`, `add_payments_keys`, `add_payments_seeds`, `add_payments_gitignore`
 - **Writes:** `payments.exs`
 - **Edits:** `.gitignore`, `config`, `mix.exs`
-- **Elixir modules:** `Ash.Domain.Info`, `MishkaInstaller.Event.Event`, `MishkaInstaller.Installer.Installer`, `MishkaInstaller.MnesiaRepo`, `MishkaPay.Ash`, `MishkaPay.Ash.Resource.Info`, `MishkaPay.Client`, `MishkaPay.Providers.PayPal`, `MishkaPay.Providers.Stripe`, `MishkaPay.Registry`, `MishkaPay.Webhook`, `Payments.Gateway.Fake`, `Payments.Keys`, `Payments.Seeds`, `Payments.WebhookListener`, `Plugs.ApiAuth`, `Req.Test`
-- **Config:** `:${BillingApp}`, `:${BillingApp}, :payments_gateway`, `:ex_money`, `:mishka_installer, MishkaInstaller.MnesiaRepo`, `:mishka_pay`
+- **Elixir modules:** `Ash.Domain.Info`, `MishkaInstaller.Event.Event`, `MishkaInstaller.Installer.Installer`, `MishkaInstaller.MnesiaRepo`, `MishkaPay.Ash`, `MishkaPay.Ash.Resource.Info`, `MishkaPay.Client`, `MishkaPay.Providers.PayPal`, `MishkaPay.Providers.Stripe`, `MishkaPay.Registry`, `MishkaPay.Webhook`, `Payments.Gateway.Fake`, `Payments.Keys`, `Payments.MemberBilling`, `Payments.Seeds`, `Payments.WebhookListener`, `Plugs.ApiAuth`, `Req.Test`
+- **Config:** `:${BillingApp}`, `:${BillingApp}, :member_billing`, `:${BillingApp}, :payments_gateway`, `:ex_money`, `:mishka_installer, MishkaInstaller.MnesiaRepo`, `:mishka_pay`
 - **Deps:** `mishka_pay`
-- **Routes:** `/`, `/:id`, `/checkout`, `/entitlements`, `/plans`, `/providers`
+- **Routes:** `/`, `/:id`, `/checkout`, `/entitlements`, `/plans`, `/plans/:id`, `/providers`, `/subscription`, `/subscription/preview`, `/subscription/resume`
 
 ## injectors/add_queue/index.ts
 

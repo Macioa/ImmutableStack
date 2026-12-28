@@ -25,10 +25,13 @@ import {
   gen_payments_schemas,
   gen_payments_gateway,
   gen_payments_context,
+  gen_payments_subscriptions,
+  gen_payments_bills,
   gen_payments_controller,
   gen_payments_migration,
   gen_payments_seeds,
   gen_payments_tests,
+  gen_payments_subscription_tests,
   gen_payments_typescript,
 } from "@/generators/add_payments";
 import {
@@ -83,7 +86,8 @@ const ensure_billing = async (appData: AppData) => {
 
 /**
  * immutable -add_payments: a billing API and database with plans, subscriptions, purchases and payments
- * per auth account, taken through mishka_pay (Stripe, PayPal). Running it again adds only what is missing.
+ * per auth account, taken through mishka_pay (Stripe, PayPal). Accounts switch and cancel plans, and
+ * per_member plans follow their members. Running it again adds only what is missing.
  */
 const add_payments = async (appData: AppData) => {
   const auth = await ensure_auth(appData),
@@ -98,10 +102,13 @@ const add_payments = async (appData: AppData) => {
         gen_payments_schemas(data),
         gen_payments_gateway(data),
         gen_payments_context(data),
+        gen_payments_subscriptions(data),
+        gen_payments_bills(data),
         gen_payments_controller(data),
         gen_payments_migration(data),
         gen_payments_seeds(data),
         gen_payments_tests(data),
+        gen_payments_subscription_tests(data),
         gen_payments_typescript(data),
       ]),
     ),

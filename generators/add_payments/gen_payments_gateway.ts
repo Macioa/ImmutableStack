@@ -45,34 +45,126 @@ const gateway = ({ Web, BillingApp }: PaymentsAppData) => `defmodule ${Web}.Paym
           interval: String.t() | nil,
           interval_count: pos_integer() | nil,
           trial_days: non_neg_integer() | nil,
+          quantity: pos_integer(),
+          price_id: String.t() | nil,
+          customer_id: String.t() | nil,
           success_url: String.t(),
           cancel_url: String.t(),
           customer_email: String.t() | nil
         }
 
+  @typedoc """
+  A change to a running subscription. bill says how the difference is charged:
+
+    * \`:now\` - a new period starts, and its bill is the new price less the unused time
+    * \`:full\` - a new period starts at the full price, with nothing given back
+    * \`:next_bill\` - the period goes on, and the difference is on the next bill
+    * \`:none\` - the period goes on, and nothing is charged before it ends
+  """
+  @type change :: %{
+          provider: String.t(),
+          tenant: String.t() | nil,
+          subscription_id: String.t(),
+          price_id: String.t() | nil,
+          quantity: pos_integer(),
+          bill: :now | :full | :next_bill | :none
+        }
+
+  @typedoc """
+  What a change costs: the bill it makes today, below zero when it is in the buyer's favor, and
+  what is charged for it.
+  """
+  @type preview :: %{total: Decimal.t(), charge_today: Decimal.t()}
+
+  @typedoc "One bill of a subscription; its total is below zero when it is in the buyer's favor"
+  @type bill :: %{
+          id: String.t(),
+          status: String.t(),
+          total: Decimal.t(),
+          amount_paid: Decimal.t(),
+          currency: String.t(),
+          payment_id: String.t() | nil,
+          billed_at: DateTime.t() | nil
+        }
+
   @type checkout :: %{id: String.t(), url: String.t()}
-  @type checkout_status :: %{status: String.t(), payment_id: String.t() | nil, subscription_id: String.t() | nil}
+  @type checkout_status :: %{
+          status: String.t(),
+          payment_id: String.t() | nil,
+          subscription_id: String.t() | nil
+        }
   @type subscription_status :: %{
           status: String.t(),
           current_period_start: DateTime.t() | nil,
           current_period_end: DateTime.t() | nil,
           cancel_at_period_end: boolean(),
           canceled_at: DateTime.t() | nil,
-          trial_end: DateTime.t() | nil
+          trial_end: DateTime.t() | nil,
+          customer_id: String.t() | nil,
+          price_id: String.t() | nil,
+          quantity: pos_integer()
         }
 
   @callback providers() :: [String.t()]
   @callback checkout(checkout_request()) :: {:ok, checkout()} | {:error, term()}
-  @callback fetch_checkout(provider :: String.t(), checkout_id :: String.t(), tenant :: String.t()) ::
+  @callback fetch_checkout(
+              provider :: String.t(),
+              checkout_id :: String.t(),
+              tenant :: String.t()
+            ) ::
               {:ok, checkout_status()} | {:error, term()}
-  @callback fetch_subscription(provider :: String.t(), subscription_id :: String.t(), tenant :: String.t()) ::
+  @callback fetch_subscription(
+              provider :: String.t(),
+              subscription_id :: String.t(),
+              tenant :: String.t()
+            ) ::
               {:ok, subscription_status()} | {:error, term()}
-  @callback cancel_subscription(provider :: String.t(), subscription_id :: String.t(), tenant :: String.t()) ::
+  @callback cancel_subscription(
+              provider :: String.t(),
+              subscription_id :: String.t(),
+              tenant :: String.t()
+            ) ::
               {:ok, subscription_status()} | {:error, term()}
-  @callback refund(provider :: String.t(), payment_id :: String.t(), tenant :: String.t()) :: :ok | {:error, term()}
+  @callback end_subscription(
+              provider :: String.t(),
+              subscription_id :: String.t(),
+              tenant :: String.t()
+            ) ::
+              {:ok, subscription_status()} | {:error, term()}
+  @callback resume_subscription(
+              provider :: String.t(),
+              subscription_id :: String.t(),
+              tenant :: String.t()
+            ) ::
+              {:ok, subscription_status()} | {:error, term()}
+  @callback changes_in_place?(provider :: String.t()) :: boolean()
+  @callback ensure_price(provider :: String.t(), plan :: struct(), tenant :: String.t()) ::
+              {:ok, String.t() | nil} | {:error, term()}
+  @callback preview_change(change()) :: {:ok, preview()} | {:error, term()}
+  @callback change_subscription(change()) :: {:ok, subscription_status()} | {:error, term()}
+  @callback list_bills(
+              provider :: String.t(),
+              subscription_id :: String.t(),
+              tenant :: String.t()
+            ) ::
+              {:ok, [bill()]} | {:error, term()}
+  @callback refund(provider :: String.t(), payment_id :: String.t(), tenant :: String.t()) ::
+              :ok | {:error, term()}
+  @callback refund_bill(
+              provider :: String.t(),
+              payment_id :: String.t(),
+              tenant :: String.t(),
+              part :: %{amount: Decimal.t(), currency: String.t(), reference: String.t()}
+            ) :: :ok | {:error, term()}
 
   @doc "The configured gateway adapter (:payments_gateway), MishkaPay by default"
-  def impl, do: Application.get_env(:${BillingApp}, :payments_gateway, ${Web}.Payments.Gateway.MishkaPay)
+  def impl,
+    do:
+      Application.get_env(
+        :${BillingApp},
+        :payments_gateway,
+        ${Web}.Payments.Gateway.MishkaPay
+      )
 
   @doc "Provider ids the adapter can check out with"
   def providers, do: impl().providers()
@@ -81,11 +173,40 @@ const gateway = ({ Web, BillingApp }: PaymentsAppData) => `defmodule ${Web}.Paym
   @doc "Reads a checkout's current state from the provider with the tenant's keys"
   def fetch_checkout(provider, id, tenant), do: impl().fetch_checkout(provider, id, tenant)
   @doc "Reads a subscription's status and periods from the provider with the tenant's keys"
-  def fetch_subscription(provider, id, tenant), do: impl().fetch_subscription(provider, id, tenant)
-  @doc "Cancels a subscription at the provider with the tenant's keys"
-  def cancel_subscription(provider, id, tenant), do: impl().cancel_subscription(provider, id, tenant)
+  def fetch_subscription(provider, id, tenant),
+    do: impl().fetch_subscription(provider, id, tenant)
+
+  @doc "Cancels a subscription, with its paid period where the provider can, with the tenant's keys"
+  def cancel_subscription(provider, id, tenant),
+    do: impl().cancel_subscription(provider, id, tenant)
+
+  @doc "Ends a subscription at the provider at once"
+  def end_subscription(provider, id, tenant), do: impl().end_subscription(provider, id, tenant)
+
+  @doc "Takes back a cancel that waits for the period's end"
+  def resume_subscription(provider, id, tenant),
+    do: impl().resume_subscription(provider, id, tenant)
+
+  @doc "Whether the provider can change a running subscription's plan and quantity"
+  def changes_in_place?(provider), do: impl().changes_in_place?(provider)
+
+  @doc "The provider's price for a plan, made on first use; nil when it keeps no prices"
+  def ensure_price(provider, plan, tenant), do: impl().ensure_price(provider, plan, tenant)
+
+  @doc "What a change would cost, without making it"
+  def preview_change(change), do: impl().preview_change(change)
+
+  @doc "Changes a running subscription; when its charge fails, nothing changes"
+  def change_subscription(change), do: impl().change_subscription(change)
+
+  @doc "A subscription's newest bills"
+  def list_bills(provider, id, tenant), do: impl().list_bills(provider, id, tenant)
+
   @doc "Refunds a provider payment with the tenant's keys"
   def refund(provider, id, tenant), do: impl().refund(provider, id, tenant)
+
+  @doc "Gives back part of a subscription's bill; the same reference never pays twice"
+  def refund_bill(provider, id, tenant, part), do: impl().refund_bill(provider, id, tenant, part)
 end
 `;
 
@@ -102,10 +223,25 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
   A completed checkout has been paid; whether it was refunded since is the payment's own status.
   Canceling ends a subscription with its paid period, or at once where the provider has no such
   cancel (PayPal).
+
+  Stripe changes a running subscription in place. PayPal cannot, so its buyer approves a new one,
+  and what is left of the old one is refunded. That refund is a raw request: mishka_pay's own
+  PayPal refund takes an Order's id only, and a subscription's bill is a capture. A bill in the
+  buyer's favor has no total in mishka_pay, so its lines are added up.
+  A bill is refunded once: asking again for what already went back answers :ok.
   """
   @behaviour ${Web}.Payments.Gateway
 
   alias MishkaPay.Errors.Unsupported
+
+  @billing %{
+    now: %{proration: :always_invoice, billing_cycle_anchor: :now},
+    full: %{proration: :none, billing_cycle_anchor: :now},
+    next_bill: %{proration: :create_prorations},
+    none: %{proration: :none}
+  }
+  @bill_statuses %{paid: "paid", open: "pending", uncollectible: "failed", void: "canceled"}
+  @bills_read 24
 
   @impl true
   def providers, do: MishkaPay.Application.plugins() |> Enum.map(&provider_id/1)
@@ -128,7 +264,7 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
       |> checkout_attrs(:payment)
       |> Map.merge(%{mode: :subscription, trial_days: positive(request.trial_days)})
       |> Map.reject(fn {_key, value} -> is_nil(value) end)
-      |> update_in([:items, Access.at(0)], &Map.merge(&1, interval_item(request)))
+      |> Map.put(:items, [subscription_item(request)])
 
   defp checkout_attrs(request, :payment) do
     %{
@@ -137,17 +273,30 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
       reference: request.reference,
       success_url: request.success_url,
       cancel_url: request.cancel_url,
-      customer: customer(request.customer_email),
-      items: [%{name: request.name, amount: %{amount: Decimal.to_string(request.amount), currency: request.currency}}]
+      customer: customer(request),
+      items: [named_item(request)]
     }
     |> Map.reject(fn {_key, value} -> is_nil(value) end)
   end
 
-  defp interval_item(%{interval: interval, interval_count: count}),
+  defp subscription_item(%{price_id: id, quantity: quantity}) when is_binary(id),
+    do: %{id: id, quantity: quantity}
+
+  defp subscription_item(%{quantity: quantity} = request),
+    do: request |> named_item() |> Map.merge(interval(request)) |> Map.put(:quantity, quantity)
+
+  defp named_item(%{name: name, amount: amount, currency: currency}),
+    do: %{name: name, amount: money(amount, currency)}
+
+  defp interval(%{interval: interval, interval_count: count}),
     do: %{interval: String.to_existing_atom(interval), interval_count: count || 1}
 
-  defp customer(nil), do: nil
-  defp customer(email), do: %{email: email}
+  defp money(amount, currency),
+    do: %{amount: Decimal.to_string(amount, :normal), currency: currency}
+
+  defp customer(%{customer_id: id}) when is_binary(id), do: %{id: id}
+  defp customer(%{customer_email: email}) when is_binary(email), do: %{email: email}
+  defp customer(_request), do: nil
 
   defp positive(days) when is_integer(days) and days > 0, do: days
   defp positive(_days), do: nil
@@ -156,15 +305,26 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
   def fetch_checkout(provider, id, tenant) do
     with {:ok, checkout} <- MishkaPay.fetch_checkout(provider, id, tenant),
          {:ok, status} <- payment_status(provider, checkout, tenant) do
-      {:ok, %{status: status, payment_id: checkout.payment_id, subscription_id: checkout.subscription_id}}
+      {:ok,
+       %{
+         status: status,
+         payment_id: checkout.payment_id,
+         subscription_id: checkout.subscription_id
+       }}
     end
   end
 
-  defp payment_status(provider, %{status: :complete, payment_id: id}, tenant) when is_binary(id) do
+  defp payment_status(provider, %{status: :complete, payment_id: id}, tenant)
+       when is_binary(id) do
     case MishkaPay.fetch_payment(provider, id, tenant) do
-      {:ok, %{status: status}} when status in [:refunded, :partially_refunded] -> {:ok, Atom.to_string(status)}
-      {:ok, _payment} -> {:ok, "paid"}
-      error -> error
+      {:ok, %{status: status}} when status in [:refunded, :partially_refunded] ->
+        {:ok, Atom.to_string(status)}
+
+      {:ok, _payment} ->
+        {:ok, "paid"}
+
+      error ->
+        error
     end
   end
 
@@ -176,12 +336,14 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
 
   @impl true
   def fetch_subscription(provider, id, tenant) do
-    with {:ok, subscription} <- MishkaPay.fetch_subscription(provider, id, tenant), do: {:ok, subscription_status(subscription)}
+    with {:ok, subscription} <- MishkaPay.fetch_subscription(provider, id, tenant),
+         do: {:ok, subscription_status(subscription)}
   end
 
   @impl true
   def cancel_subscription(provider, id, tenant) do
-    with {:ok, subscription} <- cancel_at_period_end(provider, id, tenant), do: {:ok, subscription_status(subscription)}
+    with {:ok, subscription} <- cancel_at_period_end(provider, id, tenant),
+         do: {:ok, subscription_status(subscription)}
   end
 
   defp cancel_at_period_end(provider, id, tenant) do
@@ -191,24 +353,183 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
     end
   end
 
+  @impl true
+  def end_subscription(provider, id, tenant) do
+    with {:ok, subscription} <- MishkaPay.cancel_subscription(provider, id, tenant, at: :now),
+         do: {:ok, subscription_status(subscription)}
+  end
+
+  @impl true
+  def resume_subscription(provider, id, tenant) do
+    with {:ok, subscription} <- MishkaPay.resume_subscription(provider, id, tenant),
+         do: {:ok, subscription_status(subscription)}
+  end
+
+  @impl true
+  def changes_in_place?(provider), do: provider != "paypal"
+
+  @impl true
+  def ensure_price("paypal", _plan, _tenant), do: {:ok, nil}
+
+  def ensure_price(provider, plan, tenant) do
+    case MishkaPay.list_prices(provider, tenant, lookup_key: plan.id, limit: 1) do
+      {:ok, %{items: [price | _]}} -> {:ok, price.id}
+      {:ok, _none} -> create_price(plan, %{provider: provider, tenant: tenant})
+      error -> error
+    end
+  end
+
+  defp create_price(plan, catalog) do
+    with {:ok, product} <- catalog |> Map.put(:name, plan.name) |> MishkaPay.create_product(),
+         {:ok, price} <-
+           plan
+           |> interval()
+           |> Map.merge(catalog)
+           |> Map.merge(%{
+             product_id: product.id,
+             lookup_key: plan.id,
+             amount: money(plan.price, plan.currency)
+           })
+           |> MishkaPay.create_price() do
+      {:ok, price.id}
+    end
+  end
+
+  @impl true
+  def preview_change(change) do
+    with {:ok, invoice} <- change |> change_attrs() |> MishkaPay.preview_subscription_change(),
+         do: {:ok, %{total: total(invoice), charge_today: amount(invoice.amount_due)}}
+  end
+
+  @impl true
+  def change_subscription(%{provider: provider, subscription_id: id, tenant: tenant} = change) do
+    with {:ok, before} <- MishkaPay.fetch_subscription(provider, id, tenant),
+         restarts? = before.cancel_at_period_end == true and is_binary(change.price_id),
+         {:ok, _going_on} <- take_back_cancel(before, change, restarts?) do
+      case change |> change_attrs() |> MishkaPay.change_subscription() do
+        {:ok, subscription} -> {:ok, subscription_status(subscription)}
+        error -> put_back_cancel(error, change, restarts?)
+      end
+    end
+  end
+
+  defp change_attrs(%{bill: bill} = change) do
+    change
+    |> Map.take([:provider, :tenant, :subscription_id, :price_id, :quantity])
+    |> Map.put(:payment_behavior, :error_if_incomplete)
+    |> Map.merge(@billing[bill])
+    |> Map.reject(fn {_key, value} -> is_nil(value) end)
+  end
+
+  defp take_back_cancel(subscription, _change, false), do: {:ok, subscription}
+
+  defp take_back_cancel(_subscription, change, true),
+    do: MishkaPay.resume_subscription(change.provider, change.subscription_id, change.tenant)
+
+  defp put_back_cancel(error, _change, false), do: error
+
+  defp put_back_cancel(error, change, true) do
+    with {:ok, _canceled} <-
+           cancel_at_period_end(change.provider, change.subscription_id, change.tenant),
+         do: error
+  end
+
+  @impl true
+  def list_bills(provider, id, tenant) do
+    with {:ok, %{items: invoices}} <-
+           MishkaPay.list_invoices(provider, tenant, subscription_id: id, limit: @bills_read),
+         do: {:ok, for(invoice <- invoices, @bill_statuses[invoice.status], do: bill(invoice))}
+  end
+
+  defp bill(invoice) do
+    %{
+      id: invoice.id,
+      status: @bill_statuses[invoice.status],
+      total: total(invoice),
+      amount_paid: amount(invoice.amount_paid),
+      currency: Atom.to_string(invoice.amount_due.currency),
+      payment_id: invoice.payment_id || transaction_id(invoice),
+      billed_at: invoice.created_at
+    }
+  end
+
+  defp transaction_id(%{provider: "paypal", id: id}), do: id
+  defp transaction_id(_invoice), do: nil
+
+  defp total(%{total: nil} = invoice), do: invoice.lines |> Enum.map(&amount(&1.amount)) |> sum()
+  defp total(%{total: total}), do: total.amount
+
+  defp amount(nil), do: Decimal.new(0)
+  defp amount(money), do: money.amount
+
+  defp sum(amounts), do: Enum.reduce(amounts, Decimal.new(0), &Decimal.add/2)
+
+  defp ends_with_period?(%{provider: "paypal", status: :canceled}), do: true
+  defp ends_with_period?(subscription), do: subscription.cancel_at_period_end || false
+
   defp subscription_status(subscription) do
+    item = List.first(subscription.items) || %{id: nil, quantity: 1}
+
     %{
       status: Atom.to_string(subscription.status),
       current_period_start: subscription.current_period_start,
       current_period_end: subscription.current_period_end,
-      cancel_at_period_end: subscription.cancel_at_period_end || false,
+      cancel_at_period_end: ends_with_period?(subscription),
       canceled_at: subscription.canceled_at,
-      trial_end: subscription.trial_end
+      trial_end: subscription.trial_end,
+      customer_id: subscription.customer_id,
+      price_id: item.id,
+      quantity: item.quantity || 1
     }
   end
 
   @impl true
-  def refund(provider, payment_id, tenant) do
-    case MishkaPay.refund(%{provider: provider, payment_id: payment_id, tenant: tenant}) do
-      {:ok, _refund} -> :ok
-      error -> error
+  def refund(provider, payment_id, tenant),
+    do: refunded(MishkaPay.refund(%{provider: provider, payment_id: payment_id, tenant: tenant}))
+
+  @impl true
+  def refund_bill("paypal", payment_id, tenant, %{amount: amount, currency: currency} = part) do
+    %{
+      provider: "paypal",
+      tenant: tenant,
+      method: :post,
+      path: "/v2/payments/captures/#{payment_id}/refund",
+      params: %{
+        "amount" => %{"value" => Decimal.to_string(amount, :normal), "currency_code" => currency}
+      },
+      reference: part.reference
+    }
+    |> MishkaPay.request()
+    |> refunded()
+  end
+
+  def refund_bill(provider, payment_id, tenant, %{amount: amount, currency: currency} = part) do
+    %{
+      provider: provider,
+      tenant: tenant,
+      payment_id: payment_id,
+      amount: money(amount, currency),
+      reference: part.reference
+    }
+    |> MishkaPay.refund()
+    |> refunded()
+    |> already_refunded(provider, payment_id, tenant, amount)
+  end
+
+  defp already_refunded(:ok, _provider, _payment_id, _tenant, _amount), do: :ok
+
+  defp already_refunded(error, provider, payment_id, tenant, amount) do
+    with {:ok, %{amount_refunded: %{amount: refunded}}} <-
+           MishkaPay.fetch_payment(provider, payment_id, tenant),
+         false <- Decimal.lt?(refunded, amount) do
+      :ok
+    else
+      _not_refunded -> error
     end
   end
+
+  defp refunded({:ok, _refund}), do: :ok
+  defp refunded(error), do: error
 end
 `;
 
@@ -228,6 +549,9 @@ const fake_gateway = ({
 
       {:ok, checkout} = ${Web}.Payments.Gateway.Fake.checkout(%{provider: "fake"})
       ${Web}.Payments.Gateway.Fake.complete(checkout.id)
+
+  As with the real providers, "stripe" switches plans in place and "paypal" does not. Periods are
+  30 days; \`pass_days/2\` and \`renew/1\` move time on, and \`decline/1\` refuses charges.
   """
   @behaviour ${Web}.Payments.Gateway
 
@@ -267,47 +591,199 @@ const fake_gateway = ({
   end
 
   @impl true
-  def cancel_subscription(provider, id, tenant) do
-    with {:ok, subscription} <- fetch_subscription(provider, id, tenant) do
-      canceled = %{subscription | status: "canceled", canceled_at: now()}
-      put(id, canceled)
-      {:ok, canceled}
+  def cancel_subscription("paypal", id, _tenant) do
+    canceled = %{status: "canceled", current_period_end: nil, cancel_at_period_end: true}
+    update(id, &Map.merge(&1, canceled))
+  end
+
+  def cancel_subscription(_provider, id, _tenant),
+    do: update(id, &%{&1 | cancel_at_period_end: true, canceled_at: now()})
+
+  @impl true
+  def end_subscription(_provider, id, _tenant),
+    do: update(id, &%{&1 | status: "canceled", canceled_at: now()})
+
+  @impl true
+  def resume_subscription(_provider, id, _tenant),
+    do: update(id, &%{&1 | cancel_at_period_end: false, canceled_at: nil})
+
+  @impl true
+  def changes_in_place?(provider), do: provider != "paypal"
+
+  @impl true
+  def ensure_price("paypal", _plan, _tenant), do: {:ok, nil}
+
+  def ensure_price(_provider, plan, _tenant) do
+    id = "fake_price_" <> plan.id
+    put(id, plan.price)
+    {:ok, id}
+  end
+
+  @impl true
+  def preview_change(%{subscription_id: id, bill: bill} = change) do
+    credit = if bill == :now, do: unused(get(id)), else: Decimal.new(0)
+    total = change |> new_period_price() |> Decimal.sub(credit)
+    {:ok, %{total: total, charge_today: Decimal.max(total, 0)}}
+  end
+
+  defp new_period_price(%{bill: bill, price_id: price_id, quantity: quantity})
+       when bill in [:now, :full],
+       do: Decimal.mult(get(price_id), quantity)
+
+  defp new_period_price(_change), do: Decimal.new(0)
+
+  defp unused(%{current_period_start: start, current_period_end: ends} = subscription) do
+    subscription.amount
+    |> Decimal.mult(subscription.quantity)
+    |> Decimal.mult(DateTime.diff(ends, now()))
+    |> Decimal.div(DateTime.diff(ends, start))
+    |> Decimal.round(2)
+  end
+
+  @impl true
+  def change_subscription(%{subscription_id: id, quantity: quantity} = change) do
+    with {:ok, preview} <- preview_change(change),
+         :ok <- pay(preview.charge_today) do
+      start_period(change, preview)
+      update(id, &(&1 |> Map.put(:quantity, quantity) |> Map.merge(sold(change.price_id))))
     end
   end
+
+  defp sold(nil), do: %{}
+
+  defp sold(price_id),
+    do: %{
+      price_id: price_id,
+      amount: get(price_id),
+      cancel_at_period_end: false,
+      canceled_at: nil
+    }
+
+  defp pay(amount) do
+    if get(:declines) && Decimal.positive?(amount),
+      do: {:error, %{status: 402, code: "card_declined"}},
+      else: :ok
+  end
+
+  defp start_period(%{bill: bill, subscription_id: id}, preview) when bill in [:now, :full] do
+    update(id, &Map.merge(&1, period(now())))
+    add_bill(id, preview.total)
+  end
+
+  defp start_period(_change, _preview), do: :ok
+
+  @impl true
+  def list_bills(_provider, id, _tenant), do: {:ok, get({:bills, id}) || []}
 
   @impl true
   def refund(_provider, _payment_id, _tenant), do: :ok
 
+  @impl true
+  def refund_bill(_provider, payment_id, _tenant, part) do
+    put(:refunds, Map.put(refunds(), part.reference, {payment_id, part.amount}))
+    :ok
+  end
+
   @doc "Marks a fake checkout paid, as the provider would once the buyer pays; a subscription starts active"
   def complete(id) do
     %{request: request} = checkout = get(id)
-    subscription = if request.mode == :subscription, do: start_subscription("fake_sub_" <> id, request)
-    put(id, %{checkout | status: "paid", payment_id: "fake_pi_" <> id, subscription_id: subscription})
+    put(id, checkout |> Map.put(:status, "paid") |> Map.merge(sold(request.mode, id, request)))
   end
 
+  defp sold(:payment, id, _request), do: %{payment_id: "fake_pi_" <> id}
+
+  defp sold(:subscription, id, request),
+    do: %{subscription_id: start_subscription("fake_sub_" <> id, request)}
+
   @doc "Sets a fake subscription's status, as a provider's webhook would report it"
-  def set_subscription_status(id, status), do: put(id, %{get(id) | status: status})
+  def set_subscription_status(id, status), do: update(id, &%{&1 | status: status})
+
+  @doc "Lets days of a fake subscription's period go by"
+  def pass_days(id, days) do
+    update(id, fn %{current_period_start: start, current_period_end: ends} = subscription ->
+      %{
+        subscription
+        | current_period_start: DateTime.add(start, -days, :day),
+          current_period_end: DateTime.add(ends, -days, :day)
+      }
+    end)
+  end
+
+  @doc "Starts a fake subscription's next period and bills it, as a provider does by itself"
+  def renew(id) do
+    {:ok, %{amount: amount, quantity: quantity}} = update(id, &Map.merge(&1, period(now())))
+    add_bill(id, Decimal.mult(amount, quantity))
+  end
+
+  @doc "Declines every charge from now on, or stops declining them"
+  def decline(declines?), do: put(:declines, declines?)
 
   @doc "The last checkout request sent, for assertions"
   def last_request, do: get(:last_request)
 
+  @doc "What was given back, as reference => {payment id, amount}"
+  def refunds, do: get(:refunds) || %{}
+
   defp start_subscription(id, request) do
-    start = now()
     trial = request.trial_days || 0
+    start = now()
 
-    put(id, %{
-      status: if(trial > 0, do: "trialing", else: "active"),
-      current_period_start: start,
-      current_period_end: DateTime.add(start, 30, :day),
-      cancel_at_period_end: false,
-      canceled_at: nil,
-      trial_end: if(trial > 0, do: DateTime.add(start, trial, :day))
-    })
+    put(
+      id,
+      Map.merge(period(start), %{
+        status: if(trial > 0, do: "trialing", else: "active"),
+        trial_end: if(trial > 0, do: DateTime.add(start, trial, :day)),
+        customer_id: "fake_cus_" <> id,
+        price_id: request.price_id,
+        amount: request.amount,
+        quantity: request.quantity
+      })
+    )
 
+    billed = if trial > 0, do: 0, else: request.quantity
+    add_bill(id, Decimal.mult(request.amount, billed))
     id
   end
 
+  defp period(start) do
+    %{
+      current_period_start: start,
+      current_period_end: DateTime.add(start, 30, :day),
+      cancel_at_period_end: false,
+      canceled_at: nil
+    }
+  end
+
+  defp add_bill(id, total) do
+    bills = get({:bills, id}) || []
+    number = "#{id}_#{length(bills) + 1}"
+
+    bill = %{
+      id: "fake_in_" <> number,
+      status: "paid",
+      total: total,
+      amount_paid: Decimal.max(total, 0),
+      currency: "USD",
+      payment_id: if(Decimal.positive?(total), do: "fake_pi_" <> number),
+      billed_at: now()
+    }
+
+    put({:bills, id}, [bill | bills])
+  end
+
   defp now, do: DateTime.utc_now() |> DateTime.truncate(:second)
+
+  defp update(id, change) do
+    case get(id) do
+      nil ->
+        {:error, :not_found}
+
+      subscription ->
+        changed = change.(subscription)
+        put(id, changed)
+        {:ok, changed}
+    end
+  end
 
   defp put(id, value), do: :ets.insert(table(), {id, value})
 
@@ -371,6 +847,12 @@ const keys = ({ Web, BillingApp }: PaymentsAppData) => `defmodule ${Web}.Payment
   end
 
   def credentials(_provider, _tenant), do: nil
+
+  @doc """
+  Names the provider account a tenant's keys belong to. Plans and billing accounts keep one price
+  and customer id per name, so answer a name per tenant when tenants have keys of their own.
+  """
+  def provider_account(provider, _tenant), do: provider
 
   defp group(name) do
     :${BillingApp}

@@ -73,10 +73,10 @@ const plan = (
   name: string,
   table: string,
   doc: string,
-  extra: { fields: string; cast: string; validate: string },
+  extra: { attributes: string; fields: string; cast: string; validate: string; helpers: string },
 ) => `${header(Web, name, doc)}
   @coverages ~w(self subtree)
-
+${extra.attributes}
   schema "${table}" do
     field :name, :string
     field :description, :string
@@ -103,7 +103,18 @@ ${extra.fields}    field :coverage, :string, default: "self"
 ${extra.validate}    |> assoc_constraint(:billing_account)
     |> unique_constraint([:billing_account_id, :name])
   end
-end
+${extra.helpers}end
+`;
+
+/** Providers never change a price once made, so a plan's billing terms stay as they were sold */
+const KEEP_BILLING_TERMS = `
+  defp keep_billing_terms(%{data: %{id: nil}} = changeset), do: changeset
+
+  defp keep_billing_terms(changeset),
+    do: Enum.reduce(@billing_terms, changeset, &keep_billing_term/2)
+
+  defp keep_billing_term(field, changeset),
+    do: validate_change(changeset, field, fn _field, _value -> [{field, "cannot change: add a new plan"}] end)
 `;
 
 const subscription_plan = ({ Web }: PaymentsAppData) =>
@@ -111,11 +122,13 @@ const subscription_plan = ({ Web }: PaymentsAppData) =>
     Web,
     "SubscriptionPlan",
     "subscription_plans",
-    'A recurring plan. coverage "self" covers the subscribing account, "subtree" its subaccounts too.',
+    'A recurring plan. coverage "self" covers the subscribing account, "subtree" its subaccounts too.\n\n  pricing "flat" charges the price once a period; "per_member" charges it for each person the plan\n  covers. tier orders plans from low to high. audience (solo, group or both) and limits are for\n  the app to read. A saved plan\'s price stays: a new price is a new plan.',
     {
-      fields: `    field :interval, :string, default: "month"\n    field :interval_count, :integer, default: 1\n    field :trial_days, :integer, default: 0\n`,
-      cast: ", :interval, :interval_count, :trial_days",
-      validate: `    |> validate_inclusion(:interval, ~w(day week month year))\n    |> validate_number(:interval_count, greater_than: 0)\n    |> validate_number(:trial_days, greater_than_or_equal_to: 0)\n`,
+      attributes: `  @pricings ~w(flat per_member)\n  @audiences ~w(solo group both)\n  @billing_terms ~w(price currency interval interval_count pricing)a\n`,
+      fields: `    field :interval, :string, default: "month"\n    field :interval_count, :integer, default: 1\n    field :trial_days, :integer, default: 0\n    field :pricing, :string, default: "flat"\n    field :audience, :string, default: "both"\n    field :tier, :integer, default: 0\n    field :limits, :map, default: %{}\n`,
+      cast: ", :interval, :interval_count, :trial_days, :pricing, :audience, :tier, :limits",
+      validate: `    |> validate_inclusion(:interval, ~w(day week month year))\n    |> validate_number(:interval_count, greater_than: 0)\n    |> validate_number(:trial_days, greater_than_or_equal_to: 0)\n    |> validate_inclusion(:pricing, @pricings)\n    |> validate_inclusion(:audience, @audiences)\n    |> keep_billing_terms()\n`,
+      helpers: KEEP_BILLING_TERMS,
     },
   );
 
@@ -126,9 +139,11 @@ const purchase_plan = ({ Web }: PaymentsAppData) =>
     "purchase_plans",
     'A one-time purchase. coverage "self" covers the buying account, "subtree" its subaccounts too.',
     {
+      attributes: "",
       fields: "",
       cast: "",
       validate: "",
+      helpers: "",
     },
   );
 
@@ -136,7 +151,7 @@ const purchase_plan = ({ Web }: PaymentsAppData) =>
 const subscription = ({ Web }: PaymentsAppData) => `${header(
   Web,
   "Subscription",
-  "An account's subscription to a plan. Status and periods are what the provider last answered\n  (MishkaPay.Subscription); user_id is the auth user who subscribed.",
+  "An account's subscription to a plan. Status and periods are what the provider last answered\n  (MishkaPay.Subscription); user_id is the auth user who subscribed.\n\n  quantity is how many members it is billed for. replaces is the subscription it took over from\n  at a provider that cannot switch plans; that one's credit_due is what its buyer gets back, and\n  credit_paid_at when they did.",
 )}
   @statuses ${SUBSCRIPTION_STATUSES}
 
@@ -151,6 +166,10 @@ const subscription = ({ Web }: PaymentsAppData) => `${header(
     field :cancel_at_period_end, :boolean, default: false
     field :canceled_at, :utc_datetime
     field :trial_end, :utc_datetime
+    field :quantity, :integer, default: 1
+    field :credit_due, :decimal
+    field :credit_paid_at, :utc_datetime
+    belongs_to :replaces, Payments.Subscription
     belongs_to :billing_account, Payments.BillingAccount
     belongs_to :plan, Payments.SubscriptionPlan
     has_many :payments, Payments.Payment
@@ -164,9 +183,10 @@ const subscription = ({ Web }: PaymentsAppData) => `${header(
   @doc "Casts and validates a subscription for a billing account and plan"
   def changeset(subscription, attrs) do
     subscription
-    |> cast(attrs, [:user_id, :tenant_id, :provider, :provider_subscription_id, :status, :current_period_start, :current_period_end, :cancel_at_period_end, :canceled_at, :trial_end, :billing_account_id, :plan_id])
+    |> cast(attrs, [:user_id, :tenant_id, :provider, :provider_subscription_id, :status, :current_period_start, :current_period_end, :cancel_at_period_end, :canceled_at, :trial_end, :quantity, :credit_due, :credit_paid_at, :replaces_id, :billing_account_id, :plan_id])
     |> validate_required([:tenant_id, :provider, :status, :billing_account_id, :plan_id])
     |> validate_inclusion(:status, @statuses)
+    |> validate_number(:quantity, greater_than: 0)
     |> assoc_constraint(:billing_account)
     |> assoc_constraint(:plan)
   end
@@ -209,19 +229,23 @@ end
 const payment = ({ Web }: PaymentsAppData) => `${header(
   Web,
   "Payment",
-  "One charge or refund through a provider, for a subscription or a purchase. Its id is the\n  reference the provider echoes back.",
+  "One charge or credit through a provider, for a subscription or a purchase. Its id is the\n  reference the provider echoes back.\n\n  A subscription has one for each bill (provider_invoice_id). A credit is a bill in the buyer's\n  favor, taken off later bills. refunded_amount is how much of a charge was given back.",
 )}
   @statuses ${PAYMENT_STATUSES}
+  @kinds ~w(charge credit)
 
   schema "payments" do
     field :user_id, :binary_id
     field :provider, :string
     field :status, :string, default: "pending"
+    field :kind, :string, default: "charge"
     field :amount, :decimal
+    field :refunded_amount, :decimal, default: Decimal.new(0)
     field :currency, :string
     field :checkout_id, :string
     field :checkout_url, :string
     field :provider_payment_id, :string
+    field :provider_invoice_id, :string
     field :paid_at, :utc_datetime
     belongs_to :billing_account, Payments.BillingAccount
     belongs_to :subscription, Payments.Subscription
@@ -236,13 +260,15 @@ const payment = ({ Web }: PaymentsAppData) => `${header(
   @doc "Casts and validates a payment; it pays for exactly one subscription or one purchase"
   def changeset(payment, attrs) do
     payment
-    |> cast(attrs, [:user_id, :provider, :status, :amount, :currency, :checkout_id, :checkout_url, :provider_payment_id, :paid_at, :billing_account_id, :subscription_id, :purchase_id])
+    |> cast(attrs, [:user_id, :provider, :status, :kind, :amount, :refunded_amount, :currency, :checkout_id, :checkout_url, :provider_payment_id, :provider_invoice_id, :paid_at, :billing_account_id, :subscription_id, :purchase_id])
     |> validate_required([:provider, :status, :amount, :currency, :billing_account_id])
     |> validate_inclusion(:status, @statuses)
+    |> validate_inclusion(:kind, @kinds)
     |> validate_one_owner()
     |> assoc_constraint(:billing_account)
     |> assoc_constraint(:subscription)
     |> assoc_constraint(:purchase)
+    |> unique_constraint([:provider, :provider_invoice_id])
   end
 
   defp validate_one_owner(changeset) do
