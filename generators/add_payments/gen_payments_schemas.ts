@@ -107,7 +107,12 @@ ${extra.helpers}end
 `;
 
 /** Providers never change a price once made, so a plan's billing terms stay as they were sold */
-const KEEP_BILLING_TERMS = `
+const SUBSCRIPTION_PLAN_RULES = `
+  defp member_limit(:limits, %{"members" => count}) when not is_integer(count) or count < 1,
+    do: [limits: "members must be a whole number above 0"]
+
+  defp member_limit(:limits, _limits), do: []
+
   defp keep_billing_terms(%{data: %{id: nil}} = changeset), do: changeset
 
   defp keep_billing_terms(changeset),
@@ -122,13 +127,13 @@ const subscription_plan = ({ Web }: PaymentsAppData) =>
     Web,
     "SubscriptionPlan",
     "subscription_plans",
-    'A recurring plan. coverage "self" covers the subscribing account, "subtree" its subaccounts too.\n\n  pricing "flat" charges the price once a period; "per_member" charges it for each person the plan\n  covers. tier orders plans from low to high. audience (solo, group or both) and limits are for\n  the app to read. A saved plan\'s price stays: a new price is a new plan.',
+    `A recurring plan. coverage "self" covers the subscribing account, "subtree" its subaccounts too.\n\n  pricing "flat" charges the price once a period; "per_member" charges it for each person the plan\n  covers. tier orders plans from low to high. audience (solo, group or both) is for the app to\n  show. limits is what the plan allows, see \`${Web}.Payments.Limits\`. A saved plan's price\n  stays: a new price is a new plan.`,
     {
       attributes: `  @pricings ~w(flat per_member)\n  @audiences ~w(solo group both)\n  @billing_terms ~w(price currency interval interval_count pricing)a\n`,
       fields: `    field :interval, :string, default: "month"\n    field :interval_count, :integer, default: 1\n    field :trial_days, :integer, default: 0\n    field :pricing, :string, default: "flat"\n    field :audience, :string, default: "both"\n    field :tier, :integer, default: 0\n    field :limits, :map, default: %{}\n`,
       cast: ", :interval, :interval_count, :trial_days, :pricing, :audience, :tier, :limits",
-      validate: `    |> validate_inclusion(:interval, ~w(day week month year))\n    |> validate_number(:interval_count, greater_than: 0)\n    |> validate_number(:trial_days, greater_than_or_equal_to: 0)\n    |> validate_inclusion(:pricing, @pricings)\n    |> validate_inclusion(:audience, @audiences)\n    |> keep_billing_terms()\n`,
-      helpers: KEEP_BILLING_TERMS,
+      validate: `    |> validate_inclusion(:interval, ~w(day week month year))\n    |> validate_number(:interval_count, greater_than: 0)\n    |> validate_number(:trial_days, greater_than_or_equal_to: 0)\n    |> validate_inclusion(:pricing, @pricings)\n    |> validate_inclusion(:audience, @audiences)\n    |> validate_change(:limits, &member_limit/2)\n    |> keep_billing_terms()\n`,
+      helpers: SUBSCRIPTION_PLAN_RULES,
     },
   );
 

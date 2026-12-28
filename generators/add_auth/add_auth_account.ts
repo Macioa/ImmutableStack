@@ -673,11 +673,9 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 }) => {
   const userdata = useSelector(selectUserdata),
     isAdmin = !!useSelector(selectCurrentAccount)?.admin,
-    [chosen, setSection] = useState<Section>(() => {
-      const opened = sessionStorage.getItem("immutable_profile_section") as Section | null;
-      sessionStorage.removeItem("immutable_profile_section");
-      return opened || "overview";
-    }),
+    [chosen, setSection] = useState<Section>(
+      () => (sessionStorage.getItem("immutable_profile_section") as Section | null) || "overview",
+    ),
     section = adminOnly.includes(chosen) && !isAdmin ? "team" : chosen,
     [security, setSecurity] = useState<Security | null>(null),
     refresh = () =>
@@ -685,6 +683,10 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         .then(setSecurity)
         .catch((e) => message.error(e.message)),
     Panel = panels[section];
+
+  useEffect(function openAskedSectionOnce() {
+    sessionStorage.removeItem("immutable_profile_section");
+  }, []);
 
   useEffect(() => {
     if (visible) refresh();
@@ -2152,7 +2154,7 @@ const add_auth_account_requests = async ({ LibDir }: ApiAppData) =>
  */
 import type { Dispatch } from "redux";
 import { Request, type RequestError } from "./index";
-import { api, signedIn } from "./Passkeys";
+import { api, signedIn, type Invitation } from "./Passkeys";
 import type { Account } from "../state/User";
 
 type TwoFactorMethod = "totp" | "email";
@@ -2366,6 +2368,16 @@ const addAccountMember = (id: string, email: string): Promise<AccountMember> =>
 const removeAccountMember = (id: string, user_id: string) =>
   api(\`accounts/\${id}/members/\${user_id}\`, "DELETE");
 
+/** Invitations into an account. Without an email, anyone with the link can join */
+const listAccountInvitations = (id: string): Promise<Invitation[]> =>
+  api(\`accounts/\${id}/invitations\`).then(result);
+const inviteToAccount = (id: string, email?: string): Promise<Invitation> =>
+  api(\`accounts/\${id}/invitations\`, "POST", email ? { email } : {}).then(result);
+const withdrawAccountInvitation = (id: string, invitation_id: string) =>
+  api(\`accounts/\${id}/invitations/\${invitation_id}\`, "DELETE");
+const joinAccount = (token: string): Promise<Account> =>
+  api("accounts/join", "POST", { token }).then(result);
+
 export {
   listAccounts,
   createAccount,
@@ -2376,6 +2388,10 @@ export {
   listAccountMembers,
   addAccountMember,
   removeAccountMember,
+  listAccountInvitations,
+  inviteToAccount,
+  withdrawAccountInvitation,
+  joinAccount,
   completeOAuthSignup,
   confirmEmailChange,
   listOAuthAccounts,

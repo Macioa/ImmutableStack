@@ -26,6 +26,8 @@ import {
   gen_payments_gateway,
   gen_payments_context,
   gen_payments_subscriptions,
+  gen_payments_limits,
+  gen_payments_billing_ui,
   gen_payments_bills,
   gen_payments_controller,
   gen_payments_migration,
@@ -46,6 +48,7 @@ import {
   add_payments_seeds,
   add_payments_gitignore,
 } from "@/injectors/add_payments";
+import { add_payments_billing_panel } from "@/injectors/add_payments/billing_panel";
 import { log } from "@/utils/logger";
 import { timed } from "@/utils/profile";
 
@@ -86,8 +89,9 @@ const ensure_billing = async (appData: AppData) => {
 
 /**
  * immutable -add_payments: a billing API and database with plans, subscriptions, purchases and payments
- * per auth account, taken through mishka_pay (Stripe, PayPal). Accounts switch and cancel plans, and
- * per_member plans follow their members. Running it again adds only what is missing.
+ * per auth account, taken through mishka_pay (Stripe, PayPal). Accounts switch and cancel plans in
+ * the account window's Billing panel, plans limit members, and per_member plans follow them. Running
+ * it again adds only what is missing.
  */
 const add_payments = async (appData: AppData) => {
   const auth = await ensure_auth(appData),
@@ -103,6 +107,8 @@ const add_payments = async (appData: AppData) => {
         gen_payments_gateway(data),
         gen_payments_context(data),
         gen_payments_subscriptions(data),
+        gen_payments_limits(data),
+        gen_payments_billing_ui(data),
         gen_payments_bills(data),
         gen_payments_controller(data),
         gen_payments_migration(data),
@@ -125,6 +131,7 @@ const add_payments = async (appData: AppData) => {
       await add_payments_endpoint(data),
       await add_payments_router(data),
       add_payments_seeds(data),
+      await add_payments_billing_panel(data),
       add_payments_gitignore(data),
     ]),
     packages = await timed("payments packages", () => inject_packages_to_dep_manager(data)),

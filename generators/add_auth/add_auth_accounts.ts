@@ -45,6 +45,8 @@ const add_auth_accounts_context = async ({
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
   alias ${ApiNameCamel}.Accounts.{
+    AccountInvitations,
+    MemberLimit,
     Account,
     AccountMember,
     GroupTag,
@@ -115,7 +117,7 @@ const add_auth_accounts_context = async ({
   def get_user!(id), do: Repo.get!(User, id)
 
   @doc """
-  Registers a user.
+  Registers a user. With an \`:invitation\` token they also join the account it is for.
 
   ## Examples
 
@@ -126,16 +128,20 @@ const add_auth_accounts_context = async ({
       {:error, %Ecto.Changeset{}}
 
   """
-  def register_user(attrs) do
+  def register_user(attrs, opts \\\\ []) do
     Ecto.Multi.new()
     |> Ecto.Multi.insert(:account, User.registration_changeset(%User{}, attrs))
+    |> AccountInvitations.accept(opts[:invitation])
     |> claim_first_account()
     |> create_personal_account()
     |> Repo.transaction()
     |> case do
-      {:ok, %{account: user}} -> {:ok, user}
-      {:error, :account, changeset, _changes} -> {:error, changeset}
-      {:error, _step, reason, _changes} -> {:error, reason}
+      {:ok, %{account: user} = changes} ->
+        AccountInvitations.announce(changes)
+        {:ok, user}
+
+      {:error, _step, reason, _changes} ->
+        {:error, reason}
     end
   end
 
@@ -526,7 +532,12 @@ const add_auth_accounts_context = async ({
     )
   end
 
+  @doc "Adds the user to the account, when its plan has room for them"
   def add_account_member(%Account{id: id}, %User{} = user, role \\\\ "member") do
+    with :ok <- MemberLimit.allow(id, user.id), do: insert_member(id, user, role)
+  end
+
+  defp insert_member(id, user, role) do
     %AccountMember{}
     |> AccountMember.changeset(%{account_id: id, user_id: user.id, role: role})
     |> Repo.insert()
@@ -542,8 +553,12 @@ const add_auth_accounts_context = async ({
   @doc "The topic account member changes are announced on."
   def members_topic, do: "auth:account_members"
 
+  @doc "Announces that who is in these accounts changed"
+  def announce_members(account_ids),
+    do: PubSub.broadcast(${AppNameCamel}.PubSub, members_topic(), {:account_members_changed, account_ids})
+
   defp announce_members({:ok, _changed} = result, account_ids) do
-    PubSub.broadcast(${AppNameCamel}.PubSub, members_topic(), {:account_members_changed, account_ids})
+    announce_members(account_ids)
     result
   end
 
@@ -1923,17 +1938,20 @@ const add_auth_user_notifier = async ({
         footer: "If you didn't ask for this, you can ignore this email."
       })
 
-  @doc "Deliver an invitation to create an account."
-  def deliver_invitation(email, url, inviter_email, note),
+  @doc "Deliver an invitation to register, and to join the account when one is named."
+  def deliver_invitation(email, url, inviter_email, note, account_name \\\\ nil),
     do:
       deliver(email, "You're invited", %{
         heading: "You're invited",
         lines:
-          ["#{inviter_email} invited you to create an account."] ++
+          ["#{inviter_email} invited you to #{invited_to(account_name)}."] ++
             if(note in [nil, ""], do: [], else: ["\\"#{note}\\""]),
         action: {"Create your account", url},
         footer: "If you weren't expecting this, you can ignore this email."
       })
+
+  defp invited_to(nil), do: "create an account"
+  defp invited_to(account_name), do: "join #{account_name}"
 end
 `;
 

@@ -208,16 +208,23 @@ config :mishka_installer, MishkaInstaller.MnesiaRepo,
   essential: [MishkaInstaller.Event.Event, MishkaInstaller.Installer.Installer]
 `;
 
-const add_payments_config = ({ UmbrellaDir }: PaymentsAppData) =>
-  formatted(
-    edit_once(
-      join(UmbrellaDir, "config", "config.exs"),
-      "config :mishka_pay",
-      /(\n# Import environment specific config)|(\nimport_config "#\{config_env\(\)\}\/config.exs")/,
-      (m) => `${ROOT_CONFIG}${m}`,
-      "add_payments_config",
-    ),
-  );
+const memberLimitConfig = ({ AuthAppAtom, Web }: PaymentsAppData) => `
+# Accounts take no more members than their plan allows: the auth app asks the billing app
+config ${AuthAppAtom}, :member_limit, {${Web}.Payments.Limits, :allow_member}
+`;
+
+const ENV_CONFIG_IMPORT =
+  /(\n# Import environment specific config)|(\nimport_config "#\{config_env\(\)\}\/config.exs")/;
+
+const add_payments_config = (data: PaymentsAppData) => {
+  const file = join(data.UmbrellaDir, "config", "config.exs"),
+    addOnce = (marker: string, block: string) =>
+      edit_once(file, marker, ENV_CONFIG_IMPORT, (m) => `${block}${m}`, "add_payments_config");
+  return formatted([
+    ...addOnce("config :mishka_pay", ROOT_CONFIG),
+    ...addOnce(":member_limit", memberLimitConfig(data)),
+  ]);
+};
 
 const RUNTIME_MNESIA = `
 mnesia_dir_for_this_node = Path.expand("../.mnesia/#{config_env()}/#{node()}", __DIR__)
@@ -237,9 +244,15 @@ const add_payments_runtime_config = ({ UmbrellaDir }: PaymentsAppData) =>
 
 /**
  * Tests charge nothing: the Fake gateway, and mishka_pay's HTTP client stubbed if anything reaches
- * it. Member billing would use the database outside a test's sandbox, so it is off
+ * it. Member billing would use the database outside a test's sandbox, so it is off. Auth's tests run
+ * without the billing database, so there is no member limit
  */
-const add_payments_test_config = ({ UmbrellaDir, BillingApp, Web }: PaymentsAppData) => {
+const add_payments_test_config = ({
+  UmbrellaDir,
+  BillingApp,
+  Web,
+  AuthAppAtom,
+}: PaymentsAppData) => {
   const file = envConfigFile(UmbrellaDir, "test");
   return formatted([
     ...edit_once(
@@ -255,6 +268,13 @@ const add_payments_test_config = ({ UmbrellaDir, BillingApp, Web }: PaymentsAppD
       ":member_billing",
       /\nconfig :\w+, :payments_gateway, .*\n/,
       (m) => `${m}config :${BillingApp}, :member_billing, false\n`,
+      "add_payments_test_config",
+    ),
+    ...edit_once(
+      file,
+      ":member_limit",
+      /\nconfig :\w+, :member_billing, .*\n/,
+      (m) => `${m}config ${AuthAppAtom}, :member_limit, nil\n`,
       "add_payments_test_config",
     ),
   ]);

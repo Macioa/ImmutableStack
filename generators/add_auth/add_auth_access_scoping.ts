@@ -728,6 +728,9 @@ const account_errors_json = ({
     :cycle,
     :too_deep,
     :not_a_member,
+    :invalid_invitation,
+    :identifier_mismatch,
+    :not_an_account_invitation,
     :nothing_chosen,
     :unknown_tag,
     :unknown_group

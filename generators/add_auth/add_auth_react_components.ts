@@ -47,6 +47,7 @@ import type { OAuthSignup } from "./auth/OAuthSignupModal";
 import { selectUserdata, setUserdata } from "../state/User";
 import { AUTH_URL, logoutUser, requestCurrentUser } from "../requests/User";
 import { authTheme } from "./auth/AuthModal";
+import { clearInvite, inviteToken } from "./auth/invite";
 import "./styles.css";
 
 const LoginModal = lazy(() =>
@@ -62,6 +63,9 @@ const ResetPasswordModal = lazy(() =>
 );
 const OAuthSignupModal = lazy(() =>
   import("./auth/OAuthSignupModal").then(({ OAuthSignupModal }) => ({ default: OAuthSignupModal })),
+);
+const JoinAccountModal = lazy(() =>
+  import("./auth/JoinAccountModal").then(({ JoinAccountModal }) => ({ default: JoinAccountModal })),
 );
 const AccountModal = lazy(() =>
   import("./auth/account/AccountModal").then(({ AccountModal }) => ({ default: AccountModal })),
@@ -122,6 +126,8 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
       setResetToken(null);
       window.history.replaceState({}, document.title, window.location.pathname);
     },
+    /** An invitation link opened by someone who is signed in, or signs in after opening it. */
+    [joinToken, setJoinToken] = useState<string | null>(null),
     /** A new OAuth account picks its email before it is created (see OAuthSignupModal). */
     [oauthSignup, setOAuthSignup] = useState<OAuthSignup | null>(null),
     isSignedIn = !!userdata,
@@ -212,6 +218,16 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
   useEffect(function openRegistrationFromInvitationLink() {
     if (new URLSearchParams(window.location.search).has("invite")) setRegisterModalVisible(true);
   }, []);
+
+  useEffect(
+    function offerToJoinFromInvitationLink() {
+      const token = inviteToken();
+      if (!userdata?.id || !token) return;
+      clearInvite();
+      setJoinToken(token);
+    },
+    [userdata?.id],
+  );
 
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search),
@@ -342,6 +358,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
           visible={accountModalVisible}
           onCancel={() => setAccountModalVisible(false)}
         />
+        <JoinAccountModal token={joinToken} onDone={() => setJoinToken(null)} />
         <OAuthSignupModal
           signup={oauthSignup}
           onCancel={() => setOAuthSignup(null)}
@@ -589,6 +606,8 @@ import { showRecoveryCodes } from "./RecoveryCodes";
 import { selectUserdata } from "../../state/User";
 import { OAuthButtons } from "./OAuthButtons";
 import { AuthModal } from "./AuthModal";
+import { sentenceOf } from "./account/accountErrors";
+import { withInvite } from "./invite";
 import { TwoFactorForm } from "./login/TwoFactorForm";
 import type { TwoFactorChallenge } from "../../requests/Account";
 
@@ -627,7 +646,7 @@ const showRegisterError = (error: any, form: ReturnType<typeof Form.useForm>[0])
     case !!data?.errors:
       return void message.error("Registration failed. Please check your input.");
     case !!(data?.error || data?.message):
-      return void message.error(data.error || data.message);
+      return void message.error(sentenceOf(data.error || data.message));
     default:
       return void message.error(statusMessage(error));
   }
@@ -645,7 +664,7 @@ export const RegisterModal: React.FC<RegisterModalProps> = ({
     userdata = useSelector(selectUserdata),
     /** Passkey sign-up needs only the email field, no password. */
     passkeySignup = (email: string) =>
-      registerPasskey(email, dispatch, new URLSearchParams(window.location.search).get("invite")),
+      withInvite((token) => registerPasskey(email, dispatch, token)),
     /** The first account on a fresh instance needs the operator's setup code. */
     withSetupCode = (email: string) => (error: Error) => {
       const code =
@@ -671,9 +690,8 @@ export const RegisterModal: React.FC<RegisterModalProps> = ({
     }) => {
       setLoading(true);
       try {
-        const res = await registerUser(
-            { email: values.email, password: values.password },
-            dispatch,
+        const res = await withInvite((token) =>
+            registerUser({ email: values.email, password: values.password }, dispatch, token),
           ),
           challenge = (res as { two_factor?: TwoFactorChallenge }).two_factor;
         setLoading(false);

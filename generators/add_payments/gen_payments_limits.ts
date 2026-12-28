@@ -1,0 +1,238 @@
+/**
+ * Writes what a plan allows: its limits, which the auth app asks before someone joins an account.
+ *
+ * @module generators/add_payments/gen_payments_limits
+ * @example
+ * ```ts
+ * import { gen_payments_limits } from "@/generators/add_payments/gen_payments_limits";
+ * await gen_payments_limits(paymentsAppData(appData));
+ * ```
+ */
+import { existsSync } from "fs";
+import { log } from "@/utils/logger";
+import { join } from "@/utils/path";
+import { generateFile } from "..";
+import type { PaymentsAppData } from "./payments_app_data";
+
+const limits = ({ Web, BillingApp }: PaymentsAppData) => `defmodule ${Web}.Payments.Limits do
+  @moduledoc """
+  What an account's plan allows, read from the plan's limits. The app names its own limits and
+  asks for them here; "members" is enforced by the billing and auth apps:
+
+      %{"members" => 5, "projects" => 20}
+
+  A limit the plan does not name is no limit. An account without a plan gets the free ones:
+
+      config :${BillingApp}, :free_limits, %{"members" => 3}
+
+  ## Examples
+
+      ${Web}.Payments.Limits.of(account_id)
+      ${Web}.Payments.Limits.get(account_id, "projects")
+      # => 20, or nil for no limit
+
+  "members" counts each person once, over every account the plan covers. The auth app asks
+  \`allow_member/2\` before someone joins, through its :member_limit setting.
+  """
+  alias ${Web}.Payments
+  alias ${Web}.Payments.{Members, Subscriptions}
+
+  @doc "Every limit of the plan the account goes by, its own or one from above that covers it"
+  def of(account_id), do: account_id |> Subscriptions.current() |> limits()
+
+  @doc "One limit, or nil when there is none"
+  def get(account_id, name), do: account_id |> of() |> Map.get(name)
+
+  @doc ":ok when the person fits in the account's plan. user_id is nil for someone not registered yet"
+  def allow_member(account_id, user_id) do
+    subscription = Subscriptions.current(account_id)
+    people = subscription |> covered_people(account_id) |> Enum.concat([user_id]) |> Enum.uniq()
+
+    if within?(limits(subscription), length(people)), do: :ok, else: {:error, :member_limit}
+  end
+
+  @doc "true when everyone the plan would cover fits in it"
+  def fits?(plan, account_id),
+    do: plan |> plan_limits() |> within?(Members.count(account_id, plan.coverage))
+
+  defp within?(%{"members" => limit}, count) when is_integer(limit), do: count <= limit
+  defp within?(_no_member_limit, _count), do: true
+
+  defp limits(nil), do: Application.get_env(:${BillingApp}, :free_limits, %{})
+  defp limits(%{plan: plan}), do: plan_limits(plan)
+
+  defp plan_limits(plan), do: plan.limits || %{}
+
+  defp covered_people(nil, account_id), do: Members.people(account_id, "self")
+
+  defp covered_people(%{plan: plan, billing_account_id: billing_id}, _account_id),
+    do: billing_id |> Payments.account_id() |> Members.people(plan.coverage)
+end
+`;
+
+const limits_test = ({
+  Web,
+  AuthWeb,
+  AuthRepo,
+  Repo,
+  AuthAppAtom,
+  BillingApp,
+}: PaymentsAppData) => `defmodule ${Web}.Payments.LimitsTest do
+  @moduledoc "What a plan allows, and that an account takes no more members than that"
+  use ${Web}.ConnCase, async: false
+
+  alias Ecto.Adapters.SQL.Sandbox
+
+  alias ${AuthWeb}.Accounts
+  alias ${AuthWeb}.Accounts.{Account, AccountInvitations, User}
+
+  alias ${AuthRepo}, as: AuthRepo
+
+  alias ${Repo}, as: Repo
+
+  alias ${Web}.Payments
+  alias ${Web}.Payments.Gateway.Fake
+  alias ${Web}.Payments.{Limits, Subscriptions}
+
+  setup do
+    :ok = Sandbox.checkout(AuthRepo)
+    :ok = Sandbox.checkout(Repo)
+    Application.put_env(${AuthAppAtom}, :member_limit, {Limits, :allow_member})
+    on_exit(fn -> Application.put_env(${AuthAppAtom}, :member_limit, nil) end)
+
+    owner = user()
+    {:ok, owner: owner, group: account("Group", owner)}
+  end
+
+  defp user,
+    do: AuthRepo.insert!(%User{email: "member#{System.unique_integer([:positive])}@example.com"})
+
+  defp account(name, owner, parent \\\\ nil),
+    do:
+      AuthRepo.insert!(%Account{
+        name: name,
+        owner_id: owner.id,
+        parent_account_id: parent && parent.id
+      })
+
+  defp plan(name, limits, more \\\\ %{}) do
+    attrs = Map.merge(%{"name" => name, "price" => "10.00", "limits" => limits}, more)
+    {:ok, plan} = Payments.create_plan("subscription", nil, attrs)
+    plan
+  end
+
+  defp order(account, plan),
+    do: %{"account_id" => account.id, "plan_kind" => "subscription", "plan_id" => plan.id}
+
+  defp subscribe(owner, account, plan) do
+    {:ok, payment} = Payments.checkout(owner, order(account, plan))
+    Fake.complete(payment.checkout_id)
+    {:ok, _payment} = Payments.sync_payment(payment.id)
+  end
+
+  defp add(account), do: Accounts.add_account_member(account, user())
+
+  test "a plan's own limits are answered by name", %{owner: owner, group: group} do
+    subscribe(owner, group, plan("Two", %{"members" => 2, "projects" => 7}))
+
+    assert Limits.of(group.id) == %{"members" => 2, "projects" => 7}
+    assert Limits.get(group.id, "projects") == 7
+    assert Limits.get(group.id, "unnamed") == nil
+  end
+
+  test "one member too many is refused, and fits again once someone leaves", %{
+    owner: owner,
+    group: group
+  } do
+    subscribe(owner, group, plan("Two", %{"members" => 2}))
+    member = user()
+
+    assert {:ok, _member} = Accounts.add_account_member(group, member)
+    assert {:error, :member_limit} = add(group)
+    assert {:error, :member_limit} = AccountInvitations.invite(group, owner, %{})
+
+    {:ok, 1} = Accounts.remove_account_member(group, member)
+    assert {:ok, _member} = add(group)
+  end
+
+  test "a plan covering subaccounts counts each person once over all of them", %{
+    owner: owner,
+    group: group
+  } do
+    [east, west] = [account("East", owner, group), account("West", owner, group)]
+    subscribe(owner, group, plan("Tree", %{"members" => 2}, %{"coverage" => "subtree"}))
+    member = user()
+
+    assert {:ok, _member} = Accounts.add_account_member(east, member)
+    assert {:ok, _member} = Accounts.add_account_member(west, member)
+    assert {:error, :member_limit} = add(west)
+  end
+
+  test "an invited user joins until the plan is full", %{owner: owner, group: group} do
+    {:ok, first} = AccountInvitations.invite(group, owner, %{})
+    {:ok, second} = AccountInvitations.invite(group, owner, %{})
+    subscribe(owner, group, plan("Two", %{"members" => 2}))
+
+    assert {:ok, _member} = AccountInvitations.join(user(), first.token)
+    assert {:error, :member_limit} = AccountInvitations.join(user(), second.token)
+  end
+
+  test "a plan too small for the account is not sold or switched to", %{
+    owner: owner,
+    group: group
+  } do
+    small = plan("Small", %{"members" => 1})
+    {:ok, _member} = add(group)
+
+    assert {:error, :too_many_members} = Payments.checkout(owner, order(group, small))
+
+    subscribe(owner, group, plan("Open", %{}))
+    switch = %{"account_id" => group.id, "plan_id" => small.id}
+    assert {:error, :too_many_members} = Subscriptions.preview(owner, switch)
+    assert {:error, :too_many_members} = Subscriptions.switch(owner, switch)
+  end
+
+  test "an account without a plan gets the free limits, or none", %{group: group} do
+    assert Limits.of(group.id) == %{}
+    assert {:ok, _member} = add(group)
+
+    Application.put_env(:${BillingApp}, :free_limits, %{"members" => 2})
+    on_exit(fn -> Application.delete_env(:${BillingApp}, :free_limits) end)
+    assert {:error, :member_limit} = add(group)
+  end
+
+  test "a member limit is a whole number above 0" do
+    for wrong <- ["5", 0, 1.5] do
+      attrs = %{"name" => "Wrong", "price" => "1.00", "limits" => %{"members" => wrong}}
+      assert {:error, %{errors: [limits: _]}} = Payments.create_plan("subscription", nil, attrs)
+    end
+  end
+end
+`;
+
+/** An auth app made before member limits lets anyone in, so the tests of that do not apply to it */
+const auth_asks_for_limits = ({ AuthLibDir }: PaymentsAppData) =>
+  existsSync(join(AuthLibDir, "accounts/member_limit.ex"));
+
+const gen_payments_limits = async (data: PaymentsAppData) => {
+  const { PaymentsDir, TestDir } = data,
+    enforced = auth_asks_for_limits(data),
+    files: [string, string, string][] = [
+      [PaymentsDir, "limits.ex", limits(data)],
+      ...(enforced
+        ? [[TestDir, "limits_test.exs", limits_test(data)] as [string, string, string]]
+        : []),
+    ];
+  if (!enforced)
+    log(
+      { level: 1, color: "YELLOW" },
+      "\nThis auth app does not ask for plan limits: checkout and switching check a plan's member limit, adding a member does not.\n",
+    );
+  return Promise.all(
+    files.map(([dir, filename, content]) =>
+      generateFile({ dir, filename, content }, "gen_payments_limits"),
+    ),
+  ).then((all) => all.flat());
+};
+
+export { gen_payments_limits };

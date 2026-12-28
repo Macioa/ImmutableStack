@@ -1,0 +1,785 @@
+/**
+ * Writes the Billing panel of the account window: the plan, its changes and the payments.
+ *
+ * @module generators/add_payments/gen_payments_billing_ui
+ * @example
+ * ```ts
+ * import { gen_payments_billing_ui } from "@/generators/add_payments/gen_payments_billing_ui";
+ * await gen_payments_billing_ui(paymentsAppData(appData));
+ * ```
+ */
+import { join } from "@/utils/path";
+import { generateFile } from "..";
+import type { PaymentsAppData } from "./payments_app_data";
+
+const plan_text = () => `/**
+ * Billing amounts, dates and plan terms as text.
+ *
+ * @module components/billing/planText
+ * @example
+ * \`\`\`ts
+ * priceOf(plan); // "$10.00 per member / month"
+ * limitsOf(plan); // ["Up to 5 members"]
+ * \`\`\`
+ */
+import type { SubscriptionPlan } from "../../requests/Payments";
+
+export const money = (amount: string | number, currency: string) =>
+  new Intl.NumberFormat(undefined, { style: "currency", currency }).format(Number(amount));
+
+export const day = (date: string | null) =>
+  date ? new Date(date).toLocaleDateString(undefined, { dateStyle: "medium" }) : "";
+
+const period = ({ interval, interval_count: count }: SubscriptionPlan) =>
+  count === 1 ? interval : \`\${count} \${interval}s\`;
+
+export const priceOf = (plan: SubscriptionPlan) =>
+  \`\${money(plan.price, plan.currency)}\${plan.pricing === "per_member" ? " per member" : ""} / \${period(plan)}\`;
+
+export const limitsOf = ({ limits }: SubscriptionPlan) =>
+  Object.entries(limits || {}).map(
+    ([name, limit]) => \`Up to \${String(limit)} \${name.replace(/_/g, " ")}\`,
+  );
+
+const audiences = { solo: "For one person", group: "For groups", both: "" };
+
+export const audienceOf = ({ audience }: SubscriptionPlan) => audiences[audience];
+`;
+
+const current_plan = () => `/**
+ * The plan an account goes by: its price, when it renews or ends, and canceling it or taking the
+ * cancel back. A plan held by an account above can only be changed there.
+ *
+ * @module components/billing/CurrentPlan
+ * @example
+ * \`\`\`tsx
+ * import { CurrentPlan } from "@components/billing/CurrentPlan";
+ * <CurrentPlan subscription={subscription} own onCancel={cancel} onResume={resume} />;
+ * \`\`\`
+ */
+import React from "react";
+import { Alert, Button, Popconfirm, Tag } from "antd";
+import type { Subscription } from "../../requests/Payments";
+import { day, limitsOf, priceOf } from "./planText";
+
+interface CurrentPlanProps {
+  subscription: Subscription | null;
+  own: boolean;
+  onCancel: () => void;
+  onResume: () => void;
+}
+
+const overdue = ["past_due", "unpaid", "paused"];
+
+const nextDate = ({
+  status,
+  cancel_at_period_end,
+  current_period_end,
+  trial_end,
+}: Subscription) => {
+  switch (true) {
+    case cancel_at_period_end:
+      return \`Canceled. Yours until \${day(current_period_end)}.\`;
+    case status === "trialing":
+      return \`Free trial until \${day(trial_end)}.\`;
+    default:
+      return \`Renews on \${day(current_period_end)}.\`;
+  }
+};
+
+export const CurrentPlan: React.FC<CurrentPlanProps> = ({
+  subscription,
+  own,
+  onCancel,
+  onResume,
+}) => {
+  if (!subscription) return <p data-testid="current-plan">No plan yet. Pick one below.</p>;
+
+  const { plan, quantity, status, cancel_at_period_end: canceling } = subscription,
+    canResume = canceling && status !== "canceled";
+
+  return (
+    <div className="billing-current" data-testid="current-plan">
+      <div className="row-between">
+        <strong>{plan.name}</strong>
+        <span>{priceOf(plan)}</span>
+      </div>
+      {plan.pricing === "per_member" && <div>Billed for {quantity} members.</div>}
+      <div>{nextDate(subscription)}</div>
+      <div>
+        {limitsOf(plan).map((limit) => (
+          <Tag key={limit}>{limit}</Tag>
+        ))}
+      </div>
+      {overdue.includes(status) && (
+        <Alert type="warning" showIcon message="The last bill is not paid yet." />
+      )}
+      {!own && <div>Paid for by an account above this one.</div>}
+      {own && (
+        <div className="account-actions">
+          {canResume && <Button onClick={onResume}>Keep my plan</Button>}
+          {!canceling && (
+            <Popconfirm
+              title={\`Cancel \${plan.name}?\`}
+              description={\`You keep it until \${day(subscription.current_period_end)}.\`}
+              okText="Yes, cancel"
+              cancelText="Keep it"
+              onConfirm={onCancel}
+            >
+              <Button danger>Cancel plan</Button>
+            </Popconfirm>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+`;
+
+const plan_picker = () => `/**
+ * The subscription plans an account is offered, from the lowest tier up. The one it has is marked.
+ *
+ * @module components/billing/PlanPicker
+ * @example
+ * \`\`\`tsx
+ * import { PlanPicker } from "@components/billing/PlanPicker";
+ * <PlanPicker plans={plans} currentId={plan.id} action="Switch" onPick={pick} />;
+ * \`\`\`
+ */
+import React from "react";
+import { Button, List, Tag } from "antd";
+import type { SubscriptionPlan } from "../../requests/Payments";
+import { audienceOf, limitsOf, priceOf } from "./planText";
+
+interface PlanPickerProps {
+  plans: SubscriptionPlan[];
+  currentId?: string;
+  action: string;
+  onPick: (plan: SubscriptionPlan) => void;
+}
+
+const details = (plan: SubscriptionPlan) =>
+  [
+    plan.description,
+    ...limitsOf(plan),
+    plan.trial_days > 0 && \`\${plan.trial_days} days free\`,
+    audienceOf(plan),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+export const PlanPicker: React.FC<PlanPickerProps> = ({ plans, currentId, action, onPick }) => (
+  <List
+    size="small"
+    header="Plans"
+    locale={{ emptyText: "No plans on offer" }}
+    dataSource={[...plans].sort((a, b) => a.tier - b.tier || Number(a.price) - Number(b.price))}
+    rowKey="id"
+    renderItem={(plan) => (
+      <List.Item
+        actions={[
+          plan.id === currentId ? (
+            <Tag key="current">current</Tag>
+          ) : (
+            <Button
+              key="pick"
+              size="small"
+              aria-label={\`\${action} to \${plan.name}\`}
+              onClick={() => onPick(plan)}
+            >
+              {action}
+            </Button>
+          ),
+        ]}
+      >
+        <List.Item.Meta title={\`\${plan.name}, \${priceOf(plan)}\`} description={details(plan)} />
+      </List.Item>
+    )}
+  />
+);
+`;
+
+const switch_plan_modal = () => `/**
+ * Shows what switching to a plan costs before it happens: the credit for unused time, today's
+ * charge and the next bill.
+ *
+ * @module components/billing/SwitchPlanModal
+ * @example
+ * \`\`\`tsx
+ * import { SwitchPlanModal } from "@components/billing/SwitchPlanModal";
+ * <SwitchPlanModal plan={plan} preview={preview} onConfirm={change} onCancel={close} />;
+ * \`\`\`
+ */
+import React, { useState } from "react";
+import { Descriptions, Modal } from "antd";
+import type { SubscriptionPlan, SwitchPreview } from "../../requests/Payments";
+import { day, money } from "./planText";
+
+interface SwitchPlanModalProps {
+  plan: SubscriptionPlan;
+  preview: SwitchPreview;
+  onConfirm: () => Promise<unknown>;
+  onCancel: () => void;
+}
+
+const creditLabel = {
+  first_bill: "Credit for unused time",
+  refund: "Refunded after payment for unused time",
+};
+
+export const SwitchPlanModal: React.FC<SwitchPlanModalProps> = ({
+  plan,
+  preview,
+  onConfirm,
+  onCancel,
+}) => {
+  const [busy, setBusy] = useState(false),
+    { currency, credit, credit_as, charge_today, next_bill, next_bill_at, quantity } = preview,
+    confirm = () => {
+      setBusy(true);
+      return onConfirm().finally(() => setBusy(false));
+    };
+
+  return (
+    <Modal
+      open
+      title={\`Switch to \${plan.name}?\`}
+      okText="Switch plan"
+      cancelText="Keep current plan"
+      confirmLoading={busy}
+      onOk={confirm}
+      onCancel={onCancel}
+    >
+      <Descriptions
+        column={1}
+        size="small"
+        items={[
+          ...(plan.pricing === "per_member"
+            ? [{ key: "members", label: "Members", children: quantity }]
+            : []),
+          { key: "credit", label: creditLabel[credit_as], children: money(credit, currency) },
+          { key: "today", label: "Charged today", children: money(charge_today, currency) },
+          {
+            key: "next",
+            label: \`Next bill, \${day(next_bill_at)}\`,
+            children: money(next_bill, currency),
+          },
+        ]}
+      />
+    </Modal>
+  );
+};
+`;
+
+const payment_history = () => `/**
+ * An account's bills and credits, newest first. One still pending can be read again from its
+ * provider.
+ *
+ * @module components/billing/PaymentHistory
+ * @example
+ * \`\`\`tsx
+ * import { PaymentHistory } from "@components/billing/PaymentHistory";
+ * <PaymentHistory payments={payments} onCheck={check} />;
+ * \`\`\`
+ */
+import React from "react";
+import { Button, Table } from "antd";
+import type { Payment } from "../../requests/Payments";
+import { day, money } from "./planText";
+
+interface PaymentHistoryProps {
+  payments: Payment[];
+  onCheck: (payment: Payment) => void;
+}
+
+const amountOf = ({ kind, amount, currency }: Payment) =>
+  \`\${kind === "credit" ? "-" : ""}\${money(amount, currency)}\`;
+
+const statusOf = ({ kind, status, refunded_amount, currency }: Payment) => {
+  switch (true) {
+    case kind === "credit":
+      return "credit";
+    case status === "partially_refunded":
+      return \`\${money(refunded_amount, currency)} refunded\`;
+    default:
+      return status.replace(/_/g, " ");
+  }
+};
+
+export const PaymentHistory: React.FC<PaymentHistoryProps> = ({ payments, onCheck }) => (
+  <Table
+    size="small"
+    rowKey="id"
+    title={() => "Payments"}
+    locale={{ emptyText: "No payments yet" }}
+    pagination={{ pageSize: 5, hideOnSinglePage: true }}
+    dataSource={payments}
+    columns={[
+      {
+        title: "Date",
+        render: (_value, { paid_at, inserted_at }) => day(paid_at || inserted_at),
+      },
+      { title: "Amount", render: (_value, payment) => amountOf(payment) },
+      {
+        title: "Status",
+        render: (_value, payment) => (
+          <>
+            {statusOf(payment)}{" "}
+            {payment.status === "pending" && (
+              <Button size="small" onClick={() => onCheck(payment)}>
+                Check again
+              </Button>
+            )}
+          </>
+        ),
+      },
+    ]}
+  />
+);
+`;
+
+const billing_panel = () => `/**
+ * Profile panel: the current account's plan, the plans it can have, and its payments. Picking a
+ * plan opens the provider's page the first time; after that it shows what the switch costs.
+ * For the account's admins only.
+ *
+ * @module components/billing/BillingPanel
+ * @example
+ * \`\`\`tsx
+ * import { BillingPanel } from "@components/billing/BillingPanel";
+ * <BillingPanel {...panelProps} />;
+ * \`\`\`
+ */
+import React, { useCallback, useEffect, useState } from "react";
+import { Segmented, Spin, message } from "antd";
+import { useSelector } from "react-redux";
+import {
+  cancelSubscription,
+  checkout,
+  getPayment,
+  getPlans,
+  getProviders,
+  getSubscription,
+  listPayments,
+  previewSwitch,
+  resumeSubscription,
+  switchPlan,
+  type Payment,
+  type Subscription,
+  type SubscriptionPlan,
+  type SwitchPreview,
+} from "../../requests/Payments";
+import { selectCurrentAccount } from "../../state/User";
+import { PanelHeader, attempt, type PanelProps } from "../auth/account/panel";
+import { CurrentPlan } from "./CurrentPlan";
+import { PaymentHistory } from "./PaymentHistory";
+import { PlanPicker } from "./PlanPicker";
+import { SwitchPlanModal } from "./SwitchPlanModal";
+import "./billing.css";
+
+interface Billing {
+  subscription: Subscription | null;
+  plans: SubscriptionPlan[];
+  payments: Payment[];
+  providers: string[];
+}
+
+interface Choice {
+  plan: SubscriptionPlan;
+  preview: SwitchPreview;
+}
+
+/** The profile opens on this section after the provider's page sends the buyer back */
+const REOPEN = "immutable_profile_section";
+
+/** The provider sends the buyer back to the page they left, wherever the UI is served */
+const returnUrls = () => {
+  const page = window.location.origin + window.location.pathname;
+  return { success_url: \`\${page}?payment=success\`, cancel_url: \`\${page}?payment=cancel\` };
+};
+
+const providerNames: Record<string, string> = { stripe: "Card (Stripe)", paypal: "PayPal" };
+
+const readBilling = (id: string): Promise<Billing> =>
+  Promise.all([getSubscription(id), getPlans(id), listPayments(id), getProviders()]).then(
+    ([subscription, plans, payments, providers]) => ({
+      subscription: subscription.data,
+      plans: plans.data.subscription_plans,
+      payments: payments.data,
+      providers: providers.data,
+    }),
+  );
+
+/** Back from the provider's page the payment may be ahead of its webhook, so it is read again */
+const settleReturn = (id: string) => async (billing: Billing) => {
+  const returned = new URLSearchParams(window.location.search).has("payment"),
+    pending = billing.payments.find(
+      ({ status, checkout_id }) => status === "pending" && checkout_id,
+    );
+  if (returned) window.history.replaceState({}, document.title, window.location.pathname);
+  if (!returned || !pending) return billing;
+  await getPayment(pending.id);
+  return readBilling(id);
+};
+
+/** Opens the provider's page, or stays here when the request fails or needs no page */
+const mayLeave = <T,>(request: () => Promise<T>, leaves: (answer: T) => boolean) => {
+  sessionStorage.setItem(REOPEN, "billing");
+  return attempt(request()).then(
+    (answer) => {
+      if (!leaves(answer)) sessionStorage.removeItem(REOPEN);
+      return answer;
+    },
+    (error) => {
+      sessionStorage.removeItem(REOPEN);
+      throw error;
+    },
+  );
+};
+
+export const BillingPanel: React.FC<PanelProps> = () => {
+  const id = useSelector(selectCurrentAccount)?.id as string | undefined,
+    [billing, setBilling] = useState<Billing | null>(null),
+    [provider, setProvider] = useState<string | null>(null),
+    [choice, setChoice] = useState<Choice | null>(null),
+    load = useCallback(
+      () =>
+        id ? attempt(readBilling(id).then(settleReturn(id))).then(setBilling) : Promise.resolve(),
+      [id],
+    ),
+    ignoreShownError = () => null,
+    runThenLoad = (request: Promise<unknown>, done: string) =>
+      attempt(request)
+        .then(() => void message.success(done))
+        .then(load)
+        .catch(ignoreShownError);
+
+  useEffect(() => {
+    load().catch(ignoreShownError);
+  }, [load]);
+
+  if (!id || !billing) return <Spin />;
+
+  const { subscription, plans, payments, providers } = billing,
+    own = subscription?.account_id === id,
+    payWith = provider || providers[0],
+    buy = (plan: SubscriptionPlan) =>
+      mayLeave(
+        () =>
+          checkout({
+            account_id: id,
+            plan_kind: "subscription",
+            plan_id: plan.id,
+            provider: payWith,
+            ...returnUrls(),
+          }),
+        ({ data }) => !!data.checkout_url,
+      )
+        .then(load)
+        .catch(ignoreShownError),
+    showCost = (plan: SubscriptionPlan) =>
+      attempt(previewSwitch({ account_id: id, plan_id: plan.id }))
+        .then(({ data }) => setChoice({ plan, preview: data }))
+        .catch(ignoreShownError),
+    change = ({ plan }: Choice) =>
+      mayLeave(
+        () => switchPlan({ account_id: id, plan_id: plan.id, ...returnUrls() }),
+        ({ data }) => !!data.payment?.checkout_url,
+      )
+        .then(({ data }) => {
+          if (!data.payment) message.success(\`You are on \${plan.name} now\`);
+        })
+        .then(() => setChoice(null))
+        .then(load)
+        .catch(ignoreShownError);
+
+  return (
+    <>
+      <PanelHeader title="Billing">The plan and payments of the account you work in.</PanelHeader>
+      <CurrentPlan
+        subscription={subscription}
+        own={own}
+        onCancel={() => runThenLoad(cancelSubscription(id), "Your plan is canceled")}
+        onResume={() => runThenLoad(resumeSubscription(id), "Your plan goes on")}
+      />
+      {!own && providers.length > 1 && (
+        <Segmented
+          aria-label="Pay with"
+          value={payWith}
+          onChange={setProvider}
+          options={providers.map((value) => ({ value, label: providerNames[value] || value }))}
+        />
+      )}
+      {providers.length === 0 && <p>Payments are not set up yet.</p>}
+      <PlanPicker
+        plans={providers.length ? plans : []}
+        currentId={own && subscription.status !== "canceled" ? subscription.plan.id : undefined}
+        action={own ? "Switch" : "Subscribe"}
+        onPick={own ? showCost : buy}
+      />
+      <PaymentHistory
+        payments={payments}
+        onCheck={(payment) => attempt(getPayment(payment.id)).then(load).catch(ignoreShownError)}
+      />
+      {choice && (
+        <SwitchPlanModal
+          plan={choice.plan}
+          preview={choice.preview}
+          onConfirm={() => change(choice)}
+          onCancel={() => setChoice(null)}
+        />
+      )}
+    </>
+  );
+};
+`;
+
+const billing_panel_test = () => `import React, { useEffect } from "react";
+import { useDispatch } from "react-redux";
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { fakeAuthServer, renderWithStore, security, stubBrowser } from "@test/fakeAuthServer";
+import { setUserdata } from "../../state/User";
+import { AccountModal } from "../auth/account/AccountModal";
+
+const plan = (id: string, price: string, overrides = {}) => ({
+    id,
+    name: id,
+    description: null,
+    price,
+    currency: "USD",
+    interval: "month",
+    interval_count: 1,
+    trial_days: 0,
+    pricing: "flat",
+    audience: "both",
+    tier: Number(price),
+    limits: {},
+    ...overrides,
+  }),
+  basic = plan("Basic", "30.00"),
+  pro = plan("Pro", "50.00", { limits: { members: 5 } }),
+  held = (overrides = {}) => ({
+    id: "s1",
+    account_id: "Acme",
+    status: "active",
+    quantity: 1,
+    current_period_end: "2030-01-31T12:00:00Z",
+    cancel_at_period_end: false,
+    plan: basic,
+    ...overrides,
+  }),
+  payment = (overrides = {}) => ({
+    id: "p1",
+    kind: "charge",
+    status: "paid",
+    amount: "30.00",
+    refunded_amount: "0",
+    currency: "USD",
+    checkout_id: "cs1",
+    paid_at: "2030-01-01T12:00:00Z",
+    ...overrides,
+  }),
+  billing = (subscription: object | null, overrides = {}) => ({
+    "GET /users/security": () => security(),
+    "GET /payments/providers": () => ({ data: ["stripe", "paypal"] }),
+    "GET /payments/plans": () => ({
+      data: { subscription_plans: [pro, basic], purchase_plans: [] },
+    }),
+    "GET /payments/subscription": () => ({ data: subscription }),
+    "GET /payments": () => ({ data: [payment()] }),
+    ...overrides,
+  }),
+  returnUrls = {
+    success_url: "http://localhost:3000/?payment=success",
+    cancel_url: "http://localhost:3000/?payment=cancel",
+  },
+  SignedIn = ({ admin, children }: React.PropsWithChildren<{ admin: boolean }>) => {
+    const dispatch = useDispatch();
+    useEffect(() => {
+      dispatch(
+        setUserdata({
+          id: "u1",
+          email: "me@example.com",
+          accounts: [{ id: "Acme", name: "Acme", role: admin ? "owner" : "member", admin }],
+          current_account_id: "Acme",
+        } as any),
+      );
+    }, [dispatch, admin]);
+    return children;
+  },
+  open = (admin = true) =>
+    renderWithStore(
+      <SignedIn admin={admin}>
+        <AccountModal visible onCancel={() => null} />
+      </SignedIn>,
+    ),
+  openBilling = async () => {
+    open();
+    await userEvent.click(await screen.findByRole("menuitem", { name: /Billing/ }));
+    return screen.findByTestId("current-plan");
+  },
+  click = async (name: string) => userEvent.click(await screen.findByRole("button", { name }));
+
+beforeEach(() => {
+  sessionStorage.clear();
+  window.history.replaceState({}, "", "/");
+  stubBrowser();
+});
+
+test("a plain member has no billing panel", async () => {
+  fakeAuthServer(billing(null));
+  open(false);
+  expect(await screen.findByRole("menuitem", { name: /Team/ })).toBeInTheDocument();
+  expect(screen.queryByRole("menuitem", { name: /Billing/ })).toBeNull();
+});
+
+test("an account without a plan subscribes with the provider it picks", async () => {
+  const server = fakeAuthServer(
+    billing(null, {
+      "POST /payments/checkout": () => [201, { data: payment({ checkout_url: null }) }],
+    }),
+  );
+  expect(await openBilling()).toHaveTextContent("No plan yet");
+  await userEvent.click(screen.getByText("PayPal"));
+  await click("Subscribe to Pro");
+  await waitFor(() =>
+    expect(server.called("POST /payments/checkout")[0]?.body).toEqual({
+      account_id: "Acme",
+      plan_kind: "subscription",
+      plan_id: "Pro",
+      provider: "paypal",
+      ...returnUrls,
+    }),
+  );
+});
+
+test("switching shows the credit and today's charge first", async () => {
+  const server = fakeAuthServer(
+    billing(held(), {
+      "POST /payments/subscription/preview": () => ({
+        data: {
+          credit: "10.00",
+          credit_as: "first_bill",
+          charge_today: "40.00",
+          next_bill: "50.00",
+          next_bill_at: "2030-02-28T12:00:00Z",
+          currency: "USD",
+          quantity: 1,
+        },
+      }),
+      "PUT /payments/subscription": () => ({
+        data: { subscription: held({ plan: pro }), payment: null },
+      }),
+    }),
+  );
+  await openBilling();
+  await click("Switch to Pro");
+  expect(await screen.findByText("$40.00")).toBeInTheDocument();
+  expect(screen.getByText("$10.00")).toBeInTheDocument();
+  expect(server.called("PUT /payments/subscription")).toHaveLength(0);
+
+  await click("Switch plan");
+  await waitFor(() =>
+    expect(server.called("PUT /payments/subscription")[0]?.body).toEqual({
+      account_id: "Acme",
+      plan_id: "Pro",
+      ...returnUrls,
+    }),
+  );
+  await waitFor(() => expect(sessionStorage.getItem("immutable_profile_section")).toBeNull());
+});
+
+test("a plan is canceled, and the cancel taken back", async () => {
+  const canceled = { current: false },
+    server = fakeAuthServer(
+      billing(null, {
+        "GET /payments/subscription": () => ({
+          data: held({ cancel_at_period_end: canceled.current }),
+        }),
+        "DELETE /payments/subscription": () => {
+          canceled.current = true;
+          return { data: held({ cancel_at_period_end: true }) };
+        },
+        "POST /payments/subscription/resume": () => {
+          canceled.current = false;
+          return { data: held() };
+        },
+      }),
+    );
+  expect(await openBilling()).toHaveTextContent("Renews on");
+  await click("Cancel plan");
+  await click("Yes, cancel");
+  expect(await screen.findByText(/Yours until/)).toBeInTheDocument();
+
+  await click("Keep my plan");
+  expect(await screen.findByText(/Renews on/)).toBeInTheDocument();
+  expect(server.called("POST /payments/subscription/resume")).toHaveLength(1);
+});
+
+test("a plan held above is shown and cannot be changed here", async () => {
+  fakeAuthServer(billing(held({ account_id: "Parent" })));
+  expect(await openBilling()).toHaveTextContent("Paid for by an account above this one");
+  expect(screen.queryByRole("button", { name: "Cancel plan" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Subscribe to Pro" })).toBeInTheDocument();
+});
+
+test("back from the provider's page, the pending payment is read again", async () => {
+  const paid = { current: false },
+    server = fakeAuthServer(
+      billing(null, {
+        "GET /payments/subscription": () => ({ data: paid.current ? held() : null }),
+        "GET /payments": () => ({
+          data: [payment({ status: paid.current ? "paid" : "pending" })],
+        }),
+        "GET /payments/p1": () => {
+          paid.current = true;
+          return { data: payment() };
+        },
+      }),
+    );
+  sessionStorage.setItem("immutable_profile_section", "billing");
+  window.history.replaceState({}, "", "/?payment=success&checkout_id=cs1");
+  open();
+  expect(await screen.findByText(/Renews on/)).toBeInTheDocument();
+  expect(server.called("GET /payments/p1")).toHaveLength(1);
+  expect(window.location.search).toBe("");
+});
+`;
+
+const billing_styles = () => `.billing-current {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border: var(--imm-line-width) var(--imm-border-style) var(--imm-line);
+  border-radius: var(--imm-radius);
+  background: var(--imm-surface-sunken);
+}
+
+.billing-current .row-between,
+.billing-current .account-actions {
+  margin: 0;
+}
+`;
+
+const gen_payments_billing_ui = async ({ TypescriptDir }: PaymentsAppData) => {
+  const billingUiDir = join(TypescriptDir, "components/billing"),
+    files: [string, string, string][] = [
+      [billingUiDir, "planText.ts", plan_text()],
+      [billingUiDir, "CurrentPlan.tsx", current_plan()],
+      [billingUiDir, "PlanPicker.tsx", plan_picker()],
+      [billingUiDir, "SwitchPlanModal.tsx", switch_plan_modal()],
+      [billingUiDir, "PaymentHistory.tsx", payment_history()],
+      [billingUiDir, "BillingPanel.tsx", billing_panel()],
+      [billingUiDir, "BillingPanel.test.tsx", billing_panel_test()],
+      [billingUiDir, "billing.css", billing_styles()],
+    ];
+  return Promise.all(
+    files.map(([dir, filename, content]) =>
+      generateFile({ dir, filename, content }, "gen_payments_billing_ui"),
+    ),
+  ).then((all) => all.flat());
+};
+
+export { gen_payments_billing_ui };

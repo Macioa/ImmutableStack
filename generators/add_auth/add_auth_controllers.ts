@@ -580,6 +580,13 @@ const api_schemas = (
     }
 
   @doc false
+  def created_invitation,
+    do:
+      invitation()
+      |> Map.update!(:required, &["token" | &1])
+      |> put_in([:properties, :token], %{type: "string"})
+
+  @doc false
   def pending_signup,
     do: %{
       type: "object",
@@ -1128,13 +1135,14 @@ const add_auth_user_registration_json_controller = async ({
   @doc """
   POST /api/users/register: registers the user and answers them signed in, or with the changeset errors.
 
-  Every new account gets recovery codes, shown once in the registration response.
+  Every new account gets recovery codes, shown once in the registration response. An invitation
+  token joins the user to the account it is for; one that cannot be used refuses the registration.
   """
   @auth :public
   def create(conn, params) do
     user_params = params["user"] || params
 
-    case Accounts.register_user(user_params) do
+    case Accounts.register_user(user_params, invitation: params["invitation"]) do
       {:ok, user} ->
         if TwoFactor.email_unverified?(user),
           do: verify_email_first(conn, user),
@@ -1142,6 +1150,9 @@ const add_auth_user_registration_json_controller = async ({
 
       {:error, %Ecto.Changeset{} = changeset} ->
         {:error, changeset}
+
+      {:error, reason} ->
+        {:error, :unprocessable_entity, reason}
     end
   end
 

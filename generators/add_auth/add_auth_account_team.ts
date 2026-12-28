@@ -18,7 +18,7 @@ const add_auth_team_panel = async ({ AuthAccountUiDir }: ApiAppData) => {
     content = `/**
  * Profile panel: every account the user belongs to as a tree on the left, sub-accounts under their
  * parents, and the members of the account picked there on the right, each saying
- * which account shares them. Buttons to add or remove members, rename, move, transfer or delete
+ * which account shares them. Buttons to add, invite or remove members, rename, move, transfer or delete
  * only show on an account the user is an admin of.
  *
  * @module components/auth/account/TeamPanel
@@ -51,6 +51,7 @@ import {
 } from "../../../state/User";
 import { reloadPage } from "../../../utils/reload";
 import { attemptAccount } from "./accountErrors";
+import { AccountInvitations } from "./AccountInvitations";
 import { NewAccountModal } from "./NewAccountModal";
 import { PanelHeader, type PanelProps } from "./panel";
 
@@ -212,6 +213,7 @@ export const TeamPanel: React.FC<PanelProps> = () => {
                   Add member
                 </Button>
               </Form>
+              <AccountInvitations accountId={id} />
               <div className="account-actions">
                 {newAccount}
                 <Button onClick={() => setAction("rename")}>Rename</Button>
@@ -396,13 +398,20 @@ const sentences: Record<string, string> = {
   unknown_tag: "One of those tags does not exist",
   unknown_group: "One of those groups does not exist",
   locked: "Every account keeps its admin access",
+  member_limit: "This account's plan has no room for more members",
+  invalid_invitation: "That invitation has expired or was used already",
+  identifier_mismatch: "That invitation is for another email",
+  not_an_account_invitation: "That invitation is for registering, and you have a user already",
+  "email already has an account": "That person has a user already: add them as a member",
   "User not found": "There is no user with that email",
 };
+
+export const sentenceOf = (error: string) => sentences[error] || error;
 
 /** Shows the server's error as a sentence and passes the failure on. */
 export const attemptAccount = <T>(request: Promise<T>) =>
   request.catch((e: Error) => {
-    message.error(sentences[e.message] || e.message);
+    message.error(sentenceOf(e.message));
     throw e;
   });
 `;

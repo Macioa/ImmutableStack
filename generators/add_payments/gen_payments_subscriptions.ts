@@ -78,8 +78,12 @@ const members = ({
 
   def quantity(_flat_plan, _account_id), do: 1
 
-  @doc "Each person once: the account's owner and members, and with subtree its subaccounts' too"
-  def count(account_id, coverage) do
+  @doc "How many people the coverage holds, at least 1"
+  def count(account_id, coverage),
+    do: account_id |> people(coverage) |> length() |> max(1)
+
+  @doc "Each person's id once: the account's owner and members, and with subtree its subaccounts' too"
+  def people(account_id, coverage) do
     ids = covered(account_id, coverage)
     members = AuthRepo.all(from m in AccountMember, where: m.account_id in ^ids, select: m.user_id)
 
@@ -88,7 +92,7 @@ const members = ({
         from a in Account, where: a.id in ^ids and not is_nil(a.owner_id), select: a.owner_id
       )
 
-    (members ++ owners) |> Enum.uniq() |> length() |> max(1)
+    Enum.uniq(members ++ owners)
   end
 
   defp covered(account_id, "subtree"), do: [account_id | Accounts.descendant_ids(account_id)]
@@ -140,6 +144,7 @@ const subscriptions = ({
     BillingAccount,
     Bills,
     Gateway,
+    Limits,
     Members,
     ProviderIds,
     Subscription
@@ -193,9 +198,16 @@ const subscriptions = ({
   that still has paid time left.
   """
   def startable(account_id, plan, provider) do
-    if plan.pricing == "per_member" and not Gateway.changes_in_place?(provider),
-      do: {:error, :per_member_unsupported},
-      else: account_id |> held() |> replaceable()
+    cond do
+      plan.pricing == "per_member" and not Gateway.changes_in_place?(provider) ->
+        {:error, :per_member_unsupported}
+
+      not Limits.fits?(plan, account_id) ->
+        {:error, :too_many_members}
+
+      true ->
+        account_id |> held() |> replaceable()
+    end
   end
 
   defp replaceable(nil), do: {:ok, nil}
@@ -293,7 +305,8 @@ const subscriptions = ({
          %{} = plan <-
            Payments.offered_plan("subscription", plan_id, account_id) || {:error, :plan_not_found},
          %{} = held <- held(account_id) || {:error, :no_subscription},
-         :ok <- switchable(held, plan) do
+         :ok <- switchable(held, plan),
+         true <- Limits.fits?(plan, account_id) || {:error, :too_many_members} do
       {:ok, held, plan}
     end
   end

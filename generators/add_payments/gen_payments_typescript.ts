@@ -104,6 +104,8 @@ interface Subscription {
   current_period_end: string | null;
   cancel_at_period_end: boolean;
   trial_end: string | null;
+  /** The account that holds it: this one, or one above that covers it */
+  account_id: string;
   billing_account_id: string;
   user_id: string;
   plan: SubscriptionPlan;

@@ -337,7 +337,8 @@ const add_auth_invitations_migration = async ({ AppNameCamel, AuthMigrationsDir 
   const dir = AuthMigrationsDir,
     content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.CreateInvitations do
   @moduledoc """
-  Creates invitations and the access tag whose holders may invite others.
+  Creates invitations and the access tag whose holders may invite others. An invitation into an
+  account goes when the account does.
   """
   use Ecto.Migration
 
@@ -345,10 +346,12 @@ const add_auth_invitations_migration = async ({ AppNameCamel, AuthMigrationsDir 
     create table(:invitations, primary_key: false) do
       add :id, :binary_id, primary_key: true
       Ithibati.Migration.invitation_columns(version: 5)
+      add :account_id, references(:accounts, type: :binary_id, on_delete: :delete_all)
       timestamps(type: :utc_datetime_usec)
     end
 
     Ithibati.Migration.invitation_index(version: 5)
+    create index(:invitations, [:account_id])
 
     ${accessTagExecute("invitations", "Invite new users")}
   end

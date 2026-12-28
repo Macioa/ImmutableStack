@@ -71,6 +71,7 @@ const controller = ({ Web }: PaymentsAppData) => `defmodule ${Web}.PaymentsJSONC
     not_canceled: {:conflict, "this subscription is not canceled"},
     not_started: {:conflict, "this subscription has not started"},
     already_ended: {:conflict, "this subscription has ended at its provider: subscribe again"},
+    too_many_members: {:conflict, "this account has more members than that plan allows"},
     other_currency: {:unprocessable_entity, "that plan is sold in another currency"},
     per_member_unsupported: {:unprocessable_entity, "this provider cannot bill per member"}
   }
@@ -275,7 +276,10 @@ const controller = ({ Web }: PaymentsAppData) => `defmodule ${Web}.PaymentsJSONC
   defp subscription_body(nil), do: nil
 
   defp subscription_body(subscription),
-    do: with_plan(subscription, @subscription_fields, @subscription_plan_fields)
+    do:
+      subscription
+      |> with_plan(@subscription_fields, @subscription_plan_fields)
+      |> Map.put(:account_id, Payments.account_id(subscription.billing_account_id))
 
   @doc "GET /api/payments/entitlements?account_id=: the active subscriptions and paid purchases covering the account."
   def entitlements(conn, %{"account_id" => account_id}) do
@@ -543,6 +547,7 @@ const api_schemas = ({ Web }: PaymentsAppData) => `defmodule ${Web}.ApiSchemas d
         current_period_end: @nullable_timestamp,
         cancel_at_period_end: %{type: "boolean"},
         trial_end: @nullable_timestamp,
+        account_id: Map.put(@uuid, :description, "The account that holds it"),
         billing_account_id: @uuid,
         user_id: @nullable_uuid,
         inserted_at: @timestamp,

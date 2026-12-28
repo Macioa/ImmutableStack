@@ -147,9 +147,14 @@ ${setup(data)}
   end
 
   describe "seeds" do
-    test "build every scenario at $0.50, once" do
+    test "build every tier and scenario, once", %{master: master} do
       :ok = Payments.Seeds.run()
       :ok = Payments.Seeds.run()
+
+      tiers = Enum.sort_by(Payments.list_subscription_plans(master.id), & &1.tier)
+
+      assert Enum.map(tiers, &{&1.audience, &1.pricing}) ==
+               [{"solo", "flat"}, {"solo", "flat"}, {"group", "flat"}, {"group", "per_member"}]
 
       demo = AuthRepo.get_by!(User, email: "demo@example.com")
       [east, west] = Enum.map(["Acme East", "Acme West"], &AuthRepo.get_by!(Account, name: &1, owner_id: demo.id))
@@ -192,7 +197,7 @@ ${setup(data)}
     %{"data" => %{"subscription_plans" => subscriptions, "purchase_plans" => purchases}} =
       owner |> api() |> get("/api/payments/plans", %{account_id: sub.id}) |> json_response(200)
 
-    assert length(subscriptions) == 2 and length(purchases) == 2
+    assert length(subscriptions) == 4 and length(purchases) == 2
   end
 
   test "refuses another user's account", %{sub: sub} do
