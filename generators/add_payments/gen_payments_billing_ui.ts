@@ -386,6 +386,12 @@ interface Billing {
   providers: string[];
 }
 
+interface BillingDetailsProps {
+  id: string;
+  billing: Billing;
+  load: () => Promise<unknown>;
+}
+
 interface Choice {
   plan: SubscriptionPlan;
   preview: SwitchPreview;
@@ -441,30 +447,18 @@ const mayLeave = <T,>(request: () => Promise<T>, leaves: (answer: T) => boolean)
   );
 };
 
-export const BillingPanel: React.FC<PanelProps> = () => {
-  const id = useSelector(selectCurrentAccount)?.id as string | undefined,
-    [billing, setBilling] = useState<Billing | null>(null),
+/** attempt has shown it already */
+const ignoreShownError = () => null;
+
+const BillingDetails: React.FC<BillingDetailsProps> = ({ id, billing, load }) => {
+  const { subscription, plans, payments, providers } = billing,
     [provider, setProvider] = useState<string | null>(null),
     [choice, setChoice] = useState<Choice | null>(null),
-    load = useCallback(
-      () =>
-        id ? attempt(readBilling(id).then(settleReturn(id))).then(setBilling) : Promise.resolve(),
-      [id],
-    ),
-    ignoreShownError = () => null,
     runThenLoad = (request: Promise<unknown>, done: string) =>
       attempt(request)
         .then(() => void message.success(done))
         .then(load)
-        .catch(ignoreShownError);
-
-  useEffect(() => {
-    load().catch(ignoreShownError);
-  }, [load]);
-
-  if (!id || !billing) return <Spin />;
-
-  const { subscription, plans, payments, providers } = billing,
+        .catch(ignoreShownError),
     openPayment = payments.find(
       ({ status, subscription_id, checkout_url }) =>
         status === "pending" && subscription_id && checkout_url,
@@ -547,6 +541,22 @@ export const BillingPanel: React.FC<PanelProps> = () => {
       )}
     </>
   );
+};
+
+export const BillingPanel: React.FC<PanelProps> = () => {
+  const id = useSelector(selectCurrentAccount)?.id as string | undefined,
+    [billing, setBilling] = useState<Billing | null>(null),
+    load = useCallback(
+      () =>
+        id ? attempt(readBilling(id).then(settleReturn(id))).then(setBilling) : Promise.resolve(),
+      [id],
+    );
+
+  useEffect(() => {
+    load().catch(ignoreShownError);
+  }, [load]);
+
+  return id && billing ? <BillingDetails id={id} billing={billing} load={load} /> : <Spin />;
 };
 `;
 

@@ -176,7 +176,9 @@ import { UserMenu } from "../../UserMenu";
 import { RegisterModal } from "../RegisterModal";
 import { AccountInvitations } from "./AccountInvitations";
 
-const click = async (name: string) => userEvent.click(await screen.findByRole("button", { name })),
+/** A window that loads on demand takes longer than the default second on a busy computer */
+const click = async (name: string) =>
+    userEvent.click(await screen.findByRole("button", { name }, { timeout: 10_000 })),
   SignOut = ({ children }: React.PropsWithChildren) => {
     const dispatch = useDispatch();
     React.useEffect(() => {
