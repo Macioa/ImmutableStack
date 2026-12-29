@@ -267,10 +267,7 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({ token, o
     "add_auth_reset_password_modal",
   );
 
-const add_auth_account_modal_test = async ({
-  AppNameCamel,
-  AuthAccountUiDir,
-}: ApiAppData) =>
+const add_auth_account_modal_test = async ({ AppNameCamel, AuthAccountUiDir }: ApiAppData) =>
   generateFile(
     {
       dir: AuthAccountUiDir,
@@ -1236,9 +1233,7 @@ export const PasswordPanel: React.FC<PanelProps> = ({ email, security, refresh }
     "add_auth_password_panel",
   );
 
-const add_auth_recovery_codes_panel = async ({
-  AuthAccountUiDir,
-}: ApiAppData) =>
+const add_auth_recovery_codes_panel = async ({ AuthAccountUiDir }: ApiAppData) =>
   generateFile(
     {
       dir: AuthAccountUiDir,

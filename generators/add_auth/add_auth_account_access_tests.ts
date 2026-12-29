@@ -1087,22 +1087,14 @@ const add_auth_account_access_tests = (appData: ApiAppData) => {
   return generateFiles(
     [
       [AuthTestDir, "account_access_test.exs", account_access_test(appData)],
-      [
-        AuthTestDir,
-        "account_access_api_test.exs",
-        account_access_api_test(appData),
-      ],
+      [AuthTestDir, "account_access_api_test.exs", account_access_api_test(appData)],
       [
         join(AuthTestDir, "plugs"),
         "require_access_through_test.exs",
         require_access_through_test(appData),
       ],
       [AuthTestDir, "api_spec_test.exs", api_spec_test(appData)],
-      [
-        join(AuthAppDir, "test/support"),
-        "auth_test_helpers.ex",
-        auth_test_helpers(appData),
-      ],
+      [join(AuthAppDir, "test/support"), "auth_test_helpers.ex", auth_test_helpers(appData)],
     ],
     "add_auth_account_access_tests",
   );
