@@ -288,6 +288,21 @@ const getPayment = (id: string, dispatch?: Dispatch) =>
     dispatch,
   );
 
+/** Goes back to the payment's page at the provider, if it can still be paid */
+const continuePayment = (id: string, dispatch?: Dispatch) =>
+  paymentsAPI<{ data: Payment }>(
+    {
+      name: "continuePayment",
+      route: \`api/payments/\${id}\`,
+      options: json("GET"),
+      callback: ({ data }: { data: Payment }) =>
+        data?.status === "pending" &&
+        data.checkout_url &&
+        window.location.assign(data.checkout_url),
+    },
+    dispatch,
+  );
+
 /** Opens the provider's checkout page once the payment is recorded */
 const checkout = (params: CheckoutParams, dispatch?: Dispatch) =>
   paymentsAPI<{ data: Payment }>(
@@ -314,6 +329,7 @@ export {
   getEntitlements,
   listPayments,
   getPayment,
+  continuePayment,
   checkout,
 };
 export type {

@@ -30,7 +30,17 @@ const subscriptions_test = ({
   alias ${Repo}, as: Repo
 
   alias ${Web}.Payments
-  alias ${Web}.Payments.{Bills, MemberBilling, Subscription, SubscriptionPlan, Subscriptions}
+
+  alias ${Web}.Payments.{
+    Bills,
+    MemberBilling,
+    OpenCheckout,
+    Payment,
+    Subscription,
+    SubscriptionPlan,
+    Subscriptions
+  }
+
   alias ${Web}.Payments.Gateway.Fake
 
   setup do
@@ -130,8 +140,100 @@ const subscriptions_test = ({
       assert {:error, :already_subscribed} = Payments.checkout(owner, order(group, plans.pro))
     end
 
-    test "when two open checkouts are both paid, the later one ends and is refunded", %{owner: owner, group: group, plans: plans} do
+    test "asking again goes back to the open page", %{owner: owner, plans: plans} do
+      for provider <- ["stripe", "paypal"] do
+        order = order(account("Group", owner), plans.basic, %{"provider" => provider})
+        assert {:ok, %{id: id, checkout_url: url}} = Payments.checkout(owner, order)
+        assert {:ok, %{id: ^id, checkout_url: ^url}} = Payments.checkout(owner, order)
+      end
+    end
+
+    test "another plan ends the open page before a new one opens", %{
+      owner: owner,
+      group: group,
+      plans: plans
+    } do
       {:ok, first} = Payments.checkout(owner, order(group, plans.basic))
+      {:ok, second} = Payments.checkout(owner, order(group, plans.pro))
+
+      assert first.checkout_id != second.checkout_id
+      assert {:error, :ended} = Fake.complete(first.checkout_id)
+      assert Payments.get_payment(first.id).status == "canceled"
+
+      pay(second)
+      assert plan_names(group) == ["Pro"]
+    end
+
+    test "a page that cannot be ended keeps another from opening", %{
+      owner: owner,
+      group: group,
+      plans: plans
+    } do
+      {:ok, first} = Payments.checkout(owner, order(group, plans.basic, %{"provider" => "paypal"}))
+
+      for provider <- ["stripe", "paypal"] do
+        order = order(group, plans.pro, %{"provider" => provider})
+        assert {:error, :checkout_open} = Payments.checkout(owner, order)
+      end
+
+      pay(first)
+      assert plan_names(group) == ["Basic"]
+    end
+
+    test "a page paid a moment ago counts, before its webhook arrives", %{
+      owner: owner,
+      group: group,
+      plans: plans
+    } do
+      {:ok, payment} = Payments.checkout(owner, order(group, plans.basic))
+      Fake.complete(payment.checkout_id)
+
+      assert {:error, :already_subscribed} = Payments.checkout(owner, order(group, plans.pro))
+      assert plan_names(group) == ["Basic"]
+    end
+
+    test "a page the provider no longer knows frees the account", %{
+      owner: owner,
+      group: group,
+      plans: plans
+    } do
+      {:ok, payment} = Payments.checkout(owner, order(group, plans.basic))
+      payment |> Payment.changeset(%{checkout_id: "fake_cs_gone"}) |> Repo.update!()
+
+      assert {:ok, %{id: id}} = Payments.checkout(owner, order(group, plans.basic))
+      assert id != payment.id
+    end
+
+    test "a page still being opened is waited for, and given up when it never came", %{
+      owner: owner,
+      group: group,
+      plans: plans
+    } do
+      {:ok, payment} = Payments.checkout(owner, order(group, plans.basic))
+      opening = payment |> Payment.changeset(%{checkout_id: nil}) |> Repo.update!()
+      assert {:error, :checkout_busy} = Payments.checkout(owner, order(group, plans.basic))
+
+      long_ago = DateTime.add(opening.inserted_at, -5, :minute)
+      opening |> Ecto.Changeset.change(inserted_at: long_ago) |> Repo.update!()
+      assert {:ok, _payment} = Payments.checkout(owner, order(group, plans.basic))
+    end
+
+    test "the database refuses a second open checkout", %{
+      owner: owner,
+      group: group,
+      plans: plans
+    } do
+      {:ok, payment} = Payments.checkout(owner, order(group, plans.basic))
+      open = Repo.get!(Subscription, payment.subscription_id)
+      attrs = Map.take(open, [:tenant_id, :provider, :billing_account_id, :plan_id])
+
+      assert {:error, %{errors: [billing_account_id: _taken]}} =
+               %Subscription{} |> Subscription.changeset(attrs) |> Repo.insert()
+    end
+
+    test "two pages opened before that rule and both paid: the later one is refunded", %{owner: owner, group: group, plans: plans} do
+      {:ok, first} = Payments.checkout(owner, order(group, plans.basic))
+      OpenCheckout.release(first)
       {:ok, second} = Payments.checkout(owner, order(group, plans.pro))
       [first, second] = Enum.sort_by([first, second], &{DateTime.to_unix(&1.inserted_at), &1.subscription_id})
       pay(first)

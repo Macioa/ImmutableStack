@@ -156,7 +156,7 @@ const purchase_plan = ({ Web }: PaymentsAppData) =>
 const subscription = ({ Web }: PaymentsAppData) => `${header(
   Web,
   "Subscription",
-  "An account's subscription to a plan. Status and periods are what the provider last answered\n  (MishkaPay.Subscription); user_id is the auth user who subscribed.\n\n  quantity is how many members it is billed for. replaces is the subscription it took over from\n  at a provider that cannot switch plans; that one's credit_due is what its buyer gets back, and\n  credit_paid_at when they did.",
+  "An account's subscription to a plan. Status and periods are what the provider last answered\n  (MishkaPay.Subscription); user_id is the auth user who subscribed.\n\n  quantity is how many members it is billed for. replaces is the subscription it took over from\n  at a provider that cannot switch plans; that one's credit_due is what its buyer gets back, and\n  credit_paid_at when they did.\n\n  An account has one incomplete subscription at most: the one whose checkout is open. SQLite names\n  that rule by its column and Postgres by its index, so the changeset knows both names.",
 )}
   @statuses ${SUBSCRIPTION_STATUSES}
 
@@ -192,6 +192,8 @@ const subscription = ({ Web }: PaymentsAppData) => `${header(
     |> validate_required([:tenant_id, :provider, :status, :billing_account_id, :plan_id])
     |> validate_inclusion(:status, @statuses)
     |> validate_number(:quantity, greater_than: 0)
+    |> unique_constraint(:billing_account_id)
+    |> unique_constraint(:billing_account_id, name: :subscriptions_open_checkout_index)
     |> assoc_constraint(:billing_account)
     |> assoc_constraint(:plan)
   end

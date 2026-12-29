@@ -632,6 +632,12 @@ dep or route.
 - **Writes:** `seeds.ex`
 - **Elixir modules:** `BillingRepo.Migrations.Add`, `BillingRepo.Migrations.CreateBillingTables`, `Ecto.Migration`, `Ecto.Query`, `Ecto.UUID`, `Payments.Seeds`
 
+## generators/add_payments/gen_payments_open_checkout.ts
+
+- **Exports:** `gen_payments_open_checkout`
+- **Writes:** `open_checkout.ex`
+- **Elixir modules:** `Ecto.Query`, `Payments.OpenCheckout`
+
 ## generators/add_payments/gen_payments_schemas.ts
 
 - **Exports:** `gen_payments_schemas`
@@ -658,13 +664,13 @@ dep or route.
 
 ## generators/add_payments/gen_payments_typescript.ts
 
-- **Exports:** `getProviders`, `getPlans`, `createPlan`, `retirePlan`, `getSubscription`, `previewSwitch`, `switchPlan`, `cancelSubscription`, `resumeSubscription`, `getEntitlements`, `listPayments`, `getPayment`, `checkout`, `gen_payments_typescript`
+- **Exports:** `getProviders`, `getPlans`, `createPlan`, `retirePlan`, `getSubscription`, `previewSwitch`, `switchPlan`, `cancelSubscription`, `resumeSubscription`, `getEntitlements`, `listPayments`, `getPayment`, `continuePayment`, `checkout`, `gen_payments_typescript`
 - **Writes:** `Payments.tsx`
 - **Elixir modules:** `Request.API`
 
 ## generators/add_payments/index.ts
 
-- **Exports:** `gen_payments_billing_ui`, `gen_payments_bills`, `gen_payments_context`, `gen_payments_controller`, `gen_payments_gateway`, `gen_payments_limits`, `gen_payments_migration`, `gen_payments_seeds`, `gen_payments_schemas`, `gen_payments_subscription_tests`, `gen_payments_subscriptions`, `gen_payments_tests`, `gen_payments_typescript`, `paymentsAppData`, `AUTH_API`, `BILLING_API`
+- **Exports:** `gen_payments_billing_ui`, `gen_payments_bills`, `gen_payments_context`, `gen_payments_controller`, `gen_payments_gateway`, `gen_payments_limits`, `gen_payments_migration`, `gen_payments_seeds`, `gen_payments_open_checkout`, `gen_payments_schemas`, `gen_payments_subscription_tests`, `gen_payments_subscriptions`, `gen_payments_tests`, `gen_payments_typescript`, `paymentsAppData`, `AUTH_API`, `BILLING_API`
 
 ## generators/add_payments/payments_app_data.ts
 

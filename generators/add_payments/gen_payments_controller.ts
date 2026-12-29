@@ -66,6 +66,11 @@ const controller = ({ Web }: PaymentsAppData) => `defmodule ${Web}.PaymentsJSONC
     unknown_provider: {:unprocessable_entity, "unknown provider"},
     no_subscription: {:not_found, "this account has no subscription"},
     already_subscribed: {:conflict, "this account has a subscription: switch its plan instead"},
+    checkout_open:
+      {:conflict,
+       "a payment page is already open for this account: finish it, or wait until it expires"},
+    checkout_busy:
+      {:conflict, "a payment for this account is being handled, try again in a moment"},
     same_plan: {:conflict, "this account is on that plan already"},
     payment_overdue: {:conflict, "pay the open bill before switching plans"},
     not_canceled: {:conflict, "this subscription is not canceled"},

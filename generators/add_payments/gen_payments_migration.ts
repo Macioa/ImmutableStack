@@ -168,6 +168,37 @@ const plan_changes_migration = ({
     end
 
     create unique_index(:payments, [:provider, :provider_invoice_id])
+
+    # An account keeps its newest open checkout, and none when it has a plan already
+    execute(
+      """
+      UPDATE subscriptions SET status = 'incomplete_expired'
+      WHERE status = 'incomplete' AND EXISTS (
+        SELECT 1 FROM subscriptions other
+        WHERE other.billing_account_id = subscriptions.billing_account_id
+          AND (other.status IN ('active', 'trialing', 'past_due', 'unpaid', 'paused')
+            OR (other.status = 'incomplete'
+              AND (other.inserted_at > subscriptions.inserted_at
+                OR (other.inserted_at = subscriptions.inserted_at AND other.id > subscriptions.id))))
+      )
+      """,
+      ""
+    )
+
+    execute(
+      """
+      UPDATE payments SET status = 'canceled'
+      WHERE status = 'pending' AND subscription_id IN (
+        SELECT id FROM subscriptions WHERE status = 'incomplete_expired'
+      )
+      """,
+      ""
+    )
+
+    create unique_index(:subscriptions, [:billing_account_id],
+             where: "status = 'incomplete'",
+             name: :subscriptions_open_checkout_index
+           )
   end
 end
 `;

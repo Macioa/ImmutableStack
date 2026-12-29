@@ -113,6 +113,12 @@ const gateway = ({ Web, BillingApp }: PaymentsAppData) => `defmodule ${Web}.Paym
               tenant :: String.t()
             ) ::
               {:ok, checkout_status()} | {:error, term()}
+  @doc "Ends an open checkout so it can no longer be paid; {:error, :unsupported} where that cannot be done"
+  @callback expire_checkout(
+              provider :: String.t(),
+              checkout_id :: String.t(),
+              tenant :: String.t()
+            ) :: :ok | {:error, term()}
   @callback fetch_subscription(
               provider :: String.t(),
               subscription_id :: String.t(),
@@ -150,6 +156,12 @@ const gateway = ({ Web, BillingApp }: PaymentsAppData) => `defmodule ${Web}.Paym
               {:ok, [bill()]} | {:error, term()}
   @callback refund(provider :: String.t(), payment_id :: String.t(), tenant :: String.t()) ::
               :ok | {:error, term()}
+  @doc "How much of a payment was given back so far, by the app or in the provider's dashboard"
+  @callback refunded_amount(
+              provider :: String.t(),
+              payment_id :: String.t(),
+              tenant :: String.t()
+            ) :: {:ok, Decimal.t()} | {:error, term()}
   @callback refund_bill(
               provider :: String.t(),
               payment_id :: String.t(),
@@ -172,6 +184,14 @@ const gateway = ({ Web, BillingApp }: PaymentsAppData) => `defmodule ${Web}.Paym
   def checkout(request), do: impl().checkout(request)
   @doc "Reads a checkout's current state from the provider with the tenant's keys"
   def fetch_checkout(provider, id, tenant), do: impl().fetch_checkout(provider, id, tenant)
+  @doc "Ends an open checkout at the provider, so it can no longer be paid"
+  def expire_checkout(provider, checkout_id, tenant),
+    do: impl().expire_checkout(provider, checkout_id, tenant)
+
+  @doc "Reads how much of a payment was given back so far, with the tenant's keys"
+  def refunded_amount(provider, payment_id, tenant),
+    do: impl().refunded_amount(provider, payment_id, tenant)
+
   @doc "Reads a subscription's status and periods from the provider with the tenant's keys"
   def fetch_subscription(provider, id, tenant),
     do: impl().fetch_subscription(provider, id, tenant)
@@ -228,7 +248,8 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
   and what is left of the old one is refunded. That refund is a raw request: mishka_pay's own
   PayPal refund takes an Order's id only, and a subscription's bill is a capture. A bill in the
   buyer's favor has no total in mishka_pay, so its lines are added up.
-  A bill is refunded once: asking again for what already went back answers :ok.
+  A bill is refunded once: asking again for what already went back answers :ok. PayPal has no
+  refunded amount for a subscription's bill (it is no Order), so only the app's own refunds count.
   """
   @behaviour ${Web}.Payments.Gateway
 
@@ -333,6 +354,15 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
   defp checkout_status(:complete), do: "paid"
   defp checkout_status(:expired), do: "canceled"
   defp checkout_status(_open), do: "pending"
+
+  @impl true
+  def expire_checkout(provider, id, tenant) do
+    case MishkaPay.expire_checkout(provider, id, tenant) do
+      {:ok, _expired} -> :ok
+      {:error, %Unsupported{}} -> {:error, :unsupported}
+      error -> error
+    end
+  end
 
   @impl true
   def fetch_subscription(provider, id, tenant) do
@@ -488,6 +518,15 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
     do: refunded(MishkaPay.refund(%{provider: provider, payment_id: payment_id, tenant: tenant}))
 
   @impl true
+  def refunded_amount(provider, payment_id, tenant) do
+    case MishkaPay.fetch_payment(provider, payment_id, tenant) do
+      {:ok, %{amount_refunded: refunded}} -> {:ok, amount(refunded)}
+      {:error, %{status: 404}} when provider == "paypal" -> {:ok, Decimal.new(0)}
+      error -> error
+    end
+  end
+
+  @impl true
   def refund_bill("paypal", payment_id, tenant, %{amount: amount, currency: currency} = part) do
     %{
       provider: "paypal",
@@ -579,6 +618,16 @@ const fake_gateway = ({
     case get(id) do
       nil -> {:error, :not_found}
       checkout -> {:ok, Map.take(checkout, [:status, :payment_id, :subscription_id])}
+    end
+  end
+
+  @impl true
+  def expire_checkout("paypal", _id, _tenant), do: {:error, :unsupported}
+
+  def expire_checkout(_provider, id, _tenant) do
+    case get(id) do
+      %{status: "pending"} = checkout -> put(id, %{checkout | status: "canceled"}) && :ok
+      _paid_or_ended -> {:error, :not_open}
     end
   end
 
@@ -679,15 +728,32 @@ const fake_gateway = ({
   def refund(_provider, _payment_id, _tenant), do: :ok
 
   @impl true
+  def refunded_amount(_provider, payment_id, _tenant) do
+    by_app = for {_reference, {^payment_id, amount}} <- refunds(), do: amount
+    {:ok, Enum.reduce(by_app, get({:refunded, payment_id}) || Decimal.new(0), &Decimal.add/2)}
+  end
+
+  @doc "Gives part of a payment back outside the app, as in the provider's dashboard"
+  def refund_in_dashboard(payment_id, amount), do: put({:refunded, payment_id}, amount)
+
+  @impl true
   def refund_bill(_provider, payment_id, _tenant, part) do
     put(:refunds, Map.put(refunds(), part.reference, {payment_id, part.amount}))
     :ok
   end
 
-  @doc "Marks a fake checkout paid, as the provider would once the buyer pays; a subscription starts active"
+  @doc """
+  Marks a fake checkout paid, as the provider would once the buyer pays; a subscription starts
+  active. An ended checkout cannot be paid.
+  """
   def complete(id) do
-    %{request: request} = checkout = get(id)
-    put(id, checkout |> Map.put(:status, "paid") |> Map.merge(sold(request.mode, id, request)))
+    case get(id) do
+      %{status: "canceled"} ->
+        {:error, :ended}
+
+      %{request: request} = checkout ->
+        put(id, checkout |> Map.put(:status, "paid") |> Map.merge(sold(request.mode, id, request)))
+    end
   end
 
   defp sold(:payment, id, _request), do: %{payment_id: "fake_pi_" <> id}

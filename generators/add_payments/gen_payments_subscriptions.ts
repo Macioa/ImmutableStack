@@ -129,7 +129,8 @@ const subscriptions = ({
   retries what a provider refused.
 
   A trial has nothing to give back, so a switch keeps it going. A charge that was refunded is not
-  credited again. Two checkouts opened at once can both be paid: the later one is closed and
+  credited again. An account has one open checkout (\`${Web}.Payments.OpenCheckout\`). Should two
+  be paid all the same, opened before that rule or outside the app, the later one is closed and
   refunded whole.
   """
   import Ecto.Query
@@ -146,6 +147,7 @@ const subscriptions = ({
     Gateway,
     Limits,
     Members,
+    OpenCheckout,
     ProviderIds,
     Subscription
   }
@@ -302,6 +304,7 @@ const subscriptions = ({
 
   defp switch_of(user, %{"account_id" => account_id, "plan_id" => plan_id}) do
     with true <- Access.manage?(user, account_id) || {:error, :forbidden},
+         {:ok, _open} <- OpenCheckout.refresh(account_id),
          %{} = plan <-
            Payments.offered_plan("subscription", plan_id, account_id) || {:error, :plan_not_found},
          %{} = held <- held(account_id) || {:error, :no_subscription},
@@ -439,7 +442,8 @@ const subscriptions = ({
   defp close_replaced(%{replaces_id: nil} = subscription), do: {:ok, subscription}
   defp close_replaced(%{replaces_id: id}), do: Subscription |> Repo.get!(id) |> close(&Bills.unused/1)
 
-  defp close_second(%{status: "incomplete"}, subscription) do
+  defp close_second(%{status: status}, subscription)
+       when status in ~w(incomplete incomplete_expired) do
     case others_running(subscription) do
       [] -> {:ok, subscription}
       others -> [subscription | others] |> newest() |> close(&Bills.paid/1)

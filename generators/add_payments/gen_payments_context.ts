@@ -39,6 +39,7 @@ const context = ({ Web, Repo, AuthWeb, AuthRepo }: PaymentsAppData) => `defmodul
 
 
 
+  An account has one open subscription checkout at most, see \`${Web}.Payments.OpenCheckout\`.
   Starting a subscription or purchase inserts it and its first payment in one transaction;
   checkout returns to the UI that asked (the controller sets "origin"). A subscription's checkout
   still reads as paid once its bill was refunded, so a refund stored here stays.
@@ -57,6 +58,7 @@ const context = ({ Web, Repo, AuthWeb, AuthRepo }: PaymentsAppData) => `defmodul
     Bills,
     Gateway,
     Members,
+    OpenCheckout,
     Payment,
     ProviderIds,
     Purchase,
@@ -245,6 +247,7 @@ const context = ({ Web, Repo, AuthWeb, AuthRepo }: PaymentsAppData) => `defmodul
     with true <- Access.manage?(user, account_id) || {:error, :forbidden},
          %{} = plan <- offered_plan(kind, plan_id, account_id) || {:error, :plan_not_found},
          true <- provider in Gateway.providers() || {:error, :unknown_provider},
+         {:ok, _open} <- OpenCheckout.refresh(account_id),
          {:ok, replaces} <- startable(kind, account_id, plan, provider) do
       order = %{kind: kind, plan: plan, provider: provider, replaces: replaces}
       open_checkout(user, order, params)
@@ -258,20 +261,42 @@ const context = ({ Web, Repo, AuthWeb, AuthRepo }: PaymentsAppData) => `defmodul
   defp startable("subscription", account_id, plan, provider),
     do: Subscriptions.startable(account_id, plan, provider)
 
-  @doc "Opens the checkout for an order already allowed; replaces is the subscription it takes over from"
+  @doc """
+  Opens the checkout for an order already allowed, or answers the one already open for it.
+  replaces is the subscription it takes over from.
+  """
   def open_checkout(user, %{kind: kind, plan: plan} = order, %{"account_id" => account_id} = params) do
     billing = billing_account!(account_id)
     tenant = tenant(account_id)
     order = Map.merge(order, %{tenant: tenant, quantity: quantity(kind, plan, account_id)})
 
-    with {:ok, ids} <- provider_ids(order, billing),
-         {:ok, payment} <- start(order, billing, user),
-         request = payment |> checkout_request(order, user, params) |> Map.merge(ids),
-         {:ok, checkout} <- Gateway.checkout(request) do
+    with {:ok, nil} <- claim(order, account_id),
+         {:ok, ids} <- provider_ids(order, billing),
+         {:ok, payment} <- start(order, billing, user) do
       payment
-      |> Payment.changeset(%{checkout_id: checkout.id, checkout_url: checkout.url})
-      |> Repo.update()
+      |> checkout_request(order, user, params)
+      |> Map.merge(ids)
+      |> Gateway.checkout()
+      |> keep_page(payment)
     end
+  end
+
+  defp claim(%{kind: "purchase"}, _account_id), do: {:ok, nil}
+  defp claim(order, account_id), do: OpenCheckout.claim(account_id, order)
+
+  # The buyer gets the page only once it is stored, and not when it was given up meanwhile
+  defp keep_page({:ok, %{id: checkout_id, url: url}}, %{id: id}) do
+    open = from(p in Payment, where: p.id == ^id and p.status == "pending")
+
+    case Repo.update_all(open, set: [checkout_id: checkout_id, checkout_url: url]) do
+      {1, _} -> {:ok, get_payment(id)}
+      {0, _} -> {:error, :checkout_busy}
+    end
+  end
+
+  defp keep_page(error, payment) do
+    {:ok, _payment} = OpenCheckout.release(payment)
+    error
   end
 
   defp quantity("subscription", plan, account_id), do: Members.quantity(plan, account_id)
@@ -299,7 +324,7 @@ const context = ({ Web, Repo, AuthWeb, AuthRepo }: PaymentsAppData) => `defmodul
       {key, record} =
         case kind do
           "subscription" ->
-            {:subscription_id, %Subscription{} |> Subscription.changeset(owner) |> Repo.insert!()}
+            {:subscription_id, insert_subscription(owner)}
 
           "purchase" ->
             {:purchase_id, %Purchase{} |> Purchase.changeset(owner) |> Repo.insert!()}
@@ -316,6 +341,14 @@ const context = ({ Web, Repo, AuthWeb, AuthRepo }: PaymentsAppData) => `defmodul
       })
       |> Repo.insert!()
     end)
+  end
+
+  defp insert_subscription(owner) do
+    case %Subscription{} |> Subscription.changeset(owner) |> Repo.insert() do
+      {:ok, subscription} -> subscription
+      {:error, %{errors: [{:billing_account_id, _taken} | _]}} -> Repo.rollback(:checkout_busy)
+      {:error, changeset} -> Repo.rollback(changeset)
+    end
   end
 
   defp checkout_request(payment, %{kind: kind, plan: plan} = order, user, params) do
@@ -343,8 +376,9 @@ const context = ({ Web, Repo, AuthWeb, AuthRepo }: PaymentsAppData) => `defmodul
     "#{origin}/?payment=#{result}&checkout_id={CHECKOUT_SESSION_ID}"
   end
 
-  @doc "Reads a payment's checkout again and stores what it reports, on the payment and what it paid for"
-  def sync_payment(%Payment{checkout_id: nil} = payment), do: {:ok, payment}
+  @doc "Reads a payment again and stores what its provider reports: paid, refunded, and what it paid for"
+  def sync_payment(%Payment{checkout_id: nil} = payment),
+    do: sync_refund(payment, payment_tenant(payment))
 
   def sync_payment(%Payment{} = payment) do
     tenant = payment_tenant(payment)
@@ -352,7 +386,7 @@ const context = ({ Web, Repo, AuthWeb, AuthRepo }: PaymentsAppData) => `defmodul
     with {:ok, checkout} <- Gateway.fetch_checkout(payment.provider, payment.checkout_id, tenant),
          {:ok, payment} <- update_payment(payment, checkout),
          {:ok, _owner} <- sync_owner(payment, checkout) do
-      {:ok, get_payment(payment.id)}
+      payment.id |> get_payment() |> sync_refund(tenant)
     end
   end
 
@@ -362,6 +396,16 @@ const context = ({ Web, Repo, AuthWeb, AuthRepo }: PaymentsAppData) => `defmodul
       payment -> sync_payment(payment)
     end
   end
+
+  # Refunds also happen in the provider's dashboard
+  defp sync_refund(%{kind: "charge", provider_payment_id: id, status: status} = payment, tenant)
+       when is_binary(id) and status in ["paid" | @refunded] do
+    with true <- payment.provider in Gateway.providers() || {:ok, payment},
+         {:ok, refunded} <- Gateway.refunded_amount(payment.provider, id, tenant),
+         do: Bills.refunded_in_all(payment, refunded)
+  end
+
+  defp sync_refund(payment, _tenant), do: {:ok, payment}
 
   defp update_payment(payment, %{status: status, payment_id: provider_id}) do
     paid_at =
@@ -404,6 +448,10 @@ const context = ({ Web, Repo, AuthWeb, AuthRepo }: PaymentsAppData) => `defmodul
 
     Subscriptions.sync(subscription)
   end
+
+  defp sync_owner(%Payment{subscription_id: id, status: "canceled"} = payment, _checkout)
+       when is_binary(id),
+       do: OpenCheckout.release(payment)
 
   defp sync_owner(payment, _checkout), do: {:ok, payment}
 

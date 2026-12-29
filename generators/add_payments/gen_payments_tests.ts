@@ -134,6 +134,31 @@ ${setup(data)}
     end
   end
 
+  describe "refunds in the provider's dashboard" do
+    test "their amount is stored, for a purchase and for a subscription's bill", %{
+      owner: owner,
+      sub: sub,
+      plans: plans
+    } do
+      for name <- ["Single Report", "Individual Monthly"] do
+        payment = buy(owner, sub, plans[name])
+        part = Decimal.new("0.20")
+        Fake.refund_in_dashboard(payment.provider_payment_id, part)
+
+        assert {:ok, [_ | _]} =
+                 Payments.sync_provider_ids(payment.provider, [payment.provider_payment_id])
+
+        assert %{status: "partially_refunded", refunded_amount: refunded} =
+                 Payments.get_payment(payment.id)
+
+        assert Decimal.equal?(refunded, part)
+
+        Fake.refund_in_dashboard(payment.provider_payment_id, payment.amount)
+        assert {:ok, %{status: "refunded"}} = Payments.sync_payment(payment.id)
+      end
+    end
+  end
+
   describe "checkout" do
     test "refuses accounts the user does not manage, plans of other trees and unknown providers", %{owner: owner, sub: sub, plans: plans} do
       pro = plans["Individual Monthly"]
@@ -413,6 +438,25 @@ const gateway_test = ({
         assert {:ok, %{status: ^status, payment_id: "pi_1"}} =
                  Adapter.fetch_checkout("stripe", "cs_test_1", @tenant)
       end
+    end
+  end
+
+  describe "what was refunded, and ending an open checkout" do
+    test "stripe answers the refunded amount" do
+      stub_paid_checkout(40)
+      assert {:ok, refunded} = Adapter.refunded_amount("stripe", "pi_1", @tenant)
+      assert Decimal.equal?(refunded, "0.40")
+    end
+
+    test "stripe ends an open checkout, paypal cannot" do
+      stub(fn "POST", "/v1/checkout/sessions/cs_test_1/expire" ->
+        %{"id" => "cs_test_1", "object" => "checkout.session", "status" => "expired"}
+      end)
+
+      assert :ok = Adapter.expire_checkout("stripe", "cs_test_1", @tenant)
+
+      assert {:error, :unsupported} =
+               Adapter.expire_checkout("paypal", "I-ABCDEFGH1234", @tenant)
     end
   end
 

@@ -340,8 +340,8 @@ export const PaymentHistory: React.FC<PaymentHistoryProps> = ({ payments, onChec
 
 const billing_panel = () => `/**
  * Profile panel: the current account's plan, the plans it can have, and its payments. Picking a
- * plan opens the provider's page the first time; after that it shows what the switch costs.
- * For the account's admins only.
+ * plan opens the provider's page the first time; after that it shows what the switch costs. A page
+ * left unpaid can be gone back to. For the account's admins only.
  *
  * @module components/billing/BillingPanel
  * @example
@@ -356,6 +356,7 @@ import { useSelector } from "react-redux";
 import {
   cancelSubscription,
   checkout,
+  continuePayment,
   getPayment,
   getPlans,
   getProviders,
@@ -372,6 +373,7 @@ import {
 import { selectCurrentAccount } from "../../state/User";
 import { PanelHeader, attempt, type PanelProps } from "../auth/account/panel";
 import { CurrentPlan } from "./CurrentPlan";
+import { OpenPayment } from "./OpenPayment";
 import { PaymentHistory } from "./PaymentHistory";
 import { PlanPicker } from "./PlanPicker";
 import { SwitchPlanModal } from "./SwitchPlanModal";
@@ -410,7 +412,10 @@ const readBilling = (id: string): Promise<Billing> =>
     }),
   );
 
-/** Back from the provider's page the payment may be ahead of its webhook, so it is read again */
+/**
+ * Back from the provider's page the payment may be ahead of its webhook, so it is read again. When
+ * that fails, the billing read before stays
+ */
 const settleReturn = (id: string) => async (billing: Billing) => {
   const returned = new URLSearchParams(window.location.search).has("payment"),
     pending = billing.payments.find(
@@ -418,8 +423,7 @@ const settleReturn = (id: string) => async (billing: Billing) => {
     );
   if (returned) window.history.replaceState({}, document.title, window.location.pathname);
   if (!returned || !pending) return billing;
-  await getPayment(pending.id);
-  return readBilling(id);
+  return attempt(getPayment(pending.id).then(() => readBilling(id))).catch(() => billing);
 };
 
 /** Opens the provider's page, or stays here when the request fails or needs no page */
@@ -461,6 +465,10 @@ export const BillingPanel: React.FC<PanelProps> = () => {
   if (!id || !billing) return <Spin />;
 
   const { subscription, plans, payments, providers } = billing,
+    openPayment = payments.find(
+      ({ status, subscription_id, checkout_url }) =>
+        status === "pending" && subscription_id && checkout_url,
+    ),
     own = subscription?.account_id === id,
     payWith = provider || providers[0],
     buy = (plan: SubscriptionPlan) =>
@@ -474,6 +482,13 @@ export const BillingPanel: React.FC<PanelProps> = () => {
             ...returnUrls(),
           }),
         ({ data }) => !!data.checkout_url,
+      )
+        .then(load)
+        .catch(ignoreShownError),
+    goOn = ({ id: paymentId }: Payment) =>
+      mayLeave(
+        () => continuePayment(paymentId),
+        ({ data }) => data.status === "pending",
       )
         .then(load)
         .catch(ignoreShownError),
@@ -502,6 +517,7 @@ export const BillingPanel: React.FC<PanelProps> = () => {
         onCancel={() => runThenLoad(cancelSubscription(id), "Your plan is canceled")}
         onResume={() => runThenLoad(resumeSubscription(id), "Your plan goes on")}
       />
+      {openPayment && <OpenPayment payment={openPayment} onContinue={goOn} />}
       {!own && providers.length > 1 && (
         <Segmented
           aria-label="Pay with"
@@ -724,6 +740,36 @@ test("a plan held above is shown and cannot be changed here", async () => {
   expect(screen.getByRole("button", { name: "Subscribe to Pro" })).toBeInTheDocument();
 });
 
+test("a payment page left unpaid can be gone back to", async () => {
+  const server = fakeAuthServer(
+    billing(null, {
+      "GET /payments": () => ({
+        data: [payment({ status: "pending", subscription_id: "s1", checkout_url: "#pay" })],
+      }),
+      "GET /payments/p1": () => ({ data: payment({ status: "canceled" }) }),
+    }),
+  );
+  await openBilling();
+  expect(screen.getByText("Your payment of $30.00 is not finished.")).toBeInTheDocument();
+  await click("Continue your payment");
+  await waitFor(() => expect(server.called("GET /payments/p1")).toHaveLength(1));
+  await waitFor(() => expect(sessionStorage.getItem("immutable_profile_section")).toBeNull());
+});
+
+test("billing still shows when the payment cannot be read again", async () => {
+  fakeAuthServer(
+    billing(null, {
+      "GET /payments": () => ({ data: [payment({ status: "pending" })] }),
+      "GET /payments/p1": () => [502, { error: "the provider did not answer" }],
+    }),
+  );
+  sessionStorage.setItem("immutable_profile_section", "billing");
+  window.history.replaceState({}, "", "/?payment=success&checkout_id=cs1");
+  open();
+  expect(await screen.findByTestId("current-plan")).toHaveTextContent("No plan yet");
+  expect(await screen.findByText("the provider did not answer")).toBeInTheDocument();
+});
+
 test("back from the provider's page, the pending payment is read again", async () => {
   const paid = { current: false },
     server = fakeAuthServer(
@@ -747,6 +793,42 @@ test("back from the provider's page, the pending payment is read again", async (
 });
 `;
 
+const open_payment = () => `/**
+ * Says that a payment page was opened and not finished, with the way back to it. An account has
+ * one such page at most.
+ *
+ * @module components/billing/OpenPayment
+ * @example
+ * \`\`\`tsx
+ * import { OpenPayment } from "./OpenPayment";
+ * <OpenPayment payment={payment} onContinue={goOn} />;
+ * \`\`\`
+ */
+import React from "react";
+import { Alert, Button } from "antd";
+import type { Payment } from "../../requests/Payments";
+import { money } from "./planText";
+
+interface OpenPaymentProps {
+  payment: Payment;
+  onContinue: (payment: Payment) => void;
+}
+
+export const OpenPayment: React.FC<OpenPaymentProps> = ({ payment, onContinue }) => (
+  <Alert
+    className="billing-open"
+    type="info"
+    showIcon
+    message={\`Your payment of \${money(payment.amount, payment.currency)} is not finished.\`}
+    action={
+      <Button size="small" onClick={() => onContinue(payment)}>
+        Continue your payment
+      </Button>
+    }
+  />
+);
+`;
+
 const billing_styles = () => `.billing-current {
   display: grid;
   gap: 8px;
@@ -755,6 +837,10 @@ const billing_styles = () => `.billing-current {
   border: var(--imm-line-width) var(--imm-border-style) var(--imm-line);
   border-radius: var(--imm-radius);
   background: var(--imm-surface-sunken);
+}
+
+.billing-open {
+  margin-bottom: 16px;
 }
 
 .billing-current .row-between,
@@ -771,6 +857,7 @@ const gen_payments_billing_ui = async ({ TypescriptDir }: PaymentsAppData) => {
       [billingUiDir, "PlanPicker.tsx", plan_picker()],
       [billingUiDir, "SwitchPlanModal.tsx", switch_plan_modal()],
       [billingUiDir, "PaymentHistory.tsx", payment_history()],
+      [billingUiDir, "OpenPayment.tsx", open_payment()],
       [billingUiDir, "BillingPanel.tsx", billing_panel()],
       [billingUiDir, "BillingPanel.test.tsx", billing_panel_test()],
       [billingUiDir, "billing.css", billing_styles()],

@@ -174,10 +174,17 @@ const bills = ({ Web, Repo }: PaymentsAppData) => `defmodule ${Web}.Payments.Bil
   end
 
   @doc "Records that part of a payment, or all that is left of it, was given back"
-  def refunded(%Payment{} = payment, amount) do
-    total = Decimal.add(payment.refunded_amount, amount)
-    status = if Decimal.lt?(total, payment.amount), do: "partially_refunded", else: "refunded"
-    payment |> Payment.changeset(%{refunded_amount: total, status: status}) |> Repo.update()
+  def refunded(%Payment{} = payment, amount),
+    do: refunded_in_all(payment, Decimal.add(payment.refunded_amount, amount))
+
+  @doc "Records how much of a payment was given back in all, when that is more than is known here"
+  def refunded_in_all(%Payment{} = payment, total) do
+    if Decimal.gt?(total, payment.refunded_amount) do
+      status = if Decimal.lt?(total, payment.amount), do: "partially_refunded", else: "refunded"
+      payment |> Payment.changeset(%{refunded_amount: total, status: status}) |> Repo.update()
+    else
+      {:ok, payment}
+    end
   end
 end
 `;
