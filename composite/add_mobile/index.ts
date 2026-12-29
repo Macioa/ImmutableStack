@@ -76,7 +76,7 @@ const add_mobile = async (
     files = await timed("mobile files", () =>
       Promise.all([
         gen_mobile_app(appData, names),
-        gen_store(appData, names.name),
+        gen_store(appData, names.name, { assetStream: false }),
         gen_mobile_keys(appData, names),
       ]),
     ),

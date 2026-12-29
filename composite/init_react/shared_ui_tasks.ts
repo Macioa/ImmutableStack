@@ -23,6 +23,7 @@ import {
 } from "../../generators/init_react/gen_vitest_configs";
 import { gen_lorem_utils } from "../../generators/init_react/gen_lorem_utils";
 import { gen_ui_utils } from "../../generators/init_react/gen_ui_utils";
+import { gen_asset_stream_lib } from "../../generators/init_react/gen_asset_stream_lib";
 import { gen_request_lib } from "../../generators/init_react/gen_request_lib";
 import { gen_socket_context } from "../../generators/init_react/gen_socket_context";
 import { gen_store } from "../../generators/init_react/gen_store";
@@ -39,6 +40,7 @@ const shared_ui_tasks = async (appdata: AppData, uiName: string) => [
   gen_lorem_utils(appdata),
   gen_ui_utils(appdata),
   gen_request_lib(appdata),
+  gen_asset_stream_lib(appdata),
   inject_package_scripts(appdata, uiName),
   inject_react_deps(appdata, uiName),
   gen_vitest_config(appdata, uiName),
