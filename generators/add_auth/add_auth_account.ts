@@ -1753,7 +1753,7 @@ const add_auth_account_styles = async ({ AuthAccountUiDir }: ApiAppData) =>
 
 .team-split {
   display: grid;
-  grid-template-columns: 200px 1fr;
+  grid-template-columns: 200px minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
@@ -1767,7 +1767,26 @@ const add_auth_account_styles = async ({ AuthAccountUiDir }: ApiAppData) =>
 .team-member {
   display: flex;
   flex: 1;
+  flex-wrap: wrap;
+  gap: 4px;
   align-items: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.team-members .ant-list-item-action {
+  margin-inline-start: 12px;
+}
+
+.team-split .ant-form-inline {
+  flex-wrap: nowrap;
+  margin-top: 12px;
+}
+
+.team-split .ant-form-inline .ant-form-item {
+  flex: 1;
+  min-width: 0;
+  max-width: 280px;
 }
 
 .team-from {
@@ -1775,9 +1794,13 @@ const add_auth_account_styles = async ({ AuthAccountUiDir }: ApiAppData) =>
   opacity: 0.8;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 860px) {
   .team-split {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .team-tree {
+    min-height: 0;
   }
 }
 
