@@ -781,10 +781,24 @@ const add_auth_ui_url = async ({ AuthLibDir, AppNameSnake, ApiNameCamel }: ApiAp
 
   @doc "The UI origin to link to: the request origin when CORS allows it, else the first allowed origin or the endpoint URL."
   def origin(conn) do
-    allowed = Application.get_env(:${AppNameSnake}, CORSPlug)[:origin] || []
     origin = conn |> get_req_header("origin") |> List.first()
-    if origin in allowed, do: origin, else: List.first(allowed) || ${ApiNameCamel}.Endpoint.url()
+    if origin in origins(), do: origin, else: List.first(origins()) || ${ApiNameCamel}.Endpoint.url()
   end
+
+  @doc "Whether an address someone sent opens on one of the UI's origins"
+  def allowed?(url) when is_binary(url) do
+    case URI.new(url) do
+      {:ok, %{scheme: scheme, host: host, port: port}} when is_binary(host) ->
+        URI.to_string(%URI{scheme: scheme, host: host, port: port}) in origins()
+
+      _no_address ->
+        false
+    end
+  end
+
+  def allowed?(_url), do: false
+
+  defp origins, do: List.wrap(Application.get_env(:${AppNameSnake}, CORSPlug)[:origin])
 end
 `,
     },

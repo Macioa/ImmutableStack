@@ -268,7 +268,8 @@ const context = ({ Web, Repo, AuthWeb, AuthRepo }: PaymentsAppData) => `defmodul
   def open_checkout(user, %{kind: kind, plan: plan} = order, %{"account_id" => account_id} = params) do
     billing = billing_account!(account_id)
     tenant = tenant(account_id)
-    order = Map.merge(order, %{tenant: tenant, quantity: quantity(kind, plan, account_id)})
+    more = %{quantity: quantity(kind, plan, account_id), trial_days: trial_days(order, billing)}
+    order = order |> Map.put(:tenant, tenant) |> Map.merge(more)
 
     with {:ok, nil} <- claim(order, account_id),
          {:ok, ids} <- provider_ids(order, billing),
@@ -280,6 +281,15 @@ const context = ({ Web, Repo, AuthWeb, AuthRepo }: PaymentsAppData) => `defmodul
       |> keep_page(payment)
     end
   end
+
+  # An account tries for free once
+  defp trial_days(%{kind: "subscription", replaces: nil, plan: %{trial_days: days}}, %{id: id})
+       when is_integer(days) and days > 0 do
+    tried = from(s in Subscription, where: s.billing_account_id == ^id and not is_nil(s.trial_end))
+    if Repo.exists?(tried), do: nil, else: days
+  end
+
+  defp trial_days(_order, _billing), do: nil
 
   defp claim(%{kind: "purchase"}, _account_id), do: {:ok, nil}
   defp claim(order, account_id), do: OpenCheckout.claim(account_id, order)
@@ -294,8 +304,14 @@ const context = ({ Web, Repo, AuthWeb, AuthRepo }: PaymentsAppData) => `defmodul
     end
   end
 
-  defp keep_page(error, payment) do
+  defp keep_page(error, %{purchase_id: nil} = payment) do
     {:ok, _payment} = OpenCheckout.release(payment)
+    error
+  end
+
+  defp keep_page(error, payment) do
+    {:ok, payment} = payment |> Payment.changeset(%{status: "canceled"}) |> Repo.update()
+    {:ok, _purchase} = sync_owner(payment, %{})
     error
   end
 
@@ -336,7 +352,7 @@ const context = ({ Web, Repo, AuthWeb, AuthRepo }: PaymentsAppData) => `defmodul
         billing_account_id: billing.id,
         user_id: user.id,
         provider: provider,
-        amount: Decimal.mult(plan.price, quantity),
+        amount: if(order.trial_days, do: 0, else: Decimal.mult(plan.price, quantity)),
         currency: plan.currency
       })
       |> Repo.insert!()
@@ -363,7 +379,7 @@ const context = ({ Web, Repo, AuthWeb, AuthRepo }: PaymentsAppData) => `defmodul
       currency: plan.currency,
       interval: Map.get(plan, :interval),
       interval_count: Map.get(plan, :interval_count),
-      trial_days: if(is_nil(order.replaces), do: Map.get(plan, :trial_days)),
+      trial_days: order.trial_days,
       quantity: order.quantity,
       success_url: Map.get(params, "success_url", return_url(params, "success")),
       cancel_url: Map.get(params, "cancel_url", return_url(params, "cancel")),
@@ -377,6 +393,12 @@ const context = ({ Web, Repo, AuthWeb, AuthRepo }: PaymentsAppData) => `defmodul
   end
 
   @doc "Reads a payment again and stores what its provider reports: paid, refunded, and what it paid for"
+  def sync_payment(%Payment{checkout_id: nil, subscription_id: id} = payment)
+      when is_binary(id) do
+    with {:ok, _subscription} <- Subscription |> Repo.get!(id) |> Subscriptions.sync(),
+         do: payment.id |> get_payment() |> sync_refund(payment_tenant(payment))
+  end
+
   def sync_payment(%Payment{checkout_id: nil} = payment),
     do: sync_refund(payment, payment_tenant(payment))
 

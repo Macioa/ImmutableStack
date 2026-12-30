@@ -299,6 +299,21 @@ ${setup(data)}
       owner |> api() |> post(path <> "/resume", account) |> json_response(200)
   end
 
+  test "buyers come back only to an origin CORS allows", %{owner: owner, sub: sub, plans: plans} do
+    order = %{account_id: sub.id, plan_kind: "subscription", plan_id: plans["Team Monthly"].id}
+    allowed = ${data.AuthWeb}.UIUrl.origin(build_conn())
+    evil = %{success_url: "https://evil.example/?payment=success", cancel_url: "#{allowed}@evil.example"}
+
+    owner
+    |> api()
+    |> put_req_header("origin", "https://evil.example")
+    |> post("/api/payments/checkout", Map.merge(order, evil))
+    |> json_response(201)
+
+    assert %{success_url: success, cancel_url: cancel} = Fake.last_request()
+    refute success =~ "evil" or cancel =~ "evil"
+  end
+
   test "checkout, pay, then entitlements and payments", %{owner: owner, master: master, sub: sub, plans: plans} do
     params = %{account_id: master.id, plan_kind: "subscription", plan_id: plans["Team Monthly"].id}
 
@@ -438,6 +453,44 @@ const gateway_test = ({
         assert {:ok, %{status: ^status, payment_id: "pi_1"}} =
                  Adapter.fetch_checkout("stripe", "cs_test_1", @tenant)
       end
+    end
+  end
+
+  describe "stripe bills" do
+    test "a total below zero is read from every line, not the ones that come with the bill" do
+      stub(fn
+        "GET", "/v1/invoices" ->
+          %{"object" => "list", "has_more" => false, "data" => [bill(-2900, List.duplicate(-500, 10))]}
+
+        "GET", "/v1/invoices/in_1/lines" ->
+          %{"data" => Enum.map([-3000, 100], &%{"id" => "il_1", "amount" => &1}), "has_more" => false}
+      end)
+
+      assert {:ok, [%{total: total, url: nil}]} = Adapter.list_bills("stripe", "sub_1", @tenant)
+      assert Decimal.equal?(total, "-29.00")
+    end
+
+    test "an open bill comes with the page to pay it on" do
+      open = Map.merge(bill(3000, [3000]), %{"status" => "open", "hosted_invoice_url" => "https://pay"})
+      stub(fn "GET", _ -> %{"object" => "list", "has_more" => false, "data" => [open]} end)
+
+      assert {:ok, [%{status: "pending", url: "https://pay"}]} =
+               Adapter.list_bills("stripe", "sub_1", @tenant)
+    end
+
+    defp bill(total, lines) do
+      %{
+        "id" => "in_1",
+        "object" => "invoice",
+        "status" => "paid",
+        "currency" => "usd",
+        "subscription" => "sub_1",
+        "total" => total,
+        "amount_due" => max(total, 0),
+        "amount_paid" => max(total, 0),
+        "created" => 1_700_000_000,
+        "lines" => %{"data" => Enum.map(lines, &%{"id" => "il_1", "amount" => &1})}
+      }
     end
   end
 

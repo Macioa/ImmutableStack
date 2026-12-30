@@ -35,16 +35,22 @@ const bills = ({ Web, Repo }: PaymentsAppData) => `defmodule ${Web}.Payments.Bil
 
   @doc "Reads the subscription's bills from its provider and stores each one as a payment"
   def sync(%Subscription{} = subscription) do
-    %{provider: provider, provider_subscription_id: id, tenant_id: tenant} = subscription
-
-    with {:ok, bills} <- Gateway.list_bills(provider, id, tenant) do
-      bills
-      |> Enum.reverse()
-      |> Enum.sort_by(& &1.billed_at, DateTime)
-      |> Enum.each(&store(subscription, &1))
-
+    with {:ok, bills} <- read(subscription) do
+      :ok = keep(subscription, bills)
       {:ok, subscription}
     end
+  end
+
+  @doc "The subscription's bills as its provider lists them"
+  def read(%Subscription{provider: provider, provider_subscription_id: id, tenant_id: tenant}),
+    do: Gateway.list_bills(provider, id, tenant)
+
+  @doc "Stores bills read from the provider, oldest first, each as a payment"
+  def keep(%Subscription{} = subscription, bills) do
+    bills
+    |> Enum.reverse()
+    |> Enum.sort_by(& &1.billed_at, DateTime)
+    |> Enum.each(&store(subscription, &1))
   end
 
   defp store(subscription, bill) do
@@ -89,6 +95,7 @@ const bills = ({ Web, Repo }: PaymentsAppData) => `defmodule ${Web}.Payments.Bil
       amount: amount(bill),
       currency: bill.currency,
       status: if(payment.status in @refunded, do: payment.status, else: bill.status),
+      checkout_url: bill[:url] || payment.checkout_url,
       paid_at: payment.paid_at || if(bill.status == "paid", do: bill.billed_at)
     }
   end
@@ -109,8 +116,12 @@ const bills = ({ Web, Repo }: PaymentsAppData) => `defmodule ${Web}.Payments.Bil
     )
   end
 
-  @doc "What the buyer paid for the part of the period still to come; nothing during a trial"
-  def unused(%Subscription{status: "trialing"}), do: Decimal.new(0)
+  @doc """
+  What the buyer paid for the part of the period still to come; nothing during a trial, or while
+  its bill is not paid
+  """
+  def unused(%Subscription{status: status}) when status in ~w(trialing past_due unpaid paused),
+    do: Decimal.new(0)
 
   def unused(%Subscription{current_period_start: start, current_period_end: ends} = subscription) do
     with %DateTime{} <- start,
@@ -155,7 +166,7 @@ const bills = ({ Web, Repo }: PaymentsAppData) => `defmodule ${Web}.Payments.Bil
            last_charge(subscription) || {:error, :bill_not_listed_yet},
          part = %{amount: due, currency: payment.currency, reference: "credit-" <> id},
          :ok <- Gateway.refund_bill(provider, paid_as, tenant, part) do
-      record_pay_back(subscription, payment, due)
+      record_pay_back(subscription, payment, given_back(subscription, payment, due))
       {:ok, Repo.get!(Subscription, id)}
     else
       %Payment{} -> {:error, :bill_not_listed_yet}
@@ -163,12 +174,22 @@ const bills = ({ Web, Repo }: PaymentsAppData) => `defmodule ${Web}.Payments.Bil
     end
   end
 
-  defp record_pay_back(%{id: id}, payment, due) do
+  # A webhook may have noted the refund already, so a provider that knows its total is believed
+  defp given_back(%{provider: provider, tenant_id: tenant}, payment, due) do
+    with {:ok, total} <- Gateway.refunded_amount(provider, payment.provider_payment_id, tenant),
+         true <- Decimal.positive?(total) do
+      total
+    else
+      _unknown -> Decimal.add(payment.refunded_amount, due)
+    end
+  end
+
+  defp record_pay_back(%{id: id}, payment, total) do
     now = DateTime.utc_now() |> DateTime.truncate(:second)
     unpaid = from s in Subscription, where: s.id == ^id and is_nil(s.credit_paid_at)
 
     case Repo.update_all(unpaid, set: [credit_paid_at: now]) do
-      {1, _} -> refunded(payment, due)
+      {1, _} -> Payment |> Repo.get!(payment.id) |> refunded_in_all(total)
       {0, _} -> :recorded_already
     end
   end

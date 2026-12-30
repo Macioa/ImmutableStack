@@ -32,7 +32,7 @@ const limits = ({ Web, BillingApp }: PaymentsAppData) => `defmodule ${Web}.Payme
       # => 20, or nil for no limit
 
   "members" counts each person once, over every account the plan covers. The auth app asks
-  \`allow_member/2\` before someone joins, through its :member_limit setting.
+  \`allow_member/2\` before someone joins or an account moves, through its :member_limit setting.
   """
   alias ${Web}.Payments
   alias ${Web}.Payments.{Members, Subscriptions}
@@ -43,12 +43,27 @@ const limits = ({ Web, BillingApp }: PaymentsAppData) => `defmodule ${Web}.Payme
   @doc "One limit, or nil when there is none"
   def get(account_id, name), do: account_id |> of() |> Map.get(name)
 
-  @doc ":ok when the person fits in the account's plan. user_id is nil for someone not registered yet"
-  def allow_member(account_id, user_id) do
-    subscription = Subscriptions.current(account_id)
-    people = subscription |> covered_people(account_id) |> Enum.concat([user_id]) |> Enum.uniq()
+  @doc """
+  :ok when the person fits in the account's plan. user_id is nil for someone not registered yet. A
+  list is the people of an account that moves beneath this one: they count when the plan covers it
+  """
+  def allow_member(account_id, user_ids) when is_list(user_ids) do
+    case Subscriptions.current(account_id) do
+      %{plan: %{coverage: "subtree"}} = subscription -> room(subscription, account_id, user_ids)
+      _not_covered -> :ok
+    end
+  end
 
-    if within?(limits(subscription), length(people)), do: :ok, else: {:error, :member_limit}
+  def allow_member(account_id, user_id),
+    do: account_id |> Subscriptions.current() |> room(account_id, [user_id])
+
+  defp room(subscription, account_id, joining) do
+    covered = covered_people(subscription, account_id)
+
+    if joining -- covered == [] or
+         within?(limits(subscription), length(Enum.uniq(covered ++ joining))),
+       do: :ok,
+       else: {:error, :member_limit}
   end
 
   @doc "true when everyone the plan would cover fits in it"
@@ -166,6 +181,18 @@ const limits_test = ({
     assert {:ok, _member} = Accounts.add_account_member(east, member)
     assert {:ok, _member} = Accounts.add_account_member(west, member)
     assert {:error, :member_limit} = add(west)
+  end
+
+  test "an account whose people do not fit does not move beneath the plan", %{
+    owner: owner,
+    group: group
+  } do
+    subscribe(owner, group, plan("Two", %{"members" => 2}, %{"coverage" => "subtree"}))
+    [crowd, pair] = [account("Crowd", owner), account("Pair", owner)]
+    for joining <- [crowd, crowd, pair], do: {:ok, _member} = add(joining)
+
+    assert {:error, :member_limit} = Accounts.move_account(crowd, group.id)
+    assert {:ok, _moved} = Accounts.move_account(pair, group.id)
   end
 
   test "an invited user joins until the plan is full", %{owner: owner, group: group} do

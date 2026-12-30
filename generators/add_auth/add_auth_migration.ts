@@ -42,6 +42,7 @@ const MIGRATION_ORDER = [
   "create_sign_in_locks.exs",
   "add_allow_email_codes_to_accounts.exs",
   "add_user_lock_and_account_disable.exs",
+  "add_account_to_invitations.exs",
 ];
 
 /** Ecto requires unique versions, and users must migrate before tables that reference it */
@@ -337,8 +338,7 @@ const add_auth_invitations_migration = async ({ AppNameCamel, AuthMigrationsDir 
   const dir = AuthMigrationsDir,
     content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.CreateInvitations do
   @moduledoc """
-  Creates invitations and the access tag whose holders may invite others. An invitation into an
-  account goes when the account does.
+  Creates invitations and the access tag whose holders may invite others.
   """
   use Ecto.Migration
 
@@ -346,12 +346,10 @@ const add_auth_invitations_migration = async ({ AppNameCamel, AuthMigrationsDir 
     create table(:invitations, primary_key: false) do
       add :id, :binary_id, primary_key: true
       Ithibati.Migration.invitation_columns(version: 5)
-      add :account_id, references(:accounts, type: :binary_id, on_delete: :delete_all)
       timestamps(type: :utc_datetime_usec)
     end
 
     Ithibati.Migration.invitation_index(version: 5)
-    create index(:invitations, [:account_id])
 
     ${accessTagExecute("invitations", "Invite new users")}
   end
@@ -361,6 +359,32 @@ end
   return generateFile(
     { dir, filename: migrationFilename(dir, "create_invitations.exs"), content },
     "add_auth_invitations_migration",
+  );
+};
+
+/** An invitation can be into an account. Apart from its table, for projects that have that already */
+const add_auth_invitation_account_migration = async ({
+  AppNameCamel,
+  AuthMigrationsDir,
+}: ApiAppData) => {
+  const dir = AuthMigrationsDir,
+    content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.AddAccountToInvitations do
+  @moduledoc "Lets an invitation be into an account. It goes when the account does."
+  use Ecto.Migration
+
+  def change do
+    alter table(:invitations) do
+      add :account_id, references(:accounts, type: :binary_id, on_delete: :delete_all)
+    end
+
+    create index(:invitations, [:account_id])
+  end
+end
+`;
+
+  return generateFile(
+    { dir, filename: migrationFilename(dir, "add_account_to_invitations.exs"), content },
+    "add_auth_invitation_account_migration",
   );
 };
 
@@ -456,5 +480,6 @@ export {
   add_auth_access_control_migration,
   add_auth_ithibati_migration,
   add_auth_invitations_migration,
+  add_auth_invitation_account_migration,
   add_auth_two_factor_migration,
 };

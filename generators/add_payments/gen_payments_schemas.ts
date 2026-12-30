@@ -156,7 +156,7 @@ const purchase_plan = ({ Web }: PaymentsAppData) =>
 const subscription = ({ Web }: PaymentsAppData) => `${header(
   Web,
   "Subscription",
-  "An account's subscription to a plan. Status and periods are what the provider last answered\n  (MishkaPay.Subscription); user_id is the auth user who subscribed.\n\n  quantity is how many members it is billed for. replaces is the subscription it took over from\n  at a provider that cannot switch plans; that one's credit_due is what its buyer gets back, and\n  credit_paid_at when they did.\n\n  An account has one incomplete subscription at most: the one whose checkout is open. SQLite names\n  that rule by its column and Postgres by its index, so the changeset knows both names.",
+  "An account's subscription to a plan. Status and periods are what the provider last answered\n  (MishkaPay.Subscription); user_id is the auth user who subscribed.\n\n  quantity is how many members it is billed for. replaces is the subscription it took over from\n  at a provider that cannot switch plans; that one's credit_due is what its buyer gets back, and\n  credit_paid_at when they did. switching_at is set while a switch of its plan is being made.\n\n  An account has one incomplete subscription at most: the one whose checkout is open. SQLite names\n  that rule by its column and Postgres by its index, so the changeset knows both names.",
 )}
   @statuses ${SUBSCRIPTION_STATUSES}
 
@@ -174,6 +174,7 @@ const subscription = ({ Web }: PaymentsAppData) => `${header(
     field :quantity, :integer, default: 1
     field :credit_due, :decimal
     field :credit_paid_at, :utc_datetime
+    field :switching_at, :utc_datetime
     belongs_to :replaces, Payments.Subscription
     belongs_to :billing_account, Payments.BillingAccount
     belongs_to :plan, Payments.SubscriptionPlan

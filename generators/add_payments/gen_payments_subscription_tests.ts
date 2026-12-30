@@ -42,6 +42,7 @@ const subscriptions_test = ({
   }
 
   alias ${Web}.Payments.Gateway.Fake
+  alias MishkaPay.Errors.Declined
 
   setup do
     :ok = Sandbox.checkout(AuthRepo)
@@ -279,7 +280,7 @@ const subscriptions_test = ({
     test "a declined payment leaves the old plan", %{owner: owner, group: group, plans: plans} do
       subscribe(owner, group, plans.basic)
       Fake.decline(true)
-      assert {:error, %{status: 402}} = Subscriptions.switch(owner, order(group, plans.pro))
+      assert {:error, %Declined{}} = Subscriptions.switch(owner, order(group, plans.pro))
       assert plan_names(group) == ["Basic"]
       assert [_only_the_first] = history(group)
     end
@@ -304,6 +305,45 @@ const subscriptions_test = ({
       {:ok, %{status: "refunded"}} = subscription |> Bills.last_charge() |> Payments.refund()
       {:ok, preview} = Subscriptions.preview(owner, order(group, plans.pro))
       assert Decimal.equal?(preview.credit, 0) and Decimal.equal?(preview.charge_today, 50)
+    end
+
+    test "a charge refunded in part is credited for what was kept", %{
+      owner: owner,
+      group: group,
+      plans: plans
+    } do
+      %{provider_payment_id: id} = owner |> subscribe(group, plans.basic) |> Bills.last_charge()
+      Fake.refund_in_dashboard(id, Decimal.new("20.00"))
+      {:ok, _} = Payments.sync_provider_ids("stripe", [id])
+
+      {:ok, preview} = Subscriptions.preview(owner, order(group, plans.pro))
+      assert close?(preview.credit, "10") and close?(preview.charge_today, "40")
+    end
+
+    test "a bill that failed unheard of is found before the switch", %{
+      owner: owner,
+      group: group,
+      plans: plans
+    } do
+      %{provider_subscription_id: id} = subscribe(owner, group, plans.basic)
+      Fake.set_subscription_status(id, "past_due")
+      assert {:error, :payment_overdue} = Subscriptions.switch(owner, order(group, plans.pro))
+    end
+
+    test "waits while another switch is being made, not for one given up", %{
+      owner: owner,
+      group: group,
+      plans: plans
+    } do
+      subscription = subscribe(owner, group, plans.basic)
+      now = DateTime.utc_now(:second)
+      subscription |> Ecto.Changeset.change(switching_at: now) |> Repo.update!()
+      assert {:error, :checkout_busy} = Subscriptions.switch(owner, order(group, plans.pro))
+
+      long_ago = DateTime.add(now, -10, :minute)
+      Subscription |> Repo.update_all(set: [switching_at: long_ago])
+      assert {:ok, _switched} = Subscriptions.switch(owner, order(group, plans.pro))
+      assert Subscriptions.held(group.id).switching_at == nil
     end
 
     test "is refused for the same plan, an open bill, another currency and no subscription", %{owner: owner, group: group, plans: plans} do
@@ -345,6 +385,33 @@ const subscriptions_test = ({
       assert map_size(Fake.refunds()) == 1
     end
 
+    test "an old plan that renews before the new one is paid is credited for its new period", %{
+      owner: owner,
+      group: group,
+      plans: plans
+    } do
+      old = owner |> subscribe(group, plans.basic, "paypal") |> pass_days(29)
+      {:ok, %{payment: payment}} = Subscriptions.switch(owner, order(group, plans.pro))
+      Fake.pass_days(old.provider_subscription_id, 1)
+      Fake.renew(old.provider_subscription_id)
+      pay(payment)
+
+      assert close?(Repo.get!(Subscription, old.id).credit_due, "30")
+    end
+
+    test "an old plan whose bill failed gives nothing back", %{
+      owner: owner,
+      group: group,
+      plans: plans
+    } do
+      old = subscribe(owner, group, plans.basic, "paypal")
+      {:ok, %{payment: payment}} = Subscriptions.switch(owner, order(group, plans.pro))
+      Fake.set_subscription_status(old.provider_subscription_id, "past_due")
+      pay(payment)
+
+      assert Decimal.equal?(Repo.get!(Subscription, old.id).credit_due, 0)
+    end
+
     test "a refund the app never recorded is settled later, and paid once", %{
       owner: owner,
       group: group,
@@ -382,6 +449,62 @@ const subscriptions_test = ({
       assert {:error, :per_member_unsupported} = Payments.checkout(owner, paypal)
       subscribe(owner, group, plans.basic, "paypal")
       assert {:error, :per_member_unsupported} = Subscriptions.switch(owner, paypal)
+    end
+  end
+
+  describe "what a lost webhook left behind" do
+    test "a paid page is found by the recheck, which closes the plan it replaces", %{
+      owner: owner,
+      group: group,
+      plans: plans
+    } do
+      old = subscribe(owner, group, plans.basic, "paypal")
+      {:ok, %{payment: payment}} = Subscriptions.switch(owner, order(group, plans.pro))
+      Fake.complete(payment.checkout_id)
+      Subscriptions.reconcile_all()
+
+      assert plan_names(group) == ["Pro"]
+      assert %{status: "canceled", credit_paid_at: %DateTime{}} = Repo.get!(Subscription, old.id)
+    end
+
+    test "a period that is over, and an unpaid bill, are read again", %{
+      owner: owner,
+      group: group,
+      plans: plans
+    } do
+      subscription = owner |> subscribe(group, plans.basic) |> period_ended()
+      Subscriptions.reconcile_all()
+      assert DateTime.after?(Subscriptions.held(group.id).current_period_end, DateTime.utc_now())
+
+      subscription |> Subscription.changeset(%{status: "past_due"}) |> Repo.update!()
+      Subscriptions.reconcile_all()
+      assert Subscriptions.held(group.id).status == "active"
+    end
+
+    test "a deleted account's page is ended", %{owner: owner, group: group, plans: plans} do
+      {:ok, payment} = Payments.checkout(owner, order(group, plans.basic))
+      {:ok, _} = Accounts.delete_account(group)
+      Subscriptions.reconcile_accounts([group.id])
+      assert Repo.get!(Payment, payment.id).status == "canceled"
+    end
+  end
+
+  describe "a free trial" do
+    test "is given once, and shows nothing paid", %{owner: owner, group: group} do
+      trial = plan("Trial", "30.00", %{"trial_days" => 7})
+      subscription = subscribe(owner, group, trial)
+      assert [{"charge", _status, "0.00"}] = history(group)
+
+      {:ok, _} = Subscriptions.cancel(owner, group.id)
+      ended = DateTime.add(DateTime.utc_now(:second), -1, :day)
+
+      subscription
+      |> Subscription.changeset(%{status: "canceled", current_period_end: ended})
+      |> Repo.update!()
+
+      {:ok, payment} = Payments.checkout(owner, order(group, trial))
+      assert Decimal.equal?(payment.amount, "30.00")
+      assert Fake.last_request().trial_days == nil
     end
   end
 
@@ -447,6 +570,13 @@ const subscriptions_test = ({
       {:ok, 1} = Accounts.remove_account_member(group, member)
       {:noreply, _} = MemberBilling.handle_info(members_changed, nil)
       assert Subscriptions.held(group.id).quantity == 1
+    end
+
+    test "count who joined while the page was open", %{owner: owner, group: group, plans: plans} do
+      {:ok, payment} = Payments.checkout(owner, order(group, plans.seats))
+      {:ok, _} = Accounts.add_account_member(group, user())
+      pay(payment)
+      assert Subscriptions.held(group.id).quantity == 2
     end
 
     test "a moved subaccount and a missed announcement are counted too", %{owner: owner, group: group, plans: plans} do

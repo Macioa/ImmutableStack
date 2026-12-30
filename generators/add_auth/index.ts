@@ -62,6 +62,7 @@ export {
   add_auth_access_control_migration,
   add_auth_ithibati_migration,
   add_auth_invitations_migration,
+  add_auth_invitation_account_migration,
   add_auth_two_factor_migration,
   add_auth_session_rotations_migration,
   add_auth_admin_tag_migration,

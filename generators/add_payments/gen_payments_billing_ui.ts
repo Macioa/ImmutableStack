@@ -47,8 +47,8 @@ export const audienceOf = ({ audience }: SubscriptionPlan) => audiences[audience
 `;
 
 const current_plan = () => `/**
- * The plan an account goes by: its price, when it renews or ends, and canceling it or taking the
- * cancel back. A plan held by an account above can only be changed there.
+ * The plan an account goes by: its price, when it renews or ends, the way to pay an overdue bill,
+ * and canceling it or taking the cancel back. A plan held by an account above can only be changed there.
  *
  * @module components/billing/CurrentPlan
  * @example
@@ -65,11 +65,17 @@ import { day, limitsOf, priceOf } from "./planText";
 interface CurrentPlanProps {
   subscription: Subscription | null;
   own: boolean;
+  /** The provider's page for the overdue bill, where it has one */
+  billUrl?: string | null;
   onCancel: () => void;
   onResume: () => void;
 }
 
 const overdue = ["past_due", "unpaid", "paused"];
+
+/** PayPal has no page for one bill: it charges again once the buyer can pay */
+const howToPay = ({ provider }: Subscription, own: boolean) =>
+  own && provider === "paypal" ? "Update how you pay at PayPal, and it is charged again." : null;
 
 const nextDate = ({
   status,
@@ -90,6 +96,7 @@ const nextDate = ({
 export const CurrentPlan: React.FC<CurrentPlanProps> = ({
   subscription,
   own,
+  billUrl,
   onCancel,
   onResume,
 }) => {
@@ -112,7 +119,19 @@ export const CurrentPlan: React.FC<CurrentPlanProps> = ({
         ))}
       </div>
       {overdue.includes(status) && (
-        <Alert type="warning" showIcon message="The last bill is not paid yet." />
+        <Alert
+          type="warning"
+          showIcon
+          message="The last bill is not paid yet."
+          description={billUrl ? null : howToPay(subscription, own)}
+          action={
+            billUrl && (
+              <Button size="small" href={billUrl} target="_blank" rel="noopener">
+                Pay the bill
+              </Button>
+            )
+          }
+        />
       )}
       {!own && <div>Paid for by an account above this one.</div>}
       {own && (
@@ -351,7 +370,7 @@ const billing_panel = () => `/**
  * \`\`\`
  */
 import React, { useCallback, useEffect, useState } from "react";
-import { Segmented, Spin, message } from "antd";
+import { Alert, Button, Segmented, Spin, message } from "antd";
 import { useSelector } from "react-redux";
 import {
   cancelSubscription,
@@ -459,10 +478,12 @@ const BillingDetails: React.FC<BillingDetailsProps> = ({ id, billing, load }) =>
         .then(() => void message.success(done))
         .then(load)
         .catch(ignoreShownError),
-    openPayment = payments.find(
+    payable = payments.filter(
       ({ status, subscription_id, checkout_url }) =>
         status === "pending" && subscription_id && checkout_url,
     ),
+    openPayment = payable.find(({ checkout_id }) => checkout_id),
+    openBill = payable.find(({ checkout_id }) => !checkout_id),
     own = subscription?.account_id === id,
     payWith = provider || providers[0],
     buy = (plan: SubscriptionPlan) =>
@@ -508,6 +529,7 @@ const BillingDetails: React.FC<BillingDetailsProps> = ({ id, billing, load }) =>
       <CurrentPlan
         subscription={subscription}
         own={own}
+        billUrl={openBill?.checkout_url}
         onCancel={() => runThenLoad(cancelSubscription(id), "Your plan is canceled")}
         onResume={() => runThenLoad(resumeSubscription(id), "Your plan goes on")}
       />
@@ -543,20 +565,45 @@ const BillingDetails: React.FC<BillingDetailsProps> = ({ id, billing, load }) =>
   );
 };
 
-export const BillingPanel: React.FC<PanelProps> = () => {
-  const id = useSelector(selectCurrentAccount)?.id as string | undefined,
-    [billing, setBilling] = useState<Billing | null>(null),
+const AccountBilling: React.FC<{ id: string }> = ({ id }) => {
+  const [billing, setBilling] = useState<Billing | null>(null),
+    [failed, setFailed] = useState(false),
     load = useCallback(
-      () =>
-        id ? attempt(readBilling(id).then(settleReturn(id))).then(setBilling) : Promise.resolve(),
+      () => attempt(readBilling(id).then(settleReturn(id))).then(setBilling),
       [id],
-    );
+    ),
+    open = useCallback(() => {
+      setFailed(false);
+      load().catch(() => setFailed(true));
+    }, [load]);
 
-  useEffect(() => {
-    load().catch(ignoreShownError);
-  }, [load]);
+  useEffect(open, [open]);
 
-  return id && billing ? <BillingDetails id={id} billing={billing} load={load} /> : <Spin />;
+  switch (true) {
+    case billing !== null:
+      return <BillingDetails id={id} billing={billing} load={load} />;
+    case failed:
+      return (
+        <Alert
+          type="error"
+          showIcon
+          message="Billing could not be loaded."
+          action={
+            <Button size="small" onClick={open}>
+              Try again
+            </Button>
+          }
+        />
+      );
+    default:
+      return <Spin />;
+  }
+};
+
+/** Another account starts anew, so nothing of the last one stays or arrives late */
+export const BillingPanel: React.FC<PanelProps> = () => {
+  const id = useSelector(selectCurrentAccount)?.id as string | undefined;
+  return id ? <AccountBilling key={id} id={id} /> : <Spin />;
 };
 `;
 
@@ -764,6 +811,43 @@ test("a payment page left unpaid can be gone back to", async () => {
   await click("Continue your payment");
   await waitFor(() => expect(server.called("GET /payments/p1")).toHaveLength(1));
   await waitFor(() => expect(sessionStorage.getItem("immutable_profile_section")).toBeNull());
+});
+
+test("an overdue bill can be paid on the provider's page", async () => {
+  const bill = payment({
+    status: "pending",
+    checkout_id: null,
+    checkout_url: "https://pay.example/bill",
+    subscription_id: "s1",
+  });
+  fakeAuthServer(
+    billing(held({ status: "past_due" }), { "GET /payments": () => ({ data: [bill] }) }),
+  );
+  await openBilling();
+  expect(await screen.findByRole("link", { name: "Pay the bill" })).toHaveAttribute(
+    "href",
+    "https://pay.example/bill",
+  );
+  expect(screen.queryByText(/is not finished/)).toBeNull();
+});
+
+test("billing that cannot be loaded says so, and can be tried again", async () => {
+  const answers = { ready: false };
+  fakeAuthServer(
+    billing(held(), {
+      "GET /payments/plans": () =>
+        answers.ready
+          ? { data: { subscription_plans: [basic], purchase_plans: [] } }
+          : [502, { error: "down" }],
+    }),
+  );
+  open();
+  await userEvent.click(await screen.findByRole("menuitem", { name: /Billing/ }));
+  expect(await screen.findByText("Billing could not be loaded.")).toBeInTheDocument();
+
+  answers.ready = true;
+  await click("Try again");
+  expect(await screen.findByTestId("current-plan")).toHaveTextContent("Basic");
 });
 
 test("billing still shows when the payment cannot be read again", async () => {

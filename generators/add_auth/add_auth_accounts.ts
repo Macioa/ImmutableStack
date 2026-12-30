@@ -533,8 +533,38 @@ const add_auth_accounts_context = async ({
   end
 
   @doc "Adds the user to the account, when its plan has room for them"
-  def add_account_member(%Account{id: id}, %User{} = user, role \\\\ "member") do
-    with :ok <- MemberLimit.allow(id, user.id), do: insert_member(id, user, role)
+  def add_account_member(%Account{id: id}, %User{} = user, role \\\\ "member"),
+    do: id |> admit_member(user, role) |> announce_members([id])
+
+  @doc "Adds the user like \`add_account_member/3\`, for a transaction that announces it when it is done"
+  def admit_member(account_id, %User{} = user, role \\\\ "member") do
+    one_at_a_time([account_id], fn ->
+      with :ok <- MemberLimit.allow(account_id, user.id), do: insert_member(account_id, user, role)
+    end)
+  end
+
+  # Whoever joins or moves beneath the same root waits here, so two never take the last place
+  defp one_at_a_time(account_ids, change) do
+    roots = account_ids |> Enum.map(&root_id/1) |> Enum.uniq() |> Enum.sort()
+
+    Repo.transaction(fn ->
+      Enum.each(roots, &hold/1)
+
+      case change.() do
+        {:ok, changed} -> changed
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
+  end
+
+  defp root_id(account_id), do: List.last([account_id | ancestor_ids(account_id)])
+
+  # Writing the row unchanged keeps it until the transaction ends, on Postgres and SQLite alike
+  defp hold(account_id) do
+    Repo.update_all(
+      from(a in Account, where: a.id == ^account_id, update: [set: [updated_at: a.updated_at]]),
+      []
+    )
   end
 
   defp insert_member(id, user, role) do
@@ -546,7 +576,7 @@ const add_auth_accounts_context = async ({
         {:error, :already_member}
 
       result ->
-        announce_members(result, [id])
+        result
     end
   end
 
@@ -666,6 +696,19 @@ const add_auth_accounts_context = async ({
 
   defp account_names(ids),
     do: from(a in Account, where: a.id in ^ids, select: {a.id, a.name}) |> Repo.all() |> Map.new()
+
+  @doc "The id of everyone in these accounts, once each: their members and owners"
+  def people(account_ids) do
+    members = from(m in AccountMember, where: m.account_id in ^account_ids, select: m.user_id)
+
+    owners =
+      from(a in Account,
+        where: a.id in ^account_ids and not is_nil(a.owner_id),
+        select: a.owner_id
+      )
+
+    Enum.uniq(Repo.all(members) ++ Repo.all(owners))
+  end
 
   def max_account_depth, do: Application.get_env(:${AppNameSnake}, :account_max_depth, 10)
 
@@ -844,23 +887,29 @@ const add_auth_accounts_context = async ({
   def rename_account(%Account{} = account, name),
     do: account |> Account.changeset(%{name: name}) |> Repo.update()
 
-  @doc "Moves the account and everything beneath it. \`nil\` makes it top-level."
-  def move_account(%Account{} = account, new_parent_id) do
-    with :ok <- allow_move(account, new_parent_id) do
-      account
-      |> Account.changeset(%{parent_account_id: new_parent_id})
-      |> Repo.update()
-      |> announce_members(Enum.reject([account.id, account.parent_account_id], &is_nil/1))
-    end
+  @doc """
+  Moves the account and everything beneath it, when the plan above has room for its people. \`nil\`
+  makes it top-level.
+  """
+  def move_account(%Account{id: id, parent_account_id: old_parent_id} = account, new_parent_id) do
+    [id, new_parent_id]
+    |> Enum.reject(&is_nil/1)
+    |> one_at_a_time(fn ->
+      with :ok <- allow_move(account, new_parent_id),
+           do: account |> Account.changeset(%{parent_account_id: new_parent_id}) |> Repo.update()
+    end)
+    |> announce_members(Enum.reject([id, old_parent_id], &is_nil/1))
   end
 
   defp allow_move(_account, nil), do: :ok
 
   defp allow_move(%Account{id: id}, parent_id) do
+    moved = [id | descendant_ids(id)]
+
     cond do
-      parent_id == id or parent_id in descendant_ids(id) -> {:error, :cycle}
+      parent_id in moved -> {:error, :cycle}
       deepest_level_after_move(id, parent_id) > max_account_depth() -> {:error, :too_deep}
-      true -> :ok
+      true -> MemberLimit.allow(parent_id, people(moved))
     end
   end
 

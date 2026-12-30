@@ -11,7 +11,10 @@
 import { generateFile } from "..";
 import type { PaymentsAppData } from "./payments_app_data";
 
-const controller = ({ Web }: PaymentsAppData) => `defmodule ${Web}.PaymentsJSONController do
+const controller = ({
+  Web,
+  AuthWeb,
+}: PaymentsAppData) => `defmodule ${Web}.PaymentsJSONController do
   @moduledoc """
   Plans, checkout, payments and entitlements for the signed-in user's accounts.
 
@@ -21,7 +24,7 @@ const controller = ({ Web }: PaymentsAppData) => `defmodule ${Web}.PaymentsJSONC
       POST /api/payments/checkout
 
   Listings take the billing account they are for as ?account_id= (@account_param). Checkout
-  returns to the UI that asked, when it is one CORS allows. Plan metadata (@json_object) is
+  returns to the UI that asked, and only to an address on an origin CORS allows. Plan metadata (@json_object) is
   free-form JSON the plan's owner chose.
 
   An account's owner and admins change its billing, its members may read what covers it, and only
@@ -31,9 +34,13 @@ const controller = ({ Web }: PaymentsAppData) => `defmodule ${Web}.PaymentsJSONC
   """
   use ${Web}, :controller
 
+  require Logger
+
+  alias ${AuthWeb}.UIUrl
   alias ${Web}.ApiSchemas
   alias ${Web}.Payments
   alias ${Web}.Payments.{Access, Subscriptions}
+  alias MishkaPay.Errors.Declined
 
   @plan_fields ~w(id name description price currency coverage active billing_account_id metadata)a
   @subscription_plan_fields @plan_fields ++ ~w(interval interval_count trial_days pricing audience tier limits)a
@@ -249,9 +256,7 @@ const controller = ({ Web }: PaymentsAppData) => `defmodule ${Web}.PaymentsJSONC
   the provider sells the plan anew, payment holds the checkout_url to approve it at.
   """
   def switch_plan(conn, params) do
-    params = Map.put(params, "origin", origin(conn))
-
-    case Subscriptions.switch(conn.assigns.current_user, params) do
+    case Subscriptions.switch(conn.assigns.current_user, returning(conn, params)) do
       {:ok, %{subscription: subscription, payment: payment}} ->
         json(conn, %{
           data: %{
@@ -319,9 +324,7 @@ const controller = ({ Web }: PaymentsAppData) => `defmodule ${Web}.PaymentsJSONC
 
   @doc "POST /api/payments/checkout: starts a checkout for a plan and answers the pending payment with its checkout url."
   def checkout(conn, params) do
-    params = Map.put(params, "origin", origin(conn))
-
-    case Payments.checkout(conn.assigns.current_user, params) do
+    case Payments.checkout(conn.assigns.current_user, returning(conn, params)) do
       {:ok, payment} ->
         conn |> put_status(:created) |> json(%{data: Map.take(payment, @payment_fields)})
 
@@ -342,9 +345,9 @@ const controller = ({ Web }: PaymentsAppData) => `defmodule ${Web}.PaymentsJSONC
     end
   end
 
-  defp origin(conn) do
-    origin = conn |> get_req_header("origin") |> List.first()
-    if origin, do: origin, else: ${Web}.Endpoint.url()
+  defp returning(conn, params) do
+    refused = for key <- ~w(success_url cancel_url), not UIUrl.allowed?(params[key]), do: key
+    params |> Map.drop(refused) |> Map.put("origin", UIUrl.origin(conn))
   end
 
   defp authorize(%{assigns: %{current_user: user}}, account_id),
@@ -366,7 +369,7 @@ const controller = ({ Web }: PaymentsAppData) => `defmodule ${Web}.PaymentsJSONC
   defp fail(conn, %Ecto.Changeset{} = changeset, _required),
     do: error(conn, :unprocessable_entity, errors(changeset))
 
-  defp fail(conn, %{status: 402}, _required),
+  defp fail(conn, %Declined{}, _required),
     do: error(conn, :payment_required, "the payment was declined, so nothing changed")
 
   defp fail(conn, reason, _required) when is_map_key(@errors, reason) do
@@ -374,7 +377,10 @@ const controller = ({ Web }: PaymentsAppData) => `defmodule ${Web}.PaymentsJSONC
     error(conn, status, message)
   end
 
-  defp fail(conn, reason, _required), do: error(conn, :bad_gateway, inspect(reason))
+  defp fail(conn, reason, _required) do
+    Logger.error("A payment request failed: #{inspect(reason)}")
+    error(conn, :bad_gateway, "the payment provider could not do that, try again in a moment")
+  end
 
   defp error(conn, status, message),
     do: conn |> put_status(status) |> json(%{error: message}) |> halt()

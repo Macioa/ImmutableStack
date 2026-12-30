@@ -18,14 +18,14 @@ const member_limit = ({
   ApiNameSnake,
 }: ApiAppData) => `defmodule ${ApiNameCamel}.Accounts.MemberLimit do
   @moduledoc """
-  Asks whether an account has room for one more person. This app sells nothing, so the answer
+  Asks whether an account has room for more people. This app sells nothing, so the answer
   comes from the app that does, named in config:
 
       config :${AppNameSnake}_${ApiNameSnake}, :member_limit, {BillingWeb.Payments.Limits, :allow_member}
 
-  The function takes the account's id and the user's id, or nil for someone not registered yet,
-  and answers :ok or {:error, reason}. Without the setting, or in a release without that app,
-  there is no limit.
+  The function takes the account's id and the user's id, or nil for someone not registered yet, or
+  the ids of everyone in an account that moves beneath it. It answers :ok or {:error, reason}.
+  Without the setting, or in a release without that app, there is no limit.
 
   ## Examples
 
@@ -34,7 +34,7 @@ const member_limit = ({
   """
 
   @doc "Answers :ok, or {:error, :member_limit} when the account is full"
-  @spec allow(Ecto.UUID.t(), Ecto.UUID.t() | nil) :: :ok | {:error, atom()}
+  @spec allow(Ecto.UUID.t(), Ecto.UUID.t() | nil | [Ecto.UUID.t()]) :: :ok | {:error, atom()}
   def allow(account_id, user_id) do
     case Application.get_env(:${AppNameSnake}_${ApiNameSnake}, :member_limit) do
       nil -> :ok
@@ -56,7 +56,8 @@ const account_invitations = ({
   transaction, so nobody is left registered but outside. Someone who already has a user joins
   with the same link once signed in.
 
-  An invitation without an account only lets its holder register.
+  An invitation without an account only lets its holder register. One for the email of someone who
+  has a user already lets only them join.
 
   ## Examples
 
@@ -73,6 +74,7 @@ const account_invitations = ({
 
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.{Account, AccountMember, Invitation, MemberLimit, User}
+  alias Ecto.Changeset
 
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
@@ -87,13 +89,34 @@ const account_invitations = ({
 
   @doc "Invites someone into the account: only that email when given, else whoever has the link"
   def invite(%Account{id: id}, %User{id: inviter_id}, attrs) do
-    addressed = attrs["email"] not in [nil, ""]
+    user = user_of(attrs["email"])
 
-    with :ok <- MemberLimit.allow(id, nil) do
+    with :ok <- outside(id, user),
+         :ok <- MemberLimit.allow(id, user && user.id) do
       %Invitation{account_id: id, invited_by_id: inviter_id}
-      |> Invitation.changeset(attrs, addressed: addressed)
+      |> addressed(user, attrs)
       |> Repo.insert()
     end
+  end
+
+  defp user_of(email) when is_binary(email),
+    do: email |> String.trim() |> Accounts.get_user_by_email()
+
+  defp user_of(_no_email), do: nil
+
+  defp outside(_id, nil), do: :ok
+
+  defp outside(id, user),
+    do: if(Accounts.direct_member?(id, user), do: {:error, :already_member}, else: :ok)
+
+  defp addressed(invitation, nil, attrs),
+    do: Invitation.changeset(invitation, attrs, addressed: attrs["email"] not in [nil, ""])
+
+  # Addressing one casts the email of someone who has yet to register, and refuses any other
+  defp addressed(invitation, %User{email: email}, attrs) do
+    invitation
+    |> Invitation.changeset(attrs, addressed: false)
+    |> Changeset.put_change(:email, email)
   end
 
   @doc "Takes back one of the account's invitations"
@@ -116,13 +139,8 @@ const account_invitations = ({
 
   defp add_member(_repo, %{invitation: %{account_id: nil}}), do: {:ok, nil}
 
-  defp add_member(repo, %{account: user, invitation: %{account_id: account_id}}) do
-    with false <- Accounts.direct_member?(account_id, user) && {:error, :already_member},
-         :ok <- MemberLimit.allow(account_id, user.id) do
-      %AccountMember{}
-      |> AccountMember.changeset(%{account_id: account_id, user_id: user.id, role: "member"})
-      |> repo.insert()
-    end
+  defp add_member(_repo, %{account: user, invitation: %{account_id: account_id}}) do
+    with :ok <- outside(account_id, user), do: Accounts.admit_member(account_id, user)
   end
 
   @doc "Announces the member a finished transaction added, if it added one"
@@ -165,8 +183,8 @@ const account_invitation_json_controller = ({
       delete("/accounts/:id/invitations/:invitation_id", AccountInvitationJSONController, :delete)
       post("/accounts/join", AccountInvitationJSONController, :join)
 
-  With an email the invitation is locked to it, and emailed to them. Without one, anyone with the
-  link can join. An email that has a user already is refused: add them as a member instead.
+  With an email the invitation is locked to it, and emailed to them, whether or not they have a
+  user already. Without one, anyone with the link can join.
 
   The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
   """
@@ -434,9 +452,19 @@ const account_invitations_test = ({
     assert AccountInvitations.pending(account.id) == []
   end
 
-  test "an email that has a user is refused", %{owner: owner, account: account} do
-    assert {:error, %Ecto.Changeset{errors: [email: _claimed]}} =
-             AccountInvitations.invite(account, owner, %{"email" => user().email})
+  test "someone who has a user is invited by email, and only they join", %{
+    owner: owner,
+    account: account
+  } do
+    invited = user()
+    %{token: token, email: email} = invite(owner, account, %{"email" => invited.email})
+    assert email == invited.email
+
+    assert {:error, :identifier_mismatch} = AccountInvitations.join(user(), token)
+    assert {:ok, _member} = AccountInvitations.join(invited, token)
+
+    assert {:error, :already_member} =
+             AccountInvitations.invite(account, owner, %{"email" => invited.email})
   end
 
   test "deleting the account deletes its invitations", %{owner: owner, account: account} do

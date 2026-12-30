@@ -402,7 +402,6 @@ const sentences: Record<string, string> = {
   invalid_invitation: "That invitation has expired or was used already",
   identifier_mismatch: "That invitation is for another email",
   not_an_account_invitation: "That invitation is for registering, and you have a user already",
-  "email already has an account": "That person has a user already: add them as a member",
   "User not found": "There is no user with that email",
 };
 

@@ -76,7 +76,7 @@ const open_checkout = ({ Web, Repo }: PaymentsAppData) => `defmodule ${Web}.Paym
 
   defp same?(%{subscription: subscription} = open, %{plan: plan, quantity: quantity} = order) do
     open.provider == order.provider and subscription.plan_id == plan.id and
-      Decimal.equal?(open.amount, Decimal.mult(plan.price, quantity))
+      subscription.quantity == quantity
   end
 
   defp end_page(%{provider: provider, checkout_id: id, subscription: %{tenant_id: tenant}} = open) do
@@ -92,6 +92,29 @@ const open_checkout = ({ Web, Repo }: PaymentsAppData) => `defmodule ${Web}.Paym
   defp ended(%{status: "canceled"}), do: {:ok, nil}
   defp ended(%{status: "pending"}), do: {:error, :checkout_open}
   defp ended(_paid), do: {:error, :already_subscribed}
+
+  @doc "The accounts that have a page open"
+  def account_ids do
+    Repo.all(
+      from(s in Subscription,
+        join: b in BillingAccount,
+        on: b.id == s.billing_account_id,
+        where: s.status == "incomplete",
+        select: b.account_id
+      )
+    )
+  end
+
+  @doc "Ends the page of a deleted account. One that cannot be ended is read until it expires"
+  def close(account_id) do
+    case find(account_id) do
+      %{status: "pending", checkout_id: id} = open when is_binary(id) ->
+        with {:error, :checkout_open} <- end_page(open), do: {:ok, open}
+
+      _none ->
+        refresh(account_id)
+    end
+  end
 
   @doc "Frees the account for another checkout, once this one can no longer be paid"
   def release(%Payment{id: id, subscription_id: subscription_id}) do

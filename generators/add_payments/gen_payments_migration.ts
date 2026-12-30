@@ -157,6 +157,7 @@ const plan_changes_migration = ({
       add :replaces_id, references(:subscriptions, type: :uuid, on_delete: :nilify_all)
       add :credit_due, :decimal, precision: 12, scale: 2
       add :credit_paid_at, :utc_datetime
+      add :switching_at, :utc_datetime
     end
 
     create index(:subscriptions, [:replaces_id])
