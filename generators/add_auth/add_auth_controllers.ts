@@ -59,6 +59,17 @@ const browser_routes_test = ({
     assert json_response(refused, 422)["errors"]
   end
 
+  test "a refused password change shows nothing but the errors", %{conn: conn} do
+    body = %{
+      "action" => "update_password",
+      "current_password" => "not the password",
+      "user" => %{"password" => "another long password"}
+    }
+
+    refused = conn |> browser(user()) |> put("/users/settings", body) |> json_response(422)
+    assert refused == %{"errors" => %{"current_password" => ["is not valid"]}}
+  end
+
   defp token_in(text), do: ~r/token:([\\w-]+)/ |> Regex.run(text) |> List.last()
 end
 `;
@@ -149,9 +160,7 @@ const add_auth_user_registration_controller = async ({ AuthLibDir, ApiNameCamel 
   """
   use ${ApiNameCamel}, :controller
 
-  alias ${ApiNameCamel}.{Accounts, UIUrl, UserAuth}
-
-  action_fallback(${ApiNameCamel}.FallbackController)
+  alias ${ApiNameCamel}.{AccountErrors, Accounts, UIUrl, UserAuth}
 
   @doc "GET /users/register: opens the UI."
   def new(conn, _params), do: UIUrl.open(conn)
@@ -170,8 +179,8 @@ const add_auth_user_registration_controller = async ({ AuthLibDir, ApiNameCamel 
         |> put_flash(:info, "User created successfully.")
         |> UserAuth.log_in_user(user)
 
-      error ->
-        error
+      {:error, changeset} ->
+        AccountErrors.refuse_form(conn, changeset)
     end
   end
 end`;
@@ -196,9 +205,8 @@ const add_auth_user_reset_password_controller = async ({
   """
   use ${ApiNameCamel}, :controller
 
-  alias ${ApiNameCamel}.{Accounts, UIUrl}
+  alias ${ApiNameCamel}.{AccountErrors, Accounts, UIUrl}
 
-  action_fallback(${ApiNameCamel}.FallbackController)
   plug :get_user_by_reset_password_token when action in [:edit, :update]
 
   @doc "GET /users/reset_password: opens the UI."
@@ -236,8 +244,8 @@ const add_auth_user_reset_password_controller = async ({
         |> put_flash(:info, "Password reset successfully.")
         |> UIUrl.open()
 
-      error ->
-        error
+      {:error, changeset} ->
+        AccountErrors.refuse_form(conn, changeset)
     end
   end
 
@@ -332,9 +340,7 @@ const add_auth_user_settings_controller = async ({ AuthLibDir, ApiNameCamel }: A
   """
   use ${ApiNameCamel}, :controller
 
-  alias ${ApiNameCamel}.{Accounts, UIUrl, UserAuth}
-
-  action_fallback(${ApiNameCamel}.FallbackController)
+  alias ${ApiNameCamel}.{AccountErrors, Accounts, UIUrl, UserAuth}
 
   @doc "GET /users/settings: opens the UI."
   def edit(conn, _params), do: UIUrl.open(conn)
@@ -359,8 +365,8 @@ const add_auth_user_settings_controller = async ({ AuthLibDir, ApiNameCamel }: A
         )
         |> redirect(to: ~p"/users/settings")
 
-      error ->
-        error
+      {:error, changeset} ->
+        AccountErrors.refuse_form(conn, changeset)
     end
   end
 
@@ -375,8 +381,8 @@ const add_auth_user_settings_controller = async ({ AuthLibDir, ApiNameCamel }: A
         |> put_session(:user_return_to, ~p"/users/settings")
         |> UserAuth.log_in_user(user)
 
-      error ->
-        error
+      {:error, changeset} ->
+        AccountErrors.refuse_form(conn, changeset)
     end
   end
 
