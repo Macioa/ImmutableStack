@@ -301,7 +301,7 @@ dep or route.
 ## generators/add_auth/add_auth_account_access_tests.ts
 
 - **Exports:** `add_auth_account_access_tests`
-- **Elixir modules:** `Accounts.AccountGroups`, `Accounts.AccountMember`, `Accounts.Reach`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Changeset`, `Ecto.Query`, `ExUnit.Case`, `Ithibati.Identity.Sessions`, `Phoenix.ConnTest`, `Phoenix.Controller`, `Phoenix.LiveViewTest`, `Phoenix.PubSub`, `Plug.Conn`, `Plugs.RequireAccess`, `Plugs.RequireAccessThroughTest`
+- **Elixir modules:** `Accounts.AccountGroups`, `Accounts.AccountMember`, `Accounts.Reach`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Changeset`, `Ecto.Query`, `ExUnit.Callbacks`, `ExUnit.Case`, `Ithibati.Identity.Sessions`, `Phoenix.ConnTest`, `Phoenix.Controller`, `Phoenix.LiveViewTest`, `Phoenix.PubSub`, `Plug.Conn`, `Plugs.RequireAccess`, `Plugs.RequireAccessThroughTest`, `Req.Test`
 - **Deps:** `delete`, `get`, `patch`, `post`, `put`
 - **Routes:** `/api/users/log_in`, `/api/users/security`
 
@@ -374,7 +374,7 @@ dep or route.
 ## generators/add_auth/add_auth_admin_log_tests.ts
 
 - **Exports:** `add_auth_admin_log_tests`
-- **Elixir modules:** `Accounts.Invitation`, `Admin.Locks`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Changeset`, `Ecto.Query`, `ExUnit.CaptureLog`, `Ithibati.Identity.Passkeys`, `Phoenix.LiveViewTest`, `Req.Test`, `Swoosh.TestAssertions`
+- **Elixir modules:** `Accounts.Invitation`, `Admin.Locks`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Changeset`, `Ecto.Query`, `ExUnit.CaptureLog`, `Ithibati.Identity.Passkeys`, `Phoenix.LiveViewTest`, `Swoosh.TestAssertions`
 - **Routes:** `/api/account_appeals/#{id}`, `/api/accounts/#{account.id}/appeals`, `/api/invitations/#{id}`, `/api/users/notices`, `/api/users/notices/#{id}/appeal`, `/api/users/notices/#{id}/dismiss`, `/api/users/notices?page=1`, `/api/users/settings`
 
 ## generators/add_auth/add_auth_admin_logs_migration.ts
@@ -456,9 +456,9 @@ dep or route.
 
 - **Exports:** `add_auth_oauth_controller`
 - **Writes:** `oauth_controller.ex`
-- **Elixir modules:** `ImmSpecNSwag.DeclareAuth`, `OAuth.Adapter`
+- **Elixir modules:** `Accounts.OAuthAccounts`, `Admin.Locks`, `Ecto.Adapters.SQL.Sandbox`, `ImmSpecNSwag.DeclareAuth`, `OAuth.Adapter`, `Plug.Conn`
 - **Deps:** `error`
-- **Routes:** `/oauth/:provider`, `/oauth/:provider/callback`, `/oauth/providers`
+- **Routes:** `/oauth/:provider`, `/oauth/:provider/callback`, `/oauth/github`, `/oauth/providers`
 
 ## generators/add_auth/add_auth_oauth_providers.ts
 

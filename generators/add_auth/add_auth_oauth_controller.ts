@@ -9,17 +9,101 @@
  * ```
  */
 import { join } from "../../utils/path";
-import { generateFile } from "..";
+import { generateFiles } from "..";
 import { ApiAppData } from "../add_api";
 
-const add_auth_oauth_controller = async ({
-  AppNameCamel: _AppNameCamel,
-  AppDir,
-  AppNameSnake,
-  ApiNameSnake,
+const oauth_redirect_test = ({
+  AppNameCamel,
   ApiNameCamel,
-}: ApiAppData) => {
-  const apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
+}: ApiAppData) => `defmodule ${ApiNameCamel}.OAuthRedirectTest do
+  @moduledoc "Provider sign-in only ever returns to, or messages, the UI or the API docs."
+  use ${ApiNameCamel}.ConnCase, async: false
+
+  import ${ApiNameCamel}.AuthTestHelpers
+
+  alias ${ApiNameCamel}.Accounts.OAuthAccounts
+  alias ${ApiNameCamel}.Admin.Locks
+  alias ${ApiNameCamel}.{Endpoint, IthibatiHelpers, UIUrl}
+
+  alias Ecto.Adapters.SQL.Sandbox
+
+  @outside [
+    "http://evil.test/x",
+    "//evil.test",
+    "https://evil.test/oauth/authorize?x=1",
+    "javascript:alert(1)"
+  ]
+
+  setup %{conn: conn} do
+    :ok = Sandbox.checkout(${AppNameCamel}.AuthRepo)
+    Sandbox.mode(${AppNameCamel}.AuthRepo, {:shared, self()})
+    IthibatiHelpers.claim_instance!()
+    user = user()
+    stub_provider(user.email)
+    profile = %{"id" => "7", "email" => user.email}
+    {:ok, _} = OAuthAccounts.link(user, "github", profile, %{"access_token" => "t"})
+    {:ok, user: user, ui: UIUrl.origin(conn)}
+  end
+
+  defp started(params), do: build_conn() |> get("/oauth/github", params) |> recycle()
+
+  defp target(html),
+    do: ~r/targetOrigin = "([^"]*)"/ |> Regex.run(html) |> List.last() |> URI.parse()
+
+  for address <- @outside do
+    test "to #{address} is ignored", %{ui: ui} do
+      asked = %{redirect_to: unquote(address)}
+      assert provider_sign_in(%{}, started(asked)) |> redirected_to() == "/"
+      assert asked |> provider_sign_in(started(%{})) |> redirected_to() == "/"
+
+      popup = provider_sign_in(%{}, started(Map.put(asked, :popup, "true"))).resp_body
+      assert target(popup) == URI.parse(ui)
+      refute popup =~ "evil.test"
+    end
+  end
+
+  test "an address that is no text is ignored" do
+    assert provider_sign_in(%{}, started(%{redirect_to: %{a: "b"}})) |> redirected_to() == "/"
+  end
+
+  test "an outside address does not leave an earlier one in place", %{ui: ui} do
+    conn = started(%{redirect_to: ui <> "/ui/"}) |> get("/oauth/github", %{redirect_to: "//x"})
+    assert provider_sign_in(%{}, recycle(conn)) |> redirected_to() == "/"
+  end
+
+  test "a locked user's reason goes to the UI alone", %{user: user, ui: ui} do
+    {:ok, _} = Locks.lock_user(user.id, by(app_admin(), reason: "Spam"))
+    asked = started(%{redirect_to: "http://evil.test/x", popup: "true"})
+    popup = provider_sign_in(%{}, asked).resp_body
+    assert popup =~ "Spam"
+    assert String.replace(popup, "\\\\/", "/") =~ ui
+    refute popup =~ "evil.test"
+  end
+
+  test "the UI's own address is returned to and messaged", %{ui: ui} do
+    back = ui <> "/ui/"
+    assert provider_sign_in(%{}, started(%{redirect_to: back})) |> redirected_to() == back
+    popup = provider_sign_in(%{}, started(%{redirect_to: back, popup: "true"})).resp_body
+    assert target(popup) == URI.parse(ui)
+  end
+
+  test "a sign-in that fails returns to the UI too", %{ui: ui} do
+    conn = started(%{redirect_to: ui <> "/ui/"})
+    failed = get(conn, "/oauth/github/callback", %{code: "c", state: "wrong"})
+    assert redirected_to(failed) == ui <> "/ui/"
+  end
+
+  test "the API docs' sign-in is still taken" do
+    back = Endpoint.url() <> "/oauth/authorize?client_id=swagger"
+    conn = get(build_conn(), "/oauth/github", %{redirect_to: back})
+    assert Plug.Conn.get_session(conn, :oauth_redirect_to) == back
+  end
+end
+`;
+
+const add_auth_oauth_controller = async (appData: ApiAppData) => {
+  const { AppDir, AppNameSnake, ApiNameSnake, ApiNameCamel, AuthTestDir } = appData,
+    apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
     dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}/controllers`),
     filename = "oauth_controller.ex",
     content = `defmodule ${ApiNameCamel}.OAuthController do
@@ -44,7 +128,7 @@ const add_auth_oauth_controller = async ({
 
   alias ${ApiNameCamel}.Accounts.{Appeals, OAuthAccounts}
   alias ${ApiNameCamel}.OAuth.Adapter
-  alias ${ApiNameCamel}.UserAuth
+  alias ${ApiNameCamel}.{SwaggerOAuthController, UIUrl, UserAuth}
 
   require Logger
 
@@ -79,7 +163,8 @@ const add_auth_oauth_controller = async ({
 
   @doc """
   Initiates OAuth flow by redirecting to provider's authorization URL.
-  Accepts optional \`redirect_to\` query parameter to redirect back after successful auth.
+  Accepts optional \`redirect_to\` query parameter to redirect back after successful auth. Only the
+  UI's own addresses and the API docs' sign-in are taken, any other is ignored.
   Providers without keys are refused, as if they did not exist.
   """
   def initiate(conn, %{"provider" => provider}) do
@@ -94,12 +179,12 @@ const add_auth_oauth_controller = async ({
   defp initiate_flow(conn, spec) do
     provider = to_string(spec.name)
     redirect_uri = oauth_callback_url(provider)
-    redirect_to = conn.params["redirect_to"] || conn.query_params["redirect_to"]
+    redirect_to = own_address(conn.params["redirect_to"])
     is_popup = conn.params["popup"] == "true" || conn.query_params["popup"] == "true"
 
     conn =
       conn
-      |> maybe_put_session(:oauth_redirect_to, redirect_to)
+      |> put_session(:oauth_redirect_to, redirect_to)
       |> maybe_put_session(:oauth_popup, is_popup && true)
       |> put_session(:oauth_link, conn.params["link"])
 
@@ -259,13 +344,7 @@ const add_auth_oauth_controller = async ({
             (redirect_to && String.contains?(redirect_to, "localhost:5173"))
 
         if is_popup_final do
-          ui_origin =
-            if redirect_to do
-              uri = URI.parse(redirect_to)
-              "#{uri.scheme}://#{uri.host}#{if uri.port, do: ":#{uri.port}", else: ""}"
-            else
-              ${ApiNameCamel}.Endpoint.url()
-            end
+          ui_origin = ui_origin(redirect_to, conn)
 
           conn
           |> put_resp_content_type("text/html")
@@ -458,22 +537,7 @@ const add_auth_oauth_controller = async ({
           </html>
           """)
         else
-          redirect_to =
-            get_session(conn, :user_return_to) ||
-              get_session(conn, :oauth_redirect_to) ||
-              conn.params["redirect_to"] ||
-              conn.query_params["redirect_to"]
-
-          if redirect_to do
-            if String.starts_with?(redirect_to, "http://") or
-                 String.starts_with?(redirect_to, "https://") do
-              redirect(conn, external: redirect_to)
-            else
-              redirect(conn, to: redirect_to)
-            end
-          else
-            redirect(conn, to: ~p"/")
-          end
+          return_to(conn, get_session(conn, :user_return_to) || redirect_to || ~p"/")
         end
 
       {:error, reason} ->
@@ -530,15 +594,21 @@ const add_auth_oauth_controller = async ({
           </html>
           """)
         else
-          redirect_to = get_session(conn, :oauth_redirect_to)
-          error_redirect = if redirect_to, do: redirect_to, else: ~p"/users/log_in"
-
           conn
           |> put_flash(:error, "OAuth authentication failed: #{inspect(reason)}")
-          |> redirect(to: error_redirect)
+          |> return_to(get_session(conn, :oauth_redirect_to) || ~p"/users/log_in")
         end
     end
   end
+
+  defp own_address(url) when is_binary(url) do
+    if UIUrl.allowed?(url) or SwaggerOAuthController.authorize_url?(url), do: url
+  end
+
+  defp own_address(_url), do: nil
+
+  defp return_to(conn, "/" <> _ = path), do: redirect(conn, to: path)
+  defp return_to(conn, url), do: redirect(conn, external: url)
 
   defp maybe_put_session(conn, _key, nil), do: conn
   defp maybe_put_session(conn, _key, false), do: conn
@@ -653,7 +723,13 @@ const add_auth_oauth_controller = async ({
 end
 `;
 
-  return generateFile({ dir, filename, content }, "add_auth_oauth_controller");
+  return generateFiles(
+    [
+      [dir, filename, content],
+      [AuthTestDir, "oauth_redirect_test.exs", oauth_redirect_test(appData)],
+    ],
+    "add_auth_oauth_controller",
+  );
 };
 
 export { add_auth_oauth_controller };

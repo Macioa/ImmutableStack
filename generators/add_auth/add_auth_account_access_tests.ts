@@ -920,7 +920,9 @@ end
 
 const auth_test_helpers = ({
   AppNameCamel,
+  AppNameSnake,
   ApiNameCamel,
+  ApiNameSnake,
 }: ApiAppData) => `defmodule ${ApiNameCamel}.AuthTestHelpers do
   @moduledoc """
   Users, accounts, access offers, signed-in API conns and password sign-ins for auth tests.
@@ -999,6 +1001,33 @@ const auth_test_helpers = ({
   @doc "A password sign-in from the given IP."
   def log_in(email, password \\\\ @password, ip \\\\ {127, 0, 0, 1}),
     do: %{build_conn() | remote_ip: ip} |> post("/api/users/log_in", %{email: email, password: password})
+
+  @doc "Has GitHub sign-in answer as the provider user 7 with this email, until the test ends."
+  def stub_provider(email) do
+    Application.put_env(:${AppNameSnake}_${ApiNameSnake}, :oauth, github: [client_id: "id", client_secret: "s"])
+    defaults = Req.default_options()
+    Req.default_options(plug: &provider(&1, email))
+
+    ExUnit.Callbacks.on_exit(fn ->
+      Application.delete_env(:${AppNameSnake}_${ApiNameSnake}, :oauth)
+      Application.put_env(:req, :default_options, defaults)
+    end)
+  end
+
+  defp provider(conn, email) do
+    case conn.request_path do
+      "/user" -> Req.Test.json(conn, %{id: 7, email: email})
+      "/user/emails" -> Req.Test.json(conn, [%{email: email, primary: true, verified: true}])
+      _token -> Req.Test.json(conn, %{access_token: "t"})
+    end
+  end
+
+  @doc "Comes back from the provider's page, as the browser that went there."
+  def provider_sign_in(params, conn \\\\ build_conn()) do
+    state = "state-#{System.unique_integer([:positive])}"
+    {:ok, _} = Accounts.create_oauth_state(:github, state)
+    get(conn, "/oauth/github/callback", Map.merge(params, %{code: "c", state: state}))
+  end
 
   @doc "An account created by the owner through Accounts, below parent when given."
   def account(owner, name, parent \\\\ nil) do

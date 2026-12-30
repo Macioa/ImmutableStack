@@ -815,15 +815,7 @@ const appeals_test = ({
 
     test "is told the same after a provider's page, in its popup and without one", context do
       %{member: member} = context
-      Application.put_env(:${AppNameSnake}_${ApiNameSnake}, :oauth, github: [client_id: "id", client_secret: "s"])
-      defaults = Req.default_options()
-      Req.default_options(plug: &provider(&1, member.email))
-
-      on_exit(fn ->
-        Application.delete_env(:${AppNameSnake}_${ApiNameSnake}, :oauth)
-        Application.put_env(:req, :default_options, defaults)
-      end)
-
+      stub_provider(member.email)
       profile = %{"id" => "7", "email" => member.email}
       {:ok, _} = OAuthAccounts.link(member, "github", profile, %{"access_token" => "t"})
       locked(context)
@@ -835,20 +827,6 @@ const appeals_test = ({
       [_ui, packed] = %{} |> provider_sign_in() |> redirected_to() |> String.split("/#locked=")
       assert %{"locked" => %{"reason" => "Spam"}} =
                packed |> Base.url_decode64!(padding: false) |> Jason.decode!()
-    end
-
-    defp provider_sign_in(params) do
-      state = "state-#{System.unique_integer([:positive])}"
-      {:ok, _} = Accounts.create_oauth_state(:github, state)
-      get(build_conn(), "/oauth/github/callback", Map.merge(params, %{code: "c", state: state}))
-    end
-
-    defp provider(conn, email) do
-      case conn.request_path do
-        "/user" -> Req.Test.json(conn, %{id: 7, email: email})
-        "/user/emails" -> Req.Test.json(conn, [%{email: email, primary: true, verified: true}])
-        _token -> Req.Test.json(conn, %{access_token: "t"})
-      end
     end
 
     test "is told the same by a passkey, and keeps fresh recovery codes", context do
