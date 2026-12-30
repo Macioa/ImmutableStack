@@ -32,6 +32,9 @@ const again = await assets.request("report-42", { force: true });
 | `ASSET_BUCKET`, `AWS_REGION` | A private S3 bucket. Its CORS rules must allow the UI's origin and expose `ETag` and `Content-Range` |
 | those, `ASSET_EDGE_URL` and `ASSET_EDGE_SECRET` | The bucket, sent by an edge function (`mix imm_asset_stream.gen.edge`) |
 
+If the bucket's CORS rules don't expose `Content-Range`, a download that is interrupted starts over from
+zero, and the browser's console says so.
+
 More than one server needs the bucket: local files are only on the server that stored them. A page that
 reads from S3 or the edge needs that origin in `CSP_CONNECT_SRC`.
 

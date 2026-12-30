@@ -9,8 +9,8 @@
  * ```
  */
 const IMM_LIBS = {
-  imm_asset_stream_ex: "v0.1.0",
-  imm_asset_stream_ts: "v0.1.0",
+  imm_asset_stream_ex: "v1.0.0",
+  imm_asset_stream_ts: "v1.0.0",
   imm_dep_manager: "v0.0.3",
   imm_embed: "v1.1.0",
   imm_ql: "v1.1.0",
