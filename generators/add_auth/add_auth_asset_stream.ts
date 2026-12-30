@@ -175,6 +175,58 @@ const test = ({
       assert allowed?(member, own ++ [tags: ["account_admin"]])
     end
 
+    test "a tag held in another account opens nothing here, and an owner needs the tag too" do
+      {owner, stranger} = {user(), user()}
+      {account, other} = {account(owner, "Acme"), account(stranger, "Globex")}
+      {holder, member} = {member(account), member(account)}
+      tag("reports", :account)
+      account |> offer(tag: "reports") |> hold(holder)
+      other |> offer(tag: "reports") |> hold(stranger)
+      report = [owner: {:account, account.id}, tags: ["reports"]]
+
+      assert allowed?(holder, report)
+      Enum.each([member, stranger, owner], &refute(allowed?(&1, report)))
+    end
+
+    test "an account's with a group, or a tag the group contains, only who holds the group there" do
+      account = account(user(), "Acme")
+      {holder, member} = {member(account), member(account)}
+      tag("invoices", :account)
+      group("finance", :account, ["invoices"])
+      account |> offer(group: "finance") |> hold(holder)
+      own = [owner: {:account, account.id}]
+
+      for rule <- [[groups: ["finance"]], [tags: ["invoices"]]] do
+        assert allowed?(holder, own ++ rule)
+        Enum.each([member, user()], &refute(allowed?(&1, own ++ rule)))
+      end
+
+      refute allowed?(holder, own ++ [groups: ["legal"]])
+    end
+
+    test "one with a tag or group and no owner, who holds it app-wide" do
+      {press, editor, other} = {user(), user(), user()}
+      tag("press", :app)
+      tag("articles", :app)
+      group("editors", :app, ["articles"])
+      {:ok, _grant} = Accounts.grant_access(press, "press")
+      {:ok, _grant} = Accounts.grant_access(editor, "articles", group: "editors")
+
+      assert allowed?(press, tags: ["press"])
+      Enum.each([editor, other], &refute(allowed?(&1, tags: ["press"])))
+      assert allowed?(editor, groups: ["editors"])
+      Enum.each([press, other], &refute(allowed?(&1, groups: ["editors"])))
+    end
+
+    test "one with a tag and no owner, not who holds the tag only in an account" do
+      account = account(user(), "Acme")
+      holder = member(account)
+      tag("reports", :account)
+      account |> offer(tag: "reports") |> hold(holder)
+
+      refute allowed?(holder, tags: ["reports"])
+    end
+
     test "a locked user nothing, from the next request on" do
       user = user()
       conn = Plug.Conn.assign(build_conn(), :current_user, user)
