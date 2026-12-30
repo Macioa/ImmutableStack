@@ -24,6 +24,7 @@ import {
 } from "@/composite/init_react/init_react_app_with_vite";
 import { strip_phx_new_comments } from "@/injectors/init_phoenix/strip_phx_new_comments";
 import { gen_all_configs } from "@/generators/init_configs";
+import { gen_asset_stream_migration } from "@/generators/init_phoenix/gen_asset_stream";
 import { init_release } from "@/composite/release";
 import { add_db } from "@/composite/add_db";
 import { setAppData, type AppData as AppDataType } from "@/readers/get_app_data";
@@ -98,6 +99,7 @@ const generateProject = async (AppData: AppDataType, { cache }: RunInitOptions) 
     _mainRepoAsOwnComponentAfterComponentsList = await timed("main database (add_db)", () =>
       add_db(AppData, AppNameSnake),
     ),
+    _inTheDatabaseAppAddDbJustMade = await gen_asset_stream_migration(AppData),
     _onceInjectorsNoLongerAnchorOnComments = await strip_phx_new_comments(AppData);
 
   return timed("format (one pass)", async () => {

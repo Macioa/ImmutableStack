@@ -148,6 +148,7 @@ import {
   add_auth_admin_actions,
   add_auth_security_env,
   add_auth_utils,
+  add_auth_asset_stream,
 } from "../../generators/add_auth";
 import {
   add_auth_mix_dependency,
@@ -161,6 +162,7 @@ import {
   add_auth_require_2fa,
   add_auth_security_runtime,
   add_auth_accounts_config,
+  add_auth_asset_stream_config,
   add_auth_ui_dependencies,
   add_auth_to_all_uis,
   has_auth_ui,
@@ -325,6 +327,7 @@ const add_auth_modules = async (apiAppData: ApiAppData) => {
         add_auth_admin_actions(apiAppData),
         add_auth_security_env(apiAppData),
         add_auth_utils(apiAppData),
+        add_auth_asset_stream(apiAppData),
       ]),
     );
 
@@ -356,6 +359,9 @@ const add_auth_config = async (apiAppData: ApiAppData) => {
     email = await timed("auth email", () => add_auth_email(apiAppData)),
     require2fa = await timed("auth require_2fa config", () => add_auth_require_2fa(apiAppData)),
     accounts = await timed("auth accounts config", () => add_auth_accounts_config(apiAppData)),
+    assetStream = await timed("auth asset stream config", () =>
+      add_auth_asset_stream_config(apiAppData),
+    ),
     securityRuntime = await timed("auth security runtime config", () =>
       add_auth_security_runtime(apiAppData),
     ),
@@ -381,6 +387,7 @@ const add_auth_config = async (apiAppData: ApiAppData) => {
     ...email.flat(2),
     ...require2fa.flat(),
     ...accounts.flat(),
+    ...[assetStream].flat(),
     ...[securityRuntime].flat(),
     ...authPlug,
     ...webApiAuth,

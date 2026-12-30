@@ -15,10 +15,7 @@ import { web_dir } from "../shared/app_dirs";
 import { db } from "../../utils/database";
 import { immLibDep } from "../../utils/imm_libs";
 
-const inject_web_app_deps = async (
-  { AppDir, AppNameSnake }: AppData,
-  webName: string = "web",
-) => {
+const inject_web_app_deps = async ({ AppDir, AppNameSnake }: AppData, webName: string = "web") => {
   const WebDir = web_dir({ AppNameSnake, AppDir }, webName),
     file = path.join(WebDir, "mix.exs"),
     injections: Injection[] = [
@@ -27,11 +24,7 @@ const inject_web_app_deps = async (
         /defp\sdeps\sdo\s*\n{0,5}\s*\[/,
         `\n      {:cors_plug, "~> 3.0"},\n      {:open_api_spex, "~> 3.22"},\n      {:phoenix_live_view, "1.2.15"},\n`,
       ],
-      [
-        T.REPLACE,
-        /\{:phoenix_live_dashboard, "[^"]*"\}/,
-        `{:phoenix_live_dashboard, "~> 0.9.1"}`,
-      ],
+      [T.REPLACE, /\{:phoenix_live_dashboard, "[^"]*"\}/, `{:phoenix_live_dashboard, "~> 0.9.1"}`],
     ];
 
   return inject_file({ file, injections }, "inject_web_app_deps");
@@ -60,7 +53,11 @@ const inject_app_deps = async ({ LibDir, Database }: AppData) => {
       {:phoenix_pubsub, "~> 2.4"},
       {:ecto_sql, "${ectoSql}"},
       {:postgrex, ">= 0.0.0"},
-      ${immLibDep("imm_spec_n_swag")},${deps}
+      ${immLibDep("imm_spec_n_swag")},
+      ${immLibDep("imm_asset_stream_ex")},
+      {:ex_aws, "~> 2.5"},
+      {:ex_aws_s3, "~> 2.5"},
+      {:sweet_xml, "~> 0.7"},${deps}
 `,
       ],
       [T.REPLACE, /\{:dns_cluster, "[^"]*"\}/, `{:dns_cluster, "~> 0.3.1"}`],
@@ -69,10 +66,7 @@ const inject_app_deps = async ({ LibDir, Database }: AppData) => {
   return inject_file({ file, injections }, "inject_app_deps");
 };
 
-const inject_phoenix_deps = async (
-  appdata: AppData,
-  webName: string = "web",
-) => {
+const inject_phoenix_deps = async (appdata: AppData, webName: string = "web") => {
   return Promise.all([
     inject_web_app_deps(appdata, webName),
     inject_app_deps(appdata),

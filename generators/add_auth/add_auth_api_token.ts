@@ -144,8 +144,11 @@ const api_token_module = ({
   end
 
   @doc "Returns the claims of a valid, unexpired access token, or :error."
-  def verify(token, now \\\\ DateTime.utc_now()) do
-    with {:ok, message} <- open(token, public_key()),
+  def verify(token, now \\\\ DateTime.utc_now()), do: claims(token, public_key(), now)
+
+  @doc "Returns the claims of a token signed for a public key and not expired, or :error."
+  def claims(token, public, now \\\\ DateTime.utc_now()) do
+    with {:ok, message} <- open(token, public),
          {:ok, claims} <- Jason.decode(message),
          {:ok, exp, _offset} <- DateTime.from_iso8601(claims["exp"] || ""),
          :gt <- DateTime.compare(exp, now) do
@@ -213,6 +216,10 @@ const api_token_module = ({
 
   defp pae(pieces), do: Enum.reduce(pieces, le64(length(pieces)), &(&2 <> le64(byte_size(&1)) <> &1))
   defp le64(n), do: <<n::little-unsigned-64>>
+
+  @doc "A {public, secret} key pair for another kind of token, derived from the signing seed."
+  def keypair(purpose),
+    do: :crypto.generate_key(:eddsa, :ed25519, :crypto.mac(:hmac, :sha256, seed(), purpose))
 
   defp secret_key, do: keypair() |> elem(1)
   defp public_key, do: keypair() |> elem(0)
@@ -797,27 +804,15 @@ const add_auth_api_token = (apiAppData: ApiAppData) => {
   const { AuthLibDir, AuthTestDir, AuthAppDir, ApiNameCamel } = apiAppData,
     support = join(AuthAppDir, "test/support"),
     files: FileTable = [
-      [
-        join(AuthLibDir, "accounts"),
-        "api_token.ex",
-        api_token_module(apiAppData),
-      ],
+      [join(AuthLibDir, "accounts"), "api_token.ex", api_token_module(apiAppData)],
       [
         join(AuthLibDir, "controllers"),
         "api_token_json_controller.ex",
         api_token_controller(apiAppData),
       ],
       [AuthTestDir, "api_token_test.exs", api_token_test(apiAppData)],
-      [
-        join(AuthTestDir, "plugs"),
-        "api_auth_test.exs",
-        api_auth_test(apiAppData),
-      ],
-      [
-        join(AuthTestDir, "plugs"),
-        "socket_auth_test.exs",
-        socket_auth_test(apiAppData),
-      ],
+      [join(AuthTestDir, "plugs"), "api_auth_test.exs", api_auth_test(apiAppData)],
+      [join(AuthTestDir, "plugs"), "socket_auth_test.exs", socket_auth_test(apiAppData)],
       [support, "auth_cookie_helpers.ex", auth_cookie_helpers(apiAppData)],
     ];
 

@@ -29,6 +29,7 @@ const postgres = {
   adaptRepo: (content: string) => content,
   /** Repo options ithibati needs beyond the connection (none for Postgres) */
   authRepoTuning: "",
+  testPoolSize: "System.schedulers_online() * 2",
 };
 
 /** Docker and prod compile with Postgres; dev and test run on SQLite */
@@ -45,6 +46,8 @@ const sqlite = {
     content.replace(PG_CONNECTION, (_, name) => sqliteConnection(name)),
   adaptRepo: (content: string) => content.replace(postgres.adapter, sqlite.adapter),
   authRepoTuning: `journal_mode: :wal,\n  foreign_keys: :on,\n  busy_timeout: 5_000,\n  default_transaction_mode: :immediate,\n  `,
+  /** A test must wait for the last one's rollback: SQLite refuses its first insert until then */
+  testPoolSize: "1",
 };
 
 const DATABASES = { postgres, sqlite };
