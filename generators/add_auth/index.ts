@@ -3,6 +3,8 @@ export { add_auth_session_rotation } from "./add_auth_session_rotation";
 export { add_auth_access_scoping } from "./add_auth_access_scoping";
 export { add_auth_account_access_tests } from "./add_auth_account_access_tests";
 export { add_auth_account_access_ui } from "./add_auth_account_access_ui";
+export { add_auth_account_invitations } from "./add_auth_account_invitations";
+export { add_auth_account_invitations_ui } from "./add_auth_account_invitations_ui";
 export { add_auth_account_security } from "./add_auth_account_security";
 export { add_auth_sign_in_lockout } from "./add_auth_sign_in_lockout";
 export { add_auth_password_sign_in } from "./add_auth_password_sign_in";
@@ -60,6 +62,7 @@ export {
   add_auth_access_control_migration,
   add_auth_ithibati_migration,
   add_auth_invitations_migration,
+  add_auth_invitation_account_migration,
   add_auth_two_factor_migration,
   add_auth_session_rotations_migration,
   add_auth_admin_tag_migration,

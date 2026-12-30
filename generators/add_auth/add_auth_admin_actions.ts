@@ -52,9 +52,15 @@ const admin_locks = ({
     end
   end
 
-  @doc "Disables the account and everything beneath it, or enables it again."
-  def set_account_disabled(account_id, disabled?),
-    do: Admin.with_row(Account, account_id, &set(&1, :disabled_at, if(disabled?, do: now())))
+  @doc "Disables the account and everything beneath it, or enables it again, and announces them."
+  def set_account_disabled(account_id, disabled?) do
+    at = if disabled?, do: now()
+
+    with {:ok, account} <- Admin.with_row(Account, account_id, &set(&1, :disabled_at, at)) do
+      Accounts.announce_members([account.id | Accounts.descendant_ids(account.id)])
+      {:ok, account}
+    end
+  end
 
   defp set(row, field, value),
     do: row |> Ecto.Changeset.change(%{field => value}) |> Repo.update()

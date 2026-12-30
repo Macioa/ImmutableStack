@@ -42,6 +42,7 @@ const MIGRATION_ORDER = [
   "create_sign_in_locks.exs",
   "add_allow_email_codes_to_accounts.exs",
   "add_user_lock_and_account_disable.exs",
+  "add_account_to_invitations.exs",
 ];
 
 /** Ecto requires unique versions, and users must migrate before tables that reference it */
@@ -361,6 +362,32 @@ end
   );
 };
 
+/** An invitation can be into an account. Apart from its table, for projects that have that already */
+const add_auth_invitation_account_migration = async ({
+  AppNameCamel,
+  AuthMigrationsDir,
+}: ApiAppData) => {
+  const dir = AuthMigrationsDir,
+    content = `defmodule ${AppNameCamel}.AuthRepo.Migrations.AddAccountToInvitations do
+  @moduledoc "Lets an invitation be into an account. It goes when the account does."
+  use Ecto.Migration
+
+  def change do
+    alter table(:invitations) do
+      add :account_id, references(:accounts, type: :binary_id, on_delete: :delete_all)
+    end
+
+    create index(:invitations, [:account_id])
+  end
+end
+`;
+
+  return generateFile(
+    { dir, filename: migrationFilename(dir, "add_account_to_invitations.exs"), content },
+    "add_auth_invitation_account_migration",
+  );
+};
+
 /** Two-factor columns: the requirement switch, the authenticator secret and when each method was enabled */
 const add_auth_two_factor_migration = async ({ AppNameCamel, AuthMigrationsDir }: ApiAppData) => {
   const dir = AuthMigrationsDir,
@@ -453,5 +480,6 @@ export {
   add_auth_access_control_migration,
   add_auth_ithibati_migration,
   add_auth_invitations_migration,
+  add_auth_invitation_account_migration,
   add_auth_two_factor_migration,
 };

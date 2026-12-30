@@ -28,6 +28,9 @@ const add_auth_accounts_context = async ({
 
       {:ok, user} = ${ApiNameCamel}.Accounts.register_user(%{email: "ada@example.com", password: "a long password"})
       ${ApiNameCamel}.Accounts.get_user_by_email_and_password("ada@example.com", "a long password")
+
+  Changes to who is in an account are announced as {:account_members_changed, account_ids} on
+  \`members_topic/0\`, for apps that count members, such as billing.
   """
 
   import Ecto.Query, warn: false
@@ -35,12 +38,15 @@ const add_auth_accounts_context = async ({
   alias Ithibati.Identity.Instance
   alias Ithibati.Identity.Sessions
   alias Ithibati.Web.Gate
+  alias Phoenix.PubSub
 
   alias ${ApiNameCamel}.Accounts.SessionRotation
 
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
   alias ${ApiNameCamel}.Accounts.{
+    AccountInvitations,
+    MemberLimit,
     Account,
     AccountMember,
     GroupTag,
@@ -111,7 +117,7 @@ const add_auth_accounts_context = async ({
   def get_user!(id), do: Repo.get!(User, id)
 
   @doc """
-  Registers a user.
+  Registers a user. With an \`:invitation\` token they also join the account it is for.
 
   ## Examples
 
@@ -122,16 +128,20 @@ const add_auth_accounts_context = async ({
       {:error, %Ecto.Changeset{}}
 
   """
-  def register_user(attrs) do
+  def register_user(attrs, opts \\\\ []) do
     Ecto.Multi.new()
     |> Ecto.Multi.insert(:account, User.registration_changeset(%User{}, attrs))
+    |> AccountInvitations.accept(opts[:invitation])
     |> claim_first_account()
     |> create_personal_account()
     |> Repo.transaction()
     |> case do
-      {:ok, %{account: user}} -> {:ok, user}
-      {:error, :account, changeset, _changes} -> {:error, changeset}
-      {:error, _step, reason, _changes} -> {:error, reason}
+      {:ok, %{account: user} = changes} ->
+        AccountInvitations.announce(changes)
+        {:ok, user}
+
+      {:error, _step, reason, _changes} ->
+        {:error, reason}
     end
   end
 
@@ -522,7 +532,42 @@ const add_auth_accounts_context = async ({
     )
   end
 
-  def add_account_member(%Account{id: id}, %User{} = user, role \\\\ "member") do
+  @doc "Adds the user to the account, when its plan has room for them"
+  def add_account_member(%Account{id: id}, %User{} = user, role \\\\ "member"),
+    do: id |> admit_member(user, role) |> announce_members([id])
+
+  @doc "Adds the user like \`add_account_member/3\`, for a transaction that announces it when it is done"
+  def admit_member(account_id, %User{} = user, role \\\\ "member") do
+    one_at_a_time([account_id], fn ->
+      with :ok <- MemberLimit.allow(account_id, user.id), do: insert_member(account_id, user, role)
+    end)
+  end
+
+  # Whoever joins or moves beneath the same root waits here, so two never take the last place
+  defp one_at_a_time(account_ids, change) do
+    roots = account_ids |> Enum.map(&root_id/1) |> Enum.uniq() |> Enum.sort()
+
+    Repo.transaction(fn ->
+      Enum.each(roots, &hold/1)
+
+      case change.() do
+        {:ok, changed} -> changed
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
+  end
+
+  defp root_id(account_id), do: List.last([account_id | ancestor_ids(account_id)])
+
+  # Writing the row unchanged keeps it until the transaction ends, on Postgres and SQLite alike
+  defp hold(account_id) do
+    Repo.update_all(
+      from(a in Account, where: a.id == ^account_id, update: [set: [updated_at: a.updated_at]]),
+      []
+    )
+  end
+
+  defp insert_member(id, user, role) do
     %AccountMember{}
     |> AccountMember.changeset(%{account_id: id, user_id: user.id, role: role})
     |> Repo.insert()
@@ -535,6 +580,20 @@ const add_auth_accounts_context = async ({
     end
   end
 
+  @doc "The topic account member changes are announced on."
+  def members_topic, do: "auth:account_members"
+
+  @doc "Announces that who is in these accounts changed"
+  def announce_members(account_ids),
+    do: PubSub.broadcast(${AppNameCamel}.PubSub, members_topic(), {:account_members_changed, account_ids})
+
+  defp announce_members({:ok, _changed} = result, account_ids) do
+    announce_members(account_ids)
+    result
+  end
+
+  defp announce_members(error, _account_ids), do: error
+
   @doc "Removes the member and the access they hold from the account. The owner stays."
   def remove_account_member(%Account{owner_id: owner_id}, %User{id: owner_id}),
     do: {:error, :owner}
@@ -545,7 +604,7 @@ const add_auth_accounts_context = async ({
     |> Ecto.Multi.delete_all(:access, Offers.held_from(id, user_id))
     |> Repo.transaction()
     |> case do
-      {:ok, %{member: {count, _}}} -> {:ok, count}
+      {:ok, %{member: {count, _}}} -> announce_members({:ok, count}, [id])
       {:error, _step, reason, _changes} -> {:error, reason}
     end
   end
@@ -638,6 +697,19 @@ const add_auth_accounts_context = async ({
   defp account_names(ids),
     do: from(a in Account, where: a.id in ^ids, select: {a.id, a.name}) |> Repo.all() |> Map.new()
 
+  @doc "The id of everyone in these accounts, once each: their members and owners"
+  def people(account_ids) do
+    members = from(m in AccountMember, where: m.account_id in ^account_ids, select: m.user_id)
+
+    owners =
+      from(a in Account,
+        where: a.id in ^account_ids and not is_nil(a.owner_id),
+        select: a.owner_id
+      )
+
+    Enum.uniq(Repo.all(members) ++ Repo.all(owners))
+  end
+
   def max_account_depth, do: Application.get_env(:${AppNameSnake}, :account_max_depth, 10)
 
   def descendant_ids(account_id), do: Account.descendant_ids(account_id, max_account_depth())
@@ -726,7 +798,7 @@ const add_auth_accounts_context = async ({
     end)
     |> Repo.transaction()
     |> case do
-      {:ok, %{account: account}} -> {:ok, account}
+      {:ok, %{account: account}} -> announce_members({:ok, account}, [account.id])
       {:error, _step, changeset, _changes} -> {:error, changeset}
     end
   end
@@ -815,19 +887,29 @@ const add_auth_accounts_context = async ({
   def rename_account(%Account{} = account, name),
     do: account |> Account.changeset(%{name: name}) |> Repo.update()
 
-  @doc "Moves the account and everything beneath it. \`nil\` makes it top-level."
-  def move_account(%Account{} = account, new_parent_id) do
-    with :ok <- allow_move(account, new_parent_id),
-         do: account |> Account.changeset(%{parent_account_id: new_parent_id}) |> Repo.update()
+  @doc """
+  Moves the account and everything beneath it, when the plan above has room for its people. \`nil\`
+  makes it top-level.
+  """
+  def move_account(%Account{id: id, parent_account_id: old_parent_id} = account, new_parent_id) do
+    [id, new_parent_id]
+    |> Enum.reject(&is_nil/1)
+    |> one_at_a_time(fn ->
+      with :ok <- allow_move(account, new_parent_id),
+           do: account |> Account.changeset(%{parent_account_id: new_parent_id}) |> Repo.update()
+    end)
+    |> announce_members(Enum.reject([id, old_parent_id], &is_nil/1))
   end
 
   defp allow_move(_account, nil), do: :ok
 
   defp allow_move(%Account{id: id}, parent_id) do
+    moved = [id | descendant_ids(id)]
+
     cond do
-      parent_id == id or parent_id in descendant_ids(id) -> {:error, :cycle}
+      parent_id in moved -> {:error, :cycle}
       deepest_level_after_move(id, parent_id) > max_account_depth() -> {:error, :too_deep}
-      true -> :ok
+      true -> MemberLimit.allow(parent_id, people(moved))
     end
   end
 
@@ -837,7 +919,10 @@ const add_auth_accounts_context = async ({
   def delete_account(%Account{id: id} = account) do
     if Repo.exists?(from(a in Account, where: a.parent_account_id == ^id)),
       do: {:error, :has_children},
-      else: Repo.delete(account)
+      else:
+        account
+        |> Repo.delete()
+        |> announce_members(Enum.reject([id, account.parent_account_id], &is_nil/1))
   end
 
   @doc "Whether this is the only account the user is a direct member of."
@@ -1902,17 +1987,20 @@ const add_auth_user_notifier = async ({
         footer: "If you didn't ask for this, you can ignore this email."
       })
 
-  @doc "Deliver an invitation to create an account."
-  def deliver_invitation(email, url, inviter_email, note),
+  @doc "Deliver an invitation to register, and to join the account when one is named."
+  def deliver_invitation(email, url, inviter_email, note, account_name \\\\ nil),
     do:
       deliver(email, "You're invited", %{
         heading: "You're invited",
         lines:
-          ["#{inviter_email} invited you to create an account."] ++
+          ["#{inviter_email} invited you to #{invited_to(account_name)}."] ++
             if(note in [nil, ""], do: [], else: ["\\"#{note}\\""]),
         action: {"Create your account", url},
         footer: "If you weren't expecting this, you can ignore this email."
       })
+
+  defp invited_to(nil), do: "create an account"
+  defp invited_to(account_name), do: "join #{account_name}"
 end
 `;
 

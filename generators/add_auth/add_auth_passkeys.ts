@@ -55,6 +55,7 @@ const add_auth_passkey_handler = async ({
   alias Ithibati.Identity.{Grant, Instance, Invitations, Passkeys}
 
   alias ${ApiNameCamel}.Accounts
+  alias ${ApiNameCamel}.Accounts.AccountInvitations
   alias ${ApiNameCamel}.Accounts.Recovery
   alias ${ApiNameCamel}.Accounts.TwoFactor
   alias ${ApiNameCamel}.Accounts.User
@@ -105,13 +106,14 @@ const add_auth_passkey_handler = async ({
   def register(conn, key_attrs, email, params) do
     Multi.new()
     |> Multi.insert(:account, User.identifier_changeset(%User{}, %{"email" => email}))
-    |> accept_invitation(params)
+    |> AccountInvitations.accept(params["token"])
     |> Accounts.claim_first_account(get_session(conn, :initial_claim_authorization))
     |> Accounts.create_personal_account()
     |> Grant.with_key_and_codes(key_attrs, count: Recovery.count())
     |> Repo.transaction()
     |> case do
-      {:ok, %{account: user, recovery_codes: codes}} ->
+      {:ok, %{account: user, recovery_codes: codes} = changes} ->
+        AccountInvitations.announce(changes)
         {:ok, verify_email_or(conn, user, &signed_in(&1, user, %{recovery_codes: codes}))}
 
       {:error, :account, changeset, _} ->
@@ -144,15 +146,6 @@ const add_auth_passkey_handler = async ({
   @impl true
   def relying_party(_conn, {rp_id, origin}),
     do: {rp_id, Enum.uniq([origin | Application.get_env(:${AppNameSnake}, CORSPlug)[:origin] || []])}
-
-  defp accept_invitation(multi, %{"token" => token}) do
-    case Invitations.fetch(token) do
-      nil -> Multi.error(multi, :invitation, :invalid_invitation)
-      invitation -> Invitations.accept(multi, invitation)
-    end
-  end
-
-  defp accept_invitation(multi, _params), do: multi
 
   defp signed_in(conn, user, extra \\\\ %{}) do
     conn = UserAuth.log_in_user_json(conn, user)
@@ -188,7 +181,8 @@ const add_auth_invitation_schema = async ({
       content: `defmodule ${ApiNameCamel}.Accounts.Invitation do
   @moduledoc """
   Ecto schema for an invitation: an emailed, single-use link that lets a new user register
-  (through Ithibati).
+  (through Ithibati). With an account_id, accepting it joins that account too, see
+  \`${ApiNameCamel}.Accounts.AccountInvitations\`.
 
   ## Examples
 
@@ -202,9 +196,11 @@ const add_auth_invitation_schema = async ({
     format: Ithibati.Schema.Identifier.email_format()
 
   @primary_key {:id, :binary_id, autogenerate: true}
+  @foreign_key_type :binary_id
 
   schema "invitations" do
     ithibati_invitation()
+    belongs_to(:account, ${ApiNameCamel}.Accounts.Account)
     timestamps(type: :utc_datetime_usec)
   end
 
@@ -420,7 +416,7 @@ const add_auth_invitation_json_controller = async ({
           200 => %{
             type: "object",
             required: ["data"],
-            properties: %{data: ApiSchemas.invitation() |> Map.update!(:required, &["token" | &1]) |> put_in([:properties, :token], %{type: "string"})}
+            properties: %{data: ApiSchemas.created_invitation()}
           }
         }
       },
@@ -567,11 +563,7 @@ end
     "add_auth_setup_code_task",
   );
 
-const add_auth_credo = async ({
-  AppDir,
-  AppNameSnake,
-  ApiNameSnake,
-}: ApiAppData) =>
+const add_auth_credo = async ({ AppDir, AppNameSnake, ApiNameSnake }: ApiAppData) =>
   generateFile(
     {
       dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}`),
@@ -1139,11 +1131,7 @@ end
     "add_auth_operator_guard_test",
   );
 
-const add_auth_browser_test = async ({
-  WebDir,
-  AppNameCamel,
-  ApiNameCamel,
-}: ApiAppData) =>
+const add_auth_browser_test = async ({ WebDir, AppNameCamel, ApiNameCamel }: ApiAppData) =>
   generateFile(
     {
       dir: join(WebDir || "", `test/browser`),
@@ -1400,11 +1388,7 @@ end
     "add_auth_web_test_helper",
   );
 
-const add_auth_passkey_requests = async ({
-  LibDir,
-  AppNameSnake,
-  ApiNameSnake,
-}: ApiAppData) =>
+const add_auth_passkey_requests = async ({ LibDir, AppNameSnake, ApiNameSnake }: ApiAppData) =>
   generateFile(
     {
       dir: join(LibDir || "", `lib/typescript/requests`),

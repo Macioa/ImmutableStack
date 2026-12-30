@@ -36,22 +36,12 @@ const swaggerRoutes = (_appData: AppData, { app, spec }: SwaggerApp) =>
 const DEV_ROUTES_WITH_PHX_NEW_COMMENT =
   /(  # Enable LiveDashboard in development\n)?  if Application\.compile_env\(:\w+, :dev_routes\) do/;
 
-const inject_swagger_route = async (
-  appData: AppData,
-  swaggerApp: SwaggerApp,
-) => {
+const inject_swagger_route = async (appData: AppData, swaggerApp: SwaggerApp) => {
   const injections: Injection[] = [
-    [
-      T.BEFORE,
-      DEV_ROUTES_WITH_PHX_NEW_COMMENT,
-      swaggerRoutes(appData, swaggerApp),
-    ],
+    [T.BEFORE, DEV_ROUTES_WITH_PHX_NEW_COMMENT, swaggerRoutes(appData, swaggerApp)],
   ];
 
-  return inject_file(
-    { file: swaggerApp.router, injections },
-    "inject_swagger_route",
-  );
+  return inject_file({ file: swaggerApp.router, injections }, "inject_swagger_route");
 };
 
 export { inject_swagger_route };

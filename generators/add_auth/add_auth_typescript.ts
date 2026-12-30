@@ -116,15 +116,17 @@ const loginUser = (
 // ** IMMUTABLE User REQUEST_API a1b2c3d4-e5f6-7890-abcd-ef1234567890 **
 
 // ** IMMUTABLE User REQUEST_API b2c3d4e5-f6a7-8901-bcde-f12345678901 **
+/** An invitation token joins the new user to the account it is for */
 const registerUser = (
   userData: { email: string; password: string },
   dispatch: Dispatch,
+  invitation?: string | null,
 ) =>
   authRequest(
     "users/register",
     {
       method: "POST",
-      body: JSON.stringify({ user: userData }),
+      body: JSON.stringify({ user: userData, ...(invitation ? { invitation } : {}) }),
     },
     dispatch,
     "registerUser",

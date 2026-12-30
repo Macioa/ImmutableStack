@@ -20,10 +20,7 @@ const add_auth_user_auth = async ({
   ApiNameCamel,
 }: ApiAppData) => {
   const apiAppName = `${AppNameSnake}_${ApiNameSnake}`,
-    dir = join(
-      AppDir || "",
-      `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`,
-    ),
+    dir = join(AppDir || "", `${apiAppName}/lib/${AppNameSnake}_${ApiNameSnake}`),
     filename = "user_auth.ex",
     content = `defmodule ${ApiNameCamel}.UserAuth do
   @moduledoc """

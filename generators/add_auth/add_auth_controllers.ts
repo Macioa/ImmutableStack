@@ -12,13 +12,9 @@ import { join } from "../../utils/path";
 import { generateFile } from "..";
 import { ApiAppData } from "../add_api";
 
-const buildControllersDir = (AuthLibDir: string) =>
-  join(AuthLibDir, "controllers");
+const buildControllersDir = (AuthLibDir: string) => join(AuthLibDir, "controllers");
 
-const add_auth_user_confirmation_controller = async ({
-  AuthLibDir,
-  ApiNameCamel,
-}: ApiAppData) => {
+const add_auth_user_confirmation_controller = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
   const dir = buildControllersDir(AuthLibDir),
     filename = "user_confirmation_controller.ex",
     content = `defmodule ${ApiNameCamel}.UserConfirmationController do
@@ -89,16 +85,10 @@ const add_auth_user_confirmation_controller = async ({
   end
 end`;
 
-  return generateFile(
-    { dir, filename, content },
-    "add_auth_user_confirmation_controller",
-  );
+  return generateFile({ dir, filename, content }, "add_auth_user_confirmation_controller");
 };
 
-const add_auth_user_registration_controller = async ({
-  AuthLibDir,
-  ApiNameCamel,
-}: ApiAppData) => {
+const add_auth_user_registration_controller = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
   const dir = buildControllersDir(AuthLibDir),
     filename = "user_registration_controller.ex",
     content = `defmodule ${ApiNameCamel}.UserRegistrationController do
@@ -142,10 +132,7 @@ const add_auth_user_registration_controller = async ({
   end
 end`;
 
-  return generateFile(
-    { dir, filename, content },
-    "add_auth_user_registration_controller",
-  );
+  return generateFile({ dir, filename, content }, "add_auth_user_registration_controller");
 };
 
 const add_auth_user_reset_password_controller = async ({
@@ -227,16 +214,10 @@ const add_auth_user_reset_password_controller = async ({
   end
 end`;
 
-  return generateFile(
-    { dir, filename, content },
-    "add_auth_user_reset_password_controller",
-  );
+  return generateFile({ dir, filename, content }, "add_auth_user_reset_password_controller");
 };
 
-const add_auth_user_session_controller = async ({
-  AuthLibDir,
-  ApiNameCamel,
-}: ApiAppData) => {
+const add_auth_user_session_controller = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
   const dir = buildControllersDir(AuthLibDir),
     filename = "user_session_controller.ex",
     content = `defmodule ${ApiNameCamel}.UserSessionController do
@@ -295,16 +276,10 @@ const add_auth_user_session_controller = async ({
   end
 end`;
 
-  return generateFile(
-    { dir, filename, content },
-    "add_auth_user_session_controller",
-  );
+  return generateFile({ dir, filename, content }, "add_auth_user_session_controller");
 };
 
-const add_auth_user_settings_controller = async ({
-  AuthLibDir,
-  ApiNameCamel,
-}: ApiAppData) => {
+const add_auth_user_settings_controller = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => {
   const dir = buildControllersDir(AuthLibDir),
     filename = "user_settings_controller.ex",
     content = `defmodule ${ApiNameCamel}.UserSettingsController do
@@ -393,16 +368,11 @@ const add_auth_user_settings_controller = async ({
   end
 end`;
 
-  return generateFile(
-    { dir, filename, content },
-    "add_auth_user_settings_controller",
-  );
+  return generateFile({ dir, filename, content }, "add_auth_user_settings_controller");
 };
 
 /** The OpenAPI schemas the JSON controllers declare in __openapi__/0 */
-const api_schemas = (
-  ApiNameCamel: string,
-) => `defmodule ${ApiNameCamel}.ApiSchemas do
+const api_schemas = (ApiNameCamel: string) => `defmodule ${ApiNameCamel}.ApiSchemas do
   @moduledoc """
   OpenAPI schemas shared by the JSON controllers' \`__openapi__/0\` declarations: the user that
   ${ApiNameCamel}.UserJSON renders and the bodies every sign-in path answers with.
@@ -578,6 +548,13 @@ const api_schemas = (
         expires_at: %{type: "string", format: "date-time"}
       }
     }
+
+  @doc false
+  def created_invitation,
+    do:
+      invitation()
+      |> Map.update!(:required, &["token" | &1])
+      |> put_in([:properties, :token], %{type: "string"})
 
   @doc false
   def pending_signup,
@@ -781,11 +758,7 @@ end`;
 };
 
 /** Email links open the UI (?reset=, ?confirm=, ?invite=) on an origin CORS allows */
-const add_auth_ui_url = async ({
-  AuthLibDir,
-  AppNameSnake,
-  ApiNameCamel,
-}: ApiAppData) =>
+const add_auth_ui_url = async ({ AuthLibDir, AppNameSnake, ApiNameCamel }: ApiAppData) =>
   generateFile(
     {
       dir: AuthLibDir,
@@ -808,10 +781,24 @@ const add_auth_ui_url = async ({
 
   @doc "The UI origin to link to: the request origin when CORS allows it, else the first allowed origin or the endpoint URL."
   def origin(conn) do
-    allowed = Application.get_env(:${AppNameSnake}, CORSPlug)[:origin] || []
     origin = conn |> get_req_header("origin") |> List.first()
-    if origin in allowed, do: origin, else: List.first(allowed) || ${ApiNameCamel}.Endpoint.url()
+    if origin in origins(), do: origin, else: List.first(origins()) || ${ApiNameCamel}.Endpoint.url()
   end
+
+  @doc "Whether an address someone sent opens on one of the UI's origins"
+  def allowed?(url) when is_binary(url) do
+    case URI.new(url) do
+      {:ok, %{scheme: scheme, host: host, port: port}} when is_binary(host) ->
+        URI.to_string(%URI{scheme: scheme, host: host, port: port}) in origins()
+
+      _no_address ->
+        false
+    end
+  end
+
+  def allowed?(_url), do: false
+
+  defp origins, do: List.wrap(Application.get_env(:${AppNameSnake}, CORSPlug)[:origin])
 end
 `,
     },
@@ -1128,13 +1115,14 @@ const add_auth_user_registration_json_controller = async ({
   @doc """
   POST /api/users/register: registers the user and answers them signed in, or with the changeset errors.
 
-  Every new account gets recovery codes, shown once in the registration response.
+  Every new account gets recovery codes, shown once in the registration response. An invitation
+  token joins the user to the account it is for; one that cannot be used refuses the registration.
   """
   @auth :public
   def create(conn, params) do
     user_params = params["user"] || params
 
-    case Accounts.register_user(user_params) do
+    case Accounts.register_user(user_params, invitation: params["invitation"]) do
       {:ok, user} ->
         if TwoFactor.email_unverified?(user),
           do: verify_email_first(conn, user),
@@ -1142,6 +1130,9 @@ const add_auth_user_registration_json_controller = async ({
 
       {:error, %Ecto.Changeset{} = changeset} ->
         {:error, changeset}
+
+      {:error, reason} ->
+        {:error, :unprocessable_entity, reason}
     end
   end
 
@@ -1165,10 +1156,7 @@ const add_auth_user_registration_json_controller = async ({
 end
 `;
 
-  return generateFile(
-    { dir, filename, content },
-    "add_auth_user_registration_json_controller",
-  );
+  return generateFile({ dir, filename, content }, "add_auth_user_registration_json_controller");
 };
 
 const add_auth_user_session_json_controller = async ({
@@ -1307,10 +1295,7 @@ const add_auth_user_session_json_controller = async ({
 end
 `;
 
-  return generateFile(
-    { dir, filename, content },
-    "add_auth_user_session_json_controller",
-  );
+  return generateFile({ dir, filename, content }, "add_auth_user_session_json_controller");
 };
 
 const add_auth_user_settings_json_controller = async ({
@@ -1377,10 +1362,7 @@ const add_auth_user_settings_json_controller = async ({
   end
 end`;
 
-  return generateFile(
-    { dir, filename, content },
-    "add_auth_user_settings_json_controller",
-  );
+  return generateFile({ dir, filename, content }, "add_auth_user_settings_json_controller");
 };
 
 const add_auth_changeset_json = async ({

@@ -106,12 +106,15 @@ const add_payments_mix_dependency = async (data: PaymentsAppData) => {
   return formatted([...new Set([...auth, ...mishka])]);
 };
 
-/** mishka_installer's registry (outside Mishka CMS), the keys plugin and the webhook listener, before the endpoint
+/**
+ * mishka_installer's registry (outside Mishka CMS), the keys plugin, the webhook listener and member
+ * billing, before the endpoint. Each is its own edit, so a rerun adds what an earlier version lacked
  */
-const add_payments_application = ({ BillingDir, BillingApp, Web }: PaymentsAppData) =>
-  formatted(
-    edit_once(
-      join(BillingDir, `lib/${BillingApp}/application.ex`),
+const add_payments_application = ({ BillingDir, BillingApp, Web }: PaymentsAppData) => {
+  const file = join(BillingDir, `lib/${BillingApp}/application.ex`);
+  return formatted([
+    ...edit_once(
+      file,
       "MishkaPay.Registry",
       new RegExp(`(\\n\\s*)(${Web}\\.Endpoint\\n)`),
       (m) =>
@@ -121,7 +124,15 @@ const add_payments_application = ({ BillingDir, BillingApp, Web }: PaymentsAppDa
         ),
       "add_payments_application",
     ),
-  );
+    ...edit_once(
+      file,
+      `${Web}.Payments.MemberBilling`,
+      new RegExp(`${Web}\\.Payments\\.WebhookListener,\\n`),
+      (m) => `${m}        ${Web}.Payments.MemberBilling,\n`,
+      "add_payments_application",
+    ),
+  ]);
+};
 
 const add_payments_endpoint = ({ BillingDir, BillingApp }: PaymentsAppData) =>
   formatted(
@@ -157,16 +168,35 @@ const signedInPaymentRoutes = (Web: string) => `
   end
 `;
 
-const add_payments_router = ({ BillingDir, BillingApp, Web }: PaymentsAppData) =>
-  formatted(
-    edit_once(
-      join(BillingDir, `lib/${BillingApp}/router.ex`),
+const PLAN_CHANGE_ROUTES = `
+    delete("/plans/:id", PaymentsJSONController, :retire_plan)
+    get("/subscription", PaymentsJSONController, :subscription)
+    get("/disabled_accounts", PaymentsJSONController, :disabled_accounts)
+    put("/subscription", PaymentsJSONController, :switch_plan)
+    delete("/subscription", PaymentsJSONController, :cancel)
+    post("/subscription/preview", PaymentsJSONController, :preview_switch)
+    post("/subscription/resume", PaymentsJSONController, :resume)`;
+
+/** Plan changes go above "/:id", which would answer them, also in a router made before they existed */
+const add_payments_router = ({ BillingDir, BillingApp, Web }: PaymentsAppData) => {
+  const file = join(BillingDir, `lib/${BillingApp}/router.ex`);
+  return formatted([
+    ...edit_once(
+      file,
       "PaymentsJSONController",
       /(\n\s*if Application\.compile_env\(:\w+, :dev_routes\) do)/,
       (m) => `${signedInPaymentRoutes(Web)}${m}`,
       "add_payments_router",
     ),
-  );
+    ...edit_once(
+      file,
+      ":switch_plan",
+      /\n\s*get\(?\s*"\/", PaymentsJSONController, :index\)?/,
+      (m) => `${PLAN_CHANGE_ROUTES}${m}`,
+      "add_payments_router",
+    ),
+  ]);
+};
 
 const ROOT_CONFIG = `
 # Payments (immutable -add_payments): mishka_pay's providers
@@ -179,16 +209,23 @@ config :mishka_installer, MishkaInstaller.MnesiaRepo,
   essential: [MishkaInstaller.Event.Event, MishkaInstaller.Installer.Installer]
 `;
 
-const add_payments_config = ({ UmbrellaDir }: PaymentsAppData) =>
-  formatted(
-    edit_once(
-      join(UmbrellaDir, "config", "config.exs"),
-      "config :mishka_pay",
-      /(\n# Import environment specific config)|(\nimport_config "#\{config_env\(\)\}\/config.exs")/,
-      (m) => `${ROOT_CONFIG}${m}`,
-      "add_payments_config",
-    ),
-  );
+const memberLimitConfig = ({ AuthAppAtom, Web }: PaymentsAppData) => `
+# Accounts take no more members than their plan allows: the auth app asks the billing app
+config ${AuthAppAtom}, :member_limit, {${Web}.Payments.Limits, :allow_member}
+`;
+
+const ENV_CONFIG_IMPORT =
+  /(\n# Import environment specific config)|(\nimport_config "#\{config_env\(\)\}\/config.exs")/;
+
+const add_payments_config = (data: PaymentsAppData) => {
+  const file = join(data.UmbrellaDir, "config", "config.exs"),
+    addOnce = (marker: string, block: string) =>
+      edit_once(file, marker, ENV_CONFIG_IMPORT, (m) => `${block}${m}`, "add_payments_config");
+  return formatted([
+    ...addOnce("config :mishka_pay", ROOT_CONFIG),
+    ...addOnce(":member_limit", memberLimitConfig(data)),
+  ]);
+};
 
 const RUNTIME_MNESIA = `
 mnesia_dir_for_this_node = Path.expand("../.mnesia/#{config_env()}/#{node()}", __DIR__)
@@ -206,19 +243,43 @@ const add_payments_runtime_config = ({ UmbrellaDir }: PaymentsAppData) =>
     ),
   );
 
-/** Tests charge nothing: the Fake gateway, and mishka_pay's HTTP client stubbed if anything reaches it
+/**
+ * Tests charge nothing: the Fake gateway, and mishka_pay's HTTP client stubbed if anything reaches
+ * it. Member billing would use the database outside a test's sandbox, so it is off. Auth's tests run
+ * without the billing database, so there is no member limit
  */
-const add_payments_test_config = ({ UmbrellaDir, BillingApp, Web }: PaymentsAppData) =>
-  formatted(
-    edit_once(
-      envConfigFile(UmbrellaDir, "test"),
+const add_payments_test_config = ({
+  UmbrellaDir,
+  BillingApp,
+  Web,
+  AuthAppAtom,
+}: PaymentsAppData) => {
+  const file = envConfigFile(UmbrellaDir, "test");
+  return formatted([
+    ...edit_once(
+      file,
       ":payments_gateway",
       /(import Config\n)/,
       (m) =>
         `${m}\n# Payments run on the Fake gateway in tests: no keys, no network\nconfig :${BillingApp}, :payments_gateway, ${Web}.Payments.Gateway.Fake\nconfig :mishka_pay, req_options: [plug: {Req.Test, MishkaPay.Client}]\n`,
       "add_payments_test_config",
     ),
-  );
+    ...edit_once(
+      file,
+      ":member_billing",
+      /\nconfig :\w+, :payments_gateway, .*\n/,
+      (m) => `${m}config :${BillingApp}, :member_billing, false\n`,
+      "add_payments_test_config",
+    ),
+    ...edit_once(
+      file,
+      ":member_limit",
+      /\nconfig :\w+, :member_billing, .*\n/,
+      (m) => `${m}config ${AuthAppAtom}, :member_limit, nil\n`,
+      "add_payments_test_config",
+    ),
+  ]);
+};
 
 const PAYMENT_GROUPS: KeyGroup[] = [
   {

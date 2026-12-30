@@ -267,10 +267,7 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({ token, o
     "add_auth_reset_password_modal",
   );
 
-const add_auth_account_modal_test = async ({
-  AppNameCamel,
-  AuthAccountUiDir,
-}: ApiAppData) =>
+const add_auth_account_modal_test = async ({ AppNameCamel, AuthAccountUiDir }: ApiAppData) =>
   generateFile(
     {
       dir: AuthAccountUiDir,
@@ -673,11 +670,9 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 }) => {
   const userdata = useSelector(selectUserdata),
     isAdmin = !!useSelector(selectCurrentAccount)?.admin,
-    [chosen, setSection] = useState<Section>(() => {
-      const opened = sessionStorage.getItem("immutable_profile_section") as Section | null;
-      sessionStorage.removeItem("immutable_profile_section");
-      return opened || "overview";
-    }),
+    [chosen, setSection] = useState<Section>(
+      () => (sessionStorage.getItem("immutable_profile_section") as Section | null) || "overview",
+    ),
     section = adminOnly.includes(chosen) && !isAdmin ? "team" : chosen,
     [security, setSecurity] = useState<Security | null>(null),
     refresh = () =>
@@ -685,6 +680,10 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         .then(setSecurity)
         .catch((e) => message.error(e.message)),
     Panel = panels[section];
+
+  useEffect(function openAskedSectionOnce() {
+    sessionStorage.removeItem("immutable_profile_section");
+  }, []);
 
   useEffect(() => {
     if (visible) refresh();
@@ -1234,9 +1233,7 @@ export const PasswordPanel: React.FC<PanelProps> = ({ email, security, refresh }
     "add_auth_password_panel",
   );
 
-const add_auth_recovery_codes_panel = async ({
-  AuthAccountUiDir,
-}: ApiAppData) =>
+const add_auth_recovery_codes_panel = async ({ AuthAccountUiDir }: ApiAppData) =>
   generateFile(
     {
       dir: AuthAccountUiDir,
@@ -1751,7 +1748,7 @@ const add_auth_account_styles = async ({ AuthAccountUiDir }: ApiAppData) =>
 
 .team-split {
   display: grid;
-  grid-template-columns: 200px 1fr;
+  grid-template-columns: 200px minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
@@ -1765,7 +1762,26 @@ const add_auth_account_styles = async ({ AuthAccountUiDir }: ApiAppData) =>
 .team-member {
   display: flex;
   flex: 1;
+  flex-wrap: wrap;
+  gap: 4px;
   align-items: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.team-members .ant-list-item-action {
+  margin-inline-start: 12px;
+}
+
+.team-split .ant-form-inline {
+  flex-wrap: nowrap;
+  margin-top: 12px;
+}
+
+.team-split .ant-form-inline .ant-form-item {
+  flex: 1;
+  min-width: 0;
+  max-width: 280px;
 }
 
 .team-from {
@@ -1773,9 +1789,13 @@ const add_auth_account_styles = async ({ AuthAccountUiDir }: ApiAppData) =>
   opacity: 0.8;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 860px) {
   .team-split {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .team-tree {
+    min-height: 0;
   }
 }
 
@@ -2152,7 +2172,7 @@ const add_auth_account_requests = async ({ LibDir }: ApiAppData) =>
  */
 import type { Dispatch } from "redux";
 import { Request, type RequestError } from "./index";
-import { api, signedIn } from "./Passkeys";
+import { api, signedIn, type Invitation } from "./Passkeys";
 import type { Account } from "../state/User";
 
 type TwoFactorMethod = "totp" | "email";
@@ -2366,6 +2386,16 @@ const addAccountMember = (id: string, email: string): Promise<AccountMember> =>
 const removeAccountMember = (id: string, user_id: string) =>
   api(\`accounts/\${id}/members/\${user_id}\`, "DELETE");
 
+/** Invitations into an account. Without an email, anyone with the link can join */
+const listAccountInvitations = (id: string): Promise<Invitation[]> =>
+  api(\`accounts/\${id}/invitations\`).then(result);
+const inviteToAccount = (id: string, email?: string): Promise<Invitation> =>
+  api(\`accounts/\${id}/invitations\`, "POST", email ? { email } : {}).then(result);
+const withdrawAccountInvitation = (id: string, invitation_id: string) =>
+  api(\`accounts/\${id}/invitations/\${invitation_id}\`, "DELETE");
+const joinAccount = (token: string): Promise<Account> =>
+  api("accounts/join", "POST", { token }).then(result);
+
 export {
   listAccounts,
   createAccount,
@@ -2376,6 +2406,10 @@ export {
   listAccountMembers,
   addAccountMember,
   removeAccountMember,
+  listAccountInvitations,
+  inviteToAccount,
+  withdrawAccountInvitation,
+  joinAccount,
   completeOAuthSignup,
   confirmEmailChange,
   listOAuthAccounts,

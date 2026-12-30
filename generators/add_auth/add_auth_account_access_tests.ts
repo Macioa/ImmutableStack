@@ -342,6 +342,24 @@ const account_access_test = ({
     end
   end
 
+  test "changes to who is in an account are announced", %{a: a, b: b, c: c} do
+    Phoenix.PubSub.subscribe(${AppNameCamel}.PubSub, Accounts.members_topic())
+    [a_id, b_id, c_id] = [a.id, b.id, c.id]
+    joiner = user()
+
+    {:ok, _} = Accounts.add_account_member(a, joiner)
+    assert_received {:account_members_changed, [^a_id]}
+    {:error, :already_member} = Accounts.add_account_member(a, joiner)
+    refute_received {:account_members_changed, [^a_id]}
+    {:ok, 1} = Accounts.remove_account_member(a, joiner)
+    assert_received {:account_members_changed, [^a_id]}
+
+    {:ok, moved} = Accounts.move_account(c, a_id)
+    assert_received {:account_members_changed, [^c_id, ^b_id]}
+    {:ok, _} = Accounts.delete_account(moved)
+    assert_received {:account_members_changed, [^c_id, ^a_id]}
+  end
+
   test "grants and account access stay in their own tables", %{owner: owner, a: a} do
     {:ok, _} = Accounts.grant_access(owner, "app_tag")
     a |> offer(tag: "reports") |> hold(owner)
@@ -1069,22 +1087,14 @@ const add_auth_account_access_tests = (appData: ApiAppData) => {
   return generateFiles(
     [
       [AuthTestDir, "account_access_test.exs", account_access_test(appData)],
-      [
-        AuthTestDir,
-        "account_access_api_test.exs",
-        account_access_api_test(appData),
-      ],
+      [AuthTestDir, "account_access_api_test.exs", account_access_api_test(appData)],
       [
         join(AuthTestDir, "plugs"),
         "require_access_through_test.exs",
         require_access_through_test(appData),
       ],
       [AuthTestDir, "api_spec_test.exs", api_spec_test(appData)],
-      [
-        join(AuthAppDir, "test/support"),
-        "auth_test_helpers.ex",
-        auth_test_helpers(appData),
-      ],
+      [join(AuthAppDir, "test/support"), "auth_test_helpers.ex", auth_test_helpers(appData)],
     ],
     "add_auth_account_access_tests",
   );
