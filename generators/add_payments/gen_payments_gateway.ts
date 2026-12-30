@@ -75,19 +75,20 @@ const gateway = ({ Web, BillingApp }: PaymentsAppData) => `defmodule ${Web}.Paym
 
   @typedoc """
   What a change costs: the bill it makes today, below zero when it is in the buyer's favor, and
-  what is charged for it.
+  what is charged for it. left_over is the credit that stays for later bills.
   """
-  @type preview :: %{total: Decimal.t(), charge_today: Decimal.t()}
+  @type preview :: %{total: Decimal.t(), charge_today: Decimal.t(), left_over: Decimal.t()}
 
   @typedoc """
-  One bill of a subscription; its total is below zero when it is in the buyer's favor. url is the
-  provider's page to pay it on, while it is open.
+  One bill of a subscription; its total is below zero when it is in the buyer's favor. credit_used
+  is what the buyer's credit paid of it. url is the provider's page to pay it on, while it is open.
   """
   @type bill :: %{
           id: String.t(),
           status: String.t(),
           total: Decimal.t(),
           amount_paid: Decimal.t(),
+          credit_used: Decimal.t(),
           currency: String.t(),
           payment_id: String.t() | nil,
           billed_at: DateTime.t() | nil,
@@ -467,19 +468,40 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
   @impl true
   def preview_change(change) do
     with {:ok, invoice} <- change |> change_attrs() |> MishkaPay.preview_subscription_change(),
-         {:ok, total} <- total(invoice, change) do
-      due = invoice.amount_due |> amount() |> Decimal.sub(change.credit)
-      {:ok, %{total: Decimal.sub(total, change.credit), charge_today: Decimal.max(due, 0)}}
+         {:ok, total} <- total(invoice, change),
+         total = Decimal.sub(total, change.credit),
+         due = invoice.amount_due |> amount() |> Decimal.sub(change.credit),
+         {:ok, left_over} <- left_over(invoice, change, %{total: total, due: due}),
+         do: {:ok, %{total: total, charge_today: Decimal.max(due, 0), left_over: left_over}}
+  end
+
+  # Only a bill that credit pays whole leaves any. The customer may have had some before
+  defp left_over(%{customer_id: customer}, change, %{total: total, due: due}) do
+    if Decimal.positive?(due) do
+      {:ok, Decimal.new(0)}
+    else
+      with {:ok, balance} <- balance(change, customer),
+           do: {:ok, balance |> Decimal.add(total) |> Decimal.negate() |> Decimal.max(0)}
     end
+  end
+
+  # Below zero is credit
+  defp balance(_change, nil), do: {:ok, Decimal.new(0)}
+
+  defp balance(%{provider: provider, tenant: tenant}, customer) do
+    with {:ok, %{items: entries}} <-
+           MishkaPay.list_customer_balance(provider, customer, tenant, limit: 1),
+         do: {:ok, entries |> Enum.map(&amount(&1.ending_balance)) |> sum()}
   end
 
   @impl true
   def change_subscription(%{provider: provider, subscription_id: id, tenant: tenant} = change) do
     with {:ok, before} <- MishkaPay.fetch_subscription(provider, id, tenant),
-         restarts? = before.cancel_at_period_end == true and is_binary(change.price_id),
-         {:ok, _going_on} <- take_back_cancel(before, change, restarts?) do
-      case add_to_balance(before, change, Decimal.negate(change.credit)) do
-        {:ok, _given} -> change_now(before, change, restarts?)
+         restarts? = before.cancel_at_period_end == true and is_binary(change.price_id) do
+      with {:ok, _going_on} <- take_back_cancel(before, change, restarts?),
+           {:ok, _given} <- give_credit(before, change, change.credit) do
+        change_now(before, change, restarts?)
+      else
         error -> put_back_cancel(error, change, restarts?)
       end
     end
@@ -499,25 +521,51 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
         {:ok, subscription_status(changed)}
 
       {:ok, _unchanged} ->
-        _taken_back = add_to_balance(before, change, change.credit)
+        _taken_back = twice(fn -> give_credit(before, change, Decimal.new(0)) end)
         put_back_cancel(error, change, restarts?)
 
+      # Should it have gone through, a plan that ends is safer than one that renews unasked
       _unknown ->
-        error
+        put_back_cancel(error, change, restarts?)
     end
   end
 
-  # An amount below zero is credit, taken off the customer's next bill
-  defp add_to_balance(%{customer_id: customer, items: items}, change, amount) do
+  # Credit on the customer's balance comes off their next bill. What an earlier try left there for
+  # the same bill counts, so a bill's credit is given once
+  defp give_credit(before, %{credit: credit} = change, wanted) do
+    if Decimal.equal?(credit, 0) do
+      {:ok, :nothing}
+    else
+      reason = "Unused time of the plan before (#{change[:credit_for]})"
+
+      with {:ok, given} <- given_credit(before, change, reason),
+           do: add_to_balance(before, change, Decimal.sub(given, wanted), reason)
+    end
+  end
+
+  defp given_credit(%{customer_id: customer}, %{provider: provider, tenant: tenant}, reason) do
+    with {:ok, %{items: entries}} <-
+           MishkaPay.list_customer_balance(provider, customer, tenant, limit: @refunds_read) do
+      {:ok,
+       entries
+       |> Enum.filter(&(&1.description == reason))
+       |> Enum.reduce(Decimal.new(0), &Decimal.sub(&2, amount(&1.amount)))}
+    end
+  end
+
+  # An amount below zero is credit
+  defp add_to_balance(%{customer_id: customer, items: items}, change, amount, reason) do
     if Decimal.equal?(amount, 0) do
       {:ok, :nothing}
     else
       [%{amount: %{currency: currency}} | _] = items
-      reason = [description: "Unused time of the plan before"]
       money = money(amount, currency)
-      MishkaPay.adjust_customer_balance(change.provider, customer, money, change.tenant, reason)
+      more = [description: reason]
+      MishkaPay.adjust_customer_balance(change.provider, customer, money, change.tenant, more)
     end
   end
+
+  defp twice(call), do: with({:error, _refused} <- call.(), do: call.())
 
   defp change_attrs(%{bill: bill} = change) do
     change
@@ -535,9 +583,8 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
   defp put_back_cancel(error, _change, false), do: error
 
   defp put_back_cancel(error, change, true) do
-    with {:ok, _canceled} <-
-           cancel_at_period_end(change.provider, change.subscription_id, change.tenant),
-         do: error
+    %{provider: provider, subscription_id: id, tenant: tenant} = change
+    with {:ok, _canceled} <- twice(fn -> cancel_at_period_end(provider, id, tenant) end), do: error
   end
 
   @impl true
@@ -564,12 +611,21 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
       status: @bill_statuses[invoice.status],
       total: total,
       amount_paid: amount(invoice.amount_paid),
+      credit_used: credit_used(invoice, total),
       currency: Atom.to_string(invoice.amount_due.currency),
       payment_id: invoice.payment_id || transaction_id(invoice),
       billed_at: invoice.created_at,
       url: if(invoice.status == :open, do: invoice.hosted_url)
     }
   end
+
+  # Unused time is a line below zero. What was not charged came off the customer's balance
+  defp credit_used(%{status: :paid, lines: lines, amount_paid: paid}, total) do
+    unused = (lines || []) |> Enum.map(&Decimal.min(amount(&1.amount), 0)) |> sum()
+    total |> Decimal.sub(amount(paid)) |> Decimal.max(0) |> Decimal.sub(unused)
+  end
+
+  defp credit_used(_unpaid, _total), do: Decimal.new(0)
 
   defp transaction_id(%{provider: "paypal", id: id}), do: id
   defp transaction_id(_invoice), do: nil
@@ -704,7 +760,7 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
     }
     |> MishkaPay.refund()
     |> refunded()
-    |> already_refunded(provider, payment_id, tenant, amount)
+    |> already_refunded(provider, payment_id, tenant, part.reference)
   end
 
   defp paypal_value(amount, currency) do
@@ -712,15 +768,20 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
     amount |> Decimal.round(decimals) |> Decimal.to_string(:normal)
   end
 
-  defp already_refunded(:ok, _provider, _payment_id, _tenant, _amount), do: :ok
+  # The answer to an earlier try may have got lost, or all of the bill went back by hand
+  defp already_refunded(:ok, _provider, _payment_id, _tenant, _reference), do: :ok
 
-  defp already_refunded(error, provider, payment_id, tenant, amount) do
-    with {:ok, %{amount_refunded: %{amount: refunded}}} <-
+  defp already_refunded(error, provider, payment_id, tenant, reference) do
+    with {:ok, %{status: status}} when status != :refunded <-
            MishkaPay.fetch_payment(provider, payment_id, tenant),
-         false <- Decimal.lt?(refunded, amount) do
-      :ok
+         {:ok, %{items: refunds}} <-
+           MishkaPay.list_refunds(provider, tenant, payment_id: payment_id, limit: @refunds_read),
+         false <- Enum.any?(refunds, &(&1.reference == reference and went_back?(&1))) do
+      error
     else
-      _not_refunded -> error
+      {:ok, %{status: :refunded}} -> :ok
+      true -> :ok
+      _unknown -> error
     end
   end
 
@@ -842,7 +903,8 @@ const fake_gateway = ({
   def preview_change(%{subscription_id: id, bill: bill} = change) do
     credit = if bill == :now, do: unused(get(id)), else: change.credit
     total = change |> new_period_price() |> Decimal.sub(credit)
-    {:ok, %{total: total, charge_today: Decimal.max(total, 0)}}
+    left_over = total |> Decimal.negate() |> Decimal.max(0)
+    {:ok, %{total: total, charge_today: Decimal.max(total, 0), left_over: left_over}}
   end
 
   defp new_period_price(%{bill: bill, price_id: price_id, quantity: quantity})
@@ -884,9 +946,10 @@ const fake_gateway = ({
       else: :ok
   end
 
-  defp start_period(%{bill: bill, subscription_id: id}, preview) when bill in [:now, :full] do
+  defp start_period(%{bill: bill, subscription_id: id} = change, %{total: total})
+       when bill in [:now, :full] do
     update(id, &Map.merge(&1, period(now())))
-    add_bill(id, preview.total)
+    add_bill(id, total, change |> new_period_price() |> Decimal.sub(total))
   end
 
   defp start_period(_change, _preview), do: :ok
@@ -1002,7 +1065,7 @@ const fake_gateway = ({
     }
   end
 
-  defp add_bill(id, total) do
+  defp add_bill(id, total, credit_used \\\\ Decimal.new(0)) do
     bills = get({:bills, id}) || []
     number = "#{id}_#{length(bills) + 1}"
 
@@ -1011,6 +1074,7 @@ const fake_gateway = ({
       status: "paid",
       total: total,
       amount_paid: Decimal.max(total, 0),
+      credit_used: credit_used,
       currency: "USD",
       payment_id: if(Decimal.positive?(total), do: "fake_pi_" <> number),
       billed_at: DateTime.add(now(), length(bills)),

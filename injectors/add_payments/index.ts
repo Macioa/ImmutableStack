@@ -171,6 +171,7 @@ const signedInPaymentRoutes = (Web: string) => `
 const PLAN_CHANGE_ROUTES = `
     delete("/plans/:id", PaymentsJSONController, :retire_plan)
     get("/subscription", PaymentsJSONController, :subscription)
+    get("/disabled_accounts", PaymentsJSONController, :disabled_accounts)
     put("/subscription", PaymentsJSONController, :switch_plan)
     delete("/subscription", PaymentsJSONController, :cancel)
     post("/subscription/preview", PaymentsJSONController, :preview_switch)

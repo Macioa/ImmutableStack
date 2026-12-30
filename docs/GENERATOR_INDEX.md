@@ -645,7 +645,7 @@ dep or route.
 ## generators/add_payments/gen_payments_subscription_tests.ts
 
 - **Exports:** `gen_payments_subscription_tests`
-- **Elixir modules:** `Ecto.Adapters.SQL.Sandbox`, `Ecto.Changeset`, `MishkaPay.Errors.Declined`, `Payments.Access`, `Payments.Gateway.Fake`, `Payments.SubscriptionsTest`
+- **Elixir modules:** `Admin.Locks`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Changeset`, `MishkaPay.Errors.Declined`, `Payments.Access`, `Payments.Gateway.Fake`, `Payments.SubscriptionsTest`, `Phoenix.PubSub`
 
 ## generators/add_payments/gen_payments_subscriptions.ts
 
@@ -663,7 +663,7 @@ dep or route.
 
 ## generators/add_payments/gen_payments_typescript.ts
 
-- **Exports:** `getProviders`, `getPlans`, `createPlan`, `retirePlan`, `getSubscription`, `previewSwitch`, `switchPlan`, `cancelSubscription`, `resumeSubscription`, `getEntitlements`, `listPayments`, `getPayment`, `continuePayment`, `checkout`, `gen_payments_typescript`
+- **Exports:** `getProviders`, `getPlans`, `createPlan`, `retirePlan`, `getDisabledAccounts`, `getSubscription`, `previewSwitch`, `switchPlan`, `cancelSubscription`, `resumeSubscription`, `getEntitlements`, `listPayments`, `getPayment`, `continuePayment`, `checkout`, `gen_payments_typescript`
 - **Writes:** `Payments.tsx`
 - **Elixir modules:** `Request.API`
 
@@ -1700,7 +1700,7 @@ dep or route.
 - **Elixir modules:** `Ash.Domain.Info`, `MishkaInstaller.Event.Event`, `MishkaInstaller.Installer.Installer`, `MishkaInstaller.MnesiaRepo`, `MishkaPay.Ash`, `MishkaPay.Ash.Resource.Info`, `MishkaPay.Client`, `MishkaPay.Providers.PayPal`, `MishkaPay.Providers.Stripe`, `MishkaPay.Registry`, `MishkaPay.Webhook`, `Payments.Gateway.Fake`, `Payments.Keys`, `Payments.Limits`, `Payments.MemberBilling`, `Payments.Seeds`, `Payments.WebhookListener`, `Plugs.ApiAuth`, `Req.Test`
 - **Config:** `:${BillingApp}`, `:${BillingApp}, :member_billing`, `:${BillingApp}, :payments_gateway`, `:ex_money`, `:mishka_installer, MishkaInstaller.MnesiaRepo`, `:mishka_pay`
 - **Deps:** `mishka_pay`
-- **Routes:** `/`, `/:id`, `/checkout`, `/entitlements`, `/plans`, `/plans/:id`, `/providers`, `/subscription`, `/subscription/preview`, `/subscription/resume`
+- **Routes:** `/`, `/:id`, `/checkout`, `/disabled_accounts`, `/entitlements`, `/plans`, `/plans/:id`, `/providers`, `/subscription`, `/subscription/preview`, `/subscription/resume`
 
 ## injectors/add_queue/index.ts
 

@@ -165,6 +165,7 @@ const plan_changes_migration = ({
     alter table(:payments) do
       add :kind, :string, null: false, default: "charge"
       add :provider_invoice_id, :string
+      add :credit_used, :decimal, precision: 12, scale: 2, null: false, default: 0
       add :refunded_amount, :decimal, precision: 12, scale: 2, null: false, default: 0
     end
 

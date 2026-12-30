@@ -411,9 +411,14 @@ const gateway_test = ({
     MishkaPay.Test.stub_http(fn conn ->
       {:ok, body, conn} = Plug.Conn.read_body(conn)
       send(test, {:request, conn.method, conn.request_path, body})
-      reply(conn, answer.(conn.method, conn.request_path))
+      reply(conn, answered(answer, conn, body))
     end)
   end
+
+  defp answered(answer, conn, body) when is_function(answer, 3),
+    do: answer.(conn.method, conn.request_path, body)
+
+  defp answered(answer, conn, _body), do: answer.(conn.method, conn.request_path)
 
   defp reply(conn, :no_content), do: Plug.Conn.send_resp(conn, 204, "")
 
@@ -566,6 +571,84 @@ const gateway_test = ({
         "created" => 1_700_000_000,
         "lines" => %{"data" => Enum.map(lines, &%{"id" => "il_1", "amount" => &1})}
       }
+    end
+  end
+
+  describe "credit at stripe" do
+    defp stub_stripe(change_answer) do
+      {:ok, entries} = Agent.start_link(fn -> [] end)
+      item = %{"id" => "si_1", "quantity" => 1, "price" => %{"id" => "price_old"}}
+
+      subscription = %{
+        "id" => "sub_1",
+        "object" => "subscription",
+        "status" => "active",
+        "customer" => "cus_1",
+        "currency" => "usd",
+        "cancel_at_period_end" => false,
+        "items" => %{
+          "data" => [
+            put_in(item, ["price", "unit_amount"], 3000) |> put_in(["price", "currency"], "usd")
+          ]
+        }
+      }
+
+      stub(fn
+        "GET", "/v1/customers/" <> _, _params ->
+          %{"object" => "list", "has_more" => false, "data" => Agent.get(entries, & &1)}
+
+        "POST", "/v1/customers/" <> _, body ->
+          %{"amount" => amount, "description" => description} = URI.decode_query(body)
+
+          entry = %{
+            "id" => "cbtxn_1",
+            "object" => "customer_balance_transaction",
+            "customer" => "cus_1",
+            "currency" => "usd",
+            "amount" => String.to_integer(amount),
+            "ending_balance" => String.to_integer(amount),
+            "description" => description,
+            "type" => "adjustment"
+          }
+
+          Agent.update(entries, &[entry | &1])
+          entry
+
+        "POST", "/v1/subscriptions/sub_1", _body ->
+          change_answer
+
+        "GET", _path, _params ->
+          subscription
+      end)
+
+      fn -> entries |> Agent.get(& &1) |> Enum.map(& &1["amount"]) |> Enum.reverse() end
+    end
+
+    defp switch_with_credit do
+      Adapter.change_subscription(%{
+        provider: "stripe",
+        tenant: "t",
+        subscription_id: "sub_1",
+        price_id: "price_new",
+        quantity: 1,
+        bill: :full,
+        credit: Decimal.new("5.00"),
+        credit_for: "bill-1"
+      })
+    end
+
+    test "is given once for a bill, however often the switch is asked for" do
+      given = stub_stripe({500, %{"error" => %{"type" => "api_error", "message" => "lost"}}})
+      {:error, _} = switch_with_credit()
+      {:error, _} = switch_with_credit()
+      assert Enum.sum(given.()) in [0, -500]
+    end
+
+    test "is taken back when the switch is declined" do
+      declined = %{"type" => "card_error", "code" => "card_declined", "message" => "no"}
+      given = stub_stripe({402, %{"error" => declined}})
+      {:error, _} = switch_with_credit()
+      assert given.() == [-500, 500]
     end
   end
 

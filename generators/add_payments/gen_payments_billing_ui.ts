@@ -22,7 +22,7 @@ const plan_text = () => `/**
  * limitsOf(plan); // ["Up to 5 members"]
  * \`\`\`
  */
-import type { SubscriptionPlan } from "../../requests/Payments";
+import type { Subscription, SubscriptionPlan } from "../../requests/Payments";
 
 export const money = (amount: string | number, currency: string) =>
   new Intl.NumberFormat(undefined, { style: "currency", currency }).format(Number(amount));
@@ -41,6 +41,22 @@ export const limitsOf = ({ limits }: SubscriptionPlan) =>
     ([name, limit]) => \`Up to \${String(limit)} \${name.replace(/_/g, " ")}\`,
   );
 
+export const nextDate = ({
+  status,
+  cancel_at_period_end,
+  current_period_end,
+  trial_end,
+}: Subscription) => {
+  switch (true) {
+    case cancel_at_period_end:
+      return \`Canceled. Yours until \${day(current_period_end)}.\`;
+    case status === "trialing":
+      return \`Free trial until \${day(trial_end)}.\`;
+    default:
+      return \`Renews on \${day(current_period_end)}.\`;
+  }
+};
+
 const audiences = { solo: "For one person", group: "For groups", both: "" };
 
 export const audienceOf = ({ audience }: SubscriptionPlan) => audiences[audience];
@@ -58,9 +74,10 @@ const current_plan = () => `/**
  * \`\`\`
  */
 import React from "react";
-import { Alert, Button, Popconfirm, Tag } from "antd";
+import { Alert, Button, Tag } from "antd";
 import type { Subscription } from "../../requests/Payments";
-import { day, limitsOf, priceOf } from "./planText";
+import { CancelPlan } from "./CancelPlan";
+import { limitsOf, nextDate, priceOf } from "./planText";
 
 interface CurrentPlanProps {
   subscription: Subscription | null;
@@ -76,22 +93,6 @@ const overdue = ["past_due", "unpaid", "paused"];
 /** PayPal has no page for one bill: it charges again once the buyer can pay */
 const howToPay = ({ provider }: Subscription, own: boolean) =>
   own && provider === "paypal" ? "Update how you pay at PayPal, and it is charged again." : null;
-
-const nextDate = ({
-  status,
-  cancel_at_period_end,
-  current_period_end,
-  trial_end,
-}: Subscription) => {
-  switch (true) {
-    case cancel_at_period_end:
-      return \`Canceled. Yours until \${day(current_period_end)}.\`;
-    case status === "trialing":
-      return \`Free trial until \${day(trial_end)}.\`;
-    default:
-      return \`Renews on \${day(current_period_end)}.\`;
-  }
-};
 
 export const CurrentPlan: React.FC<CurrentPlanProps> = ({
   subscription,
@@ -137,21 +138,107 @@ export const CurrentPlan: React.FC<CurrentPlanProps> = ({
       {own && (
         <div className="account-actions">
           {canResume && <Button onClick={onResume}>Keep my plan</Button>}
-          {!canceling && (
-            <Popconfirm
-              title={\`Cancel \${plan.name}?\`}
-              description={\`You keep it until \${day(subscription.current_period_end)}.\`}
-              okText="Yes, cancel"
-              cancelText="Keep it"
-              onConfirm={onCancel}
-            >
-              <Button danger>Cancel plan</Button>
-            </Popconfirm>
-          )}
+          {!canceling && <CancelPlan subscription={subscription} onCancel={onCancel} />}
         </div>
       )}
     </div>
   );
+};
+`;
+
+const cancel_plan = () => `/**
+ * The button that cancels a plan. It asks first, and tells how long the plan stays.
+ *
+ * @module components/billing/CancelPlan
+ * @example
+ * \`\`\`tsx
+ * import { CancelPlan } from "./CancelPlan";
+ * <CancelPlan subscription={subscription} onCancel={cancel} />;
+ * \`\`\`
+ */
+import React from "react";
+import { Button, Popconfirm } from "antd";
+import type { Subscription } from "../../requests/Payments";
+import { day } from "./planText";
+
+interface CancelPlanProps {
+  subscription: Subscription;
+  onCancel: () => void;
+}
+
+export const CancelPlan: React.FC<CancelPlanProps> = ({ subscription, onCancel }) => (
+  <Popconfirm
+    title={\`Cancel \${subscription.plan.name}?\`}
+    description={\`You keep it until \${day(subscription.current_period_end)}.\`}
+    okText="Yes, cancel"
+    cancelText="Keep it"
+    onConfirm={onCancel}
+  >
+    <Button danger>Cancel plan</Button>
+  </Popconfirm>
+);
+`;
+
+const disabled_plans = () => `/**
+ * The plans of accounts that were disabled. Such an account is in no list of accounts, while its
+ * plan goes on being billed until it is canceled here.
+ *
+ * @module components/billing/DisabledPlans
+ * @example
+ * \`\`\`tsx
+ * import { DisabledPlans } from "./DisabledPlans";
+ * <DisabledPlans />;
+ * \`\`\`
+ */
+import React, { useCallback, useEffect, useState } from "react";
+import { Alert, message } from "antd";
+import {
+  cancelSubscription,
+  getDisabledAccounts,
+  type DisabledAccount,
+} from "../../requests/Payments";
+import { attempt } from "../auth/account/panel";
+import { CancelPlan } from "./CancelPlan";
+import { nextDate, priceOf } from "./planText";
+
+/** attempt has shown it already */
+const ignoreShownError = () => null;
+
+export const DisabledPlans: React.FC = () => {
+  const [held, setHeld] = useState<DisabledAccount[]>([]),
+    load = useCallback(
+      () =>
+        attempt(getDisabledAccounts())
+          .then(({ data }) => setHeld(data))
+          .catch(ignoreShownError),
+      [],
+    ),
+    cancel = (id: string) =>
+      attempt(cancelSubscription(id))
+        .then(() => void message.success("The plan is canceled"))
+        .then(load)
+        .catch(ignoreShownError);
+
+  useEffect(() => void load(), [load]);
+
+  return held.map(({ account_name, subscription }) => (
+    <Alert
+      key={subscription.id}
+      className="billing-open"
+      type="warning"
+      showIcon
+      message={\`\${account_name} is disabled\`}
+      description={\`\${subscription.plan.name}, \${priceOf(subscription.plan)}. \${nextDate(subscription)}\`}
+      action={
+        !subscription.cancel_at_period_end && (
+          <CancelPlan
+            subscription={subscription}
+            onCancel={() => cancel(subscription.account_id)}
+          />
+        )
+      }
+    />
+  ));
 };
 `;
 
@@ -360,7 +447,8 @@ export const PaymentHistory: React.FC<PaymentHistoryProps> = ({ payments, onChec
 const billing_panel = () => `/**
  * Profile panel: the current account's plan, the plans it can have, and its payments. Picking a
  * plan opens the provider's page the first time; after that it shows what the switch costs. A page
- * left unpaid can be gone back to. For the account's admins only.
+ * left unpaid can be gone back to. For the account's admins only. The plans of the user's disabled
+ * accounts can be canceled here too, whichever account they work in.
  *
  * @module components/billing/BillingPanel
  * @example
@@ -392,6 +480,7 @@ import {
 import { selectCurrentAccount } from "../../state/User";
 import { PanelHeader, attempt, type PanelProps } from "../auth/account/panel";
 import { CurrentPlan } from "./CurrentPlan";
+import { DisabledPlans } from "./DisabledPlans";
 import { OpenPayment } from "./OpenPayment";
 import { PaymentHistory } from "./PaymentHistory";
 import { PlanPicker } from "./PlanPicker";
@@ -607,7 +696,12 @@ const AccountBilling: React.FC<{ id: string }> = ({ id }) => {
 /** Another account starts anew, so nothing of the last one stays or arrives late */
 export const BillingPanel: React.FC<PanelProps> = () => {
   const id = useSelector(selectCurrentAccount)?.id as string | undefined;
-  return id ? <AccountBilling key={id} id={id} /> : <Spin />;
+  return (
+    <>
+      <DisabledPlans />
+      {id ? <AccountBilling key={id} id={id} /> : <p>You have no active account.</p>}
+    </>
+  );
 };
 `;
 
@@ -664,6 +758,7 @@ const plan = (id: string, price: string, overrides = {}) => ({
       data: { subscription_plans: [pro, basic], purchase_plans: [] },
     }),
     "GET /payments/subscription": () => ({ data: subscription }),
+    "GET /payments/disabled_accounts": () => ({ data: [] }),
     "GET /payments": () => ({ data: [payment()] }),
     ...overrides,
   }),
@@ -860,6 +955,32 @@ test("an overdue bill can be paid on the provider's page", async () => {
   expect(screen.queryByText(/is not finished/)).toBeNull();
 });
 
+test("the plan of a disabled account is canceled from another one, or from none", async () => {
+  const off = held({ account_id: "Old" }),
+    server = fakeAuthServer(
+      billing(null, {
+        "GET /payments/disabled_accounts": () => ({
+          data: [
+            {
+              account_name: "Old team",
+              subscription: {
+                ...off,
+                cancel_at_period_end: server.called("DELETE /payments/subscription").length > 0,
+              },
+            },
+          ],
+        }),
+        "DELETE /payments/subscription": () => ({ data: off }),
+      }),
+    );
+  await openBilling();
+  expect(await screen.findByText("Old team is disabled")).toBeInTheDocument();
+  await click("Cancel plan");
+  await click("Yes, cancel");
+  expect(await screen.findByText(/Canceled\\. Yours until/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Cancel plan" })).toBeNull();
+});
+
 test("billing that cannot be loaded says so, and can be tried again", async () => {
   const answers = { ready: false };
   fakeAuthServer(
@@ -981,6 +1102,8 @@ const gen_payments_billing_ui = async ({ TypescriptDir }: PaymentsAppData) => {
     files: [string, string, string][] = [
       [billingUiDir, "planText.ts", plan_text()],
       [billingUiDir, "CurrentPlan.tsx", current_plan()],
+      [billingUiDir, "CancelPlan.tsx", cancel_plan()],
+      [billingUiDir, "DisabledPlans.tsx", disabled_plans()],
       [billingUiDir, "PlanPicker.tsx", plan_picker()],
       [billingUiDir, "SwitchPlanModal.tsx", switch_plan_modal()],
       [billingUiDir, "PaymentHistory.tsx", payment_history()],

@@ -239,7 +239,7 @@ end
 const payment = ({ Web }: PaymentsAppData) => `${header(
   Web,
   "Payment",
-  "One charge or credit through a provider, for a subscription or a purchase. Its id is the\n  reference the provider echoes back.\n\n  A subscription has one for each bill (provider_invoice_id). A credit is a bill in the buyer's\n  favor, taken off later bills. refunded_amount is how much of a charge was given back.",
+  "One charge or credit through a provider, for a subscription or a purchase. Its id is the\n  reference the provider echoes back.\n\n  A subscription has one for each bill (provider_invoice_id). A credit is a bill in the buyer's\n  favor, taken off later bills. credit_used is what the buyer's credit paid of a bill, next to its\n  amount, and refunded_amount how much of a charge was given back.",
 )}
   @statuses ${PAYMENT_STATUSES}
   @kinds ~w(charge credit)
@@ -250,6 +250,7 @@ const payment = ({ Web }: PaymentsAppData) => `${header(
     field :status, :string, default: "pending"
     field :kind, :string, default: "charge"
     field :amount, :decimal
+    field :credit_used, :decimal, default: Decimal.new(0)
     field :refunded_amount, :decimal, default: Decimal.new(0)
     field :currency, :string
     field :checkout_id, :string
@@ -270,7 +271,7 @@ const payment = ({ Web }: PaymentsAppData) => `${header(
   @doc "Casts and validates a payment; it pays for exactly one subscription or one purchase"
   def changeset(payment, attrs) do
     payment
-    |> cast(attrs, [:user_id, :provider, :status, :kind, :amount, :refunded_amount, :currency, :checkout_id, :checkout_url, :provider_payment_id, :provider_invoice_id, :paid_at, :billing_account_id, :subscription_id, :purchase_id])
+    |> cast(attrs, [:user_id, :provider, :status, :kind, :amount, :credit_used, :refunded_amount, :currency, :checkout_id, :checkout_url, :provider_payment_id, :provider_invoice_id, :paid_at, :billing_account_id, :subscription_id, :purchase_id])
     |> validate_required([:provider, :status, :amount, :currency, :billing_account_id])
     |> validate_inclusion(:status, @statuses)
     |> validate_inclusion(:kind, @kinds)

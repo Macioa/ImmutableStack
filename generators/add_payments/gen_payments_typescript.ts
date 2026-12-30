@@ -140,6 +140,11 @@ interface PlanSwitch {
   payment: Payment | null;
 }
 
+interface DisabledAccount {
+  account_name: string;
+  subscription: Subscription;
+}
+
 interface SwitchParams {
   account_id: string;
   plan_id: string;
@@ -216,6 +221,17 @@ const getSubscription = (account_id: string, dispatch?: Dispatch) =>
     {
       name: "getSubscription",
       route: \`api/payments/subscription?\${query({ account_id })}\`,
+      options: json("GET"),
+    },
+    dispatch,
+  );
+
+/** Plans of the user's disabled accounts, which are in no list of accounts */
+const getDisabledAccounts = (dispatch?: Dispatch) =>
+  paymentsAPI<{ data: DisabledAccount[] }>(
+    {
+      name: "getDisabledAccounts",
+      route: "api/payments/disabled_accounts",
       options: json("GET"),
     },
     dispatch,
@@ -321,6 +337,7 @@ export {
   getPlans,
   createPlan,
   retirePlan,
+  getDisabledAccounts,
   getSubscription,
   previewSwitch,
   switchPlan,

@@ -140,6 +140,22 @@ const controller = ({
           200 => ApiSchemas.data(%{oneOf: [ApiSchemas.subscription(), %{type: "null"}]})
         }
       },
+      disabled_accounts: %{
+        responses: %{
+          200 =>
+            ApiSchemas.data(%{
+              type: "array",
+              items: %{
+                type: "object",
+                required: ["account_name", "subscription"],
+                properties: %{
+                  account_name: %{type: "string"},
+                  subscription: ApiSchemas.subscription()
+                }
+              }
+            })
+        }
+      },
       preview_switch: %{
         request: @switch_request,
         responses: %{200 => ApiSchemas.data(ApiSchemas.switch_preview())}
@@ -244,6 +260,15 @@ const controller = ({
       :ok -> json(conn, %{data: account_id |> Subscriptions.current() |> subscription_body()})
       {:error, reason} -> fail(conn, reason)
     end
+  end
+
+  @doc """
+  GET /api/payments/disabled_accounts: the plans of the user's disabled accounts, which are in no
+  other list and can only be canceled.
+  """
+  def disabled_accounts(conn, _params) do
+    held = Subscriptions.of_disabled_accounts(conn.assigns.current_user)
+    json(conn, %{data: Enum.map(held, &%{&1 | subscription: subscription_body(&1.subscription)})})
   end
 
   @doc "POST /api/payments/subscription/preview: what switching to a plan would cost, without switching."

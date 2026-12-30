@@ -274,12 +274,23 @@ const context = ({ Web, Repo, AuthWeb, AuthRepo }: PaymentsAppData) => `defmodul
 
     with {:ok, nil} <- OpenCheckout.claim(account_id, order),
          {:ok, ids} <- provider_ids(order, billing),
-         {:ok, payment} <- start(order, billing, user) do
+         {:ok, payment} <- start(order, billing, user),
+         :ok <- alone(order, account_id, payment) do
       payment
       |> checkout_request(order, user, params)
       |> Map.merge(ids)
       |> Gateway.checkout()
       |> keep_page(payment)
+    end
+  end
+
+  # The account above or below may have bought a plan for the same people at the same moment
+  defp alone(%{kind: "purchase"}, _account_id, _payment), do: :ok
+
+  defp alone(%{plan: plan}, account_id, payment) do
+    with {:error, _covered} = error <- Subscriptions.billed_once(account_id, plan) do
+      {:ok, _payment} = OpenCheckout.release(payment)
+      error
     end
   end
 
@@ -522,7 +533,13 @@ const context = ({ Web, Repo, AuthWeb, AuthRepo }: PaymentsAppData) => `defmodul
     end
   end
 
-  defp payment_tenant(%Payment{billing_account_id: id}), do: id |> account_id() |> tenant()
+  # The account may have been moved or deleted since; its keys stay those it was opened with
+  defp payment_tenant(%Payment{} = payment) do
+    %{subscription: subscription, purchase: purchase} =
+      Repo.preload(payment, [:subscription, :purchase])
+
+    (subscription || purchase).tenant_id
+  end
 
   @doc "Refunds a paid payment through its provider; a refunded purchase no longer covers anything"
   def refund(%Payment{status: "paid", kind: "charge", provider_payment_id: pi} = payment)

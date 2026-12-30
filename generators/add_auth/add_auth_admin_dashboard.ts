@@ -41,6 +41,7 @@ const admin_context = ({
   alias ${ApiNameCamel}.Accounts.{
     AccessTag,
     Account,
+    AccountInvitations,
     ApiToken,
     Invitation,
     OAuthAccounts,
@@ -145,25 +146,46 @@ const admin_context = ({
   @doc "Withdraws a pending invitation."
   def withdraw_invitation(id), do: with_row(Invitation, id, &Invitations.withdraw/1)
 
-  @doc "Withdraws a pending invitation and emails a fresh link to the same address, from the admin."
+  @doc """
+  Withdraws a pending invitation and emails a fresh link to the same address, from the admin. One
+  into an account stays one. When no fresh one can be made, the old one stays.
+  """
   def resend_invitation(id, %User{} = admin), do: with_row(Invitation, id, &resend(&1, admin))
 
   defp resend(%Invitation{email: nil}, _admin), do: {:error, :no_email}
 
   defp resend(%Invitation{email: email, note: note} = old, admin) do
-    with {:ok, _withdrawn} <- Invitations.withdraw(old),
-         {:ok, fresh} <-
-           %Invitation{invited_by_id: admin.id}
-           |> Invitation.changeset(%{"email" => email, "note" => note}, addressed: true)
-           |> Repo.insert() do
+    %{account: account} = Repo.preload(old, :account)
+
+    with {:ok, fresh} <- Repo.transaction(fn -> replace_invitation(old, account, admin) end) do
       UserNotifier.deliver_invitation(
         email,
         UIUrl.link(%Plug.Conn{}, "invite", fresh.token),
         admin.email,
-        note
+        note,
+        account && account.name
       )
     end
   end
+
+  defp replace_invitation(%{email: email, note: note} = old, account, admin) do
+    attrs = %{"email" => email, "note" => note}
+
+    with {:ok, _withdrawn} <- Invitations.withdraw(old),
+         {:ok, fresh} <- invite_again(account, admin, attrs) do
+      fresh
+    else
+      {:error, reason} -> Repo.rollback(reason)
+    end
+  end
+
+  defp invite_again(nil, admin, attrs) do
+    %Invitation{invited_by_id: admin.id}
+    |> Invitation.changeset(attrs, addressed: true)
+    |> Repo.insert()
+  end
+
+  defp invite_again(account, admin, attrs), do: AccountInvitations.invite(account, admin, attrs)
 
   @doc "Invalidates a user's recovery codes by issuing a new set nobody sees; the user makes their own set in settings."
   def reset_recovery_codes(user_id),
@@ -534,7 +556,13 @@ const admin_dashboard_test = ({
   alias Ecto.Adapters.SQL.Sandbox
 
   alias ${ApiNameCamel}.{Accounts, Admin, IthibatiHelpers}
-  alias ${ApiNameCamel}.Accounts.{Invitation, OAuthAccounts, Recovery, SessionRotation}
+  alias ${ApiNameCamel}.Accounts.{
+    AccountInvitations,
+    Invitation,
+    OAuthAccounts,
+    Recovery,
+    SessionRotation
+  }
 
   @path "/dev/dashboard/admin"
 
@@ -644,6 +672,30 @@ const admin_dashboard_test = ({
     {[fresh], 1} = Admin.pending_invitations()
     assert fresh.email == "guest@example.com"
     refute fresh.id == old.id
+  end
+
+  test "resending keeps an invitation in its account, and the old one when no new one can be made" do
+    [admin, owner] = [app_admin(), user()]
+    account = account(owner, "Team")
+    invite = &AccountInvitations.invite(account, owner, %{"email" => &1})
+    {:ok, old} = invite.("team@example.com")
+    assert {:ok, _email} = Admin.resend_invitation(old.id, admin)
+    assert [%{account_id: id}] = AccountInvitations.pending(account.id)
+    assert id == account.id
+
+    joined = user()
+    {:ok, late} = invite.(joined.email)
+    {:ok, _member} = Accounts.add_account_member(account, joined)
+    assert {:error, :already_member} = Admin.resend_invitation(late.id, admin)
+    assert late.id in Enum.map(AccountInvitations.pending(account.id), & &1.id)
+
+    {:ok, i} = invite.("click@example.com")
+    {:ok, view, _html} = live(browser(build_conn(), admin), "#{@path}?nav=invitations")
+    view |> element(~s([phx-click="resend_invitation"][phx-value-id="#{i.id}"])) |> render_click()
+    fresh = Enum.find(AccountInvitations.pending(account.id), &(&1.email == i.email))
+    refute fresh.id == i.id
+    view |> element(~s([phx-click="withdraw_invitation"][phx-value-id="#{fresh.id}"])) |> render_click()
+    refute fresh.id in Enum.map(AccountInvitations.pending(account.id), & &1.id)
   end
 
   test "resetting recovery codes issues a fresh full set" do

@@ -134,14 +134,19 @@ const open_checkout = ({ Web, Repo }: PaymentsAppData) => `defmodule ${Web}.Paym
     |> Enum.map(&{&1, kind})
   end
 
-  @doc "Ends the page of a deleted account. One that cannot be ended is read until it expires"
+  @doc """
+  Ends the page of a deleted or disabled account, unless it is paid by now. One that cannot be
+  ended is read until it expires
+  """
   def close(account_id, kind) do
-    case find(account_id, kind) do
-      %{status: "pending", checkout_id: id} = open when is_binary(id) ->
-        with {:error, :checkout_open} <- end_page(open), do: {:ok, open}
-
-      _none ->
-        refresh(account_id, kind)
+    with {:ok, _read} <- refresh(account_id, kind),
+         %{status: "pending", checkout_id: id} = open when is_binary(id) <- find(account_id, kind),
+         {:error, :checkout_open} <- end_page(open) do
+      {:ok, open}
+    else
+      nil -> {:ok, nil}
+      %Payment{} = opening -> {:ok, opening}
+      answer -> answer
     end
   end
 

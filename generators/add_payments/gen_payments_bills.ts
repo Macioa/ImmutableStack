@@ -93,6 +93,7 @@ const bills = ({ Web, Repo }: PaymentsAppData) => `defmodule ${Web}.Payments.Bil
       provider_payment_id: bill.payment_id || payment.provider_payment_id,
       kind: if(Decimal.negative?(bill.total), do: "credit", else: "charge"),
       amount: amount(bill),
+      credit_used: bill[:credit_used] || 0,
       currency: bill.currency,
       status: if(payment.status in @refunded, do: payment.status, else: bill.status),
       checkout_url: bill[:url] || payment.checkout_url,
@@ -147,18 +148,25 @@ const bills = ({ Web, Repo }: PaymentsAppData) => `defmodule ${Web}.Payments.Bil
 
   @doc """
   What the buyer paid for the part of the period still to come; nothing during a trial, or while
-  its bill is not paid
+  its bill is not paid. :with_credit counts what their credit paid of the bill too: giving the
+  charge back leaves that with the plan
   """
-  def unused(%Subscription{status: status}) when status in ~w(trialing past_due unpaid paused),
-    do: Decimal.new(0)
+  def unused(subscription, counted \\\\ :charged)
 
-  def unused(%Subscription{current_period_start: start, current_period_end: ends} = subscription) do
+  def unused(%Subscription{status: status}, _counted)
+      when status in ~w(trialing past_due unpaid paused),
+      do: Decimal.new(0)
+
+  def unused(%Subscription{} = subscription, counted) do
+    %{current_period_start: start, current_period_end: ends} = subscription
+
     with %DateTime{} <- start,
          %DateTime{} <- ends,
          left when left > 0 <- DateTime.diff(ends, DateTime.utc_now()),
          %Payment{} = payment <- current(subscription) do
       payment
       |> kept()
+      |> Decimal.add(credit(counted, payment, subscription))
       |> Decimal.mult(left)
       |> Decimal.div(DateTime.diff(ends, start))
       |> Decimal.round(decimals(payment.currency), :down)
@@ -174,6 +182,19 @@ const bills = ({ Web, Repo }: PaymentsAppData) => `defmodule ${Web}.Payments.Bil
       payment -> kept(payment)
     end
   end
+
+  # A renewal's bill also evens out members who came and went, so it counts up to the plan's price
+  defp credit(:with_credit, %{kind: "charge", amount: amount, credit_used: used}, subscription) do
+    %{plan: plan, quantity: quantity} = Repo.preload(subscription, :plan)
+
+    plan.price
+    |> Decimal.mult(quantity)
+    |> Decimal.sub(amount)
+    |> Decimal.min(used)
+    |> Decimal.max(0)
+  end
+
+  defp credit(_counted, _payment, _subscription), do: Decimal.new(0)
 
   defp kept(%Payment{kind: "credit"}), do: Decimal.new(0)
 

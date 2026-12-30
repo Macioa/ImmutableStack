@@ -12,6 +12,7 @@ import { generateFile } from "..";
 import type { PaymentsAppData } from "./payments_app_data";
 
 const subscriptions_test = ({
+  AppNameCamel,
   Web,
   Repo,
   AuthWeb,
@@ -24,6 +25,7 @@ const subscriptions_test = ({
 
   alias ${AuthWeb}.Accounts
   alias ${AuthWeb}.Accounts.{Account, Offers, User}
+  alias ${AuthWeb}.Admin.Locks
 
   alias ${AuthRepo}, as: AuthRepo
 
@@ -279,6 +281,38 @@ const subscriptions_test = ({
       assert {:error, :covered_below} = Payments.checkout(c.owner, order(c.group, c.wide))
     end
 
+    test "a canceled plan comes back in no way once the account above has one", c do
+      sub = account("Sub", c.owner, c.group)
+      subscribe(c.owner, sub, c.plans.basic)
+      {:ok, _} = Subscriptions.cancel(c.owner, sub.id)
+      subscribe(c.owner, c.group, c.plans.seats)
+
+      assert {:error, :covered_above} = Subscriptions.resume(c.owner, sub.id)
+      assert {:error, :covered_above} = Subscriptions.switch(c.owner, order(sub, c.plans.pro))
+      assert Subscriptions.held(sub.id).cancel_at_period_end
+    end
+
+    test "a purchase waits while a plan above is being changed", c do
+      sub = account("Sub", c.owner, c.group)
+      above = subscribe(c.owner, c.group, c.plans.basic)
+      switching = %{switching_at: DateTime.utc_now(:second)}
+      above |> Ecto.Changeset.change(switching) |> Repo.update!()
+
+      assert {:error, :checkout_busy} = Payments.checkout(c.owner, order(sub, c.plans.basic))
+    end
+
+    test "a plan that comes under one covering it ends, and its unused time is refunded", c do
+      other = account("Other", c.owner)
+      own = subscribe(c.owner, other, c.plans.basic)
+      subscribe(c.owner, c.group, c.plans.seats)
+      {:ok, _moved} = Accounts.move_account(other, c.group.id)
+      Subscriptions.reconcile_accounts([other.id])
+
+      assert plan_names(other) == ["Seats"]
+      assert %{status: "canceled", credit_paid_at: %DateTime{}} = Repo.get!(Subscription, own.id)
+      assert [{"charge", "partially_refunded", "30.00"}] = history(other)
+    end
+
     test "a second subscription that started unnoticed is closed by the recheck", c do
       refunds_before = map_size(Fake.refunds())
       {:ok, first} = Payments.checkout(c.owner, order(c.group, c.plans.basic))
@@ -319,6 +353,29 @@ const subscriptions_test = ({
       assert {:error, :forbidden} = Subscriptions.resume(c.owner, c.group.id)
       sub = account("Sub", c.owner, c.group)
       assert {:error, :forbidden} = Payments.checkout(c.owner, order(sub, c.plans.basic))
+    end
+
+    test "has its open page ended when it is disabled, with those beneath it", c do
+      sub = account("Sub", c.owner, c.group)
+      {:ok, payment} = Payments.checkout(c.owner, order(sub, c.plans.basic))
+      Phoenix.PubSub.subscribe(${AppNameCamel}.PubSub, Accounts.members_topic())
+      {:ok, _group} = Locks.set_account_disabled(c.group.id, true)
+      assert_receive {:account_members_changed, ids}
+      Subscriptions.reconcile_accounts(ids)
+
+      assert Repo.get!(Payment, payment.id).status == "canceled"
+      assert {:error, :ended} = Fake.complete(payment.checkout_id)
+    end
+
+    test "shows its plan to its owner alone", c do
+      subscribe(c.owner, c.group, c.plans.basic)
+      assert Subscriptions.of_disabled_accounts(c.owner) == []
+      {:ok, _group} = Locks.set_account_disabled(c.group.id, true)
+
+      assert [%{account_name: "Group", subscription: %{plan: %{name: "Basic"}}}] =
+               Subscriptions.of_disabled_accounts(c.owner)
+
+      assert Subscriptions.of_disabled_accounts(user()) == []
     end
   end
 
@@ -393,6 +450,16 @@ const subscriptions_test = ({
 
       {:ok, preview} = Subscriptions.preview(owner, order(group, plans.pro))
       assert close?(preview.credit, "10") and close?(preview.charge_today, "40")
+    end
+
+    test "a bill given back leaves the plan what the buyer's credit paid of it", c do
+      subscribe(c.owner, c.group, c.plans.basic)
+      {:ok, _} = Subscriptions.switch(c.owner, order(c.group, c.plans.pro))
+      charge = Bills.last_charge(Subscriptions.held(c.group.id))
+      Fake.refund_in_dashboard(charge.provider_payment_id, charge.amount)
+
+      {:ok, preview} = Subscriptions.preview(c.owner, order(c.group, c.plans.basic))
+      assert close?(preview.credit, "30") and close?(preview.charge_today, "0")
     end
 
     test "a second switch credits the plan of now, not the one before", c do
@@ -588,6 +655,33 @@ const subscriptions_test = ({
       subscription |> Subscription.changeset(%{status: "past_due"}) |> Repo.update!()
       Subscriptions.reconcile_all()
       assert Subscriptions.held(group.id).status == "active"
+    end
+
+    test "a switch whose answer was lost is read by the recheck", c do
+      subscription = subscribe(c.owner, c.group, c.plans.basic)
+      long_ago = DateTime.add(DateTime.utc_now(:second), -1, :day)
+      subscription |> Ecto.Changeset.change(switching_at: long_ago) |> Repo.update!()
+      {:ok, _} = Fake.end_subscription("stripe", subscription.provider_subscription_id, nil)
+      Subscriptions.reconcile_all()
+
+      assert %{status: "canceled", switching_at: nil} = Repo.get!(Subscription, subscription.id)
+    end
+
+    test "a cancel that a failed switch took back at the provider is made again", c do
+      subscription = subscribe(c.owner, c.group, c.plans.basic)
+      {:ok, _} = Subscriptions.cancel(c.owner, c.group.id)
+      long_ago = DateTime.add(DateTime.utc_now(:second), -1, :day)
+
+      Subscription
+      |> Repo.get!(subscription.id)
+      |> Ecto.Changeset.change(switching_at: long_ago)
+      |> Repo.update!()
+
+      {:ok, _} = Fake.resume_subscription("stripe", subscription.provider_subscription_id, nil)
+      Subscriptions.reconcile_all()
+
+      {:ok, there} = Fake.fetch_subscription("stripe", subscription.provider_subscription_id, nil)
+      assert there.cancel_at_period_end
     end
 
     test "one that cannot be read does not stop the others", c do

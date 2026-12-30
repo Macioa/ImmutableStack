@@ -15,7 +15,10 @@ import { format } from "@/utils/format";
 import { log } from "@/utils/logger";
 import { join } from "@/utils/path";
 
-/** Each place the window names its sections, and what Billing adds after it */
+/**
+ * Each place the window names its sections, and what Billing adds after it. It is for the account's
+ * admins, and for who has no active account left: they cancel a disabled one's plan there
+ */
 const EDITS: [RegExp, string][] = [
   [/\n  ApartmentOutlined,\n/, "  CreditCardOutlined,\n"],
   [
@@ -23,11 +26,25 @@ const EDITS: [RegExp, string][] = [
     'import { BillingPanel } from "../../billing/BillingPanel";\n',
   ],
   [/\n  \| "account-security"\n/, '  | "billing"\n'],
+  [/\nconst navigation = \(isAdmin: boolean/, ", paysHere: boolean"],
   [
-    /\n *\{ key: "access", icon: <KeyOutlined \/>, label: "Access" \},\n/,
-    '            { key: "billing", icon: <CreditCardOutlined />, label: "Billing" },\n',
+    /\n *\{ key: "team", icon: <TeamOutlined \/>, label: "Team" \},\n/,
+    `      ...(paysHere
+        ? [{ key: "billing", icon: <CreditCardOutlined />, label: "Billing" }]
+        : []),
+`,
   ],
-  [/\nconst adminOnly: Section\[\] = \["access", /, '"billing", '],
+  [
+    /\n *isAdmin = !!useSelector\(selectCurrentAccount\)\?\.admin,\n/,
+    `    hasAccount = !!useSelector(selectCurrentAccount),
+    paysHere = isAdmin || !hasAccount,
+`,
+  ],
+  [
+    /\n *section = adminOnly\.includes\(chosen\) && !isAdmin/,
+    ' || (chosen === "billing" && !paysHere)',
+  ],
+  [/\n *items=\{navigation\(isAdmin/, ", paysHere"],
   [/\n  access: AccessPanel,\n/, "  billing: BillingPanel,\n"],
 ];
 

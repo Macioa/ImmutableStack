@@ -40,6 +40,14 @@ const access = ({ Web, AuthWeb, AuthRepo }: PaymentsAppData) => `defmodule ${Web
   def buy?(user, account_id),
     do: manage?(user, account_id) and not Accounts.account_disabled?(account_id)
 
+  @doc "The disabled accounts the user owns, there or from above. No other list has them"
+  def disabled_accounts(%User{id: user_id}) do
+    owned = AuthRepo.all(from(a in Account, where: a.owner_id == ^user_id, select: a.id))
+    ids = Enum.uniq(owned ++ Enum.flat_map(owned, &Accounts.descendant_ids/1))
+    disabled = ids -- Accounts.active_ids(ids)
+    AuthRepo.all(from(a in Account, where: a.id in ^disabled, order_by: a.name))
+  end
+
   @doc "true when the user is a member of the account, or manages it"
   def view?(%User{} = user, account_id),
     do: manage?(user, account_id) or Accounts.account_member?(account_id, user)
@@ -121,8 +129,10 @@ const subscriptions = ({
   A trial has nothing to give back, so a switch keeps it going. A charge that was refunded is not
   credited again. An account has one open checkout (\`${Web}.Payments.OpenCheckout\`), and buys no
   plan for people another plan is billed for already: one from above that covers it, or one of a
-  subaccount it would cover. Should two be paid all the same, opened before that rule or outside the
-  app, the later one is closed and refunded whole.
+  subaccount it would cover. The same holds for taking back a cancel, and for switching a canceled
+  plan. Should an account have two all the same, opened before that rule or outside the app, the
+  later one is closed and refunded whole. One that comes under a plan covering it, as when its account
+  is moved, is closed and its unused time refunded.
   """
   import Ecto.Query
 
@@ -189,6 +199,22 @@ const subscriptions = ({
   def current(account_id),
     do: held(account_id) || account_id |> Payments.active_subscriptions() |> List.first()
 
+  @doc "Plans whose payment page is open and that would cover the account once paid"
+  def opening(account_id) do
+    above = account_id |> Payments.account_chain() |> Enum.drop(1)
+
+    from(s in Subscription,
+      join: b in BillingAccount,
+      on: b.id == s.billing_account_id,
+      join: p in assoc(s, :plan),
+      where: s.status == "incomplete",
+      where:
+        b.account_id == ^account_id or (b.account_id in ^above and p.coverage == "subtree"),
+      preload: [plan: p]
+    )
+    |> Repo.all()
+  end
+
   @doc """
   Whether a new subscription may start: {:ok, nil}, or {:ok, canceled} when it takes over from one
   that still has paid time left.
@@ -208,29 +234,58 @@ const subscriptions = ({
     end
   end
 
-  # An open page counts too: it may be paid any moment. A plan that ends does not
-  defp billed_once(account_id, plan) do
+  @doc """
+  :ok when nobody the plan would cover is billed for another account's plan. An open page counts
+  too: it may be paid any moment. A plan that ends does not.
+
+  Asked before a purchase, and again once it is written down: of two accounts buying at the same
+  moment, at least one then sees the other
+  """
+  def billed_once(account_id, plan) do
     above = account_id |> Payments.account_chain() |> Enum.drop(1)
 
     cond do
       billed?(above, ["subtree"]) -> {:error, :covered_above}
-      plan.coverage == "self" -> :ok
-      billed?(Accounts.descendant_ids(account_id), ~w(self subtree)) -> {:error, :covered_below}
-      true -> :ok
+      plan.coverage == "self" -> not_changing(above)
+      true -> billed_once_below(Accounts.descendant_ids(account_id), above)
     end
   end
 
-  defp billed?(account_ids, coverages) do
-    Repo.exists?(
-      from(s in Subscription,
-        join: b in BillingAccount,
-        on: b.id == s.billing_account_id,
-        join: p in assoc(s, :plan),
-        where: b.account_id in ^account_ids and p.coverage in ^coverages,
-        where: s.status in ^["incomplete" | @running] and is_nil(s.credit_due),
-        where: not s.cancel_at_period_end
-      )
+  defp billed_once_below(below, above) do
+    if billed?(below, ~w(self subtree)),
+      do: {:error, :covered_below},
+      else: not_changing(below ++ above)
+  end
+
+  # A switch or a cancel taken back may be about to cover the same people
+  defp not_changing(account_ids) do
+    changing = where(plans_of(account_ids), [s], s.switching_at >= ^given_up())
+    if Repo.exists?(changing), do: {:error, :checkout_busy}, else: :ok
+  end
+
+  defp billed?(account_ids, coverages, statuses \\\\ ["incomplete" | @running]) do
+    account_ids
+    |> plans_of()
+    |> where([s, _b, p], p.coverage in ^coverages and s.status in ^statuses)
+    |> where([s], not s.cancel_at_period_end)
+    |> Repo.exists?()
+  end
+
+  defp plans_of(account_ids) do
+    from(s in Subscription,
+      join: b in BillingAccount,
+      on: b.id == s.billing_account_id,
+      join: p in assoc(s, :plan),
+      where: b.account_id in ^account_ids and is_nil(s.credit_due)
     )
+  end
+
+  defp covered_above?(%{billing_account_id: id}) do
+    id
+    |> Payments.account_id()
+    |> Payments.account_chain()
+    |> Enum.drop(1)
+    |> billed?(["subtree"], @started)
   end
 
   defp replaceable(nil), do: {:ok, nil}
@@ -268,12 +323,13 @@ const subscriptions = ({
     do: {:ok, %{credit: Decimal.new(0), charge_today: Decimal.new(0), next_bill: price}}
 
   defp costs(change, price) do
-    with {:ok, %{total: total, charge_today: today}} <- Gateway.preview_change(change) do
+    with {:ok, %{total: total, charge_today: today, left_over: left_over}} <-
+           Gateway.preview_change(change) do
       {:ok,
        %{
          credit: price |> Decimal.sub(total) |> Decimal.max(0),
          charge_today: today,
-         next_bill: total |> Decimal.min(0) |> Decimal.add(price) |> Decimal.max(0)
+         next_bill: price |> Decimal.sub(left_over) |> Decimal.max(0)
        }}
     end
   end
@@ -319,24 +375,34 @@ const subscriptions = ({
       else: buy_again(user, held, plan, params)
   end
 
-  defp one_at_a_time(%{id: id}, switch) do
-    now = DateTime.utc_now(:second)
-    given_up = DateTime.add(now, -@switch_seconds)
+  defp given_up, do: DateTime.add(DateTime.utc_now(:second), -@switch_seconds)
+
+  # A change that failed leaves a time long past: it holds nothing up, and the recheck reads what
+  # the provider made of it
+  defp one_at_a_time(%{id: id}, change) do
     mine = from(s in Subscription, where: s.id == ^id)
-    free = where(mine, [s], is_nil(s.switching_at) or s.switching_at < ^given_up)
+    free = where(mine, [s], is_nil(s.switching_at) or s.switching_at < ^given_up())
 
-    case Repo.update_all(free, set: [switching_at: now]) do
-      {1, _} ->
-        try do
-          switch.()
-        after
-          Repo.update_all(mine, set: [switching_at: nil])
-        end
-
-      {0, _} ->
-        {:error, :checkout_busy}
+    case Repo.update_all(free, set: [switching_at: DateTime.utc_now(:second)]) do
+      {1, _} -> changed(change, &Repo.update_all(mine, set: [switching_at: &1]))
+      {0, _} -> {:error, :checkout_busy}
     end
   end
+
+  defp changed(change, let_go) do
+    answer = change.()
+    let_go.(if match?({:ok, _}, answer), do: nil, else: unsettled())
+    answer
+  catch
+    kind, reason ->
+      let_go.(unsettled())
+      :erlang.raise(kind, reason, __STACKTRACE__)
+  end
+
+  defp unsettled, do: DateTime.add(given_up(), -1, :day)
+
+  defp unsettled?(%{switching_at: nil}), do: false
+  defp unsettled?(%{switching_at: at}), do: DateTime.before?(at, given_up())
 
   defp switch_in_place(held, plan) do
     with {:ok, change} <- change(held, plan),
@@ -372,17 +438,20 @@ const subscriptions = ({
            Payments.offered_plan("subscription", plan_id, account_id) || {:error, :plan_not_found},
          :ok <- switchable(held, plan),
          true <- Limits.fits?(plan, account_id) || {:error, :too_many_members},
-         :ok <- widened_alone(held, plan, account_id) do
+         :ok <- newly_billed_once(held, plan, account_id) do
       {:ok, held, plan}
     end
   end
 
   defp switch_of(_user, _params), do: {:error, :bad_request}
 
-  defp widened_alone(%{plan: %{coverage: "self"}}, %{coverage: "subtree"} = plan, account_id),
+  defp newly_billed_once(%{plan: %{coverage: "self"}}, %{coverage: "subtree"} = plan, account_id),
     do: billed_once(account_id, plan)
 
-  defp widened_alone(_held, _plan, _account_id), do: :ok
+  defp newly_billed_once(%{cancel_at_period_end: true}, plan, account_id),
+    do: billed_once(account_id, plan)
+
+  defp newly_billed_once(_held, _plan, _account_id), do: :ok
 
   defp switchable(held, plan) do
     cond do
@@ -405,9 +474,11 @@ const subscriptions = ({
       quantity = Members.quantity(plan, Payments.account_id(held.billing_account_id))
       {bill, credit} = bill_for(held)
       change = change_to(held, quantity, bill)
-      {:ok, Map.merge(change, %{price_id: price_id, credit: credit})}
+      {:ok, Map.merge(change, %{price_id: price_id, credit: credit, credit_for: bill_id(held)})}
     end
   end
+
+  defp bill_id(held), do: with(%{id: id} <- Bills.current(held), do: id)
 
   defp change_to(subscription, quantity, bill) do
     %{
@@ -426,10 +497,17 @@ const subscriptions = ({
 
   defp bill_for(held) do
     case Bills.current(held) do
-      %{status: "refunded"} -> {:full, Decimal.new(0)}
-      %{status: "partially_refunded"} -> {:full, Bills.unused(held)}
-      _paid -> {:now, Decimal.new(0)}
+      %{status: "paid"} -> {:now, Decimal.new(0)}
+      nil -> {:now, Decimal.new(0)}
+      _refunded -> {:full, Bills.unused(held, :with_credit)}
     end
+  end
+
+  @doc "The running plans of the disabled accounts the user owns, there or from above, each with its account"
+  def of_disabled_accounts(user) do
+    for %{id: id, name: name} <- Access.disabled_accounts(user),
+        %{} = subscription <- [held(id)],
+        do: %{account_name: name, subscription: subscription}
   end
 
   @doc "Cancels the account's subscription; it stays until the period already paid for ends"
@@ -447,7 +525,8 @@ const subscriptions = ({
     do: {:ok, with_plan(subscription)}
 
   def cancel(%Subscription{} = subscription) do
-    with {:ok, subscription} <- sync(subscription), do: cancel_running(subscription)
+    with {:ok, %{id: id} = subscription} <- sync(subscription),
+         do: one_at_a_time(subscription, fn -> Subscription |> Repo.get!(id) |> cancel_running() end)
   end
 
   defp cancel_running(%{status: "canceled"} = subscription), do: {:ok, with_plan(subscription)}
@@ -466,12 +545,12 @@ const subscriptions = ({
     with true <- Access.buy?(user, account_id) || {:error, :forbidden},
          {:ok, held} <- managed(user, account_id),
          :ok <- resumable(held),
-         {:ok, state} <-
-           Gateway.resume_subscription(
-             held.provider,
-             held.provider_subscription_id,
-             held.tenant_id
-           ),
+         do: one_at_a_time(held, fn -> go_on(held, account_id) end)
+  end
+
+  defp go_on(%{provider: provider, provider_subscription_id: id} = held, account_id) do
+    with :ok <- billed_once(account_id, held.plan),
+         {:ok, state} <- Gateway.resume_subscription(provider, id, held.tenant_id),
          {:ok, subscription} <- store(held, state),
          do: {:ok, with_plan(subscription)}
   end
@@ -496,22 +575,35 @@ const subscriptions = ({
     end
   end
 
-  defp read(%{provider: provider, provider_subscription_id: id} = subscription) do
-    with {:ok, state} <- Gateway.fetch_subscription(provider, id, subscription.tenant_id),
+  defp read(%{id: id}, tries \\\\ 3) do
+    subscription = Repo.get!(Subscription, id)
+    %{provider: provider, provider_subscription_id: provider_id} = subscription
+
+    with {:ok, state} <- Gateway.fetch_subscription(provider, provider_id, subscription.tenant_id),
          {:ok, bills} <- Bills.read(subscription),
          {:ok, subscription} <- keep(subscription, state, bills),
-         {:ok, _charge} <- Bills.sync_refund(subscription),
-         do: {:ok, subscription}
+         {:ok, _charge} <- Bills.sync_refund(subscription) do
+      {:ok, subscription}
+    else
+      {:error, :changed_meanwhile} when tries > 1 -> read(%{id: id}, tries - 1)
+      error -> error
+    end
   end
 
   # A subscription counts as started only together with its bills, so whoever has to close it
-  # knows what was paid
+  # knows what was paid. An answer from before a cancel or a switch must not undo it here
   defp keep(before, state, bills) do
     Repo.transaction(fn ->
+      if changed_since?(before), do: Repo.rollback(:changed_meanwhile)
       {:ok, subscription} = store(before, state)
       :ok = Bills.keep(subscription, bills)
       subscription
     end)
+  end
+
+  defp changed_since?(%{id: id} = before) do
+    kept = [:status, :plan_id, :quantity, :cancel_at_period_end]
+    Subscription |> Repo.get!(id) |> Map.take(kept) != Map.take(before, kept)
   end
 
   defp store(%{billing_account_id: billing_id, provider: provider} = subscription, state) do
@@ -544,6 +636,7 @@ const subscriptions = ({
        when status in @started do
     with {:ok, _old} <- close_replaced(subscription),
          {:ok, _closed} <- close_second(subscription),
+         {:ok, _closed} <- close_covered(subscription),
          do: count_again(before, Repo.get!(Subscription, subscription.id))
   end
 
@@ -568,6 +661,14 @@ const subscriptions = ({
       [] -> {:ok, subscription}
       others -> close_one([subscription | others])
     end
+  end
+
+  defp close_covered(%{cancel_at_period_end: true} = subscription), do: {:ok, subscription}
+
+  defp close_covered(subscription) do
+    if covered_above?(subscription),
+      do: Subscription |> Repo.get!(subscription.id) |> read_and_close(&Bills.unused/1),
+      else: {:ok, subscription}
   end
 
   # The one that was replaced goes, whichever of the two is checked first
@@ -681,15 +782,19 @@ const subscriptions = ({
     check.(record)
   rescue
     error -> {:error, error}
+  catch
+    :exit, reason -> {:error, {:exit, reason}}
   end
 
   defp first_error(answers), do: Enum.find(answers, {:ok, :read}, &match?({:error, _}, &1))
 
   defp recheck_page({account_id, kind}) do
-    if account?(account_id),
+    if active?(account_id),
       do: OpenCheckout.refresh(account_id, kind),
       else: OpenCheckout.close(account_id, kind)
   end
+
+  defp active?(id), do: account?(id) and not Accounts.account_disabled?(id)
 
   defp account?(id), do: AuthRepo.exists?(from(a in Account, where: a.id == ^id))
 
@@ -697,11 +802,14 @@ const subscriptions = ({
     with {:ok, subscription} <- Bills.sync(subscription), do: finish_closing(subscription)
   end
 
-  @doc "Checks the subscriptions that cover these accounts, after their members changed"
+  @doc """
+  Checks the subscriptions that cover these accounts, after their members changed, and ends the
+  open pages of the deleted and disabled ones
+  """
   def reconcile_accounts(account_ids) do
     covering = account_ids |> Enum.flat_map(&[&1 | Payments.account_chain(&1)]) |> Enum.uniq()
     covered = where(running(), [_s, b], b.account_id in ^covering)
-    gone = for {id, kind} <- OpenCheckout.pages(), id in account_ids, not account?(id), do: {id, kind}
+    gone = for {id, kind} <- OpenCheckout.pages(), id in account_ids, not active?(id), do: {id, kind}
 
     each(gone, &recheck_page/1) ++ each(Repo.all(covered), &reconcile/1)
   end
@@ -722,8 +830,27 @@ const subscriptions = ({
     end
   end
 
-  defp catch_up(subscription),
-    do: if(behind?(subscription), do: sync(subscription), else: {:ok, subscription})
+  defp catch_up(subscription) do
+    cond do
+      unsettled?(subscription) -> settle_change(subscription)
+      behind?(subscription) -> sync(subscription)
+      true -> {:ok, subscription}
+    end
+  end
+
+  # A failed switch may have taken the cancel back at the provider, and the plan would renew
+  defp settle_change(%{id: id, plan_id: plan_id, cancel_at_period_end: ends?} = before) do
+    with {:ok, subscription} <- sync(before),
+         {:ok, subscription} <- cancel_again(subscription, plan_id, ends?) do
+      Repo.update_all(from(s in Subscription, where: s.id == ^id), set: [switching_at: nil])
+      {:ok, subscription}
+    end
+  end
+
+  defp cancel_again(%{plan_id: plan_id, cancel_at_period_end: false} = still, plan_id, true),
+    do: cancel(still)
+
+  defp cancel_again(subscription, _plan_id, _ends?), do: {:ok, subscription}
 
   defp behind?(%{status: status}) when status in @overdue, do: true
   defp behind?(%{current_period_end: nil}), do: true
@@ -731,7 +858,10 @@ const subscriptions = ({
   defp behind?(%{current_period_end: ends} = subscription),
     do:
       DateTime.before?(ends, DateTime.utc_now()) or replaced_runs?(subscription) or
-        others_running(subscription) != []
+        others_running(subscription) != [] or covered_meanwhile?(subscription)
+
+  defp covered_meanwhile?(%{status: status, cancel_at_period_end: ends?} = subscription),
+    do: status in @started and not ends? and covered_above?(subscription)
 
   defp replaced_runs?(%{replaces_id: nil}), do: false
 
@@ -833,6 +963,8 @@ const member_billing = ({
         do: Logger.warning("A subscription could not be updated: #{inspect(reason)}")
   rescue
     error -> Logger.error("Subscriptions could not be checked: #{Exception.message(error)}")
+  catch
+    :exit, reason -> Logger.error("Subscriptions could not be checked: #{inspect(reason)}")
   end
 end
 `;

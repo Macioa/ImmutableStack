@@ -33,7 +33,8 @@ const limits = ({ Web, BillingApp }: PaymentsAppData) => `defmodule ${Web}.Payme
       # => 20, or nil for no limit
 
   "members" counts each person once, over every account the plan covers. Where a plan from above
-  covers an account that has its own, there must be room in both. The auth app asks
+  covers an account that has its own, there must be room in both. A plan whose payment page is open
+  counts as well, so nobody joins who would not fit once it is paid. The auth app asks
   \`allow_member/2\` before someone joins or an account moves, through its :member_limit setting.
   """
   alias ${Web}.Payments
@@ -50,17 +51,14 @@ const limits = ({ Web, BillingApp }: PaymentsAppData) => `defmodule ${Web}.Payme
   list is the people of an account that moves beneath this one: they count when the plan covers it
   """
   def allow_member(account_id, user_ids) when is_list(user_ids) do
-    account_id
-    |> covering()
+    (covering(account_id) ++ Subscriptions.opening(account_id))
     |> Enum.filter(&(&1.plan.coverage == "subtree"))
     |> room_in_all(account_id, user_ids)
   end
 
   def allow_member(account_id, user_id) do
-    case covering(account_id) do
-      [] -> room(nil, account_id, [user_id])
-      subscriptions -> room_in_all(subscriptions, account_id, [user_id])
-    end
+    held = with [] <- covering(account_id), do: [nil]
+    room_in_all(held ++ Subscriptions.opening(account_id), account_id, [user_id])
   end
 
   defp covering(account_id) do
@@ -247,6 +245,12 @@ const limits_test = ({
     crew = account("Crew", owner)
     {:ok, _member} = add(crew)
     assert {:error, :too_many_members} = Payments.checkout(owner, order(crew, solo))
+  end
+
+  test "nobody joins who would not fit once the open page is paid", %{owner: owner, group: group} do
+    {:ok, _payment} = Payments.checkout(owner, order(group, plan("Two", %{"members" => 2})))
+    assert {:ok, _member} = add(group)
+    assert {:error, :member_limit} = add(group)
   end
 
   test "a covering plan's limit also counts beneath an account with its own plan", %{
