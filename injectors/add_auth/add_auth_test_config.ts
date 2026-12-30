@@ -40,6 +40,9 @@ config :${AppNameSnake}_web, ${AppNameCamel}Web.Endpoint, server: browser_tests?
 # The dev dashboard and its Admin tab are tested through their real route
 config :${AppNameSnake}_${ApiNameSnake}, dev_routes: true
 
+# Tests send the notices of admin changes themselves (Accounts.NoticeMailer)
+config :${AppNameSnake}_${ApiNameSnake}, :notice_mailer, false
+
 # runtime.exs puts the web endpoint on PORT (4000) in every environment.
 config :${AppNameSnake}, CORSPlug,
   origin: ["http://localhost:#{System.get_env("PORT", "4000")}", "http://localhost:4002"],

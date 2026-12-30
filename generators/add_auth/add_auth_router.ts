@@ -104,6 +104,7 @@ defmodule ${ApiNameCamel}.Router do
     post("/oauth/token", SwaggerOAuthController, :token)
     delete("/users/log_out", UserSessionJSONController, :delete)
     post("/users/token", ApiTokenJSONController, :create)
+    post("/users/locked/appeal", NoticeJSONController, :appeal_lock)
   end
 
   scope "/api", ${ApiNameCamel} do
@@ -134,6 +135,9 @@ defmodule ${ApiNameCamel}.Router do
     get("/users/oauth", OAuthAccountJSONController, :index)
     post("/users/oauth/link", OAuthAccountJSONController, :link)
     delete("/users/oauth/:id", OAuthAccountJSONController, :delete)
+    get("/users/notices", NoticeJSONController, :index)
+    post("/users/notices/:id/appeal", NoticeJSONController, :appeal)
+    put("/users/notices/:id/dismiss", NoticeJSONController, :dismiss)
     get("/accounts", AccountJSONController, :index)
     post("/accounts", AccountJSONController, :create)
     put("/accounts/:id", AccountJSONController, :update)
@@ -147,6 +151,9 @@ defmodule ${ApiNameCamel}.Router do
     get("/accounts/:id/invitations", AccountInvitationJSONController, :index)
     post("/accounts/:id/invitations", AccountInvitationJSONController, :create)
     delete("/accounts/:id/invitations/:invitation_id", AccountInvitationJSONController, :delete)
+    get("/accounts/:id/admin_logs", AccountLogJSONController, :index)
+    get("/accounts/:id/appeals", AccountLogJSONController, :appeals)
+    put("/account_appeals/:id", AccountLogJSONController, :decide)
     get("/accounts/:id/access", AccountAccessController, :index)
     post("/accounts/:id/access", AccountAccessController, :create)
     patch("/account_access/:id", AccountAccessController, :update)

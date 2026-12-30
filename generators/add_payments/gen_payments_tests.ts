@@ -250,6 +250,8 @@ const controller_test = (
 ) => `defmodule ${data.Web}.PaymentsJSONControllerTest do
   use ${data.Web}.ConnCase, async: false
 
+  import ${data.AuthWeb}.AuthTestHelpers, only: [by: 0]
+
   alias Ithibati.Identity.Sessions
 
   alias ${data.AuthWeb}.Accounts
@@ -306,7 +308,7 @@ ${setup(data)}
   } do
     account = %{account_id: master.id}
     member = user()
-    {:ok, _} = Accounts.add_account_member(master, member)
+    {:ok, _} = Accounts.add_account_member(master, member, by())
     path = "/api/payments/subscription"
 
     assert %{"data" => nil} = owner |> api() |> get(path, account) |> json_response(200)

@@ -21,9 +21,12 @@ const subscriptions_test = ({
   @moduledoc "Switching plans, canceling, member billing and bills, on the Fake gateway"
   use ${Web}.ConnCase, async: false
 
+  import ${AuthWeb}.AuthTestHelpers, only: [by: 0, by: 1]
+
   alias Ecto.Adapters.SQL.Sandbox
 
   alias ${AuthWeb}.Accounts
+  alias ${AuthWeb}.Accounts.{ChangeText, Notices}
   alias ${AuthWeb}.Accounts.{Account, Offers, User}
   alias ${AuthWeb}.Admin.Locks
 
@@ -125,8 +128,8 @@ const subscriptions_test = ({
   describe "who may change billing" do
     test "an account admin may, a member may only look, a stranger neither", %{group: group, plans: plans} do
       [admin, member] = [user(), user()]
-      {:ok, _} = Accounts.add_account_member(group, admin)
-      {:ok, _} = Accounts.add_account_member(group, member)
+      {:ok, _} = Accounts.add_account_member(group, admin, by())
+      {:ok, _} = Accounts.add_account_member(group, member, by())
       {:ok, _} = Offers.make_admin(group, admin)
 
       assert {:ok, _payment} = Payments.checkout(admin, order(group, plans.basic))
@@ -134,6 +137,49 @@ const subscriptions_test = ({
       assert Payments.Access.view?(member, group.id)
       refute Payments.Access.manage?(member, group.id)
       refute Payments.Access.view?(user(), group.id)
+    end
+  end
+
+  describe "a plan change is told to the people of the account" do
+    setup %{group: group} do
+      member = user()
+      {:ok, _} = Accounts.add_account_member(group, member, by())
+      {:ok, member: member}
+    end
+
+    defp told(user) do
+      {notices, _total} = Notices.page(user)
+      for %{log: %{action: "plan_" <> _} = log} <- notices, do: ChangeText.sentence(log)
+    end
+
+    test "when switched, canceled and taken back, without a price", c do
+      %{owner: owner, member: member, group: group, plans: plans} = c
+      subscribe(owner, group, plans.basic)
+      assert told(member) == []
+
+      {:ok, _} = Subscriptions.switch(owner, order(group, plans.pro))
+      {:ok, _} = Subscriptions.cancel(owner, group.id)
+      {:ok, _} = Subscriptions.cancel(owner, group.id)
+      {:ok, _} = Subscriptions.resume(owner, group.id)
+
+      assert Enum.sort(told(member)) ==
+               Enum.sort([
+                 "The plan of #{group.name} is now #{plans.pro.name}.",
+                 "The plan #{plans.pro.name} of #{group.name} was canceled.",
+                 "The plan #{plans.pro.name} of #{group.name} continues."
+               ])
+
+      assert told(owner) == []
+    end
+
+    test "once, when a plan sold anew is paid", c do
+      %{owner: owner, member: member, group: group, plans: plans} = c
+      subscribe(owner, group, plans.basic, "paypal")
+      {:ok, %{payment: payment}} = Subscriptions.switch(owner, order(group, plans.pro))
+      assert told(member) == []
+      pay(payment)
+      pay(payment)
+      assert told(member) == ["The plan of #{group.name} is now #{plans.pro.name}."]
     end
   end
 
@@ -305,7 +351,7 @@ const subscriptions_test = ({
       other = account("Other", c.owner)
       own = subscribe(c.owner, other, c.plans.basic)
       subscribe(c.owner, c.group, c.plans.seats)
-      {:ok, _moved} = Accounts.move_account(other, c.group.id)
+      {:ok, _moved} = Accounts.move_account(other, c.group.id, by())
       Subscriptions.reconcile_accounts([other.id])
 
       assert plan_names(other) == ["Seats"]
@@ -359,7 +405,7 @@ const subscriptions_test = ({
       sub = account("Sub", c.owner, c.group)
       {:ok, payment} = Payments.checkout(c.owner, order(sub, c.plans.basic))
       Phoenix.PubSub.subscribe(${AppNameCamel}.PubSub, Accounts.members_topic())
-      {:ok, _group} = Locks.set_account_disabled(c.group.id, true)
+      {:ok, _group} = Locks.set_account_disabled(c.group.id, true, by(c.owner))
       assert_receive {:account_members_changed, ids}
       Subscriptions.reconcile_accounts(ids)
 
@@ -370,7 +416,7 @@ const subscriptions_test = ({
     test "shows its plan to its owner alone", c do
       subscribe(c.owner, c.group, c.plans.basic)
       assert Subscriptions.of_disabled_accounts(c.owner) == []
-      {:ok, _group} = Locks.set_account_disabled(c.group.id, true)
+      {:ok, _group} = Locks.set_account_disabled(c.group.id, true, by())
 
       assert [%{account_name: "Group", subscription: %{plan: %{name: "Basic"}}}] =
                Subscriptions.of_disabled_accounts(c.owner)
@@ -696,7 +742,7 @@ const subscriptions_test = ({
 
     test "a deleted account's page is ended", %{owner: owner, group: group, plans: plans} do
       {:ok, payment} = Payments.checkout(owner, order(group, plans.basic))
-      {:ok, _} = Accounts.delete_account(group)
+      {:ok, _} = Accounts.delete_account(group, by())
       Subscriptions.reconcile_accounts([group.id])
       assert Repo.get!(Payment, payment.id).status == "canceled"
     end
@@ -765,9 +811,9 @@ const subscriptions_test = ({
     test "count each person once, in the account and beneath it", %{owner: owner, group: group, plans: plans} do
       team = account("Team", owner, group)
       member = user()
-      {:ok, _} = Accounts.add_account_member(group, member)
-      {:ok, _} = Accounts.add_account_member(team, member)
-      {:ok, _} = Accounts.add_account_member(team, user())
+      {:ok, _} = Accounts.add_account_member(group, member, by())
+      {:ok, _} = Accounts.add_account_member(team, member, by())
+      {:ok, _} = Accounts.add_account_member(team, user(), by())
       assert subscribe(owner, group, plans.seats).quantity == 3
       assert [{"charge", "paid", "30.00"}] = history(group)
     end
@@ -777,7 +823,7 @@ const subscriptions_test = ({
       member = user()
       members_changed = {:account_members_changed, [group.id]}
 
-      {:ok, _} = Accounts.add_account_member(group, member)
+      {:ok, _} = Accounts.add_account_member(group, member, by())
       {:noreply, _} = MemberBilling.handle_info(members_changed, nil)
       assert Subscriptions.held(group.id).quantity == 2
       assert [{"charge", "paid", "10.00"}] = history(group)
@@ -786,14 +832,14 @@ const subscriptions_test = ({
       {:ok, _} = Subscriptions.sync(subscription)
       assert {"charge", "paid", "20.00"} in history(group)
 
-      {:ok, 1} = Accounts.remove_account_member(group, member)
+      {:ok, 1} = Accounts.remove_account_member(group, member, by())
       {:noreply, _} = MemberBilling.handle_info(members_changed, nil)
       assert Subscriptions.held(group.id).quantity == 1
     end
 
     test "are not counted during a switch, and a flat plan is billed once", c do
       seats = subscribe(c.owner, c.group, c.plans.seats)
-      {:ok, _} = Accounts.add_account_member(c.group, user())
+      {:ok, _} = Accounts.add_account_member(c.group, user(), by())
       now = DateTime.utc_now(:second)
       switching = seats |> Ecto.Changeset.change(switching_at: now) |> Repo.update!()
       Subscriptions.reconcile_all()
@@ -812,7 +858,7 @@ const subscriptions_test = ({
 
     test "count who joined while the page was open", %{owner: owner, group: group, plans: plans} do
       {:ok, payment} = Payments.checkout(owner, order(group, plans.seats))
-      {:ok, _} = Accounts.add_account_member(group, user())
+      {:ok, _} = Accounts.add_account_member(group, user(), by())
       pay(payment)
       assert Subscriptions.held(group.id).quantity == 2
     end
@@ -820,14 +866,14 @@ const subscriptions_test = ({
     test "a moved subaccount and a missed announcement are counted too", %{owner: owner, group: group, plans: plans} do
       subscribe(owner, group, plans.seats)
       other = account("Other", user())
-      {:ok, _} = Accounts.move_account(other, group.id)
+      {:ok, _} = Accounts.move_account(other, group.id, by())
       Subscriptions.reconcile_all()
       assert Subscriptions.held(group.id).quantity == 2
     end
 
     test "a deleted account's subscription is canceled", %{owner: owner, group: group, plans: plans} do
       subscription = subscribe(owner, group, plans.basic)
-      {:ok, _} = Accounts.delete_account(group)
+      {:ok, _} = Accounts.delete_account(group, by())
       Subscriptions.reconcile_accounts([group.id])
       assert Repo.get!(Subscription, subscription.id).cancel_at_period_end
     end

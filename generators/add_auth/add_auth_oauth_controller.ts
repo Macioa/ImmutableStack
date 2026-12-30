@@ -42,7 +42,7 @@ const add_auth_oauth_controller = async ({
   use ${ApiNameCamel}, :controller
   use ImmSpecNSwag.DeclareAuth
 
-  alias ${ApiNameCamel}.Accounts.OAuthAccounts
+  alias ${ApiNameCamel}.Accounts.{Appeals, OAuthAccounts}
   alias ${ApiNameCamel}.OAuth.Adapter
   alias ${ApiNameCamel}.UserAuth
 
@@ -220,6 +220,9 @@ const add_auth_oauth_controller = async ({
 
       {:linked, _user} ->
         popup_message(conn, %{type: "oauth_linked", provider: spec.label})
+
+      {:user_locked, user} ->
+        refuse_locked(conn, user, is_popup)
 
       {:error, :linked_to_another_user} ->
         popup_message(conn, %{
@@ -585,14 +588,25 @@ const add_auth_oauth_controller = async ({
         {:pending, OAuthAccounts.pending(spec.name, user_info, token_data),
          OAuthAccounts.provider_email(user_info)}
 
-      {:error, %{locked_at: %DateTime{}}} ->
-        {:error, "This user is locked"}
+      {:error, %{locked_at: %DateTime{}} = user} ->
+        {:user_locked, user}
 
       {:error, user} ->
         with {:ok, _token} <- OAuthAccounts.link(user, spec.name, user_info, token_data),
              do: {:ok, user}
     end
   end
+
+  defp refuse_locked(conn, user, popup?) do
+    body = user |> Appeals.locked() |> ${ApiNameCamel}.ResponseBodies.user_locked()
+
+    if popup?,
+      do: popup_message(conn, Map.put(body, :type, "oauth_locked")),
+      else: redirect(conn, external: ${ApiNameCamel}.UIUrl.origin(conn) <> fragment_no_server_logs(body))
+  end
+
+  defp fragment_no_server_logs(body),
+    do: "/#locked=" <> (body |> Jason.encode!() |> Base.url_encode64(padding: false))
 
   defp popup_message(conn, payload) do
     origin = ui_origin(get_session(conn, :oauth_redirect_to), conn)

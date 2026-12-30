@@ -27,40 +27,69 @@ const admin_locks = ({
 
   ## Examples
 
-      ${ApiNameCamel}.Admin.Locks.lock_user(admin, user_id)
-      ${ApiNameCamel}.Admin.Locks.unlock_user(user_id)
-      ${ApiNameCamel}.Admin.Locks.set_account_disabled(account_id, true)
+      ${ApiNameCamel}.Admin.Locks.lock_user(user_id, by: admin, reason: "Spam")
+      ${ApiNameCamel}.Admin.Locks.unlock_user(user_id, by: admin, reason: "It was not them")
+      ${ApiNameCamel}.Admin.Locks.set_account_disabled(account_id, true, by: admin, reason: "Unpaid")
+
+  They take the options of \`${ApiNameCamel}.Accounts.AdminLog.record/3\`. Whoever is locked, or in a disabled
+  account, can appeal, see \`${ApiNameCamel}.Accounts.Appeals\`.
   """
   alias ${ApiNameCamel}.{Accounts, Admin}
-  alias ${ApiNameCamel}.Accounts.{Account, SignInLockout, User}
+  alias ${ApiNameCamel}.Accounts.{Account, AdminLog, SignInLockout, User}
+  alias Ithibati.Identity.Sessions
 
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
   @doc "Locks the user and signs them out everywhere. Admins cannot lock themselves."
-  def lock_user(%User{} = admin, user_id) do
-    with {:ok, user} <- Admin.guarded(admin, user_id, &set(&1, :locked_at, now())) do
-      Accounts.revoke_all_user_sessions(user)
-      {:ok, user}
-    end
+  def lock_user(user_id, opts) do
+    opts = Keyword.put(opts, :after, fn {_user, digests} -> Accounts.disconnect_sessions(digests) end)
+
+    with {:ok, {user, _digests}} <-
+           Admin.change_user(user_id, :user_locked, opts, &lock(&1, opts[:by])),
+         do: {:ok, user}
+  end
+
+  defp lock(%User{locked_at: %DateTime{}} = user, _admin), do: {:unchanged, {user, []}}
+
+  defp lock(%User{id: id}, admin) do
+    with {:ok, user} <- Admin.guarded(admin, id, &set(&1, :locked_at, now())),
+         do: {:ok, {user, Sessions.revoke_all(user)}}
   end
 
   @doc "Unlocks the user, and clears the failed sign-ins counted against their email."
-  def unlock_user(user_id) do
-    with {:ok, user} <- Admin.with_user(user_id, &set(&1, :locked_at, nil)) do
+  def unlock_user(user_id, opts) do
+    with {:ok, user} <- Admin.change_user(user_id, :user_unlocked, opts, &unlock/1) do
       user.email |> SignInLockout.keys(nil) |> SignInLockout.succeeded()
       {:ok, user}
     end
   end
 
-  @doc "Disables the account and everything beneath it, or enables it again, and announces them."
-  def set_account_disabled(account_id, disabled?) do
-    at = if disabled?, do: now()
+  defp unlock(%User{locked_at: nil} = user), do: {:unchanged, user}
+  defp unlock(user), do: set(user, :locked_at, nil)
 
-    with {:ok, account} <- Admin.with_row(Account, account_id, &set(&1, :disabled_at, at)) do
-      Accounts.announce_members([account.id | Accounts.descendant_ids(account.id)])
-      {:ok, account}
-    end
+  @doc "Disables the account and everything beneath it, or enables it again, and announces them."
+  def set_account_disabled(account_id, disabled?, opts) do
+    Admin.with_row(Account, account_id, fn %{id: id} = account ->
+      beneath = [id | Accounts.descendant_ids(id)]
+
+      opts =
+        Keyword.merge(opts,
+          as: :app_admin,
+          account: account,
+          affected: fn _rows -> Accounts.people(beneath ++ Accounts.ancestor_ids(id)) end,
+          after: fn _result -> Accounts.announce_members(beneath) end
+        )
+
+      action = if disabled?, do: :account_disabled, else: :account_enabled
+      AdminLog.record(action, opts, &set_disabled(&1.account, disabled?))
+    end)
   end
+
+  defp set_disabled(%Account{disabled_at: at} = account, disabled?)
+       when disabled? == (at != nil),
+       do: {:unchanged, account}
+
+  defp set_disabled(account, disabled?), do: set(account, :disabled_at, if(disabled?, do: now()))
 
   defp set(row, field, value),
     do: row |> Ecto.Changeset.change(%{field => value}) |> Repo.update()
@@ -80,9 +109,11 @@ const admin_roles = ({
   ## Examples
 
       ${ApiNameCamel}.Admin.Roles.app_tags(user)
-      ${ApiNameCamel}.Admin.Roles.set_app_tag(admin, user_id, "invitations", true)
-      ${ApiNameCamel}.Admin.Roles.set_account_admin(account_id, user_id, true)
-      ${ApiNameCamel}.Admin.Roles.transfer(account_id, user_id)
+      ${ApiNameCamel}.Admin.Roles.set_app_tag(user_id, "invitations", true, by: admin, reason: "Runs sign-ups")
+      ${ApiNameCamel}.Admin.Roles.set_account_admin(account_id, user_id, true, by: admin, reason: "New lead")
+      ${ApiNameCamel}.Admin.Roles.transfer(account_id, user_id, by: admin, reason: "The owner left")
+
+  Changes take the options of \`${ApiNameCamel}.Accounts.AdminLog.record/3\`.
   """
   import Ecto.Query
 
@@ -92,13 +123,10 @@ const admin_roles = ({
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
   @doc "Every app tag, with whether the user holds it (\`held\`) and holds it directly (\`direct\`)."
-  def app_tags(%User{id: id} = user) do
+  def app_tags(%User{} = user) do
     held = Accounts.user_access(user).tags
 
-    direct =
-      Repo.all(
-        from(u in UserAccess, where: u.user_id == ^id and is_nil(u.group_id), select: u.tag_id)
-      )
+    direct = direct_tags(user)
 
     from(t in AccessTag, where: t.scope == :app, order_by: t.name, select: map(t, [:name, :desc]))
     |> Repo.all()
@@ -121,29 +149,52 @@ const admin_roles = ({
   end
 
   @doc "Gives the user an app tag, or takes it. An admin cannot take the admin tag from themselves."
-  def set_app_tag(%User{} = admin, user_id, tag, true) do
+  def set_app_tag(user_id, tag, true, opts) do
     case Repo.get_by(AccessTag, name: tag, scope: :app) do
       nil -> {:error, :unknown_tag}
-      _tag -> Admin.with_user(user_id, &Accounts.grant_access(&1, tag, granted_by: admin))
+      _tag -> Admin.change_user(user_id, :app_tag_given, opts, &give_tag(&1, tag, opts))
     end
   end
 
-  def set_app_tag(%User{} = admin, user_id, "admin", false),
-    do: Admin.guarded(admin, user_id, &Accounts.revoke_access(&1, "admin"))
+  def set_app_tag(user_id, tag, false, opts),
+    do: Admin.change_user(user_id, :app_tag_taken, opts, &take_tag(&1, tag, opts[:by]))
 
-  def set_app_tag(%User{}, user_id, tag, false),
-    do: Admin.with_user(user_id, &Accounts.revoke_access(&1, tag))
+  defp give_tag(user, tag, opts) do
+    held? = tag in direct_tags(user)
+
+    with {:ok, grant} <-
+           Accounts.grant_access(user, tag, granted_by: opts[:by], reason: opts[:reason]),
+         do: Accounts.unless_same(grant, held?, %{tag: tag})
+  end
+
+  defp take_tag(%User{id: id}, "admin", admin),
+    do: admin |> Admin.guarded(id, &Accounts.revoke_access(&1, "admin")) |> taken("admin")
+
+  defp take_tag(user, tag, _admin), do: user |> Accounts.revoke_access(tag) |> taken(tag)
+
+  defp taken({:ok, count}, tag), do: Accounts.unless_same(count, count == 0, %{tag: tag})
+  defp taken(error, _tag), do: error
+
+  defp direct_tags(%User{id: id}),
+    do:
+      Repo.all(
+        from(u in UserAccess, where: u.user_id == ^id and is_nil(u.group_id), select: u.tag_id)
+      )
 
   @doc "Makes a member an admin of the account and everything beneath it, or takes that back. The owner stays one."
-  def set_account_admin(account_id, user_id, true),
-    do: with_both(account_id, user_id, &Offers.make_admin/2)
-
-  def set_account_admin(account_id, user_id, false),
-    do: with_both(account_id, user_id, &Offers.remove_admin/2)
+  def set_account_admin(account_id, user_id, admin?, opts),
+    do: with_both(account_id, user_id, &Offers.set_admin(&1, &2, admin?, as_app_admin(opts)))
 
   @doc "Makes a direct member the account's owner."
-  def transfer(account_id, user_id),
-    do: with_both(account_id, user_id, &Accounts.transfer_account_ownership/2)
+  def transfer(account_id, user_id, opts),
+    do:
+      with_both(
+        account_id,
+        user_id,
+        &Accounts.transfer_account_ownership(&1, &2, as_app_admin(opts))
+      )
+
+  defp as_app_admin(opts), do: Keyword.put(opts, :as, :app_admin)
 
   defp with_both(account_id, user_id, fun) do
     Admin.with_row(Account, account_id, fn account ->
@@ -166,7 +217,7 @@ const admin_account_tree = ({
 
       ${ApiNameCamel}.Admin.AccountTree.details(account_id)
       ${ApiNameCamel}.Admin.AccountTree.parents(account_id, "acme")
-      ${ApiNameCamel}.Admin.AccountTree.move(account_id, nil)
+      ${ApiNameCamel}.Admin.AccountTree.move(account_id, nil, by: admin, reason: "Runs on its own now")
   """
   import Ecto.Query
 
@@ -217,14 +268,17 @@ const admin_account_tree = ({
     rows
   end
 
-  @doc "Moves the account and everything beneath it; nil makes it top-level."
-  def move(id, nil), do: Admin.with_row(Account, id, &Accounts.move_account(&1, nil))
+  @doc "Moves the account and everything beneath it; nil makes it top-level. Takes the options of \`${ApiNameCamel}.Accounts.AdminLog.record/3\`."
+  def move(id, nil, opts), do: Admin.with_row(Account, id, &moved(&1, nil, opts))
 
-  def move(id, parent_id) do
+  def move(id, parent_id, opts) do
     Admin.with_row(Account, parent_id, fn _parent ->
-      Admin.with_row(Account, id, &Accounts.move_account(&1, parent_id))
+      Admin.with_row(Account, id, &moved(&1, parent_id, opts))
     end)
   end
+
+  defp moved(account, parent_id, opts),
+    do: Accounts.move_account(account, parent_id, Keyword.put(opts, :as, :app_admin))
 end
 `;
 
@@ -451,7 +505,7 @@ const admin_actions_test = ({
     test "stops when the admin is locked", %{conn: conn, admin: admin} do
       target = user()
       view = open(conn, admin)
-      {:ok, _} = Locks.lock_user(app_admin(), admin.id)
+      {:ok, _} = Locks.lock_user(admin.id, by(app_admin()))
       render_hook(view, "lock_user", %{"id" => target.id})
       refute Repo.get(User, target.id).locked_at
     end
@@ -463,7 +517,7 @@ const admin_actions_test = ({
       token = Accounts.generate_user_session_token(target)
       signed_in = target.email |> log_in() |> recycle()
       view = open_user(conn, admin, target)
-      assert view |> element("#admin-user button", "Lock") |> render_click() =~ "User locked"
+      assert view |> element("#admin-user button", "Lock") |> render_click() |> give_reason(view) =~ "User locked"
 
       refute Accounts.get_user_by_session_token(token)
       assert get(signed_in, "/api/users/security").status in [401, 403]
@@ -472,32 +526,40 @@ const admin_actions_test = ({
       assert %{"error" => "invalid_grant"} = target |> password_grant() |> json_response(400)
 
       locked = Repo.get(User, target.id)
-      assert {:error, :user_locked} = ${ApiNameCamel}.Passkeys.authenticate(conn, locked)
-      assert {:error, :user_locked} = ${ApiNameCamel}.Passkeys.recovered(conn, locked, nil)
+      assert {:ok, %{status: 403}} = ${ApiNameCamel}.Passkeys.authenticate(conn, locked)
+      assert {:ok, %{status: 403}} = ${ApiNameCamel}.Passkeys.recovered(conn, locked, nil)
     end
 
     test "stops a two-factor sign-in already under way", %{admin: admin} do
       target = with_2fa(user())
       %{challenge: challenge} = TwoFactor.challenge_payload(target)
       assert {:ok, _user} = TwoFactor.challenged_user(challenge)
-      {:ok, _} = Locks.lock_user(admin, target.id)
-      assert {:error, :user_locked} = TwoFactor.challenged_user(challenge)
+      {:ok, _} = Locks.lock_user(target.id, by(admin))
+
+      refused =
+        post(build_conn(), "/api/users/log_in/two_factor", %{
+          challenge: challenge,
+          method: "totp",
+          code: NimbleTOTP.verification_code(target.totp_secret)
+        })
+
+      assert error(refused, 403) == "This user is locked"
     end
 
     test "is undone by unlocking, which also clears failed sign-ins", %{conn: conn, admin: admin} do
       target = user()
-      {:ok, _} = Locks.lock_user(admin, target.id)
+      {:ok, _} = Locks.lock_user(target.id, by(admin))
       key = ["email:" <> target.email]
       for _ <- 1..50, do: SignInLockout.failed(key)
       view = open_user(conn, admin, target)
-      view |> element("#admin-user button", "Unlock") |> render_click()
+      view |> element("#admin-user button", "Unlock") |> render_click() |> give_reason(view)
       refute SignInLockout.locked?(key)
       assert log_in(target.email).status == 200
     end
 
     test "cannot be done to yourself", %{conn: conn, admin: admin} do
       view = open_user(conn, admin, admin)
-      html = view |> element("#admin-user button", "Lock") |> render_click()
+      html = view |> element("#admin-user button", "Lock") |> render_click() |> give_reason(view)
       assert html =~ "you cannot do this to yourself"
       refute Repo.get(User, admin.id).locked_at
     end
@@ -519,7 +581,7 @@ const admin_actions_test = ({
       %{owner: owner, top: top, sub: sub} = context
       other = account(owner, "Other")
       view = open_account(conn, admin, top)
-      view |> element("#admin-account button", "Disable") |> render_click()
+      view |> element("#admin-account button", "Disable") |> render_click() |> give_reason(view)
 
       assert listed(owner, [top, sub, other]) == [other.id]
       refute Accounts.account_member?(sub.id, owner)
@@ -527,12 +589,12 @@ const admin_actions_test = ({
       assert Accounts.account_disabled?(sub.id)
       refute (owner |> api() |> get("/api/accounts")).resp_body =~ top.id
 
-      view |> element("#admin-account button", "Enable") |> render_click()
+      view |> element("#admin-account button", "Enable") |> render_click() |> give_reason(view)
       assert Accounts.account_member?(sub.id, owner)
     end
 
     test "leaves the account above alone", %{owner: owner, top: top, sub: sub} do
-      {:ok, _} = Locks.set_account_disabled(sub.id, true)
+      {:ok, _} = Locks.set_account_disabled(sub.id, true, by())
       assert Accounts.account_member?(top.id, owner)
       refute Accounts.account_member?(sub.id, owner)
       assert listed(owner, [top, sub]) == [top.id]
@@ -543,7 +605,7 @@ const admin_actions_test = ({
       assert (owner |> api() |> get(path <> "/members")).status == 200
       assert (owner |> api() |> get(path <> "/security")).status == 200
       assert (owner |> api() |> get(path <> "/access")).status == 200
-      {:ok, _} = Locks.set_account_disabled(top.id, true)
+      {:ok, _} = Locks.set_account_disabled(top.id, true, by())
 
       for suffix <- ["/members", "/security", "/access"],
           do: assert((owner |> api() |> get(path <> suffix)).status in [403, 404])
@@ -564,10 +626,10 @@ const admin_actions_test = ({
       assert view |> element("#admin-account-members") |> render() =~ owner.email
 
       view |> element("#admin-account-parents") |> render_change(%{q: "Beta"})
-      view |> element("#admin-account button", "Move here") |> render_click()
+      view |> element("#admin-account button", "Move here") |> render_click() |> give_reason(view)
       assert Repo.get(Account, sub.id).parent_account_id == b.id
 
-      view |> element("#admin-account button", "Make top-level") |> render_click()
+      view |> element("#admin-account button", "Make top-level") |> render_click() |> give_reason(view)
       refute Repo.get(Account, sub.id).parent_account_id
 
       render_hook(view, "select_account", %{"id" => a.id})
@@ -580,7 +642,7 @@ const admin_actions_test = ({
       sub = account(owner, "Loop sub", top)
       assert [] == AccountTree.parents(top.id, "Loop")
       view = open_account(conn, admin, top)
-      html = render_hook(view, "move_account", %{"id" => top.id, "parent" => sub.id})
+      html = render_hook(view, "move_account", %{"id" => top.id, "parent" => sub.id, "reason" => "x"})
       assert html =~ "an account cannot be beneath itself"
     end
 
@@ -595,7 +657,7 @@ const admin_actions_test = ({
         )
 
       flat = insert_account(owner)
-      assert {:error, :too_deep} = AccountTree.move(flat.id, deepest.id)
+      assert {:error, :too_deep} = AccountTree.move(flat.id, deepest.id, by())
     end
   end
 
@@ -614,28 +676,28 @@ const admin_actions_test = ({
       target = user()
       view = open_user(conn, admin, target)
       button = "#admin-user-tags button[phx-value-tag=admin]"
-      view |> element(button, "Give") |> render_click()
+      view |> element(button, "Give") |> render_click() |> give_reason(view)
       assert Admin.admin?(target)
-      view |> element(button, "Remove") |> render_click()
+      view |> element(button, "Remove") |> render_click() |> give_reason(view)
       refute Admin.admin?(target)
     end
 
     test "the last admin cannot take it from themselves", %{conn: conn, admin: admin} do
       view = open_user(conn, admin, admin)
-      html = view |> element("#admin-user-tags button[phx-value-tag=admin]") |> render_click()
+      html = view |> element("#admin-user-tags button[phx-value-tag=admin]") |> render_click() |> give_reason(view)
       assert html =~ "you cannot do this to yourself"
       assert Admin.admin?(admin)
     end
 
     test "two admins cannot remove each other", %{admin: admin} do
       other = app_admin()
-      assert {:ok, _} = Roles.set_app_tag(admin, other.id, "admin", false)
-      assert {:error, :not_an_admin} = Roles.set_app_tag(other, admin.id, "admin", false)
+      assert {:ok, _} = Roles.set_app_tag(other.id, "admin", false, by(admin))
+      assert {:error, :not_an_admin} = Roles.set_app_tag(admin.id, "admin", false, by(other))
       assert Admin.admin?(admin)
     end
 
     test "an account tag is not given app-wide", %{admin: admin} do
-      assert {:error, :unknown_tag} = Roles.set_app_tag(admin, user().id, "account_admin", true)
+      assert {:error, :unknown_tag} = Roles.set_app_tag(user().id, "account_admin", true, by(admin))
     end
 
     test "account admin is given and taken, and ownership moves", %{conn: conn, admin: admin} do
@@ -645,13 +707,13 @@ const admin_actions_test = ({
       view = open_account(conn, admin, account)
       button = "#admin-account-members button[phx-value-user='#{member.id}']"
 
-      view |> element(button, "Make admin") |> render_click()
+      view |> element(button, "Make admin") |> render_click() |> give_reason(view)
       assert Offers.admin?(member, account.id)
-      view |> element(button, "Remove admin") |> render_click()
+      view |> element(button, "Remove admin") |> render_click() |> give_reason(view)
       refute Offers.admin?(member, account.id)
-      assert {:error, _reason} = Roles.set_account_admin(account.id, owner.id, false)
+      assert {:error, _reason} = Roles.set_account_admin(account.id, owner.id, false, by())
 
-      view |> element(button, "Make owner") |> render_click()
+      view |> element(button, "Make owner") |> render_click() |> give_reason(view)
       assert Repo.get(Account, account.id).owner_id == member.id
     end
   end
@@ -660,7 +722,7 @@ const admin_actions_test = ({
     target = with_2fa(user())
     token = Accounts.generate_user_session_token(target)
     view = open_user(conn, admin, target)
-    view |> element("#admin-user button", "Reset 2FA") |> render_click()
+    view |> element("#admin-user button", "Reset 2FA") |> render_click() |> give_reason(view)
 
     fresh = Repo.get(User, target.id)
     refute fresh.two_factor_enabled

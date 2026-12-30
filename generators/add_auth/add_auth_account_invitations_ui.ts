@@ -87,7 +87,7 @@ export const JoinAccountModal: React.FC<JoinAccountModalProps> = ({ token, onDon
 `;
 
 const account_invitations_panel = () => `/**
- * Invites people into an account by email or link, and lists the invitations nobody has accepted.
+ * Invites people into an account by email or link, with the reason they see once they join, and lists the invitations nobody has accepted.
  *
  * @module components/auth/account/AccountInvitations
  * @example
@@ -105,22 +105,26 @@ import {
 } from "../../../requests/Account";
 import { inviteLink, type Invitation } from "../../../requests/Passkeys";
 import { attemptAccount } from "./accountErrors";
+import { useReason } from "./useReason";
 
 export const AccountInvitations: React.FC<{ accountId: string }> = ({ accountId }) => {
   const [form] = Form.useForm(),
     [pending, setPending] = useState<Invitation[]>([]),
     [link, setLink] = useState(""),
+    { ask, dialog } = useReason(),
     load = useCallback(
       () => attemptAccount(listAccountInvitations(accountId)).then(setPending),
       [accountId],
     ),
     ignoreShownError = () => null,
     invite = ({ email }: { email?: string }) =>
-      attemptAccount(inviteToAccount(accountId, email))
-        .then(({ token }) => setLink(inviteLink(token as string)))
-        .then(() => form.resetFields())
-        .then(load)
-        .catch(ignoreShownError),
+      ask({ title: \`Invite \${email || "anyone with the link"}?\` }, (reason) =>
+        attemptAccount(inviteToAccount(accountId, { email, reason }))
+          .then(({ token }) => setLink(inviteLink(token as string)))
+          .then(() => form.resetFields())
+          .then(load)
+          .catch(ignoreShownError),
+      ),
     withdraw = (id: string) =>
       attemptAccount(withdrawAccountInvitation(accountId, id)).then(load).catch(ignoreShownError);
 
@@ -161,6 +165,7 @@ export const AccountInvitations: React.FC<{ accountId: string }> = ({ accountId 
           )}
         />
       )}
+      {dialog}
     </div>
   );
 };
@@ -170,7 +175,7 @@ const account_invitations_panel_test = () => `import React from "react";
 import { useDispatch } from "react-redux";
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { fakeAuthServer, renderWithStore, stubBrowser } from "@test/fakeAuthServer";
+import { fakeAuthServer, giveReason, renderWithStore, stubBrowser } from "@test/fakeAuthServer";
 import { setUserdata } from "../../../state/User";
 import { UserMenu } from "../../UserMenu";
 import { RegisterModal } from "../RegisterModal";
@@ -220,9 +225,11 @@ test("an admin invites by email, sees the link and withdraws it", async () => {
   renderWithStore(<AccountInvitations accountId="Acme" />);
   await userEvent.type(screen.getByLabelText("Invite email"), "ada@example.com");
   await click("Invite");
+  await giveReason("New hire");
   expect(await screen.findByTestId("account-invite-link")).toHaveTextContent("/?invite=secret");
   expect(server.called("POST /accounts/Acme/invitations")[0].body).toEqual({
     email: "ada@example.com",
+    reason: "New hire",
   });
 
   await click("Withdraw");
@@ -236,6 +243,7 @@ test("a full account says so", async () => {
   });
   renderWithStore(<AccountInvitations accountId="Acme" />);
   await click("Invite");
+  await giveReason();
   expect(await screen.findByText(/no room for more members/)).toBeInTheDocument();
 });
 

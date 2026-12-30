@@ -199,7 +199,7 @@ const account_access_test = ({
       assert Reach.of(user, ["reports"], []) == %{}
       assert Reach.of(user, [], ["team"]) == %{a.id => false}
 
-      {:ok, 1} = Accounts.remove_account_member(a, user)
+      {:ok, 1} = Accounts.remove_account_member(a, user, by())
       assert Reach.of(user, [], ["team"]) == %{}
       refute Repo.get_by(UserAccountAccess, user_id: user.id, account_access_id: offer.id)
     end
@@ -224,7 +224,7 @@ const account_access_test = ({
     test "is given to a member, who then manages everything beneath", %{a: a, b: b, c: c} do
       user = member(b)
       refute Offers.admin?(user, b.id)
-      {:ok, _} = b |> admin_offer() |> Offers.give(user)
+      {:ok, _} = b |> admin_offer() |> Offers.give(user, by())
       assert Offers.admin?(user, b.id) and Offers.admin?(user, c.id)
       refute Offers.admin?(user, a.id)
       assert %{admin: true, role: "member"} = find(Accounts.list_members(c), user)
@@ -243,20 +243,20 @@ const account_access_test = ({
 
     test "its default offer is locked and the owner keeps it", %{a: a, owner: owner} do
       offer = admin_offer(a)
-      assert {:error, :locked} = Offers.update(offer, %{"members" => true})
-      assert {:error, :locked} = Offers.remove(offer)
-      assert {:error, :owner} = Offers.take(offer, owner)
-      assert {:error, :owner} = Offers.give(offer, owner, expires_at: past())
-      assert {:ok, _} = Offers.give(offer, owner)
+      assert {:error, :locked} = Offers.update(offer, %{"members" => true}, by())
+      assert {:error, :locked} = Offers.remove(offer, by())
+      assert {:error, :owner} = Offers.take(offer, owner, by())
+      assert {:error, :owner} = Offers.give(offer, owner, by(expires_at: past()))
+      assert {:ok, _} = Offers.give(offer, owner, by())
     end
 
     test "a transfer makes the new owner an admin and frees the previous one", context do
       %{a: a, owner: owner} = context
       next = member(a)
-      {:ok, a} = Accounts.transfer_account_ownership(a, next)
+      {:ok, a} = Accounts.transfer_account_ownership(a, next, by())
       assert Offers.admin?(next, a.id) and Offers.admin?(owner, a.id)
-      assert {:error, :owner} = a |> admin_offer() |> Offers.take(next)
-      assert {:ok, 1} = a |> admin_offer() |> Offers.take(owner)
+      assert {:error, :owner} = a |> admin_offer() |> Offers.take(next, by())
+      assert {:ok, 1} = a |> admin_offer() |> Offers.take(owner, by())
       refute Offers.admin?(owner, a.id)
     end
   end
@@ -270,74 +270,74 @@ const account_access_test = ({
         "members" => true
       }
 
-      assert {:ok, [first, _, third]} = Offers.add(a, attrs)
+      assert {:ok, [first, _, third]} = Offers.add(a, attrs, by())
       assert %{tag_id: "reports", applies_to: :subaccounts, members: true} = first
       assert %{tag_id: nil, group_id: "team"} = third
-      assert {:ok, [again, _, _]} = Offers.add(a, attrs)
+      assert {:ok, [again, _, _]} = Offers.add(a, attrs, by())
       assert again.id == first.id
-      assert {:ok, [other]} = Offers.add(a, %{"tag_ids" => ["reports"]})
+      assert {:ok, [other]} = Offers.add(a, %{"tag_ids" => ["reports"]}, by())
       assert other.id != first.id
-      assert {:error, %Ecto.Changeset{}} = Offers.update(other, Map.take(attrs, ["applies_to", "members"]))
+      assert {:error, %Ecto.Changeset{}} = Offers.update(other, Map.take(attrs, ["applies_to", "members"]), by())
     end
 
     test "only what the account can use", %{a: a, b: b} do
-      {:ok, own} = AccountGroups.create(b, "B's", ["reports"])
-      assert {:error, :nothing_chosen} = Offers.add(a, %{})
-      assert {:error, :unknown_tag} = Offers.add(a, %{"tag_ids" => ["app_tag"]})
-      assert {:error, :unknown_group} = Offers.add(a, %{"group_ids" => ["app_group"]})
-      assert {:error, :unknown_group} = Offers.add(a, %{"group_ids" => [own.name]})
-      assert {:ok, [_]} = Offers.add(b, %{"group_ids" => [own.name]})
+      {:ok, own} = AccountGroups.create(b, "B's", ["reports"], by())
+      assert {:error, :nothing_chosen} = Offers.add(a, %{}, by())
+      assert {:error, :unknown_tag} = Offers.add(a, %{"tag_ids" => ["app_tag"]}, by())
+      assert {:error, :unknown_group} = Offers.add(a, %{"group_ids" => ["app_group"]}, by())
+      assert {:error, :unknown_group} = Offers.add(a, %{"group_ids" => [own.name]}, by())
+      assert {:ok, [_]} = Offers.add(b, %{"group_ids" => [own.name]}, by())
 
       assert {:error, %Ecto.Changeset{}} =
-               Offers.add(a, %{"tag_ids" => ["reports"], "applies_to" => "everything"})
+               Offers.add(a, %{"tag_ids" => ["reports"], "applies_to" => "everything"}, by())
     end
 
     test "only to people who belong, once each", %{a: a, b: b} do
       offer = offer(b, tag: "reports")
       above = member(a)
-      assert {:error, :not_a_member} = Offers.give(offer, user())
-      assert {:ok, first} = Offers.give(offer, above, reason: "audit", granted_by: above)
+      assert {:error, :not_a_member} = Offers.give(offer, user(), by())
+      assert {:ok, first} = Offers.give(offer, above, by(above, reason: "audit"))
       assert first.granted_by == above.id
-      assert {:ok, second} = Offers.give(offer, above)
-      assert {second.id, second.reason} == {first.id, nil}
-      assert {:ok, 1} = Offers.take(offer, above)
-      assert {:ok, 0} = Offers.take(offer, above)
+      assert {:ok, second} = Offers.give(offer, above, by())
+      assert {second.id, second.reason} == {first.id, "For a test"}
+      assert {:ok, 1} = Offers.take(offer, above, by())
+      assert {:ok, 0} = Offers.take(offer, above, by())
     end
   end
 
   describe "an account's own groups" do
     test "are created, changed and deleted with the access they gave", %{a: a, b: b} do
       user = member(a)
-      {:ok, group} = AccountGroups.create(a, "Finance", ["reports", "reports"])
-      {:ok, [offer]} = Offers.add(a, %{"group_ids" => [group.name]})
-      {:ok, _} = Offers.give(offer, user)
+      {:ok, group} = AccountGroups.create(a, "Finance", ["reports", "reports"], by())
+      {:ok, [offer]} = Offers.add(a, %{"group_ids" => [group.name]}, by())
+      {:ok, _} = Offers.give(offer, user, by())
       assert Reach.of(user, ["reports"], []) == %{a.id => false}
 
-      {:ok, group} = AccountGroups.update(group, "Money", ["billing"])
+      {:ok, group} = AccountGroups.update(group, "Money", ["billing"], by())
       assert Reach.of(user, ["reports"], []) == %{}
       assert Reach.of(user, ["billing"], []) == %{a.id => false}
       assert "Money" in Enum.map(Offers.describe(a).groups, & &1.label)
       refute "Money" in Enum.map(Offers.describe(b).groups, & &1.label)
 
-      {:ok, _} = AccountGroups.delete(group)
+      {:ok, _} = AccountGroups.delete(group, by())
       assert Reach.of(user, ["billing"], []) == %{}
       refute Repo.get(AccountAccess, offer.id)
     end
 
     test "cannot hold app tags, be empty, or pass as a group a route names", %{a: a} do
-      assert {:error, :unknown_tag} = AccountGroups.create(a, "X", ["app_tag"])
-      assert {:error, :nothing_chosen} = AccountGroups.create(a, "X", [])
-      assert {:error, %Ecto.Changeset{}} = AccountGroups.create(a, " ", ["reports"])
+      assert {:error, :unknown_tag} = AccountGroups.create(a, "X", ["app_tag"], by())
+      assert {:error, :nothing_chosen} = AccountGroups.create(a, "X", [], by())
+      assert {:error, %Ecto.Changeset{}} = AccountGroups.create(a, " ", ["reports"], by())
       user = member(a)
-      {:ok, group} = AccountGroups.create(a, "team", ["billing"])
-      {:ok, [offer]} = Offers.add(a, %{"group_ids" => [group.name]})
-      {:ok, _} = Offers.give(offer, user)
+      {:ok, group} = AccountGroups.create(a, "team", ["billing"], by())
+      {:ok, [offer]} = Offers.add(a, %{"group_ids" => [group.name]}, by())
+      {:ok, _} = Offers.give(offer, user, by())
       assert Reach.of(user, [], ["team"]) == %{}
     end
 
     test "go with the account", %{c: c} do
-      {:ok, group} = AccountGroups.create(c, "Gone", ["reports"])
-      {:ok, _} = Accounts.delete_account(c)
+      {:ok, group} = AccountGroups.create(c, "Gone", ["reports"], by())
+      {:ok, _} = Accounts.delete_account(c, by())
       refute Repo.get(AccessGroup, group.name)
     end
   end
@@ -347,16 +347,16 @@ const account_access_test = ({
     [a_id, b_id, c_id] = [a.id, b.id, c.id]
     joiner = user()
 
-    {:ok, _} = Accounts.add_account_member(a, joiner)
+    {:ok, _} = Accounts.add_account_member(a, joiner, by())
     assert_received {:account_members_changed, [^a_id]}
-    {:error, :already_member} = Accounts.add_account_member(a, joiner)
+    {:error, :already_member} = Accounts.add_account_member(a, joiner, by())
     refute_received {:account_members_changed, [^a_id]}
-    {:ok, 1} = Accounts.remove_account_member(a, joiner)
+    {:ok, 1} = Accounts.remove_account_member(a, joiner, by())
     assert_received {:account_members_changed, [^a_id]}
 
-    {:ok, moved} = Accounts.move_account(c, a_id)
+    {:ok, moved} = Accounts.move_account(c, a_id, by())
     assert_received {:account_members_changed, [^c_id, ^b_id]}
-    {:ok, _} = Accounts.delete_account(moved)
+    {:ok, _} = Accounts.delete_account(moved, by())
     assert_received {:account_members_changed, [^c_id, ^a_id]}
   end
 
@@ -402,15 +402,17 @@ const account_access_api_test = ({
   defp conn_for(nil), do: build_conn()
   defp conn_for(user), do: api(user)
 
-  defp call(user, method, path, body \\\\ %{}),
-    do: user |> conn_for() |> dispatch(${ApiNameCamel}.Endpoint, method, "/api#{path}", body)
+  defp call(user, method, path, body \\\\ %{}) do
+    body = Map.put_new(body, :reason, "For a test")
+    user |> conn_for() |> dispatch(${ApiNameCamel}.Endpoint, method, "/api#{path}", body)
+  end
 
   defp data(conn, status \\\\ 200), do: json_response(conn, status)["data"]
 
   defp routes(account, person) do
     offer = offer(account, tag: "billing")
     spare = offer(account, tag: "billing", members: true)
-    {:ok, group} = AccountGroups.create(account, "Own", ["reports"])
+    {:ok, group} = AccountGroups.create(account, "Own", ["reports"], by())
 
     [
       {:get, "/accounts/#{account.id}/access", %{}, 200, 403},
@@ -836,7 +838,7 @@ const require_access_through_test = ({
 
     test "a row without an owner belongs to nobody", %{user: user, mine: mine} do
       shared = Repo.get!(AccessGroup, "group")
-      {:ok, own} = AccountGroups.create(mine, "Own", ["tag"])
+      {:ok, own} = AccountGroups.create(mine, "Own", ["tag"], by())
       requirements = [tag: "tag", through: [account: {AccessGroup, :account_id}, repo: Repo]]
       assert user |> run(requirements, %{"id" => shared.name}) |> answer() == 404
       assert user |> run(requirements, %{"id" => own.name}) |> answer() == :passes
@@ -937,6 +939,7 @@ const auth_test_helpers = ({
   import Plug.Conn
 
   alias ${ApiNameCamel}.Accounts
+  alias Phoenix.LiveViewTest
 
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
@@ -947,6 +950,7 @@ const auth_test_helpers = ({
     AccountAccess,
     GroupTag,
     Offers,
+    User,
     UserAccountAccess
   }
 
@@ -1020,11 +1024,24 @@ const auth_test_helpers = ({
       )
       |> Repo.insert!()
 
+  @doc "Who makes a change and why, for functions that log one: a new user, unless given one."
+  def by, do: by([])
+  def by(%User{} = user), do: by(user, [])
+  def by(opts) when is_list(opts), do: by(user(), opts)
+  def by(user, opts), do: Keyword.merge([by: user, reason: "For a test"], opts)
+
+  @doc "Gives a reason in the Admin page's form, which a click on a change opened, and confirms."
+  def give_reason(_opened, view, reason \\\\ "For a test"),
+    do:
+      view
+      |> LiveViewTest.element("#admin-reason")
+      |> LiveViewTest.render_submit(%{reason: reason})
+
   @doc "Adds a new user, or the given one, as a member of the account."
   def member(account), do: member(account, user())
 
   def member(account, user) do
-    {:ok, _} = Accounts.add_account_member(account, user)
+    {:ok, _} = Accounts.add_account_member(account, user, by())
     user
   end
 
@@ -1035,7 +1052,7 @@ const auth_test_helpers = ({
     {:ok, _} =
       AccountAccess
       |> Repo.get_by!(account_id: account.id, tag_id: "account_admin")
-      |> Offers.give(user)
+      |> Offers.give(user, by())
 
     user
   end

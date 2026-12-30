@@ -258,8 +258,8 @@ const add_auth_user_session_controller = async ({ AuthLibDir, ApiNameCamel }: Ap
       {:error, :locked_out, message} ->
         refuse(conn, :too_many_requests, message)
 
-      {:error, :user_locked, message} ->
-        refuse(conn, :forbidden, message)
+      {:error, {:user_locked, _user}, message} ->
+        refuse(conn, :forbidden, "#{message}. Sign in at #{UIUrl.origin(conn)} to see why and appeal.")
 
       {:error, :invalid_credentials, message} ->
         render(conn, :new, error_message: message)
@@ -522,6 +522,86 @@ const api_schemas = (ApiNameCamel: string) => `defmodule ${ApiNameCamel}.ApiSche
         %{data: user()}
         |> Map.merge(extra)
     }
+
+  @doc "Why a locked user's sign-in is refused, with a token that can only appeal the lock."
+  def user_locked,
+    do:
+      body(~w(error locked), %{
+        error: %{type: "string"},
+        recovery_codes: recovery_codes(),
+        locked:
+          body(~w(reason locked_at appeal token), %{
+            reason: @nullable_string,
+            locked_at: @timestamp,
+            appeal: %{oneOf: [appeal(), %{type: "null"}]},
+            token: @nullable_string
+          })
+      })
+
+  @doc "One page of a list."
+  def page(items),
+    do:
+      body(~w(data total), %{
+        data: %{type: "array", items: items},
+        total: %{type: "integer"}
+      })
+
+  @doc "An appeal as the person who made it sees it."
+  def appeal,
+    do:
+      body(~w(id message status decision_reason decided_at inserted_at), %{
+        id: @uuid,
+        message: %{type: "string"},
+        status: %{type: "string", enum: ["open", "reinstated", "declined", "closed"]},
+        decision_reason: @nullable_string,
+        decided_at: %{type: ["string", "null"], format: "date-time"},
+        inserted_at: @timestamp
+      })
+
+  @doc "An appeal as the admins who decide it see it."
+  def account_appeal do
+    extra = %{
+      user_id: @uuid,
+      email: @nullable_string,
+      change: %{type: "string"},
+      reason: @nullable_string
+    }
+
+    appeal()
+    |> Map.update!(:required, &(&1 ++ ~w(user_id email change reason)))
+    |> Map.update!(:properties, &Map.merge(&1, extra))
+  end
+
+  @doc "What an admin changed, as the person it is about sees it."
+  def notice,
+    do:
+      body(~w(id change made_by reason appealable dismissable appeal inserted_at), %{
+        id: @uuid,
+        change: %{type: "string"},
+        made_by: %{type: "string"},
+        reason: @nullable_string,
+        appealable: %{type: "boolean"},
+        dismissable: %{type: "boolean"},
+        appeal: %{oneOf: [appeal(), %{type: "null"}]},
+        inserted_at: @timestamp
+      })
+
+  @doc "A log entry, for admins."
+  def admin_log,
+    do:
+      body(~w(id action change actor_email actor_role target_email reason inserted_at), %{
+        id: @uuid,
+        action: %{type: "string"},
+        change: %{type: "string"},
+        actor_email: @nullable_string,
+        actor_role: %{
+          type: "string",
+          enum: ["app_admin", "account_admin", "owner", "inviter", "unknown"]
+        },
+        target_email: @nullable_string,
+        reason: @nullable_string,
+        inserted_at: @timestamp
+      })
 
   @doc "A fresh batch of plaintext recovery codes, shown once."
   def recovery_codes, do: %{type: "array", items: %{type: "string"}}
@@ -1183,7 +1263,7 @@ const add_auth_user_session_json_controller = async ({
   use ImmSpecNSwag.DeclareAuth
 
   alias ${ApiNameCamel}.Accounts
-  alias ${ApiNameCamel}.Accounts.{PasswordSignIn, SignInLockout, TwoFactor}
+  alias ${ApiNameCamel}.Accounts.{Appeals, PasswordSignIn, SignInLockout, TwoFactor}
   alias ${ApiNameCamel}.UserAuth
 
   alias ImmSpecNSwag.ImmErrorBody, as: ErrorBody
@@ -1225,7 +1305,8 @@ const add_auth_user_session_json_controller = async ({
                 }
               }
             ]
-          }
+          },
+          403 => ${ApiNameCamel}.ApiSchemas.user_locked()
         }
       },
       delete_all: %{responses: %{200 => ${ApiNameCamel}.ApiSchemas.status("revoked")}}
@@ -1256,8 +1337,8 @@ const add_auth_user_session_json_controller = async ({
   defp answer({:ok, user}, conn, params), do: signed_in(conn, user, params)
   defp answer({:error, :locked_out, _message}, conn, _params), do: locked(conn)
 
-  defp answer({:error, :user_locked, message}, conn, _params),
-    do: conn |> put_status(:forbidden) |> json(ErrorBody.error(message))
+  defp answer({:error, {:user_locked, user}, _message}, conn, _params),
+    do: user_locked(conn, user)
 
   defp answer({:error, :invalid_credentials, message}, conn, _params),
     do: conn |> put_status(:unauthorized) |> json(ErrorBody.error(message))
@@ -1268,6 +1349,13 @@ const add_auth_user_session_json_controller = async ({
       conn
       |> put_status(:too_many_requests)
       |> json(ErrorBody.error(SignInLockout.message()))
+
+  @doc "Answers a sign-in of someone an admin locked with why, and a token to appeal it. It opens no session."
+  def user_locked(conn, user, extra \\\\ %{}),
+    do:
+      conn
+      |> put_status(:forbidden)
+      |> json(user |> Appeals.locked() |> ${ApiNameCamel}.ResponseBodies.user_locked(extra))
 
   @doc "Signs the user in with HttpOnly cookies and renders the user, as every sign-in path answers."
   def signed_in(conn, user, params \\\\ %{}, extra \\\\ %{}) do

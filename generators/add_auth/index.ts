@@ -135,3 +135,8 @@ export {
   add_auth_tenancy_migrations_test,
 } from "./add_auth_tenancy_tests";
 export { add_auth_asset_stream } from "./add_auth_asset_stream";
+export { add_auth_admin_log } from "./add_auth_admin_log";
+export { add_auth_admin_logs_migration } from "./add_auth_admin_logs_migration";
+export { add_auth_admin_log_tests } from "./add_auth_admin_log_tests";
+export { add_auth_appeals } from "./add_auth_appeals";
+export { add_auth_appeals_ui } from "./add_auth_appeals_ui";

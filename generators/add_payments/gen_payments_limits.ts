@@ -12,7 +12,8 @@ import { existsSync } from "fs";
 import { log } from "@/utils/logger";
 import { join } from "@/utils/path";
 import { generateFile } from "..";
-import type { PaymentsAppData } from "./payments_app_data";
+import { PaymentsAppData } from "./payments_app_data";
+import { auth_logs_changes } from "./gen_payments_plan_notices";
 
 const limits = ({ Web, BillingApp }: PaymentsAppData) => `defmodule ${Web}.Payments.Limits do
   @moduledoc """
@@ -113,6 +114,8 @@ const limits_test = ({
   @moduledoc "What a plan allows, and that an account takes no more members than that"
   use ${Web}.ConnCase, async: false
 
+  import ${AuthWeb}.AuthTestHelpers, only: [by: 0, by: 1]
+
   alias Ecto.Adapters.SQL.Sandbox
 
   alias ${AuthWeb}.Accounts
@@ -162,7 +165,7 @@ const limits_test = ({
     {:ok, _payment} = Payments.sync_payment(payment.id)
   end
 
-  defp add(account), do: Accounts.add_account_member(account, user())
+  defp add(account), do: Accounts.add_account_member(account, user(), by())
 
   test "a plan's own limits are answered by name", %{owner: owner, group: group} do
     subscribe(owner, group, plan("Two", %{"members" => 2, "projects" => 7}))
@@ -179,11 +182,11 @@ const limits_test = ({
     subscribe(owner, group, plan("Two", %{"members" => 2}))
     member = user()
 
-    assert {:ok, _member} = Accounts.add_account_member(group, member)
+    assert {:ok, _member} = Accounts.add_account_member(group, member, by())
     assert {:error, :member_limit} = add(group)
-    assert {:error, :member_limit} = AccountInvitations.invite(group, owner, %{})
+    assert {:error, :member_limit} = AccountInvitations.invite(group, %{}, by(owner))
 
-    {:ok, 1} = Accounts.remove_account_member(group, member)
+    {:ok, 1} = Accounts.remove_account_member(group, member, by())
     assert {:ok, _member} = add(group)
   end
 
@@ -195,8 +198,8 @@ const limits_test = ({
     subscribe(owner, group, plan("Tree", %{"members" => 2}, %{"coverage" => "subtree"}))
     member = user()
 
-    assert {:ok, _member} = Accounts.add_account_member(east, member)
-    assert {:ok, _member} = Accounts.add_account_member(west, member)
+    assert {:ok, _member} = Accounts.add_account_member(east, member, by())
+    assert {:ok, _member} = Accounts.add_account_member(west, member, by())
     assert {:error, :member_limit} = add(west)
   end
 
@@ -208,13 +211,13 @@ const limits_test = ({
     [crowd, pair] = [account("Crowd", owner), account("Pair", owner)]
     for joining <- [crowd, crowd, pair], do: {:ok, _member} = add(joining)
 
-    assert {:error, :member_limit} = Accounts.move_account(crowd, group.id)
-    assert {:ok, _moved} = Accounts.move_account(pair, group.id)
+    assert {:error, :member_limit} = Accounts.move_account(crowd, group.id, by())
+    assert {:ok, _moved} = Accounts.move_account(pair, group.id, by())
   end
 
   test "an invited user joins until the plan is full", %{owner: owner, group: group} do
-    {:ok, first} = AccountInvitations.invite(group, owner, %{})
-    {:ok, second} = AccountInvitations.invite(group, owner, %{})
+    {:ok, first} = AccountInvitations.invite(group, %{}, by(owner))
+    {:ok, second} = AccountInvitations.invite(group, %{}, by(owner))
     subscribe(owner, group, plan("Two", %{"members" => 2}))
 
     assert {:ok, _member} = AccountInvitations.join(user(), first.token)
@@ -260,7 +263,7 @@ const limits_test = ({
     sub = account("Sub", owner)
     subscribe(owner, sub, plan("Own", %{}))
     subscribe(owner, group, plan("Two", %{"members" => 2}, %{"coverage" => "subtree"}))
-    {:ok, _moved} = Accounts.move_account(sub, group.id)
+    {:ok, _moved} = Accounts.move_account(sub, group.id, by())
 
     assert {:ok, _member} = add(sub)
     assert {:error, :member_limit} = add(sub)
@@ -293,7 +296,7 @@ const gen_payments_limits = async (data: PaymentsAppData) => {
     enforced = auth_asks_for_limits(data),
     files: [string, string, string][] = [
       [PaymentsDir, "limits.ex", limits(data)],
-      ...(enforced
+      ...(enforced && auth_logs_changes(data)
         ? [[TestDir, "limits_test.exs", limits_test(data)] as [string, string, string]]
         : []),
     ];

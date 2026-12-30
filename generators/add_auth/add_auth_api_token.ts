@@ -360,6 +360,8 @@ const api_token_test = ({
   """
   use ${ApiNameCamel}.ConnCase, async: false
 
+  import ${ApiNameCamel}.AuthTestHelpers, only: [by: 0]
+
   import Ecto.Query
 
   alias Ecto.Adapters.SQL.Sandbox
@@ -591,7 +593,7 @@ const api_token_test = ({
       {own, "self"} = ApiToken.account_from_token(access_cookie(first))
 
       {:ok, shared} = Accounts.create_account(${ApiNameCamel}.IthibatiHelpers.register_user!(@password), %{name: "Shared"})
-      {:ok, _member} = Accounts.add_account_member(shared, user)
+      {:ok, _member} = Accounts.add_account_member(shared, user, by())
 
       next = refresh(first.resp_cookies[@cookie].value)
       assert ApiToken.account_from_token(access_cookie(next)) == {own, "self"}

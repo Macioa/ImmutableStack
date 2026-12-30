@@ -48,6 +48,8 @@ import { selectUserdata, setUserdata } from "../state/User";
 import { AUTH_URL, logoutUser, requestCurrentUser } from "../requests/User";
 import { authTheme } from "./auth/AuthModal";
 import { clearInvite, inviteToken } from "./auth/invite";
+import { lockedInAddress } from "./auth/login/LockedNotice";
+import type { Locked } from "../requests/AdminLog";
 import "./styles.css";
 
 const LoginModal = lazy(() =>
@@ -130,6 +132,8 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
     [joinToken, setJoinToken] = useState<string | null>(null),
     /** A new OAuth account picks its email before it is created (see OAuthSignupModal). */
     [oauthSignup, setOAuthSignup] = useState<OAuthSignup | null>(null),
+    /** Why a provider's sign-in was refused, from its popup or, without one, from the address. */
+    [refused, setRefused] = useState<Locked | null>(() => lockedInAddress(window.location.hash)),
     isSignedIn = !!userdata,
     processOAuthSuccess = useCallback(
       (data: any) => {
@@ -201,10 +205,23 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
           setRegisterModalVisible(false);
           setOAuthSignup(event.data);
         }
+        if (event.data?.type === "oauth_locked") {
+          setRegisterModalVisible(false);
+          setRefused(event.data.locked);
+        }
       };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, []);
+
+  useEffect(
+    function openSignInOnARefusal() {
+      if (!refused) return;
+      setLoginModalVisible(true);
+      window.history.replaceState({}, document.title, window.location.pathname);
+    },
+    [refused],
+  );
 
   useEffect(function confirmAccountFromWelcomeEmailLink() {
     const token = new URLSearchParams(window.location.search).get("confirm");
@@ -352,7 +369,11 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
       <Suspense fallback={null}>
         <LoginModal
           visible={loginModalVisible}
-          onCancel={() => setLoginModalVisible(false)}
+          refused={refused}
+          onCancel={() => {
+            setLoginModalVisible(false);
+            setRefused(null);
+          }}
         />
         <AccountModal
           visible={accountModalVisible}
@@ -390,7 +411,7 @@ const add_auth_login_modal = async ({ LibDir }: ApiAppData) => {
     filename = "LoginModal.tsx",
     content = `/**
  * Sign-in modal: passkey, password and OAuth sign-in, with views for a second factor, a
- * forgotten password and account recovery.
+ * forgotten password, account recovery, and a locked login: why, and an appeal.
  *
  * @module components/auth/LoginModal
  * @example
@@ -419,24 +440,30 @@ import { AuthModal } from "./AuthModal";
 import { TwoFactorForm } from "./login/TwoFactorForm";
 import { ForgotPasswordForm } from "./login/ForgotPasswordForm";
 import { RecoverAccountForm } from "./login/RecoverAccountForm";
+import { LockedNotice, lockedIn } from "./login/LockedNotice";
+import type { Locked } from "../../requests/AdminLog";
 
-type View = "sign-in" | "two-factor" | "forgot-password" | "recover";
+type View = "sign-in" | "two-factor" | "forgot-password" | "recover" | "locked";
 
 const titles: Record<View, string> = {
   "sign-in": "Sign In",
   "two-factor": "Two-factor verification",
   "forgot-password": "Reset password",
   recover: "Recover account",
+  locked: "Your login is locked",
 };
 
 export interface LoginModalProps {
   visible: boolean;
   onCancel: () => void;
+  /** Opens on why a provider's sign-in was refused */
+  refused?: Locked | null;
 }
 
 export const LoginModal: React.FC<LoginModalProps> = ({
   visible,
   onCancel,
+  refused = null,
 }) => {
   const dispatch = useDispatch<Dispatch>(),
     userdata = useSelector(selectUserdata),
@@ -446,6 +473,17 @@ export const LoginModal: React.FC<LoginModalProps> = ({
     [pending, setPending] = useState<TwoFactorChallenge | null>(null),
     [userdataWhenModalOpened, setUserdataWhenModalOpened] = useState<User | null>(null),
     [oauthInProgress, setOauthInProgress] = useState(false),
+    [locked, setLocked] = useState<Locked | null>(null),
+    showLocked = (lock: Locked) => {
+      setLocked(lock);
+      setView("locked");
+    },
+    /** A lock opens its own view; any other failure is a message. */
+    failed = (error: Error & { data?: any }, text: string) => {
+      const lock = lockedIn(error);
+      if (lock) return showLocked(lock);
+      message.error(text);
+    },
     finish = () =>
       requestCurrentUser(dispatch)
         .catch(() => null)
@@ -463,7 +501,8 @@ export const LoginModal: React.FC<LoginModalProps> = ({
       passwordSignIn(values, dispatch)
         .then(({ two_factor }) => (two_factor ? askForSecondFactor(two_factor) : finish()))
         .catch((error) =>
-          message.error(
+          failed(
+            error,
             error.message === "Invalid email or password" ? error.message : "Sign in failed",
           ),
         )
@@ -472,7 +511,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
     handlePasskeyLogin = () =>
       signInWithPasskey(dispatch)
         .then((res) => (res?.two_factor ? askForSecondFactor(res.two_factor) : onCancel()))
-        .catch((error) => message.error(error.message)),
+        .catch((error) => failed(error, error.message)),
     handleOAuthLogin = (provider: string) => {
       setOauthInProgress(true);
       initiateOAuth(provider, window.location.origin + window.location.pathname);
@@ -481,13 +520,25 @@ export const LoginModal: React.FC<LoginModalProps> = ({
     body = () => {
       switch (view) {
         case "two-factor":
-          return pending && <TwoFactorForm pending={pending} onSignedIn={finish} onBack={back} />;
+          return (
+            pending && (
+              <TwoFactorForm
+                pending={pending}
+                onSignedIn={finish}
+                onLocked={showLocked}
+                onBack={back}
+              />
+            )
+          );
+        case "locked":
+          return locked && <LockedNotice locked={locked} onBack={back} />;
         case "forgot-password":
           return <ForgotPasswordForm onBack={back} />;
         case "recover":
           return (
             <RecoverAccountForm
               onSignedIn={onCancel}
+              onLocked={showLocked}
               onForgotPassword={() => setView("forgot-password")}
               onBack={back}
             />
@@ -551,8 +602,16 @@ export const LoginModal: React.FC<LoginModalProps> = ({
       setOauthInProgress(false);
       setView("sign-in");
       setPending(null);
+        setLocked(null);
     }
   }, [visible, userdata]);
+
+  useEffect(
+    function openOnARefusedProviderSignIn() {
+      if (visible && refused) showLocked(refused);
+    },
+    [visible, refused],
+  );
 
   useEffect(function closeWhenNewUserSignsIn() {
     if (!visible || !userdata) return;

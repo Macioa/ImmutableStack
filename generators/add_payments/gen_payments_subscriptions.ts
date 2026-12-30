@@ -122,6 +122,9 @@ const subscriptions = ({
   retries what a provider refused. It also reads again what a lost webhook left behind: open pages,
   unpaid bills, periods that are over, and plans that took over from one still running.
 
+  A plan someone switches, cancels or takes the cancel back of is told to everyone in the account
+  (\`${Web}.Payments.PlanNotices\`): at once, or once the new plan is paid where it is sold anew.
+
   Before a switch the subscription is read from its provider. An account switches once at a time, and
   members are not counted meanwhile, so two switches never charge twice and a flat plan is never
   billed per member.
@@ -150,6 +153,7 @@ const subscriptions = ({
     Limits,
     Members,
     OpenCheckout,
+    PlanNotices,
     ProviderIds,
     Subscription
   }
@@ -365,9 +369,14 @@ const subscriptions = ({
                   do: switch_to(user, held, plan, params)
            end),
          {:ok, counted} <- subscription |> follow_account() |> settled_later(subscription) do
-      {:ok, %{switched | subscription: with_plan(counted)}}
+      counted = with_plan(counted)
+      if is_nil(switched.payment), do: tell(:plan_switched, user, params["account_id"], counted)
+      {:ok, %{switched | subscription: counted}}
     end
   end
+
+  defp tell(action, user, account_id, %{plan: %{name: name}}),
+    do: PlanNotices.tell(action, user, account_id, name)
 
   defp switch_to(user, held, plan, params) do
     if in_place?(held),
@@ -512,8 +521,14 @@ const subscriptions = ({
 
   @doc "Cancels the account's subscription; it stays until the period already paid for ends"
   def cancel(user, account_id) do
-    with {:ok, held} <- managed(user, account_id), do: cancel(held)
+    with {:ok, held} <- managed(user, account_id),
+         {:ok, canceled} <- cancel(held) do
+      unless ending?(held), do: tell(:plan_canceled, user, account_id, canceled)
+      {:ok, canceled}
+    end
   end
+
+  defp ending?(%{status: status, cancel_at_period_end: ends?}), do: ends? or status == "canceled"
 
   @doc """
   Cancels a subscription, with its paid period. It is read first, as it may have renewed or been
@@ -545,7 +560,10 @@ const subscriptions = ({
     with true <- Access.buy?(user, account_id) || {:error, :forbidden},
          {:ok, held} <- managed(user, account_id),
          :ok <- resumable(held),
-         do: one_at_a_time(held, fn -> go_on(held, account_id) end)
+         {:ok, resumed} <- one_at_a_time(held, fn -> go_on(held, account_id) end) do
+      tell(:plan_resumed, user, account_id, resumed)
+      {:ok, resumed}
+    end
   end
 
   defp go_on(%{provider: provider, provider_subscription_id: id} = held, account_id) do
@@ -711,16 +729,24 @@ const subscriptions = ({
       cancel_at_period_end: false
     ]
 
-    Repo.update_all(
-      from(s in Subscription, where: s.id == ^subscription.id and is_nil(s.credit_due)),
-      set: set
-    )
+    open = from(s in Subscription, where: s.id == ^subscription.id and is_nil(s.credit_due))
+    {count, _} = Repo.update_all(open, set: set)
+    if count == 1, do: tell_replaced(subscription)
 
     closed = Repo.get!(Subscription, subscription.id)
     closed |> finish_closing() |> settled_later(closed)
   end
 
   defp close(closed, _credit), do: closed |> finish_closing() |> settled_later(closed)
+
+  defp tell_replaced(%{id: id}) do
+    from(s in Subscription,
+      where: s.replaces_id == ^id and s.status in @started,
+      preload: [:plan, :billing_account]
+    )
+    |> Repo.all()
+    |> Enum.each(&tell(:plan_switched, &1.user_id, &1.billing_account.account_id, &1))
+  end
 
   defp settled_later({:error, reason}, subscription) do
     Logger.warning("A subscription is not settled yet: #{inspect(reason)}")

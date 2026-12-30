@@ -110,7 +110,7 @@ const add_auth_account_json_controller = async ({
 
   import ${ApiNameCamel}.AccountErrors, only: [fail: 2]
 
-  alias ${ApiNameCamel}.{Accounts, ApiSchemas}
+  alias ${ApiNameCamel}.{Accounts, AdminChange, ApiSchemas}
   alias ${ApiNameCamel}.Accounts.{Offers, User}
 
   action_fallback(${ApiNameCamel}.FallbackController)
@@ -127,19 +127,27 @@ const add_auth_account_json_controller = async ({
         request: ApiSchemas.body(~w(name), %{name: name(), parent_account_id: uuid_or_null()}),
         responses: %{201 => ApiSchemas.data(ApiSchemas.account())}
       },
-      update: %{request: ApiSchemas.body(~w(name), %{name: name()}), responses: account},
+      update: %{request: AdminChange.body(~w(name), %{name: name()}), responses: account},
       move: %{
-        request: ApiSchemas.body(~w(parent_account_id), %{parent_account_id: uuid_or_null()}),
+        request: AdminChange.body(~w(parent_account_id), %{parent_account_id: uuid_or_null()}),
         responses: account
       },
-      transfer: %{request: ApiSchemas.body(~w(user_id), %{user_id: ApiSchemas.uuid()}), responses: account},
+      transfer: %{request: AdminChange.body(~w(user_id), %{user_id: ApiSchemas.uuid()}), responses: account},
       members: %{
         responses: %{200 => ApiSchemas.data(%{type: "array", items: ApiSchemas.account_member()})}
       },
       add_member: %{
         request:
-          ApiSchemas.body(~w(email), %{email: %{type: "string", format: "email"}}),
+          AdminChange.body(~w(email), %{email: %{type: "string", format: "email"}}),
         responses: %{201 => ApiSchemas.data(ApiSchemas.account_member())}
+      },
+      delete: %{
+        request: AdminChange.body(),
+        responses: %{204 => %{description: "The account is deleted"}}
+      },
+      remove_member: %{
+        request: AdminChange.body(),
+        responses: %{204 => %{description: "The member is removed"}}
       }
     }
   end
@@ -165,7 +173,7 @@ const add_auth_account_json_controller = async ({
   @auth role: :admin, owner: [account: {:param, "id"}]
   def update(conn, %{"id" => id} = params) do
     with {:ok, account} <- authorize(conn, id, :admin),
-         {:ok, account} <- Accounts.rename_account(account, params["name"]) do
+         {:ok, account} <- Accounts.rename_account(account, params["name"], AdminChange.by(conn)) do
       show(conn, account)
     else
       error -> fail(conn, error)
@@ -177,7 +185,7 @@ const add_auth_account_json_controller = async ({
   def delete(%{assigns: %{current_user: user}} = conn, %{"id" => id}) do
     with {:ok, account} <- authorize(conn, id, :owner),
          false <- Accounts.last_account?(user, account) && {:error, :last_account},
-         {:ok, _account} <- Accounts.delete_account(account) do
+         {:ok, _account} <- Accounts.delete_account(account, AdminChange.by(conn)) do
       send_resp(conn, :no_content, "")
     else
       error -> fail(conn, error)
@@ -189,7 +197,7 @@ const add_auth_account_json_controller = async ({
   def move(conn, %{"id" => id, "parent_account_id" => parent_id}) do
     with {:ok, account} <- authorize(conn, id, :admin),
          {:ok, parent_id} <- authorize_parent(conn, parent_id),
-         {:ok, account} <- Accounts.move_account(account, parent_id) do
+         {:ok, account} <- Accounts.move_account(account, parent_id, AdminChange.by(conn)) do
       show(conn, account)
     else
       error -> fail(conn, error)
@@ -201,7 +209,7 @@ const add_auth_account_json_controller = async ({
   def transfer(conn, %{"id" => id, "user_id" => user_id}) do
     with {:ok, account} <- authorize(conn, id, :owner),
          %User{} = new_owner <- Accounts.find_user(user_id) || {:error, :not_a_member},
-         {:ok, account} <- Accounts.transfer_account_ownership(account, new_owner) do
+         {:ok, account} <- Accounts.transfer_account_ownership(account, new_owner, AdminChange.by(conn)) do
       show(conn, account)
     else
       error -> fail(conn, error)
@@ -222,7 +230,7 @@ const add_auth_account_json_controller = async ({
   def add_member(conn, %{"id" => id} = params) do
     with {:ok, account} <- authorize(conn, id, :admin),
          %User{} = user <- get_user_by_email(params["email"]) || {:error, :user_not_found},
-         {:ok, member} <- Accounts.add_account_member(account, user) do
+         {:ok, member} <- Accounts.add_account_member(account, user, AdminChange.by(conn)) do
       conn |> put_status(:created) |> json(${ApiNameCamel}.ResponseBodies.data(Accounts.new_member_entry(member, user)))
     else
       error -> fail(conn, error)
@@ -234,10 +242,9 @@ const add_auth_account_json_controller = async ({
   def remove_member(conn, %{"id" => id, "user_id" => user_id}) do
     with {:ok, account} <- authorize(conn, id, :admin),
          %User{} = user <- Accounts.find_user(user_id) || {:error, :inherited},
-         {:ok, count} when count > 0 <- Accounts.remove_account_member(account, user) do
+         {:ok, _count} <- Accounts.remove_account_member(account, user, AdminChange.by(conn)) do
       send_resp(conn, :no_content, "")
     else
-      {:ok, 0} -> fail(conn, {:error, :inherited})
       error -> fail(conn, error)
     end
   end
