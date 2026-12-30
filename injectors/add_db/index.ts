@@ -147,7 +147,7 @@ ${repoConfigKey(dbData)}
 };
 
 const testBlock = (dbData: DbAppData) => {
-  const { connection } = db(dbData.Database),
+  const { connection, testPoolSize } = db(dbData.Database),
     authRepoTuning = tuning(dbData),
     name = `${dbData.OtpApp}_test#{System.get_env("MIX_TEST_PARTITION")}`;
   return `
@@ -155,7 +155,7 @@ const testBlock = (dbData: DbAppData) => {
 ${repoConfigKey(dbData)}
   ${authRepoTuning}${connection(name)}
   pool: Ecto.Adapters.SQL.Sandbox,
-  pool_size: System.schedulers_online() * 2
+  pool_size: ${testPoolSize}
 
 # mix test needs no database; mix test.db starts the repo (IMM_TEST_DB=true)
 config :${dbData.OtpApp}, start_repo: false
