@@ -15,6 +15,18 @@ const file = await assets.request("report-42", { priority: 1 });
 const again = await assets.request("report-42", { force: true });
 ```
 
+## 3D models
+
+```ts
+const file = await assets.request("robot");
+const { scene } = await new GLTFLoader().parseAsync(await file.arrayBuffer(), "");
+```
+
+Use `.glb`, which holds its textures: a `.gltf` with separate files doesn't load this way. Draco and
+Meshopt models work too. Projects made before this need `blob:` in `connect_src` and
+`worker_src: "'self' blob:"` in `config/config.exs`. Without them textures are missing, and a Draco model
+never finishes loading.
+
 ## Who can read a file
 
 | File | Without auth | After `-add_auth` |

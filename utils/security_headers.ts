@@ -18,7 +18,8 @@ const securityHeadersConfig = (app: string) =>
 # here, for test and prod. Each env's config overrides single entries, and nil drops one.
 # connect-src also gets the origin of every *_URL in config :${app}, :ui, and CSP_CONNECT_SRC
 # (config/runtime.exs) adds more. 'wasm-unsafe-eval' lets the UI run its WebAssembly (Rive), and
-# 'unsafe-inline' styles let its CSS-in-JS inject <style> tags (scripts stay strict).
+# 'unsafe-inline' styles let its CSS-in-JS inject <style> tags (scripts stay strict). blob: is
+# only what the page itself made: three.js reads a 3D model's textures and starts its decoders so.
 config :${app}, :security_headers,
   headers: [
     "x-frame-options": "DENY",
@@ -33,7 +34,8 @@ config :${app}, :security_headers,
     style_src: "'self' 'unsafe-inline'",
     img_src: "'self' data: blob:",
     font_src: "'self' data:",
-    connect_src: "'self'",
+    connect_src: "'self' blob:",
+    worker_src: "'self' blob:",
     frame_ancestors: "'none'",
     base_uri: "'self'",
     form_action: "'self'"
