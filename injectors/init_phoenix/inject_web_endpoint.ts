@@ -35,7 +35,12 @@ const inject_web_endpoint = async (
       [
         InjectType.BEFORE,
         /plug\sPlug\.MethodOverride/,
-        `plug CORSPlug, origin: &__MODULE__.cors_origins/0\n`,
+        `plug CORSPlug,
+    origin: &__MODULE__.cors_origins/0,
+    headers: ["Range", "If-Match", "If-Range" | CORSPlug.defaults()[:headers]],
+    expose: ["ETag", "Content-Range", "Accept-Ranges"]
+
+  `,
       ],
       [
         InjectType.AFTER,

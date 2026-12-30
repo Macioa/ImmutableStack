@@ -134,3 +134,4 @@ export {
   add_auth_accounts_tenancy_test,
   add_auth_tenancy_migrations_test,
 } from "./add_auth_tenancy_tests";
+export { add_auth_asset_stream } from "./add_auth_asset_stream";

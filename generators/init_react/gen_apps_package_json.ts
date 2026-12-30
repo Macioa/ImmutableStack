@@ -14,6 +14,7 @@ import path from "path";
 import { writeFile } from "fs/promises";
 import { AppData } from "../../readers/get_app_data";
 import { log } from "../../utils/logger";
+import { immPackage } from "@/utils/imm_libs";
 
 const appsPackageJson = (AppNameSnake: string, uiName: string) => ({
   name: `${AppNameSnake}_ui_apps`,
@@ -33,6 +34,7 @@ const appsPackageJson = (AppNameSnake: string, uiName: string) => ({
     "@rive-app/canvas-advanced-lite": "2.26.4",
     "@types/react-redux": "^7.1.35",
     deepmerge: "^4.3.1",
+    imm_asset_stream_ts: immPackage("imm_asset_stream_ts"),
     "react-redux": "^9.3.1",
     mincurrypipe: "^3.0.3",
     phoenix: "^1.8.17",

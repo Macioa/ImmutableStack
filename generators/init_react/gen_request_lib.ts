@@ -351,7 +351,7 @@ type PartialResponse<T> = BaseQuery & CountResponse & { data: T[]; failed: any[]
 
 type AnyApiResponse<T> = ApiResponse<T> | CountResponse | PartialResponse<T>;
 
-export { registerRefresh, withSlash, API_URL, dispatchSingle, pageOf };
+export { registerRefresh, retryOnceAfterAccessRefresh, withSlash, API_URL, dispatchSingle, pageOf };
 export type { PageQuery, PageMeta };
 export type { Refresher };
 export type { ApiResponse, CountResponse, PartialResponse, AnyApiResponse };

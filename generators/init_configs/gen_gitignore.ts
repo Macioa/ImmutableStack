@@ -23,6 +23,7 @@ const gen_gitignore = async ({ UmbrellaDir }: AppData) => {
 erl_crash.dump
 *.ez
 /tmp/
+/storage/
 
 # Graphify knowledge graph
 graphify-out/

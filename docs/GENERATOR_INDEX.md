@@ -381,6 +381,12 @@ dep or route.
 - **Config:** `:ttl`
 - **Routes:** `/api/users/log_in`, `/api/users/log_out`, `/api/users/settings`, `/api/users/token`, `/users/token`
 
+## generators/add_auth/add_auth_asset_stream.ts
+
+- **Exports:** `add_auth_asset_stream`
+- **Elixir modules:** `Accounts.ApiToken`, `AssetStream.Auth`, `AssetStream.Token`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Changeset`, `Ecto.UUID`, `ImmAssetStream.Auth`, `ImmAssetStream.Token`, `Plug.Conn`
+- **Config:** `:${AppNameSnake}`
+
 ## generators/add_auth/add_auth_controllers.ts
 
 - **Exports:** `add_auth_user_confirmation_controller`, `add_auth_user_registration_controller`, `add_auth_user_reset_password_controller`, `add_auth_user_session_controller`, `add_auth_user_settings_controller`, `add_auth_user_json`, `add_auth_user_registration_json_controller`, `add_auth_user_confirmation_json_controller`, `add_auth_ui_url`, `add_auth_account_email_json_controller`, `add_auth_oauth_account_json_controller`, `add_auth_user_session_json_controller`, `add_auth_user_settings_json_controller`, `add_auth_changeset_json`
@@ -532,7 +538,7 @@ dep or route.
 
 ## generators/add_auth/index.ts
 
-- **Exports:** `add_auth_account_member`, `add_auth_account_json_controller`, `add_auth_current_account_plug`, `add_auth_accounts_api_test`, `add_auth_accounts_tenancy_test`, `add_auth_tenancy_migrations_test`, `add_auth_accounts_context`, `add_auth_user_schema`, `add_auth_user_token`, `add_auth_user_notifier`, `add_auth_email_template`, `add_auth_email_change`, `add_auth_recovery`, `add_auth_oauth_accounts`, `add_auth_oauth_state`, `add_auth_oauth_token`, `add_auth_account_schema`, `add_auth_access_group`, `add_auth_access_tag`, `add_auth_account_access`, `add_auth_user_access`, `add_auth_group_tag`, `add_auth_migration`, `add_auth_oauth_tokens_migration`, `add_auth_oauth_states_migration`, `add_auth_accounts_migration`, `add_auth_access_control_migration`, `add_auth_ithibati_migration`, `add_auth_invitations_migration`, `add_auth_invitation_account_migration`, `add_auth_two_factor_migration`, `add_auth_session_rotations_migration`, `add_auth_admin_tag_migration`, `add_auth_oauth_adapter`, `add_auth_oauth_provider_behaviour`, `add_auth_passkey_handler`, `add_auth_invitation_schema`, `add_auth_passkey_json_controller`, `add_auth_recovery_code_json_controller`, `add_auth_invitation_json_controller`, `add_auth_setup_json_controller`, `add_auth_setup_code_task`, `add_auth_credo`, `add_auth_ithibati_helpers`, `add_auth_sessions_test`, `add_auth_ceremony_test`, `add_auth_passkey_management_test`, `add_auth_recovery_codes_test`, `add_auth_invitations_test`, `add_auth_operator_guard_test`, `add_auth_browser_test`, `add_auth_web_test_helper`, `add_auth_passkey_requests`, `add_auth_ithibati_types`, `add_auth_recovery_codes`, `add_auth_team_panel`, `add_auth_new_account_modal`, `add_auth_account_errors`, `add_auth_team_panel_test`, `add_auth_reload`, `add_auth_user_access_rebuild_migration`, `add_auth_account_members_migration`, `add_auth_account_access_groups_migration`, `add_auth_user_confirmation_controller`, `add_auth_user_registration_controller`, `add_auth_user_reset_password_controller`, `add_auth_user_session_controller`, `add_auth_user_settings_controller`, `add_auth_user_json`, `add_auth_user_registration_json_controller`, `add_auth_user_confirmation_json_controller`, `add_auth_ui_url`, `add_auth_account_email_json_controller`, `add_auth_oauth_account_json_controller`, `add_auth_user_session_json_controller`, `add_auth_user_settings_json_controller`, `add_auth_changeset_json`, `add_auth_user_menu`, `add_auth_login_modal`, `add_auth_register_modal`, `add_auth_index`, `add_auth_user_requests`, `add_auth_user_response`, `add_auth_user_state`, `add_auth_user_state_test`, `add_auth_user_refresh_test`, `add_auth_access_scoping`, `add_auth_account_access_tests`, `add_auth_account_access_ui`, `add_auth_account_invitations`, `add_auth_account_invitations_ui`, `add_auth_account_security`, `add_auth_admin_actions`, `add_auth_admin_dashboard`, `add_auth_admin_tabs`, `add_auth_api_auth_plug`, `add_auth_api_token`, `add_auth_modal`, `add_auth_styles`, `add_auth_oauth_buttons`, `add_auth_oauth_controller`, `add_auth_oauth_providers`, `add_auth_password_sign_in`, `add_auth_plug`, `add_auth_router`, `add_auth_security_env`, `add_auth_session_rotation`, `add_auth_sign_in_lockout`, `add_auth_user_auth`, `add_auth_utils`
+- **Exports:** `add_auth_account_member`, `add_auth_account_json_controller`, `add_auth_current_account_plug`, `add_auth_accounts_api_test`, `add_auth_accounts_tenancy_test`, `add_auth_tenancy_migrations_test`, `add_auth_accounts_context`, `add_auth_user_schema`, `add_auth_user_token`, `add_auth_user_notifier`, `add_auth_email_template`, `add_auth_email_change`, `add_auth_recovery`, `add_auth_oauth_accounts`, `add_auth_oauth_state`, `add_auth_oauth_token`, `add_auth_account_schema`, `add_auth_access_group`, `add_auth_access_tag`, `add_auth_account_access`, `add_auth_user_access`, `add_auth_group_tag`, `add_auth_migration`, `add_auth_oauth_tokens_migration`, `add_auth_oauth_states_migration`, `add_auth_accounts_migration`, `add_auth_access_control_migration`, `add_auth_ithibati_migration`, `add_auth_invitations_migration`, `add_auth_invitation_account_migration`, `add_auth_two_factor_migration`, `add_auth_session_rotations_migration`, `add_auth_admin_tag_migration`, `add_auth_oauth_adapter`, `add_auth_oauth_provider_behaviour`, `add_auth_passkey_handler`, `add_auth_invitation_schema`, `add_auth_passkey_json_controller`, `add_auth_recovery_code_json_controller`, `add_auth_invitation_json_controller`, `add_auth_setup_json_controller`, `add_auth_setup_code_task`, `add_auth_credo`, `add_auth_ithibati_helpers`, `add_auth_sessions_test`, `add_auth_ceremony_test`, `add_auth_passkey_management_test`, `add_auth_recovery_codes_test`, `add_auth_invitations_test`, `add_auth_operator_guard_test`, `add_auth_browser_test`, `add_auth_web_test_helper`, `add_auth_passkey_requests`, `add_auth_ithibati_types`, `add_auth_recovery_codes`, `add_auth_team_panel`, `add_auth_new_account_modal`, `add_auth_account_errors`, `add_auth_team_panel_test`, `add_auth_reload`, `add_auth_user_access_rebuild_migration`, `add_auth_account_members_migration`, `add_auth_account_access_groups_migration`, `add_auth_user_confirmation_controller`, `add_auth_user_registration_controller`, `add_auth_user_reset_password_controller`, `add_auth_user_session_controller`, `add_auth_user_settings_controller`, `add_auth_user_json`, `add_auth_user_registration_json_controller`, `add_auth_user_confirmation_json_controller`, `add_auth_ui_url`, `add_auth_account_email_json_controller`, `add_auth_oauth_account_json_controller`, `add_auth_user_session_json_controller`, `add_auth_user_settings_json_controller`, `add_auth_changeset_json`, `add_auth_user_menu`, `add_auth_login_modal`, `add_auth_register_modal`, `add_auth_index`, `add_auth_user_requests`, `add_auth_user_response`, `add_auth_user_state`, `add_auth_user_state_test`, `add_auth_user_refresh_test`, `add_auth_access_scoping`, `add_auth_account_access_tests`, `add_auth_account_access_ui`, `add_auth_account_invitations`, `add_auth_account_invitations_ui`, `add_auth_account_security`, `add_auth_admin_actions`, `add_auth_admin_dashboard`, `add_auth_admin_tabs`, `add_auth_api_auth_plug`, `add_auth_api_token`, `add_auth_asset_stream`, `add_auth_modal`, `add_auth_styles`, `add_auth_oauth_buttons`, `add_auth_oauth_controller`, `add_auth_oauth_providers`, `add_auth_password_sign_in`, `add_auth_plug`, `add_auth_router`, `add_auth_security_env`, `add_auth_session_rotation`, `add_auth_sign_in_lockout`, `add_auth_user_auth`, `add_auth_utils`
 
 ## generators/add_auth/oauth_providers.ts
 
@@ -1154,6 +1160,15 @@ dep or route.
 
 - **Exports:** `elixirRunCmd`, `elixirLinkDir`
 
+## generators/init_phoenix/gen_asset_stream.ts
+
+- **Exports:** `gen_asset_stream`, `gen_asset_stream_migration`
+- **Writes:** `${migration_timestamp()}_create_asset_revisions.exs`
+- **Elixir modules:** `AssetStream.Catalog`, `AssetStream.Definition`, `AssetStream.Revision`, `Ecto.Changeset`, `Ecto.Enum`, `Ecto.Migration`, `Ecto.Query`, `Ecto.Schema`, `Ecto.UUID`, `ImmAssetStream.Asset`, `ImmAssetStream.Auth`, `ImmAssetStream.Catalog`, `ImmAssetStream.Definition`, `ImmAssetStream.Token`, `Phoenix.Token`, `Repo.Migrations.CreateAssetRevisions`, `Waffle.Definition`, `Web.AssetStream.Auth`, `Web.AssetStream.Token`, `Web.AssetStreamTest`, `Web.ConnCase`, `Web.Endpoint`
+- **Config:** `:${AppNameSnake}`
+- **Deps:** `account`, `magick`
+- **Routes:** `/api/assets/grants`, `/assets/stream`, `/assets/verify`
+
 ## generators/init_phoenix/gen_client_ip_env.ts
 
 - **Exports:** `gen_client_ip_env`
@@ -1389,6 +1404,10 @@ dep or route.
 - **Exports:** `gen_apps_typedoc_config`
 - **Elixir modules:** `ReflectionKind.Module`, `SymbolFlags.Alias`
 
+## generators/init_react/gen_asset_stream_lib.ts
+
+- **Exports:** `assetStreamReducer`, `selectAsset`, `assets`, `connectAssetStream`, `gen_asset_stream_lib`
+
 ## generators/init_react/gen_home_tsx.ts
 
 - **Exports:** `Home`, `gen_home_tsx`
@@ -1416,7 +1435,7 @@ dep or route.
 
 ## generators/init_react/gen_request_lib.ts
 
-- **Exports:** `gen_request_lib`, `initialRequestsState`, `requestReducer`, `isLoading`, `Request`, `registerRefresh`, `withSlash`, `API_URL`, `dispatchSingle`, `pageOf`
+- **Exports:** `gen_request_lib`, `initialRequestsState`, `requestReducer`, `isLoading`, `Request`, `registerRefresh`, `retryOnceAfterAccessRefresh`, `withSlash`, `API_URL`, `dispatchSingle`, `pageOf`
 - **Writes:** `index.test.ts`, `index.tsx`
 - **Elixir modules:** `Request.API`
 
@@ -1598,6 +1617,11 @@ dep or route.
 - **Exports:** `add_auth_app_auth`, `add_auth_apps_auth`
 - **Elixir modules:** `Plugs.ApiAuth`, `Plugs.RequireAccess`
 
+## injectors/add_auth/add_auth_asset_stream_config.ts
+
+- **Exports:** `add_auth_asset_stream_config`
+- **Edits:** `config`
+
 ## injectors/add_auth/add_auth_config_root.ts
 
 - **Exports:** `add_auth_config_root`
@@ -1650,7 +1674,7 @@ dep or route.
 
 - **Exports:** `add_auth_test_config`
 - **Elixir modules:** `Web.Endpoint`
-- **Config:** `:${AppNameSnake}, CORSPlug`, `:${AppNameSnake}_${ApiNameSnake}`, `:${AppNameSnake}_web`, `:pbkdf`, `:phoenix_test`
+- **Config:** `:${AppNameSnake}, :ui`, `:${AppNameSnake}, CORSPlug`, `:${AppNameSnake}_${ApiNameSnake}`, `:${AppNameSnake}_web`, `:pbkdf`, `:phoenix_test`
 
 ## injectors/add_auth/add_auth_ui_wiring.ts
 
@@ -1658,7 +1682,7 @@ dep or route.
 
 ## injectors/add_auth/index.ts
 
-- **Exports:** `add_auth_ui_dependencies`, `add_auth_to_ui`, `add_auth_to_all_uis`, `has_auth_ui`, `ui_has_auth`, `add_auth_accounts_config`, `add_auth_app_auth`, `add_auth_apps_auth`, `add_auth_config_root`, `add_auth_custom_compiler`, `add_auth_docker_config`, `add_auth_email`, `add_auth_keys`, `add_auth_mix_dependency`, `add_auth_require_2fa`, `add_auth_security_runtime`, `add_auth_test_config`
+- **Exports:** `add_auth_ui_dependencies`, `add_auth_to_ui`, `add_auth_to_all_uis`, `has_auth_ui`, `ui_has_auth`, `add_auth_accounts_config`, `add_auth_app_auth`, `add_auth_apps_auth`, `add_auth_asset_stream_config`, `add_auth_config_root`, `add_auth_custom_compiler`, `add_auth_docker_config`, `add_auth_email`, `add_auth_keys`, `add_auth_mix_dependency`, `add_auth_require_2fa`, `add_auth_security_runtime`, `add_auth_test_config`
 
 ## injectors/add_auth/inject_swagger_auth.ts
 
@@ -1831,6 +1855,14 @@ dep or route.
 - **Exports:** `inject_app_declarations`
 - **Edits:** `mix.exs`
 
+## injectors/init_phoenix/inject_asset_stream.ts
+
+- **Exports:** `inject_asset_stream`
+- **Edits:** `config`
+- **Elixir modules:** `AssetStream.Catalog`, `AssetStream.Definition`, `ExAws.Request.Req`, `ImmAssetStream.Plug.Grants`, `ImmAssetStream.Plug.Stream`, `ImmAssetStream.Plug.Verify`, `Waffle.Storage.Local`, `Waffle.Storage.S3`, `Web.AssetStream.Auth`, `Web.AssetStream.Token`
+- **Config:** `:${AppNameSnake}`, `:ex_aws`, `:waffle`
+- **Routes:** `/grants`, `/stream`, `/verify`
+
 ## injectors/init_phoenix/inject_cluster_deps.ts
 
 - **Exports:** `inject_cluster_deps`
@@ -1890,7 +1922,7 @@ dep or route.
 
 - **Exports:** `inject_phoenix_deps`
 - **Edits:** `mix.exs`
-- **Deps:** `cors_plug`, `dns_cluster`, `ecto_sql`, `jason`, `open_api_spex`, `phoenix`, `phoenix_live_dashboard`, `phoenix_live_view`, `phoenix_pubsub`, `postgrex`, `remote_ip`, `req`, `scrivener`, `scrivener_ecto`
+- **Deps:** `cors_plug`, `dns_cluster`, `ecto_sql`, `ex_aws`, `jason`, `open_api_spex`, `phoenix`, `phoenix_live_dashboard`, `phoenix_live_view`, `phoenix_pubsub`, `postgrex`, `remote_ip`, `req`, `scrivener`, `scrivener_ecto`, `sweet_xml`
 
 ## injectors/init_phoenix/inject_phx_moduledocs.ts
 

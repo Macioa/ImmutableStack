@@ -53,7 +53,11 @@ const inject_app_deps = async ({ LibDir, Database }: AppData) => {
       {:phoenix_pubsub, "~> 2.4"},
       {:ecto_sql, "${ectoSql}"},
       {:postgrex, ">= 0.0.0"},
-      ${immLibDep("imm_spec_n_swag")},${deps}
+      ${immLibDep("imm_spec_n_swag")},
+      ${immLibDep("imm_asset_stream_ex")},
+      {:ex_aws, "~> 2.5"},
+      {:ex_aws_s3, "~> 2.5"},
+      {:sweet_xml, "~> 0.7"},${deps}
 `,
       ],
       [T.REPLACE, /\{:dns_cluster, "[^"]*"\}/, `{:dns_cluster, "~> 0.3.1"}`],

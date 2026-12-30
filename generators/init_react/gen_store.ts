@@ -1,5 +1,6 @@
 /**
- * Writes the Redux store of a UI with its typed state.
+ * Writes the Redux store of a UI with its typed state, and AssetStream's downloads in it when the project
+ * has them. A mobile app goes without: React Native's fetch can't stream a file.
  *
  * @module generators/init_react/gen_store
  * @example
@@ -12,12 +13,36 @@ import path from "path";
 import { join } from "../../utils/path";
 import { generateFile } from "../index";
 import { AppData } from "../../readers/get_app_data";
+import { has_asset_stream } from "@/readers/has_asset_stream";
+
+type StoreParts = { imports: string; stateType: string; reducer: string; connect: string };
+
+const NO_ASSETS: StoreParts = { imports: "", stateType: "", reducer: "", connect: "" };
+
+const assetStreamParts = (AppNameCamel: string): StoreParts => ({
+  imports: `
+import { connectAssetStream } from "@requests/assetStream";
+import { assetStreamReducer } from "@state/assetStream";
+import type { AssetView } from "@state/assetStream";`,
+  stateType: `
+    assetStream: AssetView;`,
+  reducer: `
+    assetStream: assetStreamReducer,`,
+  connect: `connectAssetStream(${AppNameCamel}Store);
+
+`,
+});
 
 const gen_store = async (
-  { AppNameCamel, AppNameSnake, AppDir }: AppData,
+  appData: AppData,
   uiName: string = "ui",
+  { assetStream = has_asset_stream(appData) }: { assetStream?: boolean } = {},
 ) => {
-  const UiDir = path.join(AppDir, `${AppNameSnake}_${uiName}`),
+  const { AppNameCamel, AppNameSnake, AppDir } = appData,
+    { imports, stateType, reducer, connect } = assetStream
+      ? assetStreamParts(AppNameCamel)
+      : NO_ASSETS,
+    UiDir = path.join(AppDir, `${AppNameSnake}_${uiName}`),
     storePath = join(UiDir, "/src/store"),
     content = `/**
  * The UI's Redux store: the requests slice plus the generated entity slices.
@@ -30,16 +55,16 @@ const gen_store = async (
  */
 import { configureStore, combineReducers } from "@reduxjs/toolkit";
 import { requestReducer } from "@requests/index"; 
-import type { RequestsStoreState } from "@requests/index";
+import type { RequestsStoreState } from "@requests/index";${imports}
 
 
 type ${AppNameCamel}State = {
-    requestsStore: RequestsStoreState;
+    requestsStore: RequestsStoreState;${stateType}
 };
 
 const ${AppNameCamel}Store = configureStore({
   reducer: combineReducers({
-    requestsStore: requestReducer,
+    requestsStore: requestReducer,${reducer}
   }),
       middleware: (getDefaultMiddleware) => getDefaultMiddleware({
     serializableCheck: {
@@ -49,7 +74,7 @@ const ${AppNameCamel}Store = configureStore({
   }),
 });
 
-export { ${AppNameCamel}Store };
+${connect}export { ${AppNameCamel}Store };
 export type { ${AppNameCamel}State };
         `;
 

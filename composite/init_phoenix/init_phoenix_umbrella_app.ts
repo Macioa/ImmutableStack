@@ -10,6 +10,7 @@
  */
 import { gen_dev_config_env } from "../../generators/init_configs/gen_devcfgenv";
 import { gen_docker_config_env } from "../../generators/init_configs/gen_dockercfgenv";
+import { gen_asset_stream } from "../../generators/init_phoenix/gen_asset_stream";
 import { gen_cluster_monitor } from "../../generators/init_phoenix/gen_cluster_monitor";
 import { gen_cluster_test_script } from "../../generators/init_phoenix/gen_cluster_test_script";
 import { gen_infisical } from "../../generators/init_phoenix/gen_infisical";
@@ -20,6 +21,7 @@ import { gen_id_validation_plug } from "../../generators/init_phoenix/gen_id_val
 import { gen_status_controller } from "../../generators/init_phoenix/gen_status_controller";
 import { gen_user_socket } from "../../generators/init_phoenix/gen_user_socket";
 import { gen_phx_utils } from "../../generators/init_phoenix/phx_utils";
+import { inject_asset_stream } from "../../injectors/init_phoenix/inject_asset_stream";
 import { inject_app_declarations } from "../../injectors/init_phoenix/inject_app_declarations";
 import { inject_cluster_deps } from "../../injectors/init_phoenix/inject_cluster_deps";
 import { inject_cluster_to_application } from "../../injectors/init_phoenix/inject_cluster_to_application";
@@ -97,6 +99,7 @@ const init_phoenix_umbrella_app = async (
       gen_phx_utils(appdata),
       gen_os_adapter(appdata),
       gen_swagger(appdata),
+      gen_asset_stream(appdata),
       gen_api_spec(appdata, webSwagger(appdata, webName)),
       gen_id_validation_plug(appdata),
       gen_env_utils(appdata),
@@ -126,7 +129,8 @@ const init_phoenix_umbrella_app = async (
     moduledocs = await inject_phx_moduledocs(appdata),
     swagger_route = await inject_swagger_route(appdata, webSwagger(appdata, webName)),
     swagger_config = await inject_swagger_config(appdata),
-    swagger_alias = await inject_swagger_alias(appdata);
+    swagger_alias = await inject_swagger_alias(appdata),
+    asset_stream = await inject_asset_stream(appdata, webName);
 
   return [
     init,
@@ -151,6 +155,7 @@ const init_phoenix_umbrella_app = async (
     swagger_route,
     swagger_config,
     swagger_alias,
+    asset_stream,
   ].flat();
 };
 
