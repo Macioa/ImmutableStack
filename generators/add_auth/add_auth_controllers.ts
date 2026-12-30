@@ -9,8 +9,59 @@
  * ```
  */
 import { join } from "../../utils/path";
-import { generateFile } from "..";
+import { generateFile, generateFiles } from "..";
 import { ApiAppData } from "../add_api";
+
+const browser_routes_test = ({
+  AppNameCamel,
+  ApiNameCamel,
+}: ApiAppData) => `defmodule ${ApiNameCamel}.BrowserRoutesTest do
+  @moduledoc "The auth app has no pages: its browser routes open the UI, and a refused form says why."
+  use ${ApiNameCamel}.ConnCase, async: false
+
+  import ${ApiNameCamel}.AuthTestHelpers
+
+  alias ${ApiNameCamel}.{Accounts, IthibatiHelpers, UIUrl}
+
+  alias Ecto.Adapters.SQL.Sandbox
+
+  setup %{conn: conn} do
+    :ok = Sandbox.checkout(${AppNameCamel}.AuthRepo)
+    Sandbox.mode(${AppNameCamel}.AuthRepo, {:shared, self()})
+    IthibatiHelpers.claim_instance!()
+    {:ok, ui: UIUrl.origin(conn)}
+  end
+
+  for path <- ~w(/users/log_in /users/register /users/reset_password /users/confirm) do
+    test "GET #{path} opens the UI", %{conn: conn, ui: ui} do
+      assert conn |> get(unquote(path)) |> redirected_to() == ui
+    end
+  end
+
+  test "the settings open the UI once signed in", %{conn: conn, ui: ui} do
+    assert conn |> browser(user()) |> get("/users/settings") |> redirected_to() == ui
+  end
+
+  test "emailed links open the UI with their token", %{conn: conn, ui: ui} do
+    assert conn |> get("/users/confirm/abc") |> redirected_to() == ui <> "/?confirm=abc"
+
+    {:ok, email} = Accounts.deliver_user_reset_password_instructions(user(), &"token:#{&1}")
+    token = email |> inspect() |> token_in()
+
+    assert conn |> get("/users/reset_password/#{token}") |> redirected_to() ==
+             ui <> "/?reset=#{token}"
+  end
+
+  test "a refused form answers why", %{conn: conn} do
+    signed_in = %{"user" => %{"email" => user().email, "password" => "not the password"}}
+    assert conn |> post("/users/log_in", signed_in) |> response(401)
+    refused = post(conn, "/users/register", %{"user" => %{"email" => "x", "password" => "y"}})
+    assert json_response(refused, 422)["errors"]
+  end
+
+  defp token_in(text), do: ~r/token:([\\w-]+)/ |> Regex.run(text) |> List.last()
+end
+`;
 
 const buildControllersDir = (AuthLibDir: string) => join(AuthLibDir, "controllers");
 
@@ -19,7 +70,7 @@ const add_auth_user_confirmation_controller = async ({ AuthLibDir, ApiNameCamel 
     filename = "user_confirmation_controller.ex",
     content = `defmodule ${ApiNameCamel}.UserConfirmationController do
   @moduledoc """
-  Browser pages for confirming an account and resending the confirmation email.
+  Browser routes for confirming an account and resending the confirmation email. The pages are the UI's.
 
   ## Examples
 
@@ -28,12 +79,10 @@ const add_auth_user_confirmation_controller = async ({ AuthLibDir, ApiNameCamel 
   """
   use ${ApiNameCamel}, :controller
 
-  alias ${ApiNameCamel}.Accounts
+  alias ${ApiNameCamel}.{Accounts, UIUrl}
 
-  @doc "GET /users/confirm: renders the form that resends confirmation instructions."
-  def new(conn, _params) do
-    render(conn, :new)
-  end
+  @doc "GET /users/confirm: opens the UI."
+  def new(conn, _params), do: UIUrl.open(conn)
 
   @doc "POST /users/confirm: emails confirmation instructions when the email has an unconfirmed account."
   def create(conn, %{"user" => %{"email" => email}}) do
@@ -53,10 +102,8 @@ const add_auth_user_confirmation_controller = async ({ AuthLibDir, ApiNameCamel 
     |> redirect(to: ~p"/")
   end
 
-  @doc "GET /users/confirm/:token: renders the confirm-account page for the token."
-  def edit(conn, %{"token" => token}) do
-    render(conn, :edit, token: token)
-  end
+  @doc "GET /users/confirm/:token: opens the UI, which confirms the account with the token."
+  def edit(conn, %{"token" => token}), do: UIUrl.open(conn, "confirm", token)
 
   @doc """
   POST /users/confirm/:token: confirms the account, or redirects with an error when the link is invalid or expired.
@@ -93,7 +140,7 @@ const add_auth_user_registration_controller = async ({ AuthLibDir, ApiNameCamel 
     filename = "user_registration_controller.ex",
     content = `defmodule ${ApiNameCamel}.UserRegistrationController do
   @moduledoc """
-  Browser pages for registering a user.
+  Browser routes for registering a user. The page is the UI's.
 
   ## Examples
 
@@ -102,17 +149,14 @@ const add_auth_user_registration_controller = async ({ AuthLibDir, ApiNameCamel 
   """
   use ${ApiNameCamel}, :controller
 
-  alias ${ApiNameCamel}.Accounts
-  alias ${ApiNameCamel}.Accounts.User
-  alias ${ApiNameCamel}.UserAuth
+  alias ${ApiNameCamel}.{Accounts, UIUrl, UserAuth}
 
-  @doc "GET /users/register: renders the registration form."
-  def new(conn, _params) do
-    changeset = Accounts.change_user_registration(%User{})
-    render(conn, :new, changeset: changeset)
-  end
+  action_fallback(${ApiNameCamel}.FallbackController)
 
-  @doc "POST /users/register: creates the user, emails confirmation instructions and logs them in, or re-renders the form with errors."
+  @doc "GET /users/register: opens the UI."
+  def new(conn, _params), do: UIUrl.open(conn)
+
+  @doc "POST /users/register: creates the user, emails confirmation instructions and logs them in, or answers the errors."
   def create(conn, %{"user" => user_params}) do
     case Accounts.register_user(user_params) do
       {:ok, user} ->
@@ -126,8 +170,8 @@ const add_auth_user_registration_controller = async ({ AuthLibDir, ApiNameCamel 
         |> put_flash(:info, "User created successfully.")
         |> UserAuth.log_in_user(user)
 
-      {:error, %Ecto.Changeset{} = changeset} ->
-        render(conn, :new, changeset: changeset)
+      error ->
+        error
     end
   end
 end`;
@@ -143,7 +187,7 @@ const add_auth_user_reset_password_controller = async ({
     filename = "user_reset_password_controller.ex",
     content = `defmodule ${ApiNameCamel}.UserResetPasswordController do
   @moduledoc """
-  Browser pages for requesting a password reset and setting the new password.
+  Browser routes for requesting a password reset and setting the new password. The pages are the UI's.
 
   ## Examples
 
@@ -152,14 +196,13 @@ const add_auth_user_reset_password_controller = async ({
   """
   use ${ApiNameCamel}, :controller
 
-  alias ${ApiNameCamel}.Accounts
+  alias ${ApiNameCamel}.{Accounts, UIUrl}
 
+  action_fallback(${ApiNameCamel}.FallbackController)
   plug :get_user_by_reset_password_token when action in [:edit, :update]
 
-  @doc "GET /users/reset_password: renders the forgot-password form."
-  def new(conn, _params) do
-    render(conn, :new)
-  end
+  @doc "GET /users/reset_password: opens the UI."
+  def new(conn, _params), do: UIUrl.open(conn)
 
   @doc "POST /users/reset_password: emails reset instructions when the email has an account."
   def create(conn, %{"user" => %{"email" => email}}) do
@@ -178,13 +221,11 @@ const add_auth_user_reset_password_controller = async ({
     |> redirect(to: ~p"/")
   end
 
-  @doc "GET /users/reset_password/:token: renders the new-password form for a valid token."
-  def edit(conn, _params) do
-    render(conn, :edit, changeset: Accounts.change_user_password(conn.assigns.user))
-  end
+  @doc "GET /users/reset_password/:token: opens the UI, which asks for the new password, for a valid token."
+  def edit(conn, %{"token" => token}), do: UIUrl.open(conn, "reset", token)
 
   @doc """
-  PUT /users/reset_password/:token: sets the new password, or re-renders the form with errors.
+  PUT /users/reset_password/:token: sets the new password, or answers the errors.
 
   It never logs the user in, so a leaked token cannot give access to the account.
   """
@@ -193,10 +234,10 @@ const add_auth_user_reset_password_controller = async ({
       {:ok, _} ->
         conn
         |> put_flash(:info, "Password reset successfully.")
-        |> redirect(to: ~p"/users/log_in")
+        |> UIUrl.open()
 
-      {:error, changeset} ->
-        render(conn, :edit, changeset: changeset)
+      error ->
+        error
     end
   end
 
@@ -222,7 +263,7 @@ const add_auth_user_session_controller = async ({ AuthLibDir, ApiNameCamel }: Ap
     filename = "user_session_controller.ex",
     content = `defmodule ${ApiNameCamel}.UserSessionController do
   @moduledoc """
-  Browser pages for signing in and out.
+  Browser routes for signing in and out. The page is the UI's.
 
   ## Examples
 
@@ -234,13 +275,11 @@ const add_auth_user_session_controller = async ({ AuthLibDir, ApiNameCamel }: Ap
   alias ${ApiNameCamel}.Accounts.PasswordSignIn
   alias ${ApiNameCamel}.{UIUrl, UserAuth}
 
-  @doc "GET /users/log_in: renders the log-in form."
-  def new(conn, _params) do
-    render(conn, :new, error_message: nil)
-  end
+  @doc "GET /users/log_in: opens the UI."
+  def new(conn, _params), do: UIUrl.open(conn)
 
   @doc """
-  POST /users/log_in: logs the user in with email and password, or re-renders the form with an error.
+  POST /users/log_in: logs the user in with email and password, or answers why not.
 
   The error never discloses whether the email is registered, to prevent user enumeration. A locked
   out email or IP is refused, and a sign-in that needs a second factor continues in the UI.
@@ -253,7 +292,7 @@ const add_auth_user_session_controller = async ({ AuthLibDir, ApiNameCamel }: Ap
         conn |> put_flash(:info, "Welcome back!") |> UserAuth.log_in_user(user, user_params)
 
       {:two_factor, _user} ->
-        redirect(conn, external: UIUrl.origin(conn))
+        UIUrl.open(conn)
 
       {:error, :locked_out, message} ->
         refuse(conn, :too_many_requests, message)
@@ -262,7 +301,7 @@ const add_auth_user_session_controller = async ({ AuthLibDir, ApiNameCamel }: Ap
         refuse(conn, :forbidden, "#{message}. Sign in at #{UIUrl.origin(conn)} to see why and appeal.")
 
       {:error, :invalid_credentials, message} ->
-        render(conn, :new, error_message: message)
+        refuse(conn, :unauthorized, message)
     end
   end
 
@@ -284,7 +323,7 @@ const add_auth_user_settings_controller = async ({ AuthLibDir, ApiNameCamel }: A
     filename = "user_settings_controller.ex",
     content = `defmodule ${ApiNameCamel}.UserSettingsController do
   @moduledoc """
-  Browser pages for a user's settings and the email change confirmation link.
+  Browser routes for a user's settings and the email change confirmation link. The page is the UI's.
 
   ## Examples
 
@@ -293,15 +332,12 @@ const add_auth_user_settings_controller = async ({ AuthLibDir, ApiNameCamel }: A
   """
   use ${ApiNameCamel}, :controller
 
-  alias ${ApiNameCamel}.Accounts
-  alias ${ApiNameCamel}.UserAuth
+  alias ${ApiNameCamel}.{Accounts, UIUrl, UserAuth}
 
-  plug :assign_email_and_password_changesets
+  action_fallback(${ApiNameCamel}.FallbackController)
 
-  @doc "GET /users/settings: renders the email and password settings forms."
-  def edit(conn, _params) do
-    render(conn, :edit)
-  end
+  @doc "GET /users/settings: opens the UI."
+  def edit(conn, _params), do: UIUrl.open(conn)
 
   @doc "PUT /users/settings: updates the email (action update_email) or the password (action update_password)."
   def update(conn, %{"action" => "update_email"} = params) do
@@ -323,8 +359,8 @@ const add_auth_user_settings_controller = async ({ AuthLibDir, ApiNameCamel }: A
         )
         |> redirect(to: ~p"/users/settings")
 
-      {:error, changeset} ->
-        render(conn, :edit, email_changeset: changeset)
+      error ->
+        error
     end
   end
 
@@ -339,8 +375,8 @@ const add_auth_user_settings_controller = async ({ AuthLibDir, ApiNameCamel }: A
         |> put_session(:user_return_to, ~p"/users/settings")
         |> UserAuth.log_in_user(user)
 
-      {:error, changeset} ->
-        render(conn, :edit, password_changeset: changeset)
+      error ->
+        error
     end
   end
 
@@ -357,14 +393,6 @@ const add_auth_user_settings_controller = async ({ AuthLibDir, ApiNameCamel }: A
         |> put_flash(:error, "Email change link is invalid or it has expired.")
         |> redirect(to: ~p"/users/settings")
     end
-  end
-
-  defp assign_email_and_password_changesets(conn, _opts) do
-    user = conn.assigns.current_user
-
-    conn
-    |> assign(:email_changeset, Accounts.change_user_email(user))
-    |> assign(:password_changeset, Accounts.change_user_password(user))
   end
 end`;
 
@@ -837,27 +865,29 @@ end`;
   ]).then((files) => files.flat());
 };
 
-/** Email links open the UI (?reset=, ?confirm=, ?invite=) on an origin CORS allows */
-const add_auth_ui_url = async ({ AuthLibDir, AppNameSnake, ApiNameCamel }: ApiAppData) =>
-  generateFile(
-    {
-      dir: AuthLibDir,
-      filename: "ui_url.ex",
-      content: `defmodule ${ApiNameCamel}.UIUrl do
+const ui_url = ({ AppNameSnake, ApiNameCamel }: ApiAppData) => `defmodule ${ApiNameCamel}.UIUrl do
   @moduledoc """
   Links in auth emails open the UI, not the auth app: \`?reset=\`, \`?confirm=\` and
   \`?invite=\`. The UI runs on one of the origins CORS already allows, so the request's
-  origin is used when it is one of them.
+  origin is used when it is one of them. The auth app has no pages of its own, so its browser
+  routes open the UI too.
 
   ## Examples
 
       ${ApiNameCamel}.UIUrl.link(conn, "reset", token)
       # => "http://localhost:5173/?reset=<token>"
   """
+  import Phoenix.Controller, only: [redirect: 2]
   import Plug.Conn, only: [get_req_header: 2]
 
   @doc "The UI link that carries a token as the given query param, e.g. /?reset=token."
   def link(conn, param, token), do: "#{origin(conn)}/?#{param}=#{token}"
+
+  @doc "Redirects the browser to the UI."
+  def open(conn), do: redirect(conn, external: origin(conn))
+
+  @doc "Redirects the browser to the UI with a token, as link/3."
+  def open(conn, param, token), do: redirect(conn, external: link(conn, param, token))
 
   @doc "The UI origin to link to: the request origin when CORS allows it, else the first allowed origin or the endpoint URL."
   def origin(conn) do
@@ -880,10 +910,20 @@ const add_auth_ui_url = async ({ AuthLibDir, AppNameSnake, ApiNameCamel }: ApiAp
 
   defp origins, do: List.wrap(Application.get_env(:${AppNameSnake}, CORSPlug)[:origin])
 end
-`,
-    },
+`;
+
+/** Email links and the auth app's own browser routes open the UI, on an origin CORS allows */
+const add_auth_ui_url = async (appData: ApiAppData) => {
+  const { AuthLibDir, AuthTestDir } = appData;
+
+  return generateFiles(
+    [
+      [AuthLibDir, "ui_url.ex", ui_url(appData)],
+      [AuthTestDir, "browser_routes_test.exs", browser_routes_test(appData)],
+    ],
     "add_auth_ui_url",
   );
+};
 
 /** Confirms an account from the ?confirm=<token> link */
 const add_auth_user_confirmation_json_controller = async ({

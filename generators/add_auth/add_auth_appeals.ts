@@ -27,7 +27,7 @@ const admin_appeal = ({
   use Ecto.Schema
   import Ecto.Changeset
 
-  alias ${ApiNameCamel}.Accounts.{AdminLogEntry, User}
+  alias ${ApiNameCamel}.Accounts.{AdminLogEntry, PlainText, User}
 
   @max_message 2000
 
@@ -67,7 +67,7 @@ const admin_appeal = ({
   def changeset(appeal, attrs) do
     appeal
     |> cast(attrs, [:message])
-    |> update_change(:message, &String.trim/1)
+    |> update_change(:message, &PlainText.clean/1)
     |> validate_required([:message])
     |> validate_length(:message, max: @max_message)
     |> unique_constraint(:log_id, name: :one_open_admin_appeal, error_key: :open)

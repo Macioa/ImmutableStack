@@ -252,7 +252,7 @@ const admin_users_tab = ({
       <.scroll>
         <table class="table">
           <tr :for={k <- @selected.passkeys}>
-            <td>{k.name}</td>
+            <td>{k.label}</td>
             <td>
               <.action click="remove_passkey" id={@selected.user.id} ask="Remove this passkey?" phx-value-key={k.id}>
                 Remove

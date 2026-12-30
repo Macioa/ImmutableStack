@@ -86,6 +86,7 @@ const account_invitations = ({
     Invitation,
     MemberLimit,
     NoticeMailer,
+    PlainText,
     User
   }
 
@@ -155,7 +156,7 @@ const account_invitations = ({
     end)
   end
 
-  defp blank?(text), do: String.trim(text || "") == ""
+  defp blank?(text), do: PlainText.clean(text || "") == ""
 
   defp insert(nil, inviter, attrs) do
     %Invitation{invited_by_id: inviter.id}

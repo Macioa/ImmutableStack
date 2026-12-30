@@ -355,6 +355,7 @@ export type {
   Plans,
   Payment,
   Subscription,
+  DisabledAccount,
   Purchase,
   Entitlements,
   PlanKind,

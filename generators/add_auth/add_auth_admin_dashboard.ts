@@ -788,6 +788,17 @@ const admin_dashboard_test = ({
     assert view |> element("#admin-user") |> render() =~ "Sessions (0)"
   end
 
+  test "an admin opens a user who has a passkey", %{conn: conn} do
+    target = user("keyed")
+    key = %{key_id: "k", public_key: "p", label: "Laptop"}
+    {:ok, _key} = Ithibati.Identity.Passkeys.add_key(target, key)
+    {:ok, view, _html} = conn |> browser(app_admin()) |> live(@path)
+
+    view |> element("#admin-user-search") |> render_change(%{q: target.email})
+    view |> element("tr[phx-value-id='#{target.id}']") |> render_click()
+    assert view |> element("#admin-user") |> render() =~ "Laptop"
+  end
+
   test "lists page by page_size" do
     Enum.each(1..12, fn n -> user("paged#{n}x") end)
     {first, 12} = Admin.search_users("paged", 0)

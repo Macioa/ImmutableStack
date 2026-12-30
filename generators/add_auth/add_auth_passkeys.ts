@@ -208,7 +208,11 @@ const add_auth_invitation_schema = async ({
   end
 
   @doc "Casts and validates an invitation."
-  def changeset(invitation, attrs, opts \\\\ []), do: invitation_changeset(invitation, attrs, opts)
+  def changeset(invitation, attrs, opts \\\\ []) do
+    invitation
+    |> invitation_changeset(attrs, opts)
+    |> Ecto.Changeset.update_change(:note, &${ApiNameCamel}.Accounts.PlainText.clean/1)
+  end
 end
 `,
     },
@@ -451,8 +455,11 @@ const add_auth_invitation_json_controller = async ({
   @auth access: ["invitations"]
   def delete(conn, %{"id" => id}) do
     opts = Keyword.put(AdminChange.by(conn), :as, :inviter)
-    Invitation |> Repo.get!(id) |> AccountInvitations.withdraw(opts)
-    json(conn, ${ApiNameCamel}.ResponseBodies.status("withdrawn"))
+
+    case Invitation |> Repo.get!(id) |> AccountInvitations.withdraw(opts) do
+      {:ok, _withdrawn} -> json(conn, ${ApiNameCamel}.ResponseBodies.status("withdrawn"))
+      error -> AccountErrors.fail(conn, error)
+    end
   end
 
   defp email_invitation(_conn, %Invitation{email: nil}), do: :ok

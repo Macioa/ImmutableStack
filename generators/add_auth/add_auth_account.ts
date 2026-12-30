@@ -3448,8 +3448,8 @@ const add_auth_two_factor_json_controller = async ({
   @auth :public
   def new_totp(conn, %{"challenge" => challenge}) do
     with {:ok, user} <- TwoFactor.challenged_user(challenge),
-         :ok <- unlocked(user),
-         true <- TwoFactor.setup_required?(user) || {:error, :setup_not_required} do
+         true <- setting_up?(user) || {:error, :setup_not_required},
+         :ok <- unlocked(user) do
       %{secret: secret} = TwoFactor.new_totp()
       json(conn, ${ApiNameCamel}.ResponseBodies.totp_setup(secret, TwoFactor.totp_uri(user, secret)))
     else
@@ -3457,6 +3457,9 @@ const add_auth_two_factor_json_controller = async ({
       {:error, reason} -> error(conn, reason)
     end
   end
+
+  defp setting_up?(user),
+    do: TwoFactor.setup_required?(user) and not TwoFactor.email_unverified?(user)
 
   defp unlocked(%User{locked_at: nil}), do: :ok
   defp unlocked(user), do: {:user_locked, user}
@@ -3518,11 +3521,9 @@ const add_auth_two_factor_json_controller = async ({
   end
 
   defp check(user, "totp_setup", code, secret) do
-    case {TwoFactor.setup_required?(user), TwoFactor.email_unverified?(user)} do
-      _ when user.locked_at != nil -> {:user_locked, user}
-      {true, false} -> TwoFactor.enable_totp(user, secret, code)
-      _ -> {:error, :method_not_enabled}
-    end
+    with true <- setting_up?(user) || {:error, :method_not_enabled},
+         :ok <- unlocked(user),
+         do: TwoFactor.enable_totp(user, secret, code)
   end
 
   defp check(user, method, code, _secret), do: TwoFactor.verify(user, method, code)

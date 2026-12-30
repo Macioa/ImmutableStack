@@ -54,11 +54,13 @@ const admin_log = ({
 
   alias ${ApiNameCamel}.Accounts.{
     Account,
+    AccountMember,
     AdminLogEntry,
     AdminNotice,
     Appeals,
     NoticeMailer,
     Offers,
+    PlainText,
     User
   }
 
@@ -150,7 +152,7 @@ const admin_log = ({
   defp needed?(nil, people), do: people != []
 
   defp reason(reason, needed?) when is_binary(reason) do
-    reason = String.trim(reason)
+    reason = PlainText.clean(reason)
 
     cond do
       reason == "" and needed? -> {:error, :reason_required}
@@ -229,13 +231,17 @@ const admin_log = ({
 
   @doc """
   One page of an account's entries, newest first: what was done to the account, and to the logins of
-  the people in it. {rows, total}.
+  its members since they joined. {rows, total}.
   """
   def account_page(account_id, page \\\\ 0) do
-    people = Accounts.people([account_id])
-
     AdminLogEntry
-    |> where([l], l.account_id == ^account_id or (is_nil(l.account_id) and l.target_id in ^people))
+    |> join(:left, [l], m in AccountMember,
+      on: m.account_id == ^account_id and m.user_id == l.target_id
+    )
+    |> where(
+      [l, m],
+      l.account_id == ^account_id or (is_nil(l.account_id) and l.inserted_at >= m.inserted_at)
+    )
     |> newest(page)
   end
 
@@ -338,6 +344,33 @@ const admin_notice = ({
     field(:dismissed_at, :utc_datetime_usec)
 
     timestamps(type: :utc_datetime_usec, updated_at: false)
+  end
+end
+`;
+
+const plain_text = ({
+  ApiNameCamel,
+}: ApiAppData) => `defmodule ${ApiNameCamel}.Accounts.PlainText do
+  @moduledoc """
+  Cleans what someone typed for others to read, such as a reason or an appeal, so what looks empty
+  is empty and every database can store it.
+
+  ## Examples
+
+      ${ApiNameCamel}.Accounts.PlainText.clean("  Left the team ")
+      # => "Left the team"
+      ${ApiNameCamel}.Accounts.PlainText.clean("\\u200B")
+      # => ""
+  """
+  @control ~r/[^\\P{Cc}\\n\\t]/u
+  @visible ~r/[\\p{L}\\p{N}\\p{P}\\p{S}]/u
+  @blank_letters ~r/[\\x{115F}\\x{1160}\\x{2800}\\x{3164}\\x{FFA0}]/u
+
+  @doc "The text without control characters and outer spaces, or an empty one when nothing in it shows."
+  @spec clean(String.t()) :: String.t()
+  def clean(text) do
+    text = text |> String.replace(@control, "") |> String.trim()
+    if text |> String.replace(@blank_letters, "") |> String.match?(@visible), do: text, else: ""
   end
 end
 `;
@@ -878,6 +911,7 @@ const add_auth_admin_log = (appData: ApiAppData) => {
       [join(AuthLibDir, "accounts"), "admin_log_entry.ex", admin_log_entry(appData)],
       [join(AuthLibDir, "accounts"), "admin_notice.ex", admin_notice(appData)],
       [join(AuthLibDir, "accounts"), "change_text.ex", change_text(appData)],
+      [join(AuthLibDir, "accounts"), "plain_text.ex", plain_text(appData)],
       [join(AuthLibDir, "accounts"), "notices.ex", notices(appData)],
       [join(AuthLibDir, "accounts"), "notice_mailer.ex", notice_mailer(appData)],
       [AuthLibDir, "admin_change.ex", admin_change(appData)],

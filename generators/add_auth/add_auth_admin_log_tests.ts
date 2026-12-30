@@ -42,6 +42,7 @@ const admin_log_test = ({
     AccountAccess,
     AccountGroups,
     AccountInvitations,
+    AccountMember,
     AdminLog,
     AdminLogEntry,
     AdminNotice,
@@ -395,6 +396,11 @@ const admin_log_test = ({
       {:ok, log: log}
     end
 
+    defp joined(hours) do
+      at = DateTime.utc_now(:second) |> DateTime.add(hours, :hour)
+      Repo.update_all(AccountMember, set: [inserted_at: at])
+    end
+
     for sql <- [
           "UPDATE admin_logs SET reason = 'other'",
           "DELETE FROM admin_logs",
@@ -411,6 +417,7 @@ const admin_log_test = ({
 
     test "outlives the account and shows to its admins with their people's logins", context do
       %{owner: owner, account: account, admin: admin, member: member} = context
+      joined(-1)
       {:ok, _} = Accounts.rename_account(account, "New", by(admin))
       path = "/api/accounts/#{account.id}/admin_logs"
       body = owner |> api() |> get(path) |> json_response(200)
@@ -428,6 +435,15 @@ const admin_log_test = ({
       assert length(logs(:account_renamed)) == 1
     end
 
+    test "shows an account nothing from before someone joined it", %{member: member} do
+      stranger = user("stranger")
+      account = account(stranger, "Bait")
+      member(account, member)
+      joined(1)
+      {rows, 1} = AdminLog.account_page(account.id)
+      assert [%{action: "member_added"}] = rows
+    end
+
     test "is searched by email on the Admin page", %{conn: conn, admin: admin, member: member} do
       {:ok, view, html} = conn |> browser(admin) |> live("/dev/dashboard/admin?nav=logs")
       assert html =~ "#{member.email}&#39;s login was locked."
@@ -437,6 +453,30 @@ const admin_log_test = ({
     test "has a route only to read it" do
       for %{path: path, verb: verb} <- ${ApiNameCamel}.Router.__routes__(), path =~ "admin_logs",
           do: assert(verb == :get)
+    end
+  end
+
+  describe "a reason" do
+    test "that shows nothing is refused", %{admin: admin, member: member} do
+      for reason <- ["\\u200B", "\\u3164", "\\u0000", "\\u2060 \\u00AD"],
+          do:
+            assert(
+              {:error, :reason_required} = Locks.lock_user(member.id, by: admin, reason: reason)
+            )
+    end
+
+    test "is kept without control characters", %{admin: admin, member: member} do
+      {:ok, _} = Locks.lock_user(member.id, by: admin, reason: "Sp\\u0000am \\u{1F44B}")
+      assert [%{reason: "Spam \\u{1F44B}"}] = logs(:user_locked)
+    end
+
+    test "that is too long never reports an invitation withdrawn", %{admin: admin} do
+      {:ok, _grant} = Accounts.grant_access(admin, "invitations")
+      {:ok, %{id: id}} = AccountInvitations.invite_to_register(%{}, by: admin)
+      body = %{reason: String.duplicate("x", 501)}
+      refused = admin |> api() |> delete("/api/invitations/#{id}", body)
+      assert error(refused, 422) == "reason_too_long"
+      assert Repo.get(${ApiNameCamel}.Accounts.Invitation, id)
     end
   end
 
@@ -656,6 +696,7 @@ const appeals_test = ({
       id = removed(context)
       assert user() |> appeal(id) |> error(404) == "Not found"
       assert appeal(context.member, id, "  ").status == 422
+      assert appeal(context.member, id, "\\u200B").status == 422
       assert appeal(context.member, id, String.duplicate("x", 2001)).status == 422
     end
 
@@ -747,12 +788,25 @@ const appeals_test = ({
       end
 
       refute code.("000000").resp_body =~ "Spam"
+      setup = %{challenge: challenge, method: "totp_setup", secret: "x", code: "1"}
+      path = "/api/users/log_in/two_factor"
+      assert build_conn() |> post(path, setup) |> error(401) == "method_not_enabled"
+      assert build_conn() |> post(path <> "/totp", setup) |> error(401) == "setup_not_required"
       done = member.totp_secret |> NimbleTOTP.verification_code() |> code.()
       assert %{"locked" => %{"reason" => "Spam"}} = json_response(done, 403)
       assert (done |> recycle() |> get("/api/users/settings")).status == 401
     end
 
     test "cannot set up an authenticator", %{admin: admin, member: member} do
+      Application.put_env(:${AppNameSnake}, :require_2fa, true)
+      Application.put_env(:${AppNameSnake}, :allow_email_codes, false)
+
+      on_exit(fn ->
+        Application.put_env(:${AppNameSnake}, :require_2fa, false)
+        Application.put_env(:${AppNameSnake}, :allow_email_codes, true)
+      end)
+
+      member = confirmed(member)
       %{challenge: challenge} = TwoFactor.challenge_payload(member)
       {:ok, _} = Locks.lock_user(member.id, by(admin))
       path = "/api/users/log_in/two_factor/totp"
