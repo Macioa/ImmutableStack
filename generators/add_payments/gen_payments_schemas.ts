@@ -203,7 +203,7 @@ end
 
 const purchase = ({
   Web,
-}: PaymentsAppData) => `${header(Web, "Purchase", "What an account bought once. Refunding its payment refunds the purchase.")}
+}: PaymentsAppData) => `${header(Web, "Purchase", "What an account bought once. Refunding all of its payment refunds the purchase. An account has one\n  pending purchase at most: the one whose checkout is open.")}
   @statuses ${PURCHASE_STATUSES}
 
   schema "purchases" do
@@ -227,6 +227,8 @@ const purchase = ({
     |> cast(attrs, [:user_id, :tenant_id, :provider, :status, :billing_account_id, :plan_id])
     |> validate_required([:tenant_id, :provider, :status, :billing_account_id, :plan_id])
     |> validate_inclusion(:status, @statuses)
+    |> unique_constraint(:billing_account_id)
+    |> unique_constraint(:billing_account_id, name: :purchases_open_checkout_index)
     |> assoc_constraint(:billing_account)
     |> assoc_constraint(:plan)
   end

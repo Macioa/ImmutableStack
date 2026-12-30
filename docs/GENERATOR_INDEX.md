@@ -618,7 +618,6 @@ dep or route.
 - **Writes:** `fake.ex`, `gateway.ex`, `keys.ex`, `mishka_pay.ex`, `webhook_listener.ex`
 - **Elixir modules:** `MishkaInstaller.Event.Hook`, `MishkaPay.Application`, `MishkaPay.Credentials`, `MishkaPay.Errors.Declined`, `MishkaPay.Errors.Unsupported`, `MishkaPay.Money`, `MishkaPay.Payment`, `MishkaPay.Providers.PayPal`, `MishkaPay.Providers.Stripe`, `MishkaPay.Subscription`, `Payments.Gateway`, `Payments.Gateway.Fake`, `Payments.Gateway.MishkaPay`, `Payments.Keys`, `Payments.WebhookListener`
 - **Config:** `:${BillingApp}, :payments_gateway`
-- **Deps:** `ok`
 
 ## generators/add_payments/gen_payments_limits.ts
 
@@ -658,7 +657,7 @@ dep or route.
 
 - **Exports:** `gen_payments_tests`
 - **Writes:** `mishka_pay_test.exs`, `payments_json_controller_test.exs`, `payments_test.exs`
-- **Elixir modules:** `Ecto.Adapters.SQL.Sandbox`, `ExUnit.Case`, `Ithibati.Identity.Sessions`, `MishkaPay.Application`, `MishkaPay.Test`, `Payments.Gateway.Fake`, `Payments.Gateway.MishkaPay`, `Payments.Gateway.MishkaPayTest`, `Payments.Keys`, `Payments.Seeds`, `Payments.Subscription`, `Payments.SubscriptionPlan`, `Plug.Conn`, `Req.Test`
+- **Elixir modules:** `Ecto.Adapters.SQL.Sandbox`, `ExUnit.Case`, `Ithibati.Identity.Sessions`, `MishkaPay.Application`, `MishkaPay.Test`, `Payments.Gateway.Fake`, `Payments.Gateway.MishkaPay`, `Payments.Gateway.MishkaPayTest`, `Payments.Keys`, `Payments.Seeds`, `Payments.Subscription`, `Payments.SubscriptionPlan`, `Payments.Subscriptions`, `Plug.Conn`, `Req.Test`
 - **Deps:** `request`
 - **Routes:** `/api/payments`, `/api/payments/#{id}`, `/api/payments/checkout`, `/api/payments/entitlements`, `/api/payments/plans`, `/api/payments/plans/#{id}`
 

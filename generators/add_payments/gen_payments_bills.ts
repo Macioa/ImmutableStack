@@ -106,15 +106,44 @@ const bills = ({ Web, Repo }: PaymentsAppData) => `defmodule ${Web}.Payments.Bil
   defp amount(%{total: total}), do: Decimal.abs(total)
 
   @doc "The newest charge the buyer paid, or nil"
-  def last_charge(%Subscription{id: id}) do
-    Repo.one(
-      from p in Payment,
-        where: p.subscription_id == ^id and p.kind == "charge" and p.amount > 0,
-        where: p.status in ^["paid" | @refunded],
-        order_by: [desc: p.paid_at, desc: p.inserted_at],
-        limit: 1
+  def last_charge(%Subscription{} = subscription) do
+    subscription
+    |> settled_bills()
+    |> where([p], p.kind == "charge" and p.amount > 0)
+    |> Repo.one()
+  end
+
+  @doc """
+  The bill of the period that runs now, or nil. After a switch it may be a credit, or a charge the
+  buyer's credit paid; the charge before it has given its unused time away already
+  """
+  def current(%Subscription{} = subscription), do: subscription |> settled_bills() |> Repo.one()
+
+  defp settled_bills(%{id: id}) do
+    from(p in Payment,
+      where: p.subscription_id == ^id and p.status in ^["paid" | @refunded],
+      order_by: [desc: p.paid_at, desc: p.inserted_at],
+      limit: 1
     )
   end
+
+  @doc "Reads what was given back of the last charge, also in the provider's dashboard"
+  def sync_refund(%Subscription{} = subscription) do
+    case last_charge(subscription) do
+      nil -> {:ok, nil}
+      payment -> sync_refund(payment, subscription.tenant_id)
+    end
+  end
+
+  @doc "Reads what was given back of a payment"
+  def sync_refund(%Payment{kind: "charge", provider_payment_id: id} = payment, tenant)
+      when is_binary(id) and payment.status in ["paid" | @refunded] do
+    with true <- payment.provider in Gateway.providers() || {:ok, payment},
+         {:ok, refunded} <- Gateway.refunded_amount(payment.provider, id, tenant),
+         do: refunded_in_all(payment, refunded)
+  end
+
+  def sync_refund(%Payment{} = payment, _tenant), do: {:ok, payment}
 
   @doc """
   What the buyer paid for the part of the period still to come; nothing during a trial, or while
@@ -127,7 +156,7 @@ const bills = ({ Web, Repo }: PaymentsAppData) => `defmodule ${Web}.Payments.Bil
     with %DateTime{} <- start,
          %DateTime{} <- ends,
          left when left > 0 <- DateTime.diff(ends, DateTime.utc_now()),
-         %Payment{} = payment <- last_charge(subscription) do
+         %Payment{} = payment <- current(subscription) do
       payment
       |> kept()
       |> Decimal.mult(left)
@@ -140,11 +169,13 @@ const bills = ({ Web, Repo }: PaymentsAppData) => `defmodule ${Web}.Payments.Bil
 
   @doc "All the buyer paid last time and has not got back"
   def paid(%Subscription{} = subscription) do
-    case last_charge(subscription) do
+    case current(subscription) do
       nil -> Decimal.new(0)
       payment -> kept(payment)
     end
   end
+
+  defp kept(%Payment{kind: "credit"}), do: Decimal.new(0)
 
   defp kept(%Payment{amount: amount, refunded_amount: refunded}), do: Decimal.sub(amount, refunded)
 

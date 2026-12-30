@@ -485,6 +485,8 @@ const BillingDetails: React.FC<BillingDetailsProps> = ({ id, billing, load }) =>
     openPayment = payable.find(({ checkout_id }) => checkout_id),
     openBill = payable.find(({ checkout_id }) => !checkout_id),
     own = subscription?.account_id === id,
+    /** Another plan would bill the same people twice */
+    covered = !!subscription && !own && !subscription.cancel_at_period_end,
     payWith = provider || providers[0],
     buy = (plan: SubscriptionPlan) =>
       mayLeave(
@@ -534,7 +536,7 @@ const BillingDetails: React.FC<BillingDetailsProps> = ({ id, billing, load }) =>
         onResume={() => runThenLoad(resumeSubscription(id), "Your plan goes on")}
       />
       {openPayment && <OpenPayment payment={openPayment} onContinue={goOn} />}
-      {!own && providers.length > 1 && (
+      {!own && !covered && providers.length > 1 && (
         <Segmented
           aria-label="Pay with"
           value={payWith}
@@ -543,12 +545,14 @@ const BillingDetails: React.FC<BillingDetailsProps> = ({ id, billing, load }) =>
         />
       )}
       {providers.length === 0 && <p>Payments are not set up yet.</p>}
-      <PlanPicker
-        plans={providers.length ? plans : []}
-        currentId={own && subscription.status !== "canceled" ? subscription.plan.id : undefined}
-        action={own ? "Switch" : "Subscribe"}
-        onPick={own ? showCost : buy}
-      />
+      {!covered && (
+        <PlanPicker
+          plans={providers.length ? plans : []}
+          currentId={own && subscription.status !== "canceled" ? subscription.plan.id : undefined}
+          action={own ? "Switch" : "Subscribe"}
+          onPick={own ? showCost : buy}
+        />
+      )}
       <PaymentHistory
         payments={payments}
         onCheck={(payment) => attempt(getPayment(payment.id)).then(load).catch(ignoreShownError)}
@@ -794,7 +798,32 @@ test("a plan held above is shown and cannot be changed here", async () => {
   fakeAuthServer(billing(held({ account_id: "Parent" })));
   expect(await openBilling()).toHaveTextContent("Paid for by an account above this one");
   expect(screen.queryByRole("button", { name: "Cancel plan" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Subscribe to Pro" })).toBeNull();
+});
+
+test("a plan held above that ends leaves room for an own one", async () => {
+  fakeAuthServer(billing(held({ account_id: "Parent", cancel_at_period_end: true })));
+  await openBilling();
   expect(screen.getByRole("button", { name: "Subscribe to Pro" })).toBeInTheDocument();
+});
+
+test("a PayPal page left unpaid says how long it stays", async () => {
+  fakeAuthServer(
+    billing(null, {
+      "GET /payments": () => ({
+        data: [
+          payment({
+            status: "pending",
+            provider: "paypal",
+            subscription_id: "s1",
+            checkout_url: "#pay",
+          }),
+        ],
+      }),
+    }),
+  );
+  await openBilling();
+  expect(screen.getByText(/about 3 hours/)).toBeInTheDocument();
 });
 
 test("a payment page left unpaid can be gone back to", async () => {
@@ -889,7 +918,7 @@ test("back from the provider's page, the pending payment is read again", async (
 
 const open_payment = () => `/**
  * Says that a payment page was opened and not finished, with the way back to it. An account has
- * one such page at most.
+ * one such page at most. PayPal's cannot be ended, so the buyer is told how long it stays.
  *
  * @module components/billing/OpenPayment
  * @example
@@ -914,6 +943,10 @@ export const OpenPayment: React.FC<OpenPaymentProps> = ({ payment, onContinue })
     type="info"
     showIcon
     message={\`Your payment of \${money(payment.amount, payment.currency)} is not finished.\`}
+    description={
+      payment.provider === "paypal" &&
+      "PayPal keeps its page open for about 3 hours. Until then you can finish it, but not pick another plan or way to pay."
+    }
     action={
       <Button size="small" onClick={() => onContinue(payment)}>
         Continue your payment

@@ -64,8 +64,8 @@ const account_invitations = ({
       {:ok, invitation} = AccountInvitations.invite(account, admin, %{"email" => "ada@example.com"})
       {:ok, _member} = AccountInvitations.join(user, invitation.token)
 
-  Joining asks \`${ApiNameCamel}.Accounts.MemberLimit\`. An account that is full refuses the invitee, whose
-  invitation stays usable.
+  Joining asks \`${ApiNameCamel}.Accounts.MemberLimit\`. An account that is full or disabled refuses the
+  invitee, whose invitation stays usable.
   """
   import Ecto.Query
 
@@ -140,7 +140,13 @@ const account_invitations = ({
   defp add_member(_repo, %{invitation: %{account_id: nil}}), do: {:ok, nil}
 
   defp add_member(_repo, %{account: user, invitation: %{account_id: account_id}}) do
-    with :ok <- outside(account_id, user), do: Accounts.admit_member(account_id, user)
+    with :ok <- open(account_id),
+         :ok <- outside(account_id, user),
+         do: Accounts.admit_member(account_id, user)
+  end
+
+  defp open(account_id) do
+    if Accounts.account_disabled?(account_id), do: {:error, :invalid_invitation}, else: :ok
   end
 
   @doc "Announces the member a finished transaction added, if it added one"
@@ -465,6 +471,12 @@ const account_invitations_test = ({
 
     assert {:error, :already_member} =
              AccountInvitations.invite(account, owner, %{"email" => invited.email})
+  end
+
+  test "a disabled account takes nobody in", %{owner: owner, account: account} do
+    %{token: token} = invite(owner, account)
+    account |> Ecto.Changeset.change(disabled_at: DateTime.utc_now(:second)) |> Repo.update!()
+    assert {:error, :invalid_invitation} = AccountInvitations.join(user(), token)
   end
 
   test "deleting the account deletes its invitations", %{owner: owner, account: account} do

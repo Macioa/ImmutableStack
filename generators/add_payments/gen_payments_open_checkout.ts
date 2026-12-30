@@ -14,17 +14,19 @@ import type { PaymentsAppData } from "./payments_app_data";
 
 const open_checkout = ({ Web, Repo }: PaymentsAppData) => `defmodule ${Web}.Payments.OpenCheckout do
   @moduledoc """
-  One open subscription checkout per account, so an account never has two payment pages to pay.
+  One open checkout of a kind (subscription or purchase) per account, so an account never has two
+  payment pages for the same thing.
 
-  A subscription is "incomplete" while its page is open, and the database allows one such row per
-  billing account. Asking for another checkout:
+  A subscription is "incomplete" while its page is open and a purchase "pending", and the database
+  allows one such row of each per billing account. Asking for another checkout:
 
     * for the same plan goes back to the open page;
-    * for another plan ends the open page first, and opens nothing when the provider cannot (PayPal).
+    * for another plan ends the open page first, and opens nothing when the provider cannot (a
+      PayPal subscription, whose page PayPal drops after about three hours).
 
   ## Examples
 
-      {:ok, _payment} = ${Web}.Payments.OpenCheckout.refresh(account_id)
+      {:ok, _payment} = ${Web}.Payments.OpenCheckout.refresh(account_id, "subscription")
       {:ok, nil} = ${Web}.Payments.OpenCheckout.claim(account_id, order)
 
   What the provider answers decides, never what is stored here: a page counts as gone only once the
@@ -36,13 +38,22 @@ const open_checkout = ({ Web, Repo }: PaymentsAppData) => `defmodule ${Web}.Paym
   alias ${Repo}, as: Repo
 
   alias ${Web}.Payments
-  alias ${Web}.Payments.{BillingAccount, Gateway, Payment, Subscription}
+  alias ${Web}.Payments.{BillingAccount, Gateway, Payment, Purchase, Subscription}
 
   @opening_seconds 120
+  @owners %{
+    "subscription" => %{
+      schema: Subscription,
+      key: :subscription_id,
+      open: "incomplete",
+      gone: "incomplete_expired"
+    },
+    "purchase" => %{schema: Purchase, key: :purchase_id, open: "pending", gone: "canceled"}
+  }
 
-  @doc "Reads the account's open checkout again, so one that was just paid counts as its subscription"
-  def refresh(account_id) do
-    case find(account_id) do
+  @doc "Reads the account's open checkout again, so one that was just paid counts as what it bought"
+  def refresh(account_id, kind) do
+    case find(account_id, kind) do
       nil -> {:ok, nil}
       %{checkout_id: nil} = payment -> give_up_when_old(payment)
       payment -> payment |> Payments.sync_payment() |> release_when_gone(payment)
@@ -62,10 +73,10 @@ const open_checkout = ({ Web, Repo }: PaymentsAppData) => `defmodule ${Web}.Paym
 
   @doc """
   Whether a new page may open for the order: {:ok, nil}, or {:ok, payment} with the page already
-  open for it. Call \`refresh/1\` first.
+  open for it. Call \`refresh/2\` first.
   """
-  def claim(account_id, order) do
-    case find(account_id) do
+  def claim(account_id, %{kind: kind} = order) do
+    case find(account_id, kind) do
       nil -> {:ok, nil}
       %{status: "pending", checkout_id: id} = open when is_binary(id) -> reuse_or_end(open, order)
       _opening_or_confirming -> {:error, :checkout_busy}
@@ -74,51 +85,71 @@ const open_checkout = ({ Web, Repo }: PaymentsAppData) => `defmodule ${Web}.Paym
 
   defp reuse_or_end(open, order), do: if(same?(open, order), do: {:ok, open}, else: end_page(open))
 
-  defp same?(%{subscription: subscription} = open, %{plan: plan, quantity: quantity} = order) do
-    open.provider == order.provider and subscription.plan_id == plan.id and
-      subscription.quantity == quantity
+  defp same?(open, %{plan: plan, quantity: quantity} = order) do
+    bought = bought(open)
+
+    open.provider == order.provider and bought.plan_id == plan.id and
+      Map.get(bought, :quantity, 1) == quantity
   end
 
-  defp end_page(%{provider: provider, checkout_id: id, subscription: %{tenant_id: tenant}} = open) do
-    with :ok <- Gateway.expire_checkout(provider, id, tenant) |> unless_unsupported(),
-         {:ok, payment} <- Payments.sync_payment(open),
-         do: ended(payment)
+  defp bought(open), do: open.subscription || open.purchase
+
+  defp end_page(%{provider: provider, checkout_id: id} = open) do
+    case Gateway.expire_checkout(provider, id, bought(open).tenant_id) do
+      {:error, :unsupported} -> {:error, :checkout_open}
+      answer -> open |> Payments.sync_payment() |> ended(answer)
+    end
   end
 
-  # Any other refusal may mean the page was just paid: reading it again tells
-  defp unless_unsupported({:error, :unsupported}), do: {:error, :checkout_open}
-  defp unless_unsupported(_answer), do: :ok
+  # Any refusal may mean the page was just paid: reading it again tells
+  defp ended({:ok, %{status: "canceled"}}, _answer), do: {:ok, nil}
 
-  defp ended(%{status: "canceled"}), do: {:ok, nil}
-  defp ended(%{status: "pending"}), do: {:error, :checkout_open}
-  defp ended(_paid), do: {:error, :already_subscribed}
+  defp ended({:ok, %{status: "pending", provider_payment_id: nil} = open}, :given_up),
+    do: forget(open)
 
-  @doc "The accounts that have a page open"
-  def account_ids do
-    Repo.all(
-      from(s in Subscription,
-        join: b in BillingAccount,
-        on: b.id == s.billing_account_id,
-        where: s.status == "incomplete",
-        select: b.account_id
-      )
+  defp ended({:ok, %{status: "pending"}}, _answer), do: {:error, :checkout_open}
+  defp ended({:ok, %{purchase_id: nil}}, _answer), do: {:error, :already_subscribed}
+  defp ended({:ok, _paid}, _answer), do: {:error, :checkout_busy}
+  defp ended(error, _answer), do: error
+
+  # Without its checkout_id nothing reads the page again, so nothing takes the money
+  defp forget(open) do
+    forgotten = open |> Payment.changeset(%{checkout_id: nil, checkout_url: nil}) |> Repo.update!()
+    with {:ok, _released} <- release(forgotten), do: {:ok, nil}
+  end
+
+  @doc "The open pages, as {account id, kind}"
+  def pages, do: @owners |> Map.keys() |> Enum.flat_map(&pages/1)
+
+  defp pages(kind) do
+    %{schema: schema, open: open} = @owners[kind]
+
+    from(o in schema,
+      join: b in BillingAccount,
+      on: b.id == o.billing_account_id,
+      where: o.status == ^open,
+      select: b.account_id
     )
+    |> Repo.all()
+    |> Enum.map(&{&1, kind})
   end
 
   @doc "Ends the page of a deleted account. One that cannot be ended is read until it expires"
-  def close(account_id) do
-    case find(account_id) do
+  def close(account_id, kind) do
+    case find(account_id, kind) do
       %{status: "pending", checkout_id: id} = open when is_binary(id) ->
         with {:error, :checkout_open} <- end_page(open), do: {:ok, open}
 
       _none ->
-        refresh(account_id)
+        refresh(account_id, kind)
     end
   end
 
   @doc "Frees the account for another checkout, once this one can no longer be paid"
-  def release(%Payment{id: id, subscription_id: subscription_id}) do
+  def release(%Payment{id: id} = payment) do
     now = DateTime.utc_now(:second)
+    %{schema: schema, key: key, open: open, gone: gone} = @owners[kind(payment)]
+    bought_id = Map.fetch!(payment, key)
 
     Repo.transaction(fn ->
       Repo.update_all(
@@ -127,27 +158,31 @@ const open_checkout = ({ Web, Repo }: PaymentsAppData) => `defmodule ${Web}.Paym
       )
 
       Repo.update_all(
-        from(s in Subscription, where: s.id == ^subscription_id and s.status == "incomplete"),
-        set: [status: "incomplete_expired", updated_at: now]
+        from(o in schema, where: o.id == ^bought_id and o.status == ^open),
+        set: [status: gone, updated_at: now]
       )
 
       Repo.get!(Payment, id)
     end)
   end
 
-  defp find(account_id) do
-    Repo.one(
-      from(p in Payment,
-        join: s in Subscription,
-        on: s.id == p.subscription_id,
-        join: b in BillingAccount,
-        on: b.id == s.billing_account_id,
-        where: b.account_id == ^account_id and s.status == "incomplete",
-        order_by: p.inserted_at,
-        limit: 1,
-        preload: [subscription: s]
-      )
+  defp kind(%{purchase_id: nil}), do: "subscription"
+  defp kind(_payment), do: "purchase"
+
+  defp find(account_id, kind) do
+    %{schema: schema, key: key, open: open} = @owners[kind]
+
+    from(p in Payment,
+      join: o in ^schema,
+      on: o.id == field(p, ^key),
+      join: b in BillingAccount,
+      on: b.id == o.billing_account_id,
+      where: b.account_id == ^account_id and o.status == ^open,
+      order_by: p.inserted_at,
+      limit: 1,
+      preload: [:subscription, :purchase]
     )
+    |> Repo.one()
   end
 end
 `;

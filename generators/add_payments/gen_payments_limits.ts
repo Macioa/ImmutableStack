@@ -21,7 +21,8 @@ const limits = ({ Web, BillingApp }: PaymentsAppData) => `defmodule ${Web}.Payme
 
       %{"members" => 5, "projects" => 20}
 
-  A limit the plan does not name is no limit. An account without a plan gets the free ones:
+  A limit the plan does not name is no limit, but a plan for one person (audience "solo") holds one
+  member. An account without a plan gets the free ones:
 
       config :${BillingApp}, :free_limits, %{"members" => 3}
 
@@ -31,7 +32,8 @@ const limits = ({ Web, BillingApp }: PaymentsAppData) => `defmodule ${Web}.Payme
       ${Web}.Payments.Limits.get(account_id, "projects")
       # => 20, or nil for no limit
 
-  "members" counts each person once, over every account the plan covers. The auth app asks
+  "members" counts each person once, over every account the plan covers. Where a plan from above
+  covers an account that has its own, there must be room in both. The auth app asks
   \`allow_member/2\` before someone joins or an account moves, through its :member_limit setting.
   """
   alias ${Web}.Payments
@@ -48,14 +50,30 @@ const limits = ({ Web, BillingApp }: PaymentsAppData) => `defmodule ${Web}.Payme
   list is the people of an account that moves beneath this one: they count when the plan covers it
   """
   def allow_member(account_id, user_ids) when is_list(user_ids) do
-    case Subscriptions.current(account_id) do
-      %{plan: %{coverage: "subtree"}} = subscription -> room(subscription, account_id, user_ids)
-      _not_covered -> :ok
+    account_id
+    |> covering()
+    |> Enum.filter(&(&1.plan.coverage == "subtree"))
+    |> room_in_all(account_id, user_ids)
+  end
+
+  def allow_member(account_id, user_id) do
+    case covering(account_id) do
+      [] -> room(nil, account_id, [user_id])
+      subscriptions -> room_in_all(subscriptions, account_id, [user_id])
     end
   end
 
-  def allow_member(account_id, user_id),
-    do: account_id |> Subscriptions.current() |> room(account_id, [user_id])
+  defp covering(account_id) do
+    [Subscriptions.held(account_id) | Payments.active_subscriptions(account_id)]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.uniq_by(& &1.id)
+  end
+
+  defp room_in_all(subscriptions, account_id, joining) do
+    subscriptions
+    |> Enum.map(&room(&1, account_id, joining))
+    |> Enum.find(:ok, &(&1 != :ok))
+  end
 
   defp room(subscription, account_id, joining) do
     covered = covered_people(subscription, account_id)
@@ -76,6 +94,7 @@ const limits = ({ Web, BillingApp }: PaymentsAppData) => `defmodule ${Web}.Payme
   defp limits(nil), do: Application.get_env(:${BillingApp}, :free_limits, %{})
   defp limits(%{plan: plan}), do: plan_limits(plan)
 
+  defp plan_limits(%{audience: "solo"} = plan), do: Map.put_new(plan.limits || %{}, "members", 1)
   defp plan_limits(plan), do: plan.limits || %{}
 
   defp covered_people(nil, account_id), do: Members.people(account_id, "self")
@@ -217,6 +236,30 @@ const limits_test = ({
     switch = %{"account_id" => group.id, "plan_id" => small.id}
     assert {:error, :too_many_members} = Subscriptions.preview(owner, switch)
     assert {:error, :too_many_members} = Subscriptions.switch(owner, switch)
+  end
+
+  test "a plan for one person holds one", %{owner: owner, group: group} do
+    solo = plan("Solo", %{"projects" => 3}, %{"audience" => "solo"})
+    subscribe(owner, group, solo)
+    assert Limits.of(group.id) == %{"members" => 1, "projects" => 3}
+    assert {:error, :member_limit} = add(group)
+
+    crew = account("Crew", owner)
+    {:ok, _member} = add(crew)
+    assert {:error, :too_many_members} = Payments.checkout(owner, order(crew, solo))
+  end
+
+  test "a covering plan's limit also counts beneath an account with its own plan", %{
+    owner: owner,
+    group: group
+  } do
+    sub = account("Sub", owner)
+    subscribe(owner, sub, plan("Own", %{}))
+    subscribe(owner, group, plan("Two", %{"members" => 2}, %{"coverage" => "subtree"}))
+    {:ok, _moved} = Accounts.move_account(sub, group.id)
+
+    assert {:ok, _member} = add(sub)
+    assert {:error, :member_limit} = add(sub)
   end
 
   test "an account without a plan gets the free limits, or none", %{group: group} do

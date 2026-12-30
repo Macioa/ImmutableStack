@@ -126,6 +126,52 @@ ${setup(data)}
   end
 
   describe "purchases" do
+    test "one page is open at a time: the same again, or the old one ended first", %{
+      owner: owner,
+      sub: sub,
+      plans: plans
+    } do
+      order = %{"account_id" => sub.id, "plan_kind" => "purchase"}
+      report = Map.put(order, "plan_id", plans["Single Report"].id)
+      toolkit = Map.put(order, "plan_id", plans["Team Toolkit"].id)
+
+      {:ok, first} = Payments.checkout(owner, report)
+      assert {:ok, %{id: id}} = Payments.checkout(owner, report)
+      assert id == first.id
+
+      {:ok, second} = Payments.checkout(owner, toolkit)
+      assert {:error, :ended} = Fake.complete(first.checkout_id)
+
+      Fake.complete(second.checkout_id)
+      Payments.Subscriptions.reconcile_all()
+      assert names(Payments.purchases(sub.id)) == ["Team Toolkit"]
+      assert {:ok, %{status: "pending"}} = Payments.checkout(owner, toolkit)
+    end
+
+    test "a PayPal page is given up for another, and never read again", %{
+      owner: owner,
+      sub: sub,
+      plans: plans
+    } do
+      order = %{"account_id" => sub.id, "plan_kind" => "purchase", "provider" => "paypal"}
+      report = Map.put(order, "plan_id", plans["Single Report"].id)
+      toolkit = Map.put(order, "plan_id", plans["Team Toolkit"].id)
+      {:ok, first} = Payments.checkout(owner, report)
+      {:ok, _second} = Payments.checkout(owner, toolkit)
+
+      Fake.complete(first.checkout_id)
+      Payments.Subscriptions.reconcile_all()
+      assert {:ok, %{status: "canceled"}} = Payments.sync_payment(first.id)
+      assert Payments.purchases(sub.id) == []
+    end
+
+    test "one refunded in part is kept", %{owner: owner, sub: sub, plans: plans} do
+      payment = buy(owner, sub, plans["Single Report"])
+      Fake.refund_in_dashboard(payment.provider_payment_id, Decimal.new("0.20"))
+      assert {:ok, %{status: "partially_refunded"}} = Payments.sync_payment(payment.id)
+      assert [_] = Payments.purchases(sub.id)
+    end
+
     test "a refunded purchase no longer covers the account", %{owner: owner, sub: sub, plans: plans} do
       payment = buy(owner, sub, plans["Single Report"])
       assert [_] = Payments.purchases(sub.id)
@@ -273,7 +319,10 @@ ${setup(data)}
     assert owner |> api() |> get("/api/payments/#{id}") |> json_response(200)
     assert owner |> api() |> post("/api/payments/checkout", buy) |> response(409)
 
-    switch = Map.put(account, :plan_id, plans["Individual Monthly"].id)
+    {:ok, small} =
+      Payments.create_plan("subscription", nil, %{"name" => "Small Team", "price" => "0.50"})
+
+    switch = Map.put(account, :plan_id, small.id)
 
     %{"data" => %{"credit_as" => "first_bill", "next_bill" => next_bill}} =
       owner |> api() |> post(path <> "/preview", switch) |> json_response(200)
@@ -285,7 +334,7 @@ ${setup(data)}
     %{"data" => %{"payment" => nil, "subscription" => %{"plan" => %{"name" => name}}}} =
       owner |> api() |> put(path, switch) |> json_response(200)
 
-    assert name == "Individual Monthly"
+    assert name == "Small Team"
     assert owner |> api() |> put(path, switch) |> response(409)
     assert member |> api() |> delete(path <> "?account_id=" <> master.id) |> response(403)
 
@@ -456,6 +505,32 @@ const gateway_test = ({
     end
   end
 
+  describe "money still under way" do
+    test "a completed checkout is not paid before its money arrives" do
+      failed = %{"status" => "requires_payment_method", "last_payment_error" => %{"code" => "x"}}
+
+      for {intent, status} <- [{%{"status" => "processing"}, "pending"}, {failed, "failed"}] do
+        stub(fn
+          "GET", "/v1/checkout/sessions/cs_test_1" ->
+            %{
+              "id" => "cs_test_1",
+              "status" => "complete",
+              "payment_status" => "unpaid",
+              "payment_intent" => "pi_1"
+            }
+
+          "GET", "/v1/payment_intents/pi_1" ->
+            Map.merge(%{"id" => "pi_1", "amount" => 100, "currency" => "usd"}, intent)
+
+          "GET", _ ->
+            %{"object" => "list", "data" => []}
+        end)
+
+        assert {:ok, %{status: ^status}} = Adapter.fetch_checkout("stripe", "cs_test_1", @tenant)
+      end
+    end
+  end
+
   describe "stripe bills" do
     test "a total below zero is read from every line, not the ones that come with the bill" do
       stub(fn
@@ -513,7 +588,55 @@ const gateway_test = ({
     end
   end
 
+  describe "paypal refunds" do
+    defp stub_paypal(answer) do
+      stub(fn
+        "POST", "/v1/oauth2/token" ->
+          %{"access_token" => "token", "token_type" => "Bearer", "expires_in" => 3600}
+
+        method, path ->
+          answer.(method, path)
+      end)
+    end
+
+    test "yen are sent whole" do
+      stub_paypal(fn "POST", _path -> %{"id" => "R1", "status" => "COMPLETED"} end)
+      part = %{amount: Decimal.new("766.00"), currency: "JPY", reference: "credit-1"}
+      assert :ok = Adapter.refund_bill("paypal", "CAPTURE1", @tenant, part)
+      assert_received {:request, "POST", "/v2/payments/captures/CAPTURE1/refund", body}
+      assert Jason.decode!(body)["amount"]["value"] == "766"
+    end
+
+    test "one that failed is not taken for done" do
+      stub_paypal(fn "POST", _path -> %{"id" => "R1", "status" => "FAILED"} end)
+      part = %{amount: Decimal.new("5.00"), currency: "USD", reference: "credit-1"}
+      assert {:error, :refund_failed} = Adapter.refund_bill("paypal", "CAPTURE1", @tenant, part)
+    end
+
+    test "a bill refunded whole in PayPal's dashboard is seen" do
+      all = %{"value" => "5.00", "currency_code" => "USD"}
+
+      stub_paypal(fn
+        "GET", "/v2/payments/captures/CAPTURE1" ->
+          %{"id" => "CAPTURE1", "status" => "REFUNDED", "amount" => all}
+
+        _method, _path ->
+          {404, %{"name" => "RESOURCE_NOT_FOUND"}}
+      end)
+
+      assert {:ok, refunded} = Adapter.refunded_amount("paypal", "CAPTURE1", @tenant)
+      assert Decimal.equal?(refunded, 5)
+    end
+  end
+
   describe "paypal" do
+    test "canceling what ended already answers its state" do
+      stub_cancel({422, %{"name" => "UNPROCESSABLE_ENTITY"}}, "CANCELLED")
+
+      assert {:ok, %{status: "canceled"}} =
+               Adapter.cancel_subscription("paypal", "I-ABCDEFGH1234", @tenant)
+    end
+
     test "canceling sends a reason and ends the subscription at once" do
       stub_cancel(:no_content, "CANCELLED")
 

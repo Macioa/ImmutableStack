@@ -183,7 +183,7 @@ const plan_changes_migration = ({
                 OR (other.inserted_at = subscriptions.inserted_at AND other.id > subscriptions.id))))
       )
       """,
-      ""
+      "SELECT 1"
     )
 
     execute(
@@ -193,12 +193,42 @@ const plan_changes_migration = ({
         SELECT id FROM subscriptions WHERE status = 'incomplete_expired'
       )
       """,
-      ""
+      "SELECT 1"
     )
 
     create unique_index(:subscriptions, [:billing_account_id],
              where: "status = 'incomplete'",
              name: :subscriptions_open_checkout_index
+           )
+
+    # And its newest open purchase
+    execute(
+      """
+      UPDATE purchases SET status = 'canceled'
+      WHERE status = 'pending' AND EXISTS (
+        SELECT 1 FROM purchases other
+        WHERE other.billing_account_id = purchases.billing_account_id
+          AND other.status = 'pending'
+          AND (other.inserted_at > purchases.inserted_at
+            OR (other.inserted_at = purchases.inserted_at AND other.id > purchases.id))
+      )
+      """,
+      "SELECT 1"
+    )
+
+    execute(
+      """
+      UPDATE payments SET status = 'canceled'
+      WHERE status = 'pending' AND purchase_id IN (
+        SELECT id FROM purchases WHERE status = 'canceled'
+      )
+      """,
+      "SELECT 1"
+    )
+
+    create unique_index(:purchases, [:billing_account_id],
+             where: "status = 'pending'",
+             name: :purchases_open_checkout_index
            )
   end
 end

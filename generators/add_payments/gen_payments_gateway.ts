@@ -120,12 +120,16 @@ const gateway = ({ Web, BillingApp }: PaymentsAppData) => `defmodule ${Web}.Paym
               tenant :: String.t()
             ) ::
               {:ok, checkout_status()} | {:error, term()}
-  @doc "Ends an open checkout so it can no longer be paid; {:error, :unsupported} where that cannot be done"
+  @doc """
+  Ends an open checkout so it can no longer be paid. :given_up where the provider takes the money
+  only once the app reads the checkout, so it is enough to forget it; {:error, :unsupported} where
+  it cannot be ended
+  """
   @callback expire_checkout(
               provider :: String.t(),
               checkout_id :: String.t(),
               tenant :: String.t()
-            ) :: :ok | {:error, term()}
+            ) :: :ok | :given_up | {:error, term()}
   @callback fetch_subscription(
               provider :: String.t(),
               subscription_id :: String.t(),
@@ -169,6 +173,9 @@ const gateway = ({ Web, BillingApp }: PaymentsAppData) => `defmodule ${Web}.Paym
               payment_id :: String.t(),
               tenant :: String.t()
             ) :: {:ok, Decimal.t()} | {:error, term()}
+  @doc "The newest refunds of all payments; [] where the provider keeps no such list"
+  @callback recent_refunds(provider :: String.t(), tenant :: String.t()) ::
+              {:ok, [%{payment_id: String.t(), amount: Decimal.t()}]} | {:error, term()}
   @callback refund_bill(
               provider :: String.t(),
               payment_id :: String.t(),
@@ -198,6 +205,9 @@ const gateway = ({ Web, BillingApp }: PaymentsAppData) => `defmodule ${Web}.Paym
   @doc "Reads how much of a payment was given back so far, with the tenant's keys"
   def refunded_amount(provider, payment_id, tenant),
     do: impl().refunded_amount(provider, payment_id, tenant)
+
+  @doc "Lists the newest refunds, with the tenant's keys"
+  def recent_refunds(provider, tenant), do: impl().recent_refunds(provider, tenant)
 
   @doc "Reads a subscription's status and periods from the provider with the tenant's keys"
   def fetch_subscription(provider, id, tenant),
@@ -247,7 +257,8 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
       ${Web}.Payments.Gateway.MishkaPay.providers()
       ${Web}.Payments.Gateway.MishkaPay.fetch_checkout("stripe", checkout_id, tenant)
 
-  A completed checkout has been paid; whether it was refunded since is the payment's own status.
+  A completed checkout may still wait for its money, as with a bank debit, and may have been refunded
+  since: the payment's own status tells.
   Canceling ends a subscription with its paid period, or at once where the provider has no such
   cancel (PayPal).
 
@@ -255,8 +266,8 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
   and what is left of the old one is refunded. That refund is a raw request: mishka_pay's own
   PayPal refund takes an Order's id only, and a subscription's bill is a capture. A bill in the
   buyer's favor has no total in mishka_pay, so its lines are added up.
-  A bill is refunded once: asking again for what already went back answers :ok. PayPal has no
-  refunded amount for a subscription's bill (it is no Order), so only the app's own refunds count.
+  Asking again for a refund that already went back answers :ok. PayPal names no refunded amount for
+  a subscription's bill (it is no Order), only that all of it went back.
   """
   @behaviour ${Web}.Payments.Gateway
 
@@ -270,7 +281,19 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
     none: %{proration: :none}
   }
   @bill_statuses %{paid: "paid", open: "pending", uncollectible: "failed", void: "canceled"}
+  @payment_statuses %{
+    pending: "pending",
+    requires_action: "pending",
+    authorized: "pending",
+    failed: "failed",
+    canceled: "canceled",
+    partially_refunded: "partially_refunded",
+    refunded: "refunded"
+  }
+  @not_refunded [:failed, :canceled, "FAILED", "CANCELLED"]
+  @paypal_whole ~w(HUF JPY TWD)
   @bills_read 24
+  @refunds_read 100
   @lines_sent 10
   @lines_read 100
 
@@ -347,16 +370,8 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
 
   defp payment_status(provider, %{status: :complete, payment_id: id}, tenant)
        when is_binary(id) do
-    case MishkaPay.fetch_payment(provider, id, tenant) do
-      {:ok, %{status: status}} when status in [:refunded, :partially_refunded] ->
-        {:ok, Atom.to_string(status)}
-
-      {:ok, _payment} ->
-        {:ok, "paid"}
-
-      error ->
-        error
-    end
+    with {:ok, %{status: status}} <- MishkaPay.fetch_payment(provider, id, tenant),
+         do: {:ok, Map.get(@payment_statuses, status, "paid")}
   end
 
   defp payment_status(_provider, checkout, _tenant), do: {:ok, checkout_status(checkout.status)}
@@ -365,7 +380,11 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
   defp checkout_status(:expired), do: "canceled"
   defp checkout_status(_open), do: "pending"
 
+  # A PayPal subscription is charged once approved, an Order only when the app captures it
   @impl true
+  def expire_checkout("paypal", "I-" <> _subscription, _tenant), do: {:error, :unsupported}
+  def expire_checkout("paypal", _order, _tenant), do: :given_up
+
   def expire_checkout(provider, id, tenant) do
     case MishkaPay.expire_checkout(provider, id, tenant) do
       {:ok, _expired} -> :ok
@@ -381,9 +400,18 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
   end
 
   @impl true
-  def cancel_subscription(provider, id, tenant) do
-    with {:ok, subscription} <- cancel_at_period_end(provider, id, tenant),
-         do: {:ok, subscription_status(subscription)}
+  def cancel_subscription(provider, id, tenant),
+    do: provider |> cancel_at_period_end(id, tenant) |> canceled(provider, id, tenant)
+
+  defp canceled({:ok, subscription}, _provider, _id, _tenant),
+    do: {:ok, subscription_status(subscription)}
+
+  # One that ended already refuses to be canceled
+  defp canceled(error, provider, id, tenant) do
+    case fetch_subscription(provider, id, tenant) do
+      {:ok, %{status: "canceled"} = state} -> {:ok, state}
+      _runs_or_unknown -> error
+    end
   end
 
   defp cancel_at_period_end(provider, id, tenant) do
@@ -395,8 +423,9 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
 
   @impl true
   def end_subscription(provider, id, tenant) do
-    with {:ok, subscription} <- MishkaPay.cancel_subscription(provider, id, tenant, at: :now),
-         do: {:ok, subscription_status(subscription)}
+    provider
+    |> MishkaPay.cancel_subscription(id, tenant, at: :now)
+    |> canceled(provider, id, tenant)
   end
 
   @impl true
@@ -448,12 +477,18 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
   def change_subscription(%{provider: provider, subscription_id: id, tenant: tenant} = change) do
     with {:ok, before} <- MishkaPay.fetch_subscription(provider, id, tenant),
          restarts? = before.cancel_at_period_end == true and is_binary(change.price_id),
-         {:ok, _going_on} <- take_back_cancel(before, change, restarts?),
-         {:ok, _given} <- add_to_balance(before, change, Decimal.negate(change.credit)) do
-      case change |> change_attrs() |> MishkaPay.change_subscription() do
-        {:ok, subscription} -> {:ok, subscription_status(subscription)}
-        error -> unless_changed(error, before, change, restarts?)
+         {:ok, _going_on} <- take_back_cancel(before, change, restarts?) do
+      case add_to_balance(before, change, Decimal.negate(change.credit)) do
+        {:ok, _given} -> change_now(before, change, restarts?)
+        error -> put_back_cancel(error, change, restarts?)
       end
+    end
+  end
+
+  defp change_now(before, change, restarts?) do
+    case change |> change_attrs() |> MishkaPay.change_subscription() do
+      {:ok, subscription} -> {:ok, subscription_status(subscription)}
+      error -> unless_changed(error, before, change, restarts?)
     end
   end
 
@@ -596,17 +631,52 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
   end
 
   @impl true
-  def refund(provider, payment_id, tenant),
-    do: refunded(MishkaPay.refund(%{provider: provider, payment_id: payment_id, tenant: tenant}))
+  def refund(provider, payment_id, tenant) do
+    %{
+      provider: provider,
+      tenant: tenant,
+      payment_id: payment_id,
+      reference: "refund-" <> payment_id
+    }
+    |> MishkaPay.refund()
+    |> refunded()
+  end
 
   @impl true
   def refunded_amount(provider, payment_id, tenant) do
     case MishkaPay.fetch_payment(provider, payment_id, tenant) do
       {:ok, %{amount_refunded: refunded}} -> {:ok, amount(refunded)}
-      {:error, %{status: 404}} when provider == "paypal" -> {:ok, Decimal.new(0)}
+      {:error, %{status: 404}} when provider == "paypal" -> refunded_capture(payment_id, tenant)
       error -> error
     end
   end
+
+  defp refunded_capture(id, tenant) do
+    request = %{provider: "paypal", tenant: tenant, path: "/v2/payments/captures/#{id}"}
+
+    case MishkaPay.request(request) do
+      {:ok, %{"status" => "REFUNDED", "amount" => %{"value" => all}}} -> {:ok, Decimal.new(all)}
+      {:ok, _kept} -> {:ok, Decimal.new(0)}
+      {:error, %{status: 404}} -> {:ok, Decimal.new(0)}
+      error -> error
+    end
+  end
+
+  @impl true
+  def recent_refunds("paypal", _tenant), do: {:ok, []}
+
+  def recent_refunds(provider, tenant) do
+    case MishkaPay.list_refunds(provider, tenant, limit: @refunds_read) do
+      {:ok, %{items: refunds}} -> {:ok, refunds |> Enum.filter(&went_back?/1) |> Enum.map(&part/1)}
+      {:error, %Unsupported{}} -> {:ok, []}
+      error -> error
+    end
+  end
+
+  defp went_back?(%{status: status, payment_id: id}),
+    do: is_binary(id) and status not in @not_refunded
+
+  defp part(%{payment_id: id, amount: amount}), do: %{payment_id: id, amount: amount(amount)}
 
   @impl true
   def refund_bill("paypal", payment_id, tenant, %{amount: amount, currency: currency} = part) do
@@ -616,7 +686,7 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
       method: :post,
       path: "/v2/payments/captures/#{payment_id}/refund",
       params: %{
-        "amount" => %{"value" => Decimal.to_string(amount, :normal), "currency_code" => currency}
+        "amount" => %{"value" => paypal_value(amount, currency), "currency_code" => currency}
       },
       reference: part.reference
     }
@@ -637,6 +707,11 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
     |> already_refunded(provider, payment_id, tenant, amount)
   end
 
+  defp paypal_value(amount, currency) do
+    decimals = if currency in @paypal_whole, do: 0, else: 2
+    amount |> Decimal.round(decimals) |> Decimal.to_string(:normal)
+  end
+
   defp already_refunded(:ok, _provider, _payment_id, _tenant, _amount), do: :ok
 
   defp already_refunded(error, provider, payment_id, tenant, amount) do
@@ -648,6 +723,12 @@ const mishka_gateway = ({ Web }: PaymentsAppData) => `defmodule ${Web}.Payments.
       _not_refunded -> error
     end
   end
+
+  defp refunded({:ok, %{status: status}}) when status in @not_refunded,
+    do: {:error, :refund_failed}
+
+  defp refunded({:ok, %{"status" => status}}) when status in @not_refunded,
+    do: {:error, :refund_failed}
 
   defp refunded({:ok, _refund}), do: :ok
   defp refunded(error), do: error
@@ -706,7 +787,12 @@ const fake_gateway = ({
   end
 
   @impl true
-  def expire_checkout("paypal", _id, _tenant), do: {:error, :unsupported}
+  def expire_checkout("paypal", id, _tenant) do
+    case get(id) do
+      %{request: %{mode: :payment}} -> :given_up
+      _subscription -> {:error, :unsupported}
+    end
+  end
 
   def expire_checkout(_provider, id, _tenant) do
     case get(id) do
@@ -817,6 +903,18 @@ const fake_gateway = ({
     {:ok, Enum.reduce(by_app, get({:refunded, payment_id}) || Decimal.new(0), &Decimal.add/2)}
   end
 
+  @impl true
+  def recent_refunds(provider, tenant) do
+    by_hand = for {{:refunded, id}, _amount} <- :ets.tab2list(table()), do: id
+    by_app = for {_reference, {id, _amount}} <- refunds(), do: id
+
+    {:ok,
+     for id <- Enum.uniq(by_hand ++ by_app) do
+       {:ok, amount} = refunded_amount(provider, id, tenant)
+       %{payment_id: id, amount: amount}
+     end}
+  end
+
   @doc "Gives part of a payment back outside the app, as in the provider's dashboard"
   def refund_in_dashboard(payment_id, amount), do: put({:refunded, payment_id}, amount)
 
@@ -915,7 +1013,7 @@ const fake_gateway = ({
       amount_paid: Decimal.max(total, 0),
       currency: "USD",
       payment_id: if(Decimal.positive?(total), do: "fake_pi_" <> number),
-      billed_at: now(),
+      billed_at: DateTime.add(now(), length(bills)),
       url: nil
     }
 
@@ -966,6 +1064,7 @@ const keys = ({ Web, BillingApp }: PaymentsAppData) => `defmodule ${Web}.Payment
   PAYPAL_CLIENT_ID...). Answer per tenant here to give each master account its own.
   A provider whose secret is blank answers nil, so mishka_pay reports MissingCredentials.
   Stripe's merchant of record (Managed Payments) is off: it refuses items without a tax code.
+  A Stripe payment may be refunded in parts, so one refunded in part can still give back the rest.
 
   ## Examples
 
@@ -982,6 +1081,7 @@ const keys = ({ Web, BillingApp }: PaymentsAppData) => `defmodule ${Web}.Payment
       publishable_key: stripe[:publishable_key],
       webhook_secret: stripe[:webhook_secret],
       merchant_of_record: false,
+      refunds: :many,
       mode: mode(stripe[:secret_key])
     })
   end

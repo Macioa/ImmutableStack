@@ -73,9 +73,12 @@ const controller = ({
     unknown_provider: {:unprocessable_entity, "unknown provider"},
     no_subscription: {:not_found, "this account has no subscription"},
     already_subscribed: {:conflict, "this account has a subscription: switch its plan instead"},
+    covered_above: {:conflict, "a plan of an account above this one covers it already"},
+    covered_below:
+      {:conflict, "a subaccount has a plan of its own, or is buying one: cancel that first"},
     checkout_open:
       {:conflict,
-       "a payment page is already open for this account: finish it, or wait until it expires"},
+       "a payment page is already open for this account: finish it, or wait until it expires (PayPal's after about 3 hours)"},
     checkout_busy:
       {:conflict, "a payment for this account is being handled, try again in a moment"},
     same_plan: {:conflict, "this account is on that plan already"},
