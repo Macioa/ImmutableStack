@@ -11,6 +11,7 @@
 import { join } from "@/utils/path";
 import { generateFiles } from "..";
 import { ApiAppData } from "../add_api";
+import { MAX_MESSAGE, MAX_REASON, PAGE_SIZE } from "./admin_log_limits";
 
 const use_reason = () => `/**
  * Asks for the reason of a change before it is made. Everyone the change affects is emailed the
@@ -82,7 +83,7 @@ const reason_field = () => `/**
 import React from "react";
 import { Form, Input } from "antd";
 
-const MAX_REASON = 500;
+const MAX_REASON = ${MAX_REASON};
 
 type Props = { needed: boolean; autoFocus?: boolean };
 
@@ -117,7 +118,7 @@ import React from "react";
 import { Alert, Button, Form, Input } from "antd";
 import type { Appeal } from "../../../requests/AdminLog";
 
-const MAX_MESSAGE = 2000;
+const MAX_MESSAGE = ${MAX_MESSAGE};
 
 const standing: Record<Appeal["status"], { title: string; type: "info" | "success" | "warning" }> =
   {
@@ -213,6 +214,57 @@ export const usePage = <T>(list: (page: number) => Promise<Page<T>>) => {
 };
 `;
 
+const change_list = () => `/**
+ * A paged list of admin changes: each row shows what happened, and the actions it offers.
+ *
+ * @module components/auth/account/ChangeList
+ * @example
+ * \`\`\`tsx
+ * import { ChangeList } from "./ChangeList";
+ * <ChangeList page={usePage(listNotices)} empty="Nothing was changed for you" testId="notice">
+ *   {(notice) => notice.change}
+ * </ChangeList>;
+ * \`\`\`
+ */
+import React from "react";
+import { List } from "antd";
+import type { usePage } from "./usePage";
+
+type Row = { id: string };
+
+type Props<T extends Row> = {
+  page: Pick<ReturnType<typeof usePage<T>>, "rows" | "pagination">;
+  empty: string;
+  testId: string;
+  header?: string;
+  actions?: (row: T) => React.ReactNode[];
+  children: (row: T) => React.ReactNode;
+};
+
+export const ChangeList = <T extends Row>({
+  page,
+  empty,
+  testId,
+  header,
+  actions,
+  children,
+}: Props<T>) => (
+  <List
+    className="admin-changes"
+    header={header}
+    locale={{ emptyText: empty }}
+    dataSource={page.rows}
+    rowKey="id"
+    pagination={page.pagination}
+    renderItem={(row) => (
+      <List.Item actions={actions?.(row)} data-testid={testId}>
+        <div className="admin-change">{children(row)}</div>
+      </List.Item>
+    )}
+  />
+);
+`;
+
 const notices_panel = () => `/**
  * Profile panel: what admins changed for the signed-in user and why. A disabled account or a
  * removal can be appealed while it lasts, and the notice of a removal can be dismissed.
@@ -225,16 +277,17 @@ const notices_panel = () => `/**
  * \`\`\`
  */
 import React from "react";
-import { Button, List, Typography } from "antd";
+import { Button, Typography } from "antd";
 import { appealNotice, dismissNotice, listNotices, type Notice } from "../../../requests/AdminLog";
 import { attemptAccount } from "./accountErrors";
 import { AppealForm } from "./AppealForm";
+import { ChangeList } from "./ChangeList";
 import { PanelHeader, when, type PanelProps } from "./panel";
 import { usePage } from "./usePage";
 
 export const NoticesPanel: React.FC<PanelProps> = () => {
-  const { rows, reload, pagination } = usePage(listNotices),
-    run = (request: Promise<unknown>) => attemptAccount(request).then(reload),
+  const notices = usePage(listNotices),
+    run = (request: Promise<unknown>) => attemptAccount(request).then(notices.reload),
     dismiss = (id: string) => run(dismissNotice(id)).catch(() => null),
     dismissal = ({ id, dismissable }: Notice) =>
       dismissable
@@ -248,29 +301,27 @@ export const NoticesPanel: React.FC<PanelProps> = () => {
   return (
     <>
       <PanelHeader title="Notices">Changes admins made to your login and accounts.</PanelHeader>
-      <List
-        className="admin-changes"
-        locale={{ emptyText: "Nothing was changed for you" }}
-        dataSource={rows}
-        rowKey="id"
-        pagination={pagination}
-        renderItem={(notice) => (
-          <List.Item actions={dismissal(notice)} data-testid="notice">
-            <div className="admin-change">
-              <Typography.Text strong>{notice.change}</Typography.Text>
-              <Typography.Text type="secondary">
-                {notice.made_by}, {when(notice.inserted_at)}
-              </Typography.Text>
-              {notice.reason && <Typography.Text>Reason: {notice.reason}</Typography.Text>}
-              <AppealForm
-                appeal={notice.appeal}
-                appealable={notice.appealable}
-                onAppeal={(message) => run(appealNotice(notice.id, message))}
-              />
-            </div>
-          </List.Item>
+      <ChangeList
+        page={notices}
+        empty="Nothing was changed for you"
+        testId="notice"
+        actions={dismissal}
+      >
+        {(notice) => (
+          <>
+            <Typography.Text strong>{notice.change}</Typography.Text>
+            <Typography.Text type="secondary">
+              {notice.made_by}, {when(notice.inserted_at)}
+            </Typography.Text>
+            {notice.reason && <Typography.Text>Reason: {notice.reason}</Typography.Text>}
+            <AppealForm
+              appeal={notice.appeal}
+              appealable={notice.appealable}
+              onAppeal={(message) => run(appealNotice(notice.id, message))}
+            />
+          </>
         )}
-      />
+      </ChangeList>
     </>
   );
 };
@@ -289,7 +340,7 @@ const account_log_panel = () => `/**
  * \`\`\`
  */
 import React, { useCallback } from "react";
-import { Button, List, Typography } from "antd";
+import { Button, Typography } from "antd";
 import { useSelector } from "react-redux";
 import {
   decideAppeal,
@@ -300,6 +351,7 @@ import {
 } from "../../../requests/AdminLog";
 import { selectCurrentAccount } from "../../../state/User";
 import { attemptAccount } from "./accountErrors";
+import { ChangeList } from "./ChangeList";
 import { PanelHeader, when, type PanelProps } from "./panel";
 import { usePage } from "./usePage";
 import { useReason } from "./useReason";
@@ -337,44 +389,34 @@ export const AccountLogPanel: React.FC<PanelProps> = () => {
       <PanelHeader title="Log and appeals">
         Changes admins made in {account?.name}, and appeals of people who were removed.
       </PanelHeader>
-      <List
-        className="admin-changes"
+      <ChangeList
+        page={appeals}
         header="Appeals"
-        locale={{ emptyText: "No appeals" }}
-        dataSource={appeals.rows}
-        rowKey="id"
-        pagination={appeals.pagination}
-        renderItem={(appeal) => (
-          <List.Item actions={choices(appeal)} data-testid="account-appeal">
-            <div className="admin-change">
-              <Typography.Text strong>{appeal.email}</Typography.Text>
-              <Typography.Text>{appeal.message}</Typography.Text>
-              <Typography.Text type="secondary">
-                {appeal.change} Reason: {appeal.reason}
-              </Typography.Text>
-            </div>
-          </List.Item>
+        empty="No appeals"
+        testId="account-appeal"
+        actions={choices}
+      >
+        {(appeal) => (
+          <>
+            <Typography.Text strong>{appeal.email}</Typography.Text>
+            <Typography.Text>{appeal.message}</Typography.Text>
+            <Typography.Text type="secondary">
+              {appeal.change} Reason: {appeal.reason}
+            </Typography.Text>
+          </>
         )}
-      />
-      <List
-        className="admin-changes"
-        header="Log"
-        locale={{ emptyText: "No changes yet" }}
-        dataSource={log.rows}
-        rowKey="id"
-        pagination={log.pagination}
-        renderItem={(entry) => (
-          <List.Item data-testid="log-entry">
-            <div className="admin-change">
-              <Typography.Text strong>{entry.change}</Typography.Text>
-              <Typography.Text type="secondary">
-                {entry.actor_email}, {when(entry.inserted_at)}
-              </Typography.Text>
-              {entry.reason && <Typography.Text>Reason: {entry.reason}</Typography.Text>}
-            </div>
-          </List.Item>
+      </ChangeList>
+      <ChangeList page={log} header="Log" empty="No changes yet" testId="log-entry">
+        {(entry) => (
+          <>
+            <Typography.Text strong>{entry.change}</Typography.Text>
+            <Typography.Text type="secondary">
+              {entry.actor_email}, {when(entry.inserted_at)}
+            </Typography.Text>
+            {entry.reason && <Typography.Text>Reason: {entry.reason}</Typography.Text>}
+          </>
         )}
-      />
+      </ChangeList>
       {dialog}
     </>
   );
@@ -672,7 +714,7 @@ type LogEntry = {
 type Decision = "reinstate" | "decline";
 
 /** The pages the server answers, counted from 0 there and from 1 in the UI */
-const PAGE_SIZE = 10;
+const PAGE_SIZE = ${PAGE_SIZE};
 
 const page = <T,>(route: string, number: number): Promise<Page<T>> =>
   api(\`\${route}?page=\${number - 1}\`);
@@ -714,6 +756,7 @@ const add_auth_appeals_ui = (appData: ApiAppData) => {
       [AuthAccountUiDir, "ReasonField.tsx", reason_field()],
       [AuthAccountUiDir, "AppealForm.tsx", appeal_form()],
       [AuthAccountUiDir, "usePage.ts", use_page()],
+      [AuthAccountUiDir, "ChangeList.tsx", change_list()],
       [AuthAccountUiDir, "NoticesPanel.tsx", notices_panel()],
       [AuthAccountUiDir, "AccountLogPanel.tsx", account_log_panel()],
       [AuthAccountUiDir, "NoticesPanel.test.tsx", notices_panel_test()],

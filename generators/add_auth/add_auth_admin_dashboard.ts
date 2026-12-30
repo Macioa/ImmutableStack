@@ -12,6 +12,7 @@
 import { join } from "@/utils/path";
 import { generateFiles } from "..";
 import { ApiAppData } from "../add_api";
+import { PAGE_SIZE } from "./admin_log_limits";
 
 /** The Admin context: paged user, account and invitation lists and the actions on them */
 const admin_context = ({
@@ -58,7 +59,7 @@ const admin_context = ({
 
   alias Ithibati.Identity.{Invitations, Passkeys, RecoveryCodes, Sessions}
 
-  @limit 10
+  @limit ${PAGE_SIZE}
 
   @doc "True when the user holds the app-wide admin tag and is not locked."
   def admin?(%User{locked_at: nil} = user), do: Accounts.user_has_access?(user, ["admin"], [])
@@ -323,7 +324,7 @@ const admin_dashboard_page = ({
   """
   use Phoenix.LiveDashboard.PageBuilder
 
-  import ${ApiNameCamel}.Admin.Components, only: [reason_form: 1]
+  import ${ApiNameCamel}.Admin.Components, only: [reason_form: 1, words: 1]
 
   alias ${ApiNameCamel}.{Accounts, Admin}
   alias ${ApiNameCamel}.Accounts.{AdminLog, Appeals}
@@ -611,7 +612,7 @@ const admin_dashboard_page = ({
   defp problem(:not_a_member), do: "they do not belong to this account, or it is disabled"
   defp problem(:cycle), do: "an account cannot be beneath itself"
   defp problem(:too_deep), do: "the account tree would get too deep"
-  defp problem(reason) when is_atom(reason), do: reason |> to_string() |> String.replace("_", " ")
+  defp problem(reason) when is_atom(reason), do: words(reason)
   defp problem(reason), do: inspect(reason)
 
   @impl true

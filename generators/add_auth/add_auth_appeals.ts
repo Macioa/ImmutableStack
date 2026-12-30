@@ -11,6 +11,7 @@
 import { join } from "@/utils/path";
 import { generateFiles } from "..";
 import { ApiAppData } from "../add_api";
+import { MAX_MESSAGE } from "./admin_log_limits";
 
 const admin_appeal = ({
   ApiNameCamel,
@@ -29,7 +30,7 @@ const admin_appeal = ({
 
   alias ${ApiNameCamel}.Accounts.{AdminLogEntry, PlainText, User}
 
-  @max_message 2000
+  @max_message ${MAX_MESSAGE}
 
   @type t :: %__MODULE__{
           id: Ecto.UUID.t() | nil,

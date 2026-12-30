@@ -11,6 +11,7 @@
 import { join } from "@/utils/path";
 import { generateFiles } from "..";
 import { ApiAppData } from "../add_api";
+import { MAX_REASON } from "./admin_log_limits";
 
 const admin_log = ({
   AppNameCamel,
@@ -34,7 +35,7 @@ const admin_log = ({
   ## Options
 
     * \`:by\` - the \`%User{}\` making the change (required)
-    * \`:reason\` - why, up to 500 characters
+    * \`:reason\` - why, up to ${MAX_REASON} characters
     * \`:as\` - the role they act in, when it is not the one they have in the account: \`:app_admin\`
     * \`:account\`, \`:target\` - the \`%Account{}\` and \`%User{}\` changed. Both are read again and held, so
       the change sees what is stored now
@@ -66,7 +67,7 @@ const admin_log = ({
 
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
-  @max_reason 500
+  @max_reason ${MAX_REASON}
   @notices_at_once 500
 
   @type rows :: %{account: Account.t() | nil, target: User.t() | nil}
@@ -792,7 +793,7 @@ const logs_tab = ({ ApiNameCamel }: ApiAppData) => `defmodule ${ApiNameCamel}.Ad
         <tr :for={l <- @logs}>
           <td>{l.inserted_at}</td>
           <td>{ChangeText.sentence(l)}</td>
-          <td>{l.actor_email || "unknown"} ({l.actor_role |> to_string() |> String.replace("_", " ")})</td>
+          <td>{l.actor_email || "unknown"} ({words(l.actor_role)})</td>
           <td>{l.reason}</td>
         </tr>
       </table>

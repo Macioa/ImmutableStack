@@ -32,6 +32,9 @@ const admin_components = ({
   alias ${ApiNameCamel}.Accounts.AdminLog
   alias ${ApiNameCamel}.Admin
 
+  @doc "An atom as words: app admin for :app_admin."
+  def words(atom), do: atom |> to_string() |> String.replace("_", " ")
+
   attr(:title, :string, default: nil)
   attr(:rest, :global)
   slot(:inner_block, required: true)
