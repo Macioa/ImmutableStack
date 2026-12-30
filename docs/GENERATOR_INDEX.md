@@ -1629,7 +1629,7 @@ dep or route.
 
 - **Exports:** `add_auth_test_config`
 - **Elixir modules:** `Web.Endpoint`
-- **Config:** `:${AppNameSnake}, CORSPlug`, `:${AppNameSnake}_${ApiNameSnake}`, `:${AppNameSnake}_web`, `:pbkdf`, `:phoenix_test`
+- **Config:** `:${AppNameSnake}, :ui`, `:${AppNameSnake}, CORSPlug`, `:${AppNameSnake}_${ApiNameSnake}`, `:${AppNameSnake}_web`, `:pbkdf`, `:phoenix_test`
 
 ## injectors/add_auth/add_auth_ui_wiring.ts
 
