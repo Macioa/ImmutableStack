@@ -197,72 +197,6 @@ const add_auth_accounts_context = async ({
   end
 
   @doc """
-  Emulates that the email will change without actually changing
-  it in the database.
-
-  ## Examples
-
-      iex> apply_user_email(user, "valid password", %{email: ...})
-      {:ok, %User{}}
-
-      iex> apply_user_email(user, "invalid password", %{email: ...})
-      {:error, %Ecto.Changeset{}}
-
-  """
-  def apply_user_email(user, password, attrs) do
-    user
-    |> User.email_changeset(attrs)
-    |> User.validate_current_password(password)
-    |> Ecto.Changeset.apply_action(:update)
-  end
-
-  @doc """
-  Updates the user email using the given token.
-
-  If the token matches, the user email is updated and the token is deleted.
-  The confirmed_at date is also updated to the current time.
-  """
-  def update_user_email(user, token) do
-    context = "change:#{user.email}"
-
-    with {:ok, query} <- UserToken.verify_change_email_token_query(token, context),
-         %UserToken{sent_to: email} <- Repo.one(query),
-         {:ok, _} <- Repo.transaction(user_email_multi(user, email, context)) do
-      :ok
-    else
-      _ -> :error
-    end
-  end
-
-  defp user_email_multi(user, email, context) do
-    changeset =
-      user
-      |> User.email_changeset(%{email: email})
-      |> User.confirm_changeset()
-
-    Ecto.Multi.new()
-    |> Ecto.Multi.update(:user, changeset)
-    |> Ecto.Multi.delete_all(:tokens, UserToken.by_user_and_contexts_query(user, [context]))
-  end
-
-  @doc ~S"""
-  Delivers the update email instructions to the given user.
-
-  ## Examples
-
-      iex> deliver_user_update_email_instructions(user, current_email, &url(~p"/users/settings/confirm_email/#{&1}"))
-      {:ok, %{to: ..., body: ...}}
-
-  """
-  def deliver_user_update_email_instructions(%User{} = user, current_email, update_email_url_fun)
-      when is_function(update_email_url_fun, 1) do
-    {encoded_token, user_token} = UserToken.build_email_token(user, "change:#{current_email}")
-
-    Repo.insert!(user_token)
-    UserNotifier.deliver_update_email_instructions(user, update_email_url_fun.(encoded_token))
-  end
-
-  @doc """
   Returns an %Ecto.Changeset{} for changing the user password.
 
   ## Examples
@@ -1402,7 +1336,6 @@ const add_auth_user_token = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => 
 
   @reset_password_validity_in_days 1
   @confirm_validity_in_days 7
-  @change_email_validity_in_days 7
   @session_validity_in_days 60
 
   schema "users_tokens" do
@@ -1496,8 +1429,7 @@ const add_auth_user_token = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => 
   if the token is being used within a certain period, depending on the
   context. The default contexts supported by this function are either
   "confirm", for account confirmation emails, and "reset_password",
-  for resetting the password. For verifying requests to change the email,
-  see verify_change_email_token_query/2.
+  for resetting the password.
   """
   def verify_email_token_query(token, context) do
     case Base.url_decode64(token, padding: false) do
@@ -1520,36 +1452,6 @@ const add_auth_user_token = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => 
 
   defp days_for_context("confirm"), do: @confirm_validity_in_days
   defp days_for_context("reset_password"), do: @reset_password_validity_in_days
-
-  @doc """
-  Checks if the token is valid and returns its underlying lookup query.
-
-  The query returns the user found by the token, if any.
-
-  This is used to validate requests to change the user
-  email. It is different from verify_email_token_query/2 precisely because
-  verify_email_token_query/2 validates the email has not changed, which is
-  the starting point by this function.
-
-  The given token is valid if it matches its hashed counterpart in the
-  database and if it has not expired (after @change_email_validity_in_days).
-  The context must always start with "change:".
-  """
-  def verify_change_email_token_query(token, "change:" <> _ = context) do
-    case Base.url_decode64(token, padding: false) do
-      {:ok, decoded_token} ->
-        hashed_token = :crypto.hash(@hash_algorithm, decoded_token)
-
-        query =
-          from token in by_token_and_context_query(hashed_token, context),
-            where: token.inserted_at > ago(@change_email_validity_in_days, "day")
-
-        {:ok, query}
-
-      :error ->
-        :error
-    end
-  end
 
   @doc """
   Returns the token struct for the given token value and context.
@@ -2063,16 +1965,6 @@ const add_auth_user_notifier = async ({
         lines: ["Enter this code to finish signing in. It expires in 10 minutes."],
         code: code,
         footer: "If you didn't try to sign in, change your password now."
-      })
-
-  @doc "Deliver instructions to update a user email."
-  def deliver_update_email_instructions(user, url),
-    do:
-      deliver(user.email, "Confirm your new email", %{
-        heading: "Confirm your new email",
-        lines: ["Confirm this address to make it the email on your account."],
-        action: {"Confirm new email", url},
-        footer: "If you didn't ask for this change, you can ignore this email."
       })
 
   @doc "Deliver a code that verifies an email address before it is used."

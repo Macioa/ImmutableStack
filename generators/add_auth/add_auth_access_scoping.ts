@@ -913,10 +913,6 @@ const account_errors_json = ({
     :invalid_token
   ]
 
-  @doc "Answers why a form was refused: the messages by field, never what was typed or hashed."
-  def refuse_form(conn, changeset),
-    do: conn |> put_status(:unprocessable_entity) |> json(ErrorBody.field_errors(changeset))
-
   @doc "Renders the error, or returns a changeset error for action_fallback."
   @spec fail(Plug.Conn.t(), {:error, Ecto.Changeset.t()}) :: {:error, Ecto.Changeset.t()}
   @spec fail(Plug.Conn.t(), {:error, atom()}) :: Plug.Conn.t()

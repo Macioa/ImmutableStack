@@ -408,7 +408,7 @@ dep or route.
 ## generators/add_auth/add_auth_appeals_ui.ts
 
 - **Exports:** `PAGE_SIZE`, `listNotices`, `appealNotice`, `dismissNotice`, `appealLock`, `listAccountLog`, `listAccountAppeals`, `decideAppeal`, `add_auth_appeals_ui`
-- **Elixir modules:** `Form.Item`, `Input.TextArea`, `List.Item`, `React.FC`, `React.PropsWithChildren`, `Typography.Text`
+- **Elixir modules:** `Form.Item`, `Input.TextArea`, `List.Item`, `React.FC`, `React.PropsWithChildren`, `React.ReactNode`, `Typography.Text`
 
 ## generators/add_auth/add_auth_asset_stream.ts
 
@@ -420,8 +420,8 @@ dep or route.
 
 - **Exports:** `add_auth_user_confirmation_controller`, `add_auth_user_registration_controller`, `add_auth_user_reset_password_controller`, `add_auth_user_session_controller`, `add_auth_user_settings_controller`, `add_auth_user_json`, `add_auth_user_registration_json_controller`, `add_auth_user_confirmation_json_controller`, `add_auth_ui_url`, `add_auth_account_email_json_controller`, `add_auth_oauth_account_json_controller`, `add_auth_user_session_json_controller`, `add_auth_user_settings_json_controller`, `add_auth_changeset_json`
 - **Writes:** `changeset_json.ex`, `user_confirmation_controller.ex`, `user_json.ex`, `user_registration_controller.ex`, `user_registration_json_controller.ex`, `user_reset_password_controller.ex`, `user_session_controller.ex`, `user_session_json_controller.ex`, `user_settings_controller.ex`, `user_settings_json_controller.ex`, `account_email_json_controller.ex`, `api_schemas.ex`, `oauth_account_json_controller.ex`, `user_confirmation_json_controller.ex`
-- **Elixir modules:** `Accounts.ApiToken`, `Accounts.EmailChange`, `Accounts.OAuthAccounts`, `Accounts.PasswordSignIn`, `Accounts.Recovery`, `Accounts.User`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Association.NotLoaded`, `Ecto.Changeset`, `Ecto.UUID`, `ImmSpecNSwag.DeclareAuth`, `ImmSpecNSwag.ImmErrorBody`, `Phoenix.Controller`, `Plug.Conn`, `Plugs.ApiAuth`
-- **Routes:** `/oauth/signup`, `/users/confirm`, `/users/confirm/:token`, `/users/confirm/abc`, `/users/email`, `/users/log_in`, `/users/log_out`, `/users/oauth`, `/users/register`, `/users/reset_password`, `/users/reset_password/#{token}`, `/users/reset_password/:token`, `/users/sessions`, `/users/settings`, `/users/settings/confirm_email/:token`
+- **Elixir modules:** `Accounts.ApiToken`, `Accounts.EmailChange`, `Accounts.OAuthAccounts`, `Accounts.Recovery`, `Accounts.User`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Association.NotLoaded`, `Ecto.Changeset`, `Ecto.UUID`, `ImmSpecNSwag.DeclareAuth`, `ImmSpecNSwag.ImmErrorBody`, `Phoenix.Controller`, `Plug.Conn`, `Plugs.ApiAuth`
+- **Routes:** `/oauth/signup`, `/users/confirm`, `/users/confirm/:token`, `/users/confirm/abc`, `/users/email`, `/users/log_in`, `/users/log_out`, `/users/oauth`, `/users/register`, `/users/reset_password`, `/users/reset_password/#{token}`, `/users/reset_password/:token`, `/users/reset_password/abc`, `/users/sessions`, `/users/settings`
 
 ## generators/add_auth/add_auth_mailpit.ts
 
@@ -503,7 +503,7 @@ dep or route.
 - **Exports:** `add_auth_router`
 - **Writes:** `router.ex`
 - **Elixir modules:** `Admin.DashboardPage`, `Admin.Gate`, `Admin.OnMount`, `Ithibati.Web.Router`, `Phoenix.LiveDashboard.Router`, `Plug.CSRFProtection`, `Plugs.RequireAccess`
-- **Routes:** `/`, `/account_access/:id`, `/account_access/:id/users/:user_id`, `/account_access_groups/:id`, `/account_appeals/:id`, `/accounts`, `/accounts/:id`, `/accounts/:id/access`, `/accounts/:id/access_groups`, `/accounts/:id/admin_logs`, `/accounts/:id/appeals`, `/accounts/:id/invitations`, `/accounts/:id/invitations/:invitation_id`, `/accounts/:id/members`, `/accounts/:id/members/:user_id`, `/accounts/:id/owner`, `/accounts/:id/parent`, `/accounts/:id/require_2fa`, `/accounts/:id/security`, `/accounts/join`, `/admin`, `/invitations`, `/invitations/:id`, `/nodes`, `/oauth/:provider`, `/oauth/:provider/callback`, `/oauth/authorize`, `/oauth/providers`, `/oauth/signup`, `/oauth/signup/code`, `/oauth/token`, `/setup`, `/users/confirm`, `/users/confirm/:token`, `/users/email`, `/users/locked/appeal`, `/users/log_in`, `/users/log_in/two_factor`, `/users/log_in/two_factor/email`, `/users/log_in/two_factor/totp`, `/users/log_out`, `/users/notices`, `/users/notices/:id/appeal`, `/users/notices/:id/dismiss`, `/users/oauth`, `/users/oauth/:id`, `/users/oauth/link`, `/users/passkeys`, `/users/passkeys/:id`, `/users/password`, `/users/recovery_codes`, `/users/register`, `/users/reset_password`, `/users/reset_password/:token`, `/users/security`, `/users/security/email`, `/users/security/totp`, `/users/sessions`, `/users/settings`, `/users/settings/confirm_email/:token`, `/users/token`
+- **Routes:** `/`, `/account_access/:id`, `/account_access/:id/users/:user_id`, `/account_access_groups/:id`, `/account_appeals/:id`, `/accounts`, `/accounts/:id`, `/accounts/:id/access`, `/accounts/:id/access_groups`, `/accounts/:id/admin_logs`, `/accounts/:id/appeals`, `/accounts/:id/invitations`, `/accounts/:id/invitations/:invitation_id`, `/accounts/:id/members`, `/accounts/:id/members/:user_id`, `/accounts/:id/owner`, `/accounts/:id/parent`, `/accounts/:id/require_2fa`, `/accounts/:id/security`, `/accounts/join`, `/admin`, `/invitations`, `/invitations/:id`, `/nodes`, `/oauth/:provider`, `/oauth/:provider/callback`, `/oauth/authorize`, `/oauth/providers`, `/oauth/signup`, `/oauth/signup/code`, `/oauth/token`, `/setup`, `/users/confirm`, `/users/confirm/:token`, `/users/email`, `/users/locked/appeal`, `/users/log_in`, `/users/log_in/two_factor`, `/users/log_in/two_factor/email`, `/users/log_in/two_factor/totp`, `/users/log_out`, `/users/notices`, `/users/notices/:id/appeal`, `/users/notices/:id/dismiss`, `/users/oauth`, `/users/oauth/:id`, `/users/oauth/link`, `/users/passkeys`, `/users/passkeys/:id`, `/users/password`, `/users/recovery_codes`, `/users/register`, `/users/reset_password`, `/users/reset_password/:token`, `/users/security`, `/users/security/email`, `/users/security/totp`, `/users/sessions`, `/users/settings`, `/users/token`
 
 ## generators/add_auth/add_auth_security_env.ts
 
@@ -560,6 +560,10 @@ dep or route.
 
 - **Exports:** `add_auth_utils`
 - **Elixir modules:** `Ecto.Query`, `Utils.Expiry`
+
+## generators/add_auth/admin_log_limits.ts
+
+- **Exports:** `MAX_REASON`, `MAX_MESSAGE`, `PAGE_SIZE`
 
 ## generators/add_auth/email_providers.ts
 

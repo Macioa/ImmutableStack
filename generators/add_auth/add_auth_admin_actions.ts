@@ -438,12 +438,6 @@ const admin_actions_test = ({
         password: password()
       })
 
-  defp browser_log_in(user),
-    do:
-      post(build_conn(), "/users/log_in", %{
-        "user" => %{"email" => user.email, "password" => password()}
-      })
-
   describe "outside dev" do
     defp gate(conn, user) do
       conn
@@ -522,7 +516,6 @@ const admin_actions_test = ({
       refute Accounts.get_user_by_session_token(token)
       assert get(signed_in, "/api/users/security").status in [401, 403]
       assert target.email |> log_in() |> error(403) == "This user is locked"
-      assert browser_log_in(target).status == 403
       assert %{"error" => "invalid_grant"} = target |> password_grant() |> json_response(400)
 
       locked = Repo.get(User, target.id)
@@ -731,18 +724,10 @@ const admin_actions_test = ({
     refute target.email |> log_in() |> json_response(200) |> Map.has_key?("two_factor")
   end
 
-  describe "the other password sign-ins" do
-    test "the browser form does not skip two-factor" do
-      conn = browser_log_in(with_2fa(user()))
-      assert redirected_to(conn) == ${ApiNameCamel}.UIUrl.origin(conn)
-      refute Plug.Conn.get_session(conn, :user_token)
-      assert Plug.Conn.get_session(browser_log_in(user()), :user_token)
-    end
-
-    test "both honour the sign-in lockout" do
+  describe "the other password sign-in" do
+    test "the Swagger grant honours the sign-in lockout" do
       target = user()
       for _ <- 1..50, do: SignInLockout.failed(["email:" <> target.email])
-      assert browser_log_in(target).status == 429
       assert %{"error" => "invalid_grant"} = target |> password_grant() |> json_response(400)
     end
 

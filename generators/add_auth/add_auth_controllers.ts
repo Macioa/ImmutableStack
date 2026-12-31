@@ -16,7 +16,7 @@ const browser_routes_test = ({
   AppNameCamel,
   ApiNameCamel,
 }: ApiAppData) => `defmodule ${ApiNameCamel}.BrowserRoutesTest do
-  @moduledoc "The auth app has no pages: its browser routes open the UI, and a refused form says why."
+  @moduledoc "The auth app has no pages: its browser routes open the UI and take no forms."
   use ${ApiNameCamel}.ConnCase, async: false
 
   import ${ApiNameCamel}.AuthTestHelpers
@@ -52,22 +52,29 @@ const browser_routes_test = ({
              ui <> "/?reset=#{token}"
   end
 
-  test "a refused form answers why", %{conn: conn} do
-    signed_in = %{"user" => %{"email" => user().email, "password" => "not the password"}}
-    assert conn |> post("/users/log_in", signed_in) |> response(401)
-    refused = post(conn, "/users/register", %{"user" => %{"email" => "x", "password" => "y"}})
-    assert json_response(refused, 422)["errors"]
+  test "a reset link that is no longer valid does not open the UI's form", %{conn: conn} do
+    assert conn |> get("/users/reset_password/abc") |> redirected_to() == "/"
   end
 
-  test "a refused password change shows nothing but the errors", %{conn: conn} do
-    body = %{
-      "action" => "update_password",
-      "current_password" => "not the password",
-      "user" => %{"password" => "another long password"}
-    }
+  test "signing out ends the session", %{conn: conn} do
+    signed_in = browser(conn, user())
+    token = get_session(signed_in, :user_token)
+    assert signed_in |> delete("/users/log_out") |> redirected_to() == "/"
+    refute Accounts.get_user_by_session_token(token)
+  end
 
-    refused = conn |> browser(user()) |> put("/users/settings", body) |> json_response(422)
-    assert refused == %{"errors" => %{"current_password" => ["is not valid"]}}
+  for {method, path} <- [
+        post: "/users/log_in",
+        post: "/users/register",
+        post: "/users/reset_password",
+        put: "/users/reset_password/abc",
+        put: "/users/settings",
+        post: "/users/confirm",
+        post: "/users/confirm/abc"
+      ] do
+    test "#{method} #{path} is not taken, only its JSON route is", %{conn: conn} do
+      assert conn |> dispatch(@endpoint, unquote(method), unquote(path)) |> response(404)
+    end
   end
 
   defp token_in(text), do: ~r/token:([\\w-]+)/ |> Regex.run(text) |> List.last()
@@ -81,7 +88,7 @@ const add_auth_user_confirmation_controller = async ({ AuthLibDir, ApiNameCamel 
     filename = "user_confirmation_controller.ex",
     content = `defmodule ${ApiNameCamel}.UserConfirmationController do
   @moduledoc """
-  Browser routes for confirming an account and resending the confirmation email. The pages are the UI's.
+  Opens the UI for confirming an account, from its own address or an emailed link.
 
   ## Examples
 
@@ -90,57 +97,13 @@ const add_auth_user_confirmation_controller = async ({ AuthLibDir, ApiNameCamel 
   """
   use ${ApiNameCamel}, :controller
 
-  alias ${ApiNameCamel}.{Accounts, UIUrl}
+  alias ${ApiNameCamel}.UIUrl
 
   @doc "GET /users/confirm: opens the UI."
   def new(conn, _params), do: UIUrl.open(conn)
 
-  @doc "POST /users/confirm: emails confirmation instructions when the email has an unconfirmed account."
-  def create(conn, %{"user" => %{"email" => email}}) do
-    if user = Accounts.get_user_by_email(email) do
-      Accounts.deliver_user_confirmation_instructions(
-        user,
-        &url(~p"/users/confirm/#{&1}")
-      )
-    end
-
-    conn
-    |> put_flash(
-      :info,
-      "If your email is in our system and it has not been confirmed yet, " <>
-        "you will receive an email with instructions shortly."
-    )
-    |> redirect(to: ~p"/")
-  end
-
   @doc "GET /users/confirm/:token: opens the UI, which confirms the account with the token."
   def edit(conn, %{"token" => token}), do: UIUrl.open(conn, "confirm", token)
-
-  @doc """
-  POST /users/confirm/:token: confirms the account, or redirects with an error when the link is invalid or expired.
-
-  It never logs the user in, so a leaked token cannot give access to the account. An
-  already-confirmed signed-in user is redirected without a warning: the link was likely visited already.
-  """
-  def update(conn, %{"token" => token}) do
-    case Accounts.confirm_user(token) do
-      {:ok, _} ->
-        conn
-        |> put_flash(:info, "User confirmed successfully.")
-        |> redirect(to: ~p"/")
-
-      :error ->
-        case conn.assigns do
-          %{current_user: %{confirmed_at: confirmed_at}} when not is_nil(confirmed_at) ->
-            redirect(conn, to: ~p"/")
-
-          %{} ->
-            conn
-            |> put_flash(:error, "User confirmation link is invalid or it has expired.")
-            |> redirect(to: ~p"/")
-        end
-    end
-  end
 end`;
 
   return generateFile({ dir, filename, content }, "add_auth_user_confirmation_controller");
@@ -151,38 +114,18 @@ const add_auth_user_registration_controller = async ({ AuthLibDir, ApiNameCamel 
     filename = "user_registration_controller.ex",
     content = `defmodule ${ApiNameCamel}.UserRegistrationController do
   @moduledoc """
-  Browser routes for registering a user. The page is the UI's.
+  Opens the UI for registering a user.
 
   ## Examples
 
       get("/users/register", UserRegistrationController, :new)
-      post("/users/register", UserRegistrationController, :create)
   """
   use ${ApiNameCamel}, :controller
 
-  alias ${ApiNameCamel}.{AccountErrors, Accounts, UIUrl, UserAuth}
+  alias ${ApiNameCamel}.UIUrl
 
   @doc "GET /users/register: opens the UI."
   def new(conn, _params), do: UIUrl.open(conn)
-
-  @doc "POST /users/register: creates the user, emails confirmation instructions and logs them in, or answers the errors."
-  def create(conn, %{"user" => user_params}) do
-    case Accounts.register_user(user_params) do
-      {:ok, user} ->
-        {:ok, _} =
-          Accounts.deliver_user_confirmation_instructions(
-            user,
-            &url(~p"/users/confirm/#{&1}")
-          )
-
-        conn
-        |> put_flash(:info, "User created successfully.")
-        |> UserAuth.log_in_user(user)
-
-      {:error, changeset} ->
-        AccountErrors.refuse_form(conn, changeset)
-    end
-  end
 end`;
 
   return generateFile({ dir, filename, content }, "add_auth_user_registration_controller");
@@ -196,69 +139,28 @@ const add_auth_user_reset_password_controller = async ({
     filename = "user_reset_password_controller.ex",
     content = `defmodule ${ApiNameCamel}.UserResetPasswordController do
   @moduledoc """
-  Browser routes for requesting a password reset and setting the new password. The pages are the UI's.
+  Opens the UI for resetting a password, from its own address or an emailed link.
 
   ## Examples
 
       get("/users/reset_password", UserResetPasswordController, :new)
-      put("/users/reset_password/:token", UserResetPasswordController, :update)
+      get("/users/reset_password/:token", UserResetPasswordController, :edit)
   """
   use ${ApiNameCamel}, :controller
 
-  alias ${ApiNameCamel}.{AccountErrors, Accounts, UIUrl}
-
-  plug :get_user_by_reset_password_token when action in [:edit, :update]
+  alias ${ApiNameCamel}.{Accounts, UIUrl}
 
   @doc "GET /users/reset_password: opens the UI."
   def new(conn, _params), do: UIUrl.open(conn)
 
-  @doc "POST /users/reset_password: emails reset instructions when the email has an account."
-  def create(conn, %{"user" => %{"email" => email}}) do
-    if user = Accounts.get_user_by_email(email) do
-      Accounts.deliver_user_reset_password_instructions(
-        user,
-        &url(~p"/users/reset_password/#{&1}")
-      )
-    end
-
-    conn
-    |> put_flash(
-      :info,
-      "If your email is in our system, you will receive instructions to reset your password shortly."
-    )
-    |> redirect(to: ~p"/")
-  end
-
   @doc "GET /users/reset_password/:token: opens the UI, which asks for the new password, for a valid token."
-  def edit(conn, %{"token" => token}), do: UIUrl.open(conn, "reset", token)
-
-  @doc """
-  PUT /users/reset_password/:token: sets the new password, or answers the errors.
-
-  It never logs the user in, so a leaked token cannot give access to the account.
-  """
-  def update(conn, %{"user" => user_params}) do
-    case Accounts.reset_user_password(conn.assigns.user, user_params) do
-      {:ok, _} ->
-        conn
-        |> put_flash(:info, "Password reset successfully.")
-        |> UIUrl.open()
-
-      {:error, changeset} ->
-        AccountErrors.refuse_form(conn, changeset)
-    end
-  end
-
-  defp get_user_by_reset_password_token(conn, _opts) do
-    %{"token" => token} = conn.params
-
-    if user = Accounts.get_user_by_reset_password_token(token) do
-      conn |> assign(:user, user) |> assign(:token, token)
+  def edit(conn, %{"token" => token}) do
+    if Accounts.get_user_by_reset_password_token(token) do
+      UIUrl.open(conn, "reset", token)
     else
       conn
       |> put_flash(:error, "Reset password link is invalid or it has expired.")
       |> redirect(to: ~p"/")
-      |> halt()
     end
   end
 end`;
@@ -271,7 +173,7 @@ const add_auth_user_session_controller = async ({ AuthLibDir, ApiNameCamel }: Ap
     filename = "user_session_controller.ex",
     content = `defmodule ${ApiNameCamel}.UserSessionController do
   @moduledoc """
-  Browser routes for signing in and out. The page is the UI's.
+  Opens the UI for signing in, and signs a browser out.
 
   ## Examples
 
@@ -280,40 +182,10 @@ const add_auth_user_session_controller = async ({ AuthLibDir, ApiNameCamel }: Ap
   """
   use ${ApiNameCamel}, :controller
 
-  alias ${ApiNameCamel}.Accounts.PasswordSignIn
   alias ${ApiNameCamel}.{UIUrl, UserAuth}
 
   @doc "GET /users/log_in: opens the UI."
   def new(conn, _params), do: UIUrl.open(conn)
-
-  @doc """
-  POST /users/log_in: logs the user in with email and password, or answers why not.
-
-  The error never discloses whether the email is registered, to prevent user enumeration. A locked
-  out email or IP is refused, and a sign-in that needs a second factor continues in the UI.
-  """
-  def create(conn, %{"user" => user_params}) do
-    %{"email" => email, "password" => password} = user_params
-
-    case PasswordSignIn.check(email, password, conn.remote_ip) do
-      {:ok, user} ->
-        conn |> put_flash(:info, "Welcome back!") |> UserAuth.log_in_user(user, user_params)
-
-      {:two_factor, _user} ->
-        UIUrl.open(conn)
-
-      {:error, :locked_out, message} ->
-        refuse(conn, :too_many_requests, message)
-
-      {:error, {:user_locked, _user}, message} ->
-        refuse(conn, :forbidden, "#{message}. Sign in at #{UIUrl.origin(conn)} to see why and appeal.")
-
-      {:error, :invalid_credentials, message} ->
-        refuse(conn, :unauthorized, message)
-    end
-  end
-
-  defp refuse(conn, status, message), do: conn |> put_status(status) |> text(message)
 
   @doc "DELETE /users/log_out: logs the user out."
   def delete(conn, _params) do
@@ -331,75 +203,18 @@ const add_auth_user_settings_controller = async ({ AuthLibDir, ApiNameCamel }: A
     filename = "user_settings_controller.ex",
     content = `defmodule ${ApiNameCamel}.UserSettingsController do
   @moduledoc """
-  Browser routes for a user's settings and the email change confirmation link. The page is the UI's.
+  Opens the UI for a signed-in user's settings.
 
   ## Examples
 
       get("/users/settings", UserSettingsController, :edit)
-      get("/users/settings/confirm_email/:token", UserSettingsController, :confirm_email)
   """
   use ${ApiNameCamel}, :controller
 
-  alias ${ApiNameCamel}.{AccountErrors, Accounts, UIUrl, UserAuth}
+  alias ${ApiNameCamel}.UIUrl
 
   @doc "GET /users/settings: opens the UI."
   def edit(conn, _params), do: UIUrl.open(conn)
-
-  @doc "PUT /users/settings: updates the email (action update_email) or the password (action update_password)."
-  def update(conn, %{"action" => "update_email"} = params) do
-    %{"current_password" => password, "user" => user_params} = params
-    user = conn.assigns.current_user
-
-    case Accounts.apply_user_email(user, password, user_params) do
-      {:ok, applied_user} ->
-        Accounts.deliver_user_update_email_instructions(
-          applied_user,
-          user.email,
-          &url(~p"/users/settings/confirm_email/#{&1}")
-        )
-
-        conn
-        |> put_flash(
-          :info,
-          "A link to confirm your email change has been sent to the new address."
-        )
-        |> redirect(to: ~p"/users/settings")
-
-      {:error, changeset} ->
-        AccountErrors.refuse_form(conn, changeset)
-    end
-  end
-
-  def update(conn, %{"action" => "update_password"} = params) do
-    %{"current_password" => password, "user" => user_params} = params
-    user = conn.assigns.current_user
-
-    case Accounts.update_user_password(user, password, user_params) do
-      {:ok, user} ->
-        conn
-        |> put_flash(:info, "Password updated successfully.")
-        |> put_session(:user_return_to, ~p"/users/settings")
-        |> UserAuth.log_in_user(user)
-
-      {:error, changeset} ->
-        AccountErrors.refuse_form(conn, changeset)
-    end
-  end
-
-  @doc "GET /users/settings/confirm_email/:token: applies the email change the token confirms."
-  def confirm_email(conn, %{"token" => token}) do
-    case Accounts.update_user_email(conn.assigns.current_user, token) do
-      :ok ->
-        conn
-        |> put_flash(:info, "Email changed successfully.")
-        |> redirect(to: ~p"/users/settings")
-
-      :error ->
-        conn
-        |> put_flash(:error, "Email change link is invalid or it has expired.")
-        |> redirect(to: ~p"/users/settings")
-    end
-  end
 end`;
 
   return generateFile({ dir, filename, content }, "add_auth_user_settings_controller");
