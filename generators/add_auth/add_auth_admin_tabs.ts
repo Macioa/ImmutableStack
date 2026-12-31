@@ -122,9 +122,13 @@ const admin_components = ({
     """
   end
 
+  defp reason_use("resend_confirmation"), do: "Kept in the admin log. The email holds only the link."
+
+  defp reason_use(_event), do: "Everyone this affects is emailed the change and this reason."
+
   attr(:asking, :map, required: true)
 
-  @doc "Asks why, for every change. Everyone it affects is emailed the reason."
+  @doc "Asks why, for every change, and says who will read the reason."
   def reason_form(assigns) do
     ~H"""
     <div class="modal d-block" style="background: rgba(0, 0, 0, 0.5)" role="dialog" aria-modal="true" aria-labelledby="admin-reason-title">
@@ -134,7 +138,7 @@ const admin_components = ({
             <h5 id="admin-reason-title">{@asking.text}</h5>
             <label for="admin-reason-text">{if @asking.optional, do: "Reason (optional)", else: "Reason"}</label>
             <textarea id="admin-reason-text" name="reason" class="form-control" rows="3" maxlength={AdminLog.max_reason()} required={not @asking.optional} autofocus>{@asking.reason}</textarea>
-            <small class="text-muted">Everyone this affects is emailed the change and this reason.</small>
+            <small class="text-muted">{reason_use(@asking.event)}</small>
             <p :if={@asking.problem} class="text-danger mb-0">{@asking.problem}</p>
           </div>
           <div class="modal-footer">
@@ -198,6 +202,10 @@ const admin_users_tab = ({
         Lock
       </.action>
       <.action :if={@selected.user.locked_at} click="unlock_user" id={@selected.user.id} ask="Unlock this user?" style="outline-primary">Unlock</.action>
+
+      <.action :if={@selected.confirmation == :can_send} click="resend_confirmation" id={@selected.user.id} style="outline-primary" ask={"Send " <> @selected.user.email <> " a fresh confirmation email?"} optional>
+        Resend confirmation
+      </.action>
 
       <h6 class="mt-3">Accounts ({length(@selected.accounts)})</h6>
       <table class="table" id="admin-user-accounts">

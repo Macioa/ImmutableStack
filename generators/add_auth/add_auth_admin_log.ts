@@ -474,6 +474,8 @@ const change_text = ({
   defp say("invitation_resent", w, account, _d),
     do: "#{w.their} invitation#{into(account)} was sent again."
 
+  defp say("confirmation_resent", w, _account, _d), do: "#{w.their} confirmation email was sent again."
+
   defp say("invitation_withdrawn", w, account, _d),
     do: "#{w.their} invitation#{into(account)} was withdrawn."
 

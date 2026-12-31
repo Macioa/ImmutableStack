@@ -360,7 +360,7 @@ dep or route.
 ## generators/add_auth/add_auth_admin_dashboard.ts
 
 - **Exports:** `add_auth_admin_dashboard`
-- **Elixir modules:** `Accounts.User`, `Admin.Components`, `Admin.DashboardPage`, `Admin.OnMount`, `Admin.Roles`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Query`, `Ecto.UUID`, `Ithibati.Identity`, `Ithibati.Identity.Passkeys`, `Ithibati.Session`, `Phoenix.Component`, `Phoenix.LiveDashboard.PageBuilder`, `Phoenix.LiveView`, `Phoenix.LiveViewTest`, `Plug.CSRFProtection`, `Plug.Conn`
+- **Elixir modules:** `Accounts.AdminLog`, `Accounts.NoticeMailer`, `Accounts.User`, `Admin.Components`, `Admin.DashboardPage`, `Admin.OnMount`, `Admin.Roles`, `Ecto.Adapters.SQL.Sandbox`, `Ecto.Query`, `Ecto.UUID`, `Ithibati.Identity`, `Ithibati.Identity.Passkeys`, `Ithibati.Session`, `Phoenix.Component`, `Phoenix.LiveDashboard.PageBuilder`, `Phoenix.LiveView`, `Phoenix.LiveViewTest`, `Plug.CSRFProtection`, `Plug.Conn`
 - **Deps:** `ok`
 - **Routes:** `/dev/dashboard`, `/dev/dashboard/home`
 

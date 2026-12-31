@@ -874,6 +874,7 @@ const appeals_test = ({
       disable.(true)
       old = notice(member, "disabled")["id"]
       disable.(false)
+      wait_for_a_later_timestamp()
       disable.(true)
       assert member |> appeal(old) |> error(409) == "outdated"
     end
@@ -887,6 +888,8 @@ const appeals_test = ({
       assert Repo.get(AdminAppeal, appeal).status == :open
     end
   end
+
+  defp wait_for_a_later_timestamp, do: Process.sleep(20)
 
   test "an appeal cannot be deleted, nor changed once decided", context do
     id = removed(context)
