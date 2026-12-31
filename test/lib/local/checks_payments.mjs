@@ -176,6 +176,9 @@ const onlyTestKeys = (provider, wanted) => (context) => {
   );
 };
 
+/** Outside Acme: an account that a plan above it covers can't buy a subscription of its own */
+const PERSONAL_ACCOUNT = PEOPLE.accountAdmin.split("@")[0];
+
 const stripeChecks = [
   {
     name: "Stripe: a test card pays for a plan",
@@ -209,7 +212,7 @@ const stripeChecks = [
     name: "Stripe: a canceled subscription lasts until its paid period ends",
     run: async (context) => {
       const name = "Test subscription",
-        account = "Acme East Support",
+        account = PERSONAL_ACCOUNT,
         payment = await payAtStripe(context, { name, kind: "subscription", account }),
         { ends } = await onPayment(context, "stripe_cancel", payment);
       expectEqual(ends, "with its paid period", "The subscription ends");
