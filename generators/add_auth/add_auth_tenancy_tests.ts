@@ -45,8 +45,10 @@ const add_auth_accounts_api_test = async ({
 
 
 
-  defp call(user, method, path, body \\\\ %{}),
-    do: user |> api() |> dispatch(${ApiNameCamel}.Endpoint, method, "/api/accounts#{path}", body)
+  defp call(user, method, path, body \\\\ %{}) do
+    body = Map.put_new(body, :reason, "For a test")
+    user |> api() |> dispatch(${ApiNameCamel}.Endpoint, method, "/api/accounts#{path}", body)
+  end
 
 
   test "a signed-out request gets 401" do
@@ -342,22 +344,22 @@ const add_auth_accounts_tenancy_test = async ({
   describe "membership" do
     test "a member is added once", %{a: a} do
       other = user()
-      assert {:ok, _} = Accounts.add_account_member(a, other)
-      assert {:error, :already_member} = Accounts.add_account_member(a, other)
-      assert {:error, %Ecto.Changeset{}} = Accounts.add_account_member(a, user(), "admin")
+      assert {:ok, _} = Accounts.add_account_member(a, other, by())
+      assert {:error, :already_member} = Accounts.add_account_member(a, other, by())
+      assert {:error, %Ecto.Changeset{}} = Accounts.add_account_member(a, user(), by(role: "admin"))
     end
 
     test "removing a member keeps app-wide grants", %{a: a} do
       other = user()
-      {:ok, _} = Accounts.add_account_member(a, other)
+      {:ok, _} = Accounts.add_account_member(a, other, by())
       {:ok, _} = Accounts.grant_access(other, "reports")
-      assert {:ok, 1} = Accounts.remove_account_member(a, other)
+      assert {:ok, 1} = Accounts.remove_account_member(a, other, by())
       refute Accounts.direct_member?(a.id, other)
       assert grants(other) == 1
     end
 
     test "the owner cannot be removed", %{user: user, a: a} do
-      assert {:error, :owner} = Accounts.remove_account_member(a, user)
+      assert {:error, :owner} = Accounts.remove_account_member(a, user, by())
     end
   end
 
@@ -369,7 +371,7 @@ const add_auth_accounts_tenancy_test = async ({
 
     test "roles flow down, never up", %{a: a, b: b, c: c} do
       other = user()
-      {:ok, _} = Accounts.add_account_member(b, other)
+      {:ok, _} = Accounts.add_account_member(b, other, by())
       assert Accounts.effective_role(other, b.id) == "member"
       assert Accounts.effective_role(other, c.id) == "member"
       assert Accounts.effective_role(other, a.id) == nil
@@ -377,8 +379,8 @@ const add_auth_accounts_tenancy_test = async ({
 
     test "the nearest role wins", %{a: a, b: b, c: c} do
       other = user()
-      {:ok, _} = Accounts.add_account_member(a, other, "member")
-      {:ok, _} = Accounts.add_account_member(c, other, "owner")
+      {:ok, _} = Accounts.add_account_member(a, other, by(role: "member"))
+      {:ok, _} = Accounts.add_account_member(c, other, by(role: "owner"))
       assert Accounts.effective_role(other, c.id) == "owner"
       assert Accounts.effective_role(other, b.id) == "member"
     end
@@ -393,7 +395,7 @@ const add_auth_accounts_tenancy_test = async ({
   describe "accounts" do
     test "a plain member of the parent cannot create beneath it", %{a: a} do
       other = user()
-      {:ok, _} = Accounts.add_account_member(a, other)
+      {:ok, _} = Accounts.add_account_member(a, other, by())
       attrs = %{name: "X", parent_account_id: a.id}
       assert {:error, :forbidden} = Accounts.create_account(other, attrs)
       assert {:error, :forbidden} = Accounts.create_account(other, %{attrs | parent_account_id: "x"})
@@ -405,38 +407,38 @@ const add_auth_accounts_tenancy_test = async ({
       assert {:error, :too_deep} =
                Accounts.create_account(user, %{name: "11", parent_account_id: tenth.id})
 
-      assert {:error, :too_deep} = Accounts.move_account(account(user, "top"), tenth.id)
+      assert {:error, :too_deep} = Accounts.move_account(account(user, "top"), tenth.id, by())
     end
 
     test "moving counts the levels beneath the account", %{user: user, a: a} do
       put_config_for_this_test(:account_max_depth, 4)
       top = account(user, "top")
-      assert {:ok, _} = Accounts.move_account(a, top.id)
+      assert {:ok, _} = Accounts.move_account(a, top.id, by())
       over = account(user, "over")
-      assert {:error, :too_deep} = Accounts.move_account(top, over.id)
+      assert {:error, :too_deep} = Accounts.move_account(top, over.id, by())
     end
 
     test "an account cannot move beneath itself", %{a: a, c: c} do
-      assert {:error, :cycle} = Accounts.move_account(a, c.id)
-      assert {:error, :cycle} = Accounts.move_account(a, a.id)
-      assert {:ok, %{parent_account_id: nil}} = Accounts.move_account(c, nil)
+      assert {:error, :cycle} = Accounts.move_account(a, c.id, by())
+      assert {:error, :cycle} = Accounts.move_account(a, a.id, by())
+      assert {:ok, %{parent_account_id: nil}} = Accounts.move_account(c, nil, by())
       refute Account.changeset(a, %{parent_account_id: a.id}).valid?
     end
 
     test "names are 1 to 120 characters", %{user: user, a: a} do
       assert {:error, _} = Accounts.create_account(user, %{name: ""})
-      assert {:error, _} = Accounts.rename_account(a, String.duplicate("x", 121))
-      assert {:ok, %{name: "New"}} = Accounts.rename_account(a, "New")
+      assert {:error, _} = Accounts.rename_account(a, String.duplicate("x", 121), by())
+      assert {:ok, %{name: "New"}} = Accounts.rename_account(a, "New", by())
     end
 
     test "an account with children stays", %{a: a, c: c} do
-      assert {:error, :has_children} = Accounts.delete_account(a)
-      assert {:ok, _} = Accounts.delete_account(c)
+      assert {:error, :has_children} = Accounts.delete_account(a, by())
+      assert {:ok, _} = Accounts.delete_account(c, by())
     end
 
     test "lists direct and inherited accounts", %{a: a} do
       other = user()
-      {:ok, _} = Accounts.add_account_member(a, other, "owner")
+      {:ok, _} = Accounts.add_account_member(a, other, by(role: "owner"))
 
       assert [{"A", 0, false}, {"B", 1, true}, {"C", 2, true}] =
                other
@@ -461,14 +463,14 @@ const add_auth_accounts_tenancy_test = async ({
 
     test "transferring swaps the roles", %{user: user, a: a} do
       other = user()
-      assert {:error, :not_a_member} = Accounts.transfer_account_ownership(a, other)
-      {:ok, _} = Accounts.add_account_member(a, other)
-      assert {:ok, %{owner_id: owner_id} = a} = Accounts.transfer_account_ownership(a, other)
+      assert {:error, :not_a_member} = Accounts.transfer_account_ownership(a, other, by())
+      {:ok, _} = Accounts.add_account_member(a, other, by())
+      assert {:ok, %{owner_id: owner_id} = a} = Accounts.transfer_account_ownership(a, other, by())
       assert owner_id == other.id
       assert Accounts.effective_role(other, a.id) == "owner"
       assert Accounts.effective_role(user, a.id) == "member"
 
-      assert {:ok, _} = Accounts.transfer_account_ownership(a, other)
+      assert {:ok, _} = Accounts.transfer_account_ownership(a, other, by())
       assert Accounts.effective_role(other, a.id) == "owner"
     end
   end
@@ -673,6 +675,27 @@ const add_auth_tenancy_migrations_test = async ({
     rows("UPDATE user_access SET account_id = 'a1' WHERE group_id IS NULL")
     Ecto.Migrator.run(Repo, path(), :down, dynamic_repo: repo, log: false, to: last_before() + 1)
     assert [["admins"]] = rows("SELECT group_id FROM user_access")
+  end
+
+  test "logs what was locked or disabled before the log existed, so it can be appealed", %{
+    repo: repo
+  } do
+    migrate(repo, to: version("create_admin_logs") - 1)
+    [locked, member, account] = Enum.map(1..3, fn _ -> Ecto.UUID.generate() end)
+    insert("users", "id, email, locked_at", [locked, "one@example.com", @now])
+    insert("users", "id, email", [member, "two@example.com"])
+
+    insert("accounts", "id, name, owner_id, disabled_at", [account, "Old", member, @now])
+    migrate(repo, to: version("create_admin_logs"))
+
+    assert [["account_disabled", "Old", nil], ["user_locked", nil, "one@example.com"]] =
+             rows("SELECT action, account_name, target_email FROM admin_logs ORDER BY action")
+
+    assert [["No reason recorded", "unknown"]] =
+             rows("SELECT DISTINCT reason, actor_role FROM admin_logs")
+
+    assert Enum.sort([[locked], [member]]) ==
+             Enum.sort(rows("SELECT user_id FROM admin_notices WHERE emailed_at IS NOT NULL"))
   end
 end
 `;

@@ -16,7 +16,8 @@ import { migrationFilename } from "./add_auth_migration";
 const account_security_panel = (_appData: ApiAppData) => `/**
  * Account modal panel, for admins and owners: the current account's security settings,
  * requiring two-factor and allowing emailed codes. Each covers the account and its
- * sub-accounts; one is locked when the server or an account above already decides it.
+ * sub-accounts, who are emailed the reason; one is locked when the server or an account above
+ * already decides it.
  *
  * @module components/auth/account/AccountSecurityPanel
  * @example
@@ -30,12 +31,21 @@ import { Space, Switch, Typography } from "antd";
 import { useSelector } from "react-redux";
 import {
   getAccountSecurity,
+  listAccountMembers,
   updateAccountSecurity,
+  type AccountMember,
   type AccountSecurity,
   type AccountSecuritySettings,
 } from "../../../requests/Account";
-import { selectCurrentAccount } from "../../../state/User";
-import { PanelHeader, attempt, type PanelProps } from "./panel";
+import {
+  descendantIds,
+  selectAccounts,
+  selectCurrentAccount,
+  selectUserdata,
+} from "../../../state/User";
+import { attemptAccount } from "./accountErrors";
+import { PanelHeader, type PanelProps } from "./panel";
+import { useReason } from "./useReason";
 
 type Setting = keyof AccountSecuritySettings;
 
@@ -71,19 +81,37 @@ const rows: { key: Setting; label: string; help: string }[] = [
   },
 ];
 
+const hasOthers = (members: AccountMember[], me?: string | null) =>
+  members.some(({ user_id }) => user_id !== me);
+
 export const AccountSecurityPanel: React.FC<PanelProps> = ({ refresh }) => {
   const account = useSelector(selectCurrentAccount),
     id = account?.id,
+    me = useSelector(selectUserdata)?.id,
+    beneath = descendantIds(useSelector(selectAccounts), id as string),
+    [shared, setShared] = useState(true),
     [settings, setSettings] = useState<AccountSecurity | null>(null),
-    change = (key: Setting, value: boolean) =>
+    { ask, dialog } = useReason(),
+    ignoreShownError = () => null,
+    change = (key: Setting, label: string, value: boolean) =>
       id &&
-      attempt(updateAccountSecurity(id, { [key]: value }))
-        .then(setSettings)
-        .then(refresh);
+      ask(
+        { title: \`Turn \${value ? "on" : "off"}: \${label}?\`, needed: shared || beneath.length > 0 },
+        (reason) =>
+          attemptAccount(updateAccountSecurity(id, { [key]: value, reason }))
+            .then(setSettings)
+            .then(refresh)
+            .catch(ignoreShownError),
+      );
 
   useEffect(() => {
-    if (id) attempt(getAccountSecurity(id)).then(setSettings);
-  }, [id]);
+    if (!id) return;
+    attemptAccount(getAccountSecurity(id)).then(setSettings, ignoreShownError);
+    listAccountMembers(id).then(
+      (members) => setShared(hasOthers(members, me)),
+      () => setShared(true),
+    );
+  }, [id, me]);
 
   return (
     <>
@@ -100,7 +128,7 @@ export const AccountSecurityPanel: React.FC<PanelProps> = ({ refresh }) => {
                   aria-label={label}
                   checked={locked ? key === "require_2fa" : settings[key]}
                   disabled={!!locked || !settings.can_edit}
-                  onChange={(value) => change(key, value)}
+                  onChange={(value) => change(key, label, value)}
                 />
                 <div>
                   <Typography.Text strong>{label}</Typography.Text>
@@ -111,6 +139,7 @@ export const AccountSecurityPanel: React.FC<PanelProps> = ({ refresh }) => {
           })}
         </Space>
       )}
+      {dialog}
     </>
   );
 };
@@ -122,7 +151,13 @@ const account_security_panel_test = (
 import { useDispatch } from "react-redux";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { fakeAuthServer, renderWithStore, security, stubBrowser } from "@test/fakeAuthServer";
+import {
+  fakeAuthServer,
+  giveReason,
+  renderWithStore,
+  security,
+  stubBrowser,
+} from "@test/fakeAuthServer";
 import { setUserdata } from "../../../state/User";
 import { AccountModal } from "./AccountModal";
 
@@ -184,12 +219,14 @@ test("an admin turns on require two-factor and turns off emailed codes", async (
   await userEvent.click(await screen.findByRole("menuitem", { name: /Security settings/ }));
 
   await userEvent.click(await toggle("Require two-factor"));
+  await giveReason("New rules");
   await userEvent.click(await toggle("Allow emailed codes"));
+  await giveReason("New rules");
 
   await waitFor(() => expect(server.called("PUT /accounts/Acme/security")).toHaveLength(2));
   expect(server.called("PUT /accounts/Acme/security").map((c) => c.body)).toEqual([
-    { require_2fa: true },
-    { allow_email_codes: false },
+    { require_2fa: true, reason: "New rules" },
+    { allow_email_codes: false, reason: "New rules" },
   ]);
 });
 
@@ -596,12 +633,12 @@ const email_codes_setting_test = ({
     admin = user()
     member = user()
     top = insert_account(user)
-    {:ok, _} = Accounts.add_account_member(top, admin)
-    {:ok, _} = Accounts.add_account_member(top, member)
+    {:ok, _} = Accounts.add_account_member(top, admin, by())
+    {:ok, _} = Accounts.add_account_member(top, member, by())
     {:ok, _} = Offers.make_admin(top, admin)
 
-    assert {:ok, %Account{require_2fa: true}} = TwoFactor.set_account_security(admin, top, %{require_2fa: true})
-    assert {:error, :forbidden} = TwoFactor.set_account_security(member, top, %{require_2fa: false})
+    assert {:ok, %Account{require_2fa: true}} = TwoFactor.set_account_security(top, %{require_2fa: true}, by(admin))
+    assert {:error, :forbidden} = TwoFactor.set_account_security(top, %{require_2fa: false}, by(member))
   end
 
   test "REQUIRE_2FA in env overrides the config file" do

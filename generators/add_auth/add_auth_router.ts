@@ -27,7 +27,7 @@ const add_auth_router = async ({
 defmodule ${ApiNameCamel}.Router do
   @moduledoc """
   Routes the auth app: setup, sign-in, registration, passwords, two-factor, passkeys, OAuth,
-  settings and invitations, as JSON for the UI and as browser pages.
+  settings and invitations, as JSON for the UI. The browser routes open the UI or sign out.
 
   ## Examples
 
@@ -104,6 +104,8 @@ defmodule ${ApiNameCamel}.Router do
     post("/oauth/token", SwaggerOAuthController, :token)
     delete("/users/log_out", UserSessionJSONController, :delete)
     post("/users/token", ApiTokenJSONController, :create)
+    post("/users/locked", NoticeJSONController, :show_lock)
+    post("/users/locked/appeal", NoticeJSONController, :appeal_lock)
   end
 
   scope "/api", ${ApiNameCamel} do
@@ -134,6 +136,9 @@ defmodule ${ApiNameCamel}.Router do
     get("/users/oauth", OAuthAccountJSONController, :index)
     post("/users/oauth/link", OAuthAccountJSONController, :link)
     delete("/users/oauth/:id", OAuthAccountJSONController, :delete)
+    get("/users/notices", NoticeJSONController, :index)
+    post("/users/notices/:id/appeal", NoticeJSONController, :appeal)
+    put("/users/notices/:id/dismiss", NoticeJSONController, :dismiss)
     get("/accounts", AccountJSONController, :index)
     post("/accounts", AccountJSONController, :create)
     put("/accounts/:id", AccountJSONController, :update)
@@ -147,6 +152,9 @@ defmodule ${ApiNameCamel}.Router do
     get("/accounts/:id/invitations", AccountInvitationJSONController, :index)
     post("/accounts/:id/invitations", AccountInvitationJSONController, :create)
     delete("/accounts/:id/invitations/:invitation_id", AccountInvitationJSONController, :delete)
+    get("/accounts/:id/admin_logs", AccountLogJSONController, :index)
+    get("/accounts/:id/appeals", AccountLogJSONController, :appeals)
+    put("/account_appeals/:id", AccountLogJSONController, :decide)
     get("/accounts/:id/access", AccountAccessController, :index)
     post("/accounts/:id/access", AccountAccessController, :create)
     patch("/account_access/:id", AccountAccessController, :update)
@@ -200,21 +208,15 @@ defmodule ${ApiNameCamel}.Router do
     pipe_through [:browser, :redirect_if_user_is_authenticated]
 
     get "/users/register", UserRegistrationController, :new
-    post "/users/register", UserRegistrationController, :create
     get "/users/log_in", UserSessionController, :new
-    post "/users/log_in", UserSessionController, :create
     get "/users/reset_password", UserResetPasswordController, :new
-    post "/users/reset_password", UserResetPasswordController, :create
     get "/users/reset_password/:token", UserResetPasswordController, :edit
-    put "/users/reset_password/:token", UserResetPasswordController, :update
   end
 
   scope "/", ${ApiNameCamel} do
     pipe_through [:browser, :require_authenticated_user]
 
     get "/users/settings", UserSettingsController, :edit
-    put "/users/settings", UserSettingsController, :update
-    get "/users/settings/confirm_email/:token", UserSettingsController, :confirm_email
   end
 
   scope "/", ${ApiNameCamel} do
@@ -222,9 +224,7 @@ defmodule ${ApiNameCamel}.Router do
 
     delete "/users/log_out", UserSessionController, :delete
     get "/users/confirm", UserConfirmationController, :new
-    post "/users/confirm", UserConfirmationController, :create
     get "/users/confirm/:token", UserConfirmationController, :edit
-    post "/users/confirm/:token", UserConfirmationController, :update
   end
 
   scope "/", ${ApiNameCamel} do

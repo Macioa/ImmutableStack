@@ -152,6 +152,11 @@ import {
   add_auth_security_env,
   add_auth_utils,
   add_auth_asset_stream,
+  add_auth_admin_log,
+  add_auth_admin_logs_migration,
+  add_auth_admin_log_tests,
+  add_auth_appeals,
+  add_auth_appeals_ui,
 } from "../../generators/add_auth";
 import {
   add_auth_mix_dependency,
@@ -166,6 +171,7 @@ import {
   add_auth_security_runtime,
   add_auth_accounts_config,
   add_auth_asset_stream_config,
+  add_auth_notice_mailer,
   add_auth_ui_dependencies,
   add_auth_to_all_uis,
   has_auth_ui,
@@ -334,6 +340,11 @@ const add_auth_modules = async (apiAppData: ApiAppData) => {
         add_auth_security_env(apiAppData),
         add_auth_utils(apiAppData),
         add_auth_asset_stream(apiAppData),
+        add_auth_admin_log(apiAppData),
+        add_auth_admin_logs_migration(apiAppData),
+        add_auth_admin_log_tests(apiAppData),
+        add_auth_appeals(apiAppData),
+        add_auth_appeals_ui(apiAppData),
       ]),
     );
 
@@ -359,6 +370,7 @@ const add_auth_config = async (apiAppData: ApiAppData) => {
         add_auth_docker_config(apiAppData),
         add_auth_custom_compiler(apiAppData),
         add_auth_keys(apiAppData),
+        add_auth_notice_mailer(apiAppData),
       ]),
     ),
     _email = log({ level: 2, color: "BLUE" }, "\nAdding email (Swoosh, Mailpit in dev)..."),

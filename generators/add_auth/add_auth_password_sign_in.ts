@@ -18,8 +18,9 @@ const password_sign_in = ({
 }: ApiAppData) => `defmodule ${ApiNameCamel}.Accounts.PasswordSignIn do
   @moduledoc """
   What every password sign-in checks, in order: the lockout of the email and IP, the password, an
-  admin's lock on the user and whether a second factor must follow. Each controller words the
-  answer its own way.
+  admin's lock on the user and whether a second factor must follow. Someone locked who has a second
+  factor is asked for it first, so a password alone never tells why they are locked. Each controller
+  words the answer its own way.
 
   ## Examples
 
@@ -32,7 +33,7 @@ const password_sign_in = ({
   @type result ::
           {:ok, User.t()}
           | {:two_factor, User.t()}
-          | {:error, :locked_out | :user_locked | :invalid_credentials, String.t()}
+          | {:error, :locked_out | {:user_locked, User.t()} | :invalid_credentials, String.t()}
 
   @doc "Checks an email and password from an IP, counting a wrong password against both."
   @spec check(String.t(), String.t(), :inet.ip_address() | nil) :: result()
@@ -52,8 +53,11 @@ const password_sign_in = ({
     end
   end
 
-  defp accepted(%User{locked_at: %DateTime{}}, _lock_keys),
-    do: {:error, :user_locked, "This user is locked"}
+  defp accepted(%User{locked_at: %DateTime{}} = user, _lock_keys) do
+    if TwoFactor.required?(user),
+      do: {:two_factor, user},
+      else: {:error, {:user_locked, user}, "This user is locked"}
+  end
 
   defp accepted(user, lock_keys) do
     if TwoFactor.challenge?(user) do

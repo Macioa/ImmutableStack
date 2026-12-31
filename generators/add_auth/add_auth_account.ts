@@ -23,8 +23,10 @@ import userEvent from "@testing-library/user-event";
 import {
   fakeAuthServer,
   renderWithStore,
+  signOut,
   stubBrowser,
 } from "@test/fakeAuthServer";
+import { UserMenu } from "../UserMenu";
 import { LoginModal } from "./LoginModal";
 import { RegisterModal } from "./RegisterModal";
 
@@ -190,6 +192,67 @@ test("required two-factor with no accepted method sets up an authenticator to si
     secret: "JBSWY3DPEHPK3PXP",
     code: "123456",
   });
+});
+
+const refusal = {
+  error: "This user is locked",
+  locked: { reason: "Sent spam", locked_at: "2026-01-02T03:04:05Z", appeal: null, token: "lock1" },
+};
+const appealed = { id: "a1", message: "Not me", status: "open", decision_reason: null };
+
+test("a locked login shows why and takes an appeal", async () => {
+  const server = fakeAuthServer({
+    "POST /users/log_in": () => [403, refusal],
+    "POST /users/locked/appeal": () => [201, { data: appealed }],
+  });
+  await signIn();
+  expect(await screen.findByText("Reason: Sent spam")).toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText("Appeal"), "Not me");
+  await userEvent.click(button("Send appeal"));
+  expect(await screen.findByText("Your appeal is waiting for an admin")).toBeInTheDocument();
+  expect(server.called("POST /users/locked/appeal")[0].body).toEqual({
+    token: "lock1",
+    message: "Not me",
+  });
+});
+
+test("a lock shows after the second factor, and after a recovery code with its fresh batch", async () => {
+  fakeAuthServer({
+    "POST /users/log_in": () => ({ two_factor: { challenge: "c1", methods: ["totp"] } }),
+    "POST /users/log_in/two_factor": () => [403, refusal],
+    "POST /auth/recovery": () => [403, { ...refusal, recovery_codes: ["aaaa-bbbb"] }],
+  });
+  await signIn();
+  await userEvent.type(await screen.findByPlaceholderText("123456"), "111222");
+  await userEvent.click(button("Verify"));
+  expect(await screen.findByText("Reason: Sent spam")).toBeInTheDocument();
+  await userEvent.click(button("Back to sign in"));
+  await userEvent.click(await screen.findByText("Recover account"));
+  await userEvent.type(screen.getByPlaceholderText(/2do4/), "aaaa");
+  await userEvent.click(button("Use code"));
+  expect(await screen.findByText("Reason: Sent spam")).toBeInTheDocument();
+  expect((await screen.findAllByText("aaaa-bbbb")).length).toBeGreaterThan(0);
+});
+
+test("a lock a provider's page came back with opens sign-in", async () => {
+  window.history.replaceState({}, "", "/#locked=lock1");
+  const server = fakeAuthServer({ "POST /users/locked": () => ({ data: refusal.locked }) });
+  signOut();
+  renderWithStore(<UserMenu />);
+  expect(await screen.findByText("Reason: Sent spam", {}, { timeout: 10_000 })).toBeInTheDocument();
+  expect(server.called("POST /users/locked")[0].body).toEqual({ token: "lock1" });
+  expect(window.location.hash).toBe("");
+});
+
+test("a made-up lock in the address shows none of its text", async () => {
+  const made = btoa(JSON.stringify({ locked: { ...refusal.locked, reason: "Call 555" } }));
+  window.history.replaceState({}, "", \`/#locked=\${made}\`);
+  fakeAuthServer({ "POST /users/locked": () => [422, { error: "invalid_token" }] });
+  signOut();
+  renderWithStore(<UserMenu />);
+  expect(await screen.findByText(/That link is invalid or has expired/)).toBeInTheDocument();
+  expect(screen.queryByTestId("locked-notice")).not.toBeInTheDocument();
+  expect(screen.queryByText(/Call 555/)).not.toBeInTheDocument();
 });
 `,
     },
@@ -526,9 +589,9 @@ const add_auth_account_modal = async ({ AuthAccountUiDir }: ApiAppData) =>
       filename: "AccountModal.tsx",
       content: `/**
  * The signed-in user's profile modal: a menu of panels for the overview, email, password,
- * two-factor, passkeys, recovery codes, sessions and connected accounts, an Account group with
- * the accounts and sub-accounts, team and access, and invitations. Access only shows to an admin
- * of the current account.
+ * two-factor, passkeys, recovery codes, sessions and connected accounts, notices of what admins
+ * changed, an Account group with the accounts and sub-accounts, team and access, and invitations.
+ * Access and the log only show to an admin of the current account.
  *
  * @module components/auth/account/AccountModal
  * @example
@@ -542,6 +605,8 @@ import { ConfigProvider, Menu, Modal, message, type MenuProps } from "antd";
 import {
   ApiOutlined,
   ApartmentOutlined,
+  FileSearchOutlined,
+  BellOutlined,
   KeyOutlined,
   MailOutlined,
   SafetyOutlined,
@@ -568,11 +633,15 @@ import { TeamPanel } from "./TeamPanel";
 import { AccessPanel } from "./AccessPanel";
 import { AccountSecurityPanel } from "./AccountSecurityPanel";
 import { InvitationsPanel } from "./InvitationsPanel";
+import { NoticesPanel } from "./NoticesPanel";
+import { AccountLogPanel } from "./AccountLogPanel";
 import type { PanelProps } from "./panel";
 import "./account.css";
 
 type Section =
   | "overview"
+  | "notices"
+  | "account-log"
   | "email"
   | "connected-accounts"
   | "password"
@@ -588,9 +657,10 @@ type Section =
   | "account-security"
   | "invitations";
 
-/** Groups expand in the left navigation; each leaf key opens one panel. Access and Security settings are for admins. */
+/** Groups expand in the left navigation; each leaf key opens one panel. Access, Security settings and the log are for admins. */
 const navigation = (isAdmin: boolean): NonNullable<MenuProps["items"]> => [
   { key: "overview", icon: <UserOutlined />, label: "Overview" },
+  { key: "notices", icon: <BellOutlined />, label: "Notices" },
   { key: "email", icon: <MailOutlined />, label: "Email" },
   {
     key: "connected-accounts",
@@ -626,6 +696,7 @@ const navigation = (isAdmin: boolean): NonNullable<MenuProps["items"]> => [
               icon: <SafetyOutlined />,
               label: "Security settings",
             },
+            { key: "account-log", icon: <FileSearchOutlined />, label: "Log and appeals" },
           ]
         : []),
     ],
@@ -639,10 +710,11 @@ const navigation = (isAdmin: boolean): NonNullable<MenuProps["items"]> => [
 ];
 
 /** Panels only an account admin sees; anyone else lands on Team. */
-const adminOnly: Section[] = ["access", "account-security"];
+const adminOnly: Section[] = ["access", "account-security", "account-log"];
 
 const panels: Record<Section, React.FC<PanelProps>> = {
   overview: OverviewPanel,
+  notices: NoticesPanel,
   email: EmailPanel,
   "connected-accounts": ConnectedAccountsPanel,
   password: PasswordPanel,
@@ -656,6 +728,7 @@ const panels: Record<Section, React.FC<PanelProps>> = {
   team: TeamPanel,
   access: AccessPanel,
   "account-security": AccountSecurityPanel,
+  "account-log": AccountLogPanel,
   invitations: InvitationsPanel,
 };
 
@@ -1809,6 +1882,23 @@ const add_auth_account_styles = async ({ AuthAccountUiDir }: ApiAppData) =>
   max-height: 280px;
   overflow-y: auto;
 }
+
+.admin-changes {
+  margin-bottom: 24px;
+}
+
+.admin-change {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.appeal-form {
+  margin-top: 12px;
+}
 `,
     },
     "add_auth_account_styles",
@@ -1820,8 +1910,8 @@ const add_auth_panel = async ({ AuthAccountUiDir }: ApiAppData) =>
       dir: AuthAccountUiDir,
       filename: "panel.tsx",
       content: `/**
- * Shared pieces of the account panels: the panel header and attempt, which runs a request and
- * shows its error.
+ * Shared pieces of the account panels: the panel header, when something happened, and attempt,
+ * which runs a request and shows its error.
  *
  * @module components/auth/account/panel
  * @example
@@ -1850,6 +1940,10 @@ export const PanelHeader: React.FC<{ title: string; children?: React.ReactNode }
     {children && <Typography.Paragraph type="secondary">{children}</Typography.Paragraph>}
   </header>
 );
+
+/** A server timestamp as a local date and time. */
+export const when = (at: string) =>
+  new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 /** Runs a request, reports failures, and passes the result through. */
 export const attempt = <T,>(request: Promise<T>) =>
@@ -1937,7 +2031,7 @@ const add_auth_recover_account_form = async ({ LibDir }: ApiAppData) =>
  * @example
  * \`\`\`tsx
  * import { RecoverAccountForm } from "./login/RecoverAccountForm";
- * <RecoverAccountForm onSignedIn={finish} onBack={back} />;
+ * <RecoverAccountForm onSignedIn={finish} onLocked={showLocked} onBack={back} />;
  * \`\`\`
  */
 import React from "react";
@@ -1946,10 +2040,13 @@ import { KeyOutlined } from "@ant-design/icons";
 import { useDispatch } from "react-redux";
 import type { Dispatch } from "redux";
 import { recoverWithCode } from "../../../requests/Passkeys";
+import type { Locked } from "../../../requests/AdminLog";
 import { showRecoveryCodes } from "../RecoveryCodes";
+import { lockedIn } from "./LockedNotice";
 
 export interface RecoverAccountFormProps {
   onSignedIn: () => void;
+  onLocked: (locked: Locked) => void;
   onForgotPassword: () => void;
   onBack: () => void;
 }
@@ -1957,6 +2054,7 @@ export interface RecoverAccountFormProps {
 /** Lost every passkey and password: a recovery code signs in once, then set things up again in Account. */
 export const RecoverAccountForm: React.FC<RecoverAccountFormProps> = ({
   onSignedIn,
+  onLocked,
   onForgotPassword,
   onBack,
 }) => {
@@ -1971,9 +2069,12 @@ export const RecoverAccountForm: React.FC<RecoverAccountFormProps> = ({
           message.success("Signed in. Add a new passkey or password under Account → Security.");
           onSignedIn();
         })
-        .catch((e) =>
-          message.error(e.message === "invalid_code" ? "That code is not valid" : e.message),
-        );
+        .catch((e) => {
+          const locked = lockedIn(e);
+          showRecoveryCodes(e.data?.recovery_codes);
+          if (locked) return onLocked(locked);
+          message.error(e.message === "invalid_code" ? "That code is not valid" : e.message);
+        });
 
   return (
     <>
@@ -2024,7 +2125,7 @@ const add_auth_two_factor_form = async ({ LibDir }: ApiAppData) =>
  * @example
  * \`\`\`tsx
  * import { TwoFactorForm } from "./login/TwoFactorForm";
- * <TwoFactorForm pending={pending} onSignedIn={finish} onBack={back} />;
+ * <TwoFactorForm pending={pending} onSignedIn={finish} onLocked={showLocked} onBack={back} />;
  * \`\`\`
  */
 import React, { useState } from "react";
@@ -2038,6 +2139,8 @@ import {
   type TwoFactorMethod,
 } from "../../../requests/Account";
 import { showRecoveryCodes } from "../RecoveryCodes";
+import type { Locked } from "../../../requests/AdminLog";
+import { lockedIn } from "./LockedNotice";
 import { TotpSetupForm } from "./TotpSetupForm";
 
 const labels: Record<TwoFactorMethod, string> = {
@@ -2052,6 +2155,8 @@ const prompts: Record<TwoFactorMethod, string> = {
 export interface TwoFactorFormProps {
   pending: TwoFactorChallenge;
   onSignedIn: () => void;
+  /** Someone who just registered is never locked, so only sign-in passes it */
+  onLocked?: (locked: Locked) => void;
   onBack: () => void;
 }
 
@@ -2072,7 +2177,7 @@ export const TwoFactorForm: React.FC<TwoFactorFormProps> = (props) => {
 
 const CodeForm: React.FC<
   TwoFactorFormProps & { onChallenge: (next: TwoFactorChallenge) => void }
-> = ({ pending, onSignedIn, onBack, onChallenge }) => {
+> = ({ pending, onSignedIn, onLocked, onBack, onChallenge }) => {
   const dispatch = useDispatch<Dispatch>(),
     [method, setMethod] = useState<TwoFactorMethod>(pending.methods[0]),
     [loading, setLoading] = useState(false),
@@ -2087,11 +2192,13 @@ const CodeForm: React.FC<
           showRecoveryCodes(res?.recovery_codes);
           return res?.two_factor ? onChallenge(res.two_factor) : onSignedIn();
         })
-        .catch((e) =>
+        .catch((e) => {
+          const locked = lockedIn(e);
+          if (locked) return onLocked?.(locked);
           message.error(
             e.message === "invalid_challenge" ? "Sign-in expired, start again" : "Invalid code",
-          ),
-        )
+          );
+        })
         .finally(() => setLoading(false));
     };
 
@@ -2217,6 +2324,9 @@ type AccountSecurity = AccountSecuritySettings & {
   can_edit: boolean;
 };
 
+/** Why a change is made. The server requires it when anyone else is affected, and emails it to them */
+type Reason = { reason?: string };
+
 const security = (res: { data: Security }) => res.data;
 
 /** Account security (signed in) */
@@ -2285,7 +2395,7 @@ const getAccountSecurity = (id: string): Promise<AccountSecurity> =>
   api(\`accounts/\${id}/security\`).then(result);
 const updateAccountSecurity = (
   id: string,
-  attrs: Partial<AccountSecuritySettings>,
+  attrs: Partial<AccountSecuritySettings> & Reason,
 ): Promise<AccountSecurity> => api(\`accounts/\${id}/security\`, "PUT", attrs).then(result);
 
 const requestPasswordReset = (email: string) =>
@@ -2349,12 +2459,16 @@ const result = (res: { data: any }) => res.data;
 const listAccounts = (): Promise<Account[]> => api("accounts").then(result);
 const createAccount = (attrs: { name: string; parent_account_id?: string }): Promise<Account> =>
   api("accounts", "POST", attrs).then(result);
-const renameAccount = (id: string, name: string): Promise<Account> =>
-  api(\`accounts/\${id}\`, "PUT", { name }).then(result);
-const moveAccount = (id: string, parent_account_id: string | null): Promise<Account> =>
-  api(\`accounts/\${id}/parent\`, "PUT", { parent_account_id }).then(result);
-const transferAccountOwnership = (id: string, user_id: string): Promise<Account> =>
-  api(\`accounts/\${id}/owner\`, "PUT", { user_id }).then(result);
+const renameAccount = (id: string, name: string, reason?: string): Promise<Account> =>
+  api(\`accounts/\${id}\`, "PUT", { name, reason }).then(result);
+const moveAccount = (
+  id: string,
+  parent_account_id: string | null,
+  reason?: string,
+): Promise<Account> =>
+  api(\`accounts/\${id}/parent\`, "PUT", { parent_account_id, reason }).then(result);
+const transferAccountOwnership = (id: string, user_id: string, reason: string): Promise<Account> =>
+  api(\`accounts/\${id}/owner\`, "PUT", { user_id, reason }).then(result);
 
 const PURGE_NOT_NEEDED = [404, 409];
 
@@ -2373,24 +2487,30 @@ const purgeAccount = (id: string) =>
   });
 const deleteAccount = (
   id: string,
-  { beforePurge = () => Promise.resolve() }: { beforePurge?: () => Promise<unknown> } = {},
+  {
+    reason,
+    beforePurge = () => Promise.resolve(),
+  }: Reason & { beforePurge?: () => Promise<unknown> } = {},
 ) =>
-  api(\`accounts/\${id}\`, "DELETE")
+  api(\`accounts/\${id}\`, "DELETE", { reason })
     .then(beforePurge)
     .then(() => purgeAccount(id));
 
 const listAccountMembers = (id: string): Promise<AccountMember[]> =>
   api(\`accounts/\${id}/members\`).then(result);
-const addAccountMember = (id: string, email: string): Promise<AccountMember> =>
-  api(\`accounts/\${id}/members\`, "POST", { email }).then(result);
-const removeAccountMember = (id: string, user_id: string) =>
-  api(\`accounts/\${id}/members/\${user_id}\`, "DELETE");
+const addAccountMember = (id: string, email: string, reason: string): Promise<AccountMember> =>
+  api(\`accounts/\${id}/members\`, "POST", { email, reason }).then(result);
+const removeAccountMember = (id: string, user_id: string, reason?: string) =>
+  api(\`accounts/\${id}/members/\${user_id}\`, "DELETE", { reason });
 
 /** Invitations into an account. Without an email, anyone with the link can join */
 const listAccountInvitations = (id: string): Promise<Invitation[]> =>
   api(\`accounts/\${id}/invitations\`).then(result);
-const inviteToAccount = (id: string, email?: string): Promise<Invitation> =>
-  api(\`accounts/\${id}/invitations\`, "POST", email ? { email } : {}).then(result);
+const inviteToAccount = (
+  id: string,
+  { email, reason }: { email?: string; reason: string },
+): Promise<Invitation> =>
+  api(\`accounts/\${id}/invitations\`, "POST", { ...(email ? { email } : {}), reason }).then(result);
 const withdrawAccountInvitation = (id: string, invitation_id: string) =>
   api(\`accounts/\${id}/invitations/\${invitation_id}\`, "DELETE");
 const joinAccount = (token: string): Promise<Account> =>
@@ -2489,7 +2609,8 @@ const add_auth_two_factor = async ({
 
   alias Ecto.Changeset
 
-  alias ${ApiNameCamel}.Accounts.{Account, User, UserNotifier, UserToken}
+  alias ${ApiNameCamel}.Accounts
+  alias ${ApiNameCamel}.Accounts.{Account, AdminLog, User, UserNotifier, UserToken}
   alias ${ApiNameCamel}.Accounts.Offers
 
   alias ${AppNameCamel}.AuthRepo, as: Repo
@@ -2552,25 +2673,39 @@ const add_auth_two_factor = async ({
   Sets \`require_2fa\` on an account, which then covers it and every account below it.
   Only someone who can manage the account (see can_manage?/2) can change it.
   """
-  def set_account_required(%User{} = user, %Account{} = account, enabled),
-    do: set_account_security(user, account, %{require_2fa: enabled == true})
+  def set_account_required(%Account{} = account, enabled, opts),
+    do: set_account_security(account, %{require_2fa: enabled == true}, opts)
 
   @account_settings [:require_2fa, :allow_email_codes]
 
   @doc """
   Sets an account's security settings (\`require_2fa\`, \`allow_email_codes\`), which then cover
-  it and every account below it. Only someone who can manage the account (see can_manage?/2).
+  it and every account below it. Only someone who can manage the account (see can_manage?/2), or an
+  app admin, whom the caller checked and passes as \`as: :app_admin\`. Takes the options of
+  \`${ApiNameCamel}.Accounts.AdminLog.record/3\`.
   """
-  def set_account_security(%User{} = user, %Account{} = account, attrs) do
+  def set_account_security(%Account{} = account, attrs, opts) do
     changes =
       attrs
       |> Map.new(fn {k, v} -> {to_string(k), v} end)
       |> Map.take(Enum.map(@account_settings, &to_string/1))
       |> Map.new(fn {k, v} -> {String.to_existing_atom(k), v == true} end)
 
-    if can_manage?(user, account),
-      do: account |> Changeset.change(changes) |> Repo.update(),
+    if opts[:as] == :app_admin or can_manage?(opts[:by], account),
+      do: change_security(account, changes, opts),
       else: {:error, :forbidden}
+  end
+
+  defp change_security(%Account{id: id} = account, changes, opts) do
+    covered = fn _rows -> Accounts.people([id | Accounts.descendant_ids(id)]) end
+    opts = Keyword.merge(opts, account: account, affected: covered)
+
+    AdminLog.record(:account_policy_changed, opts, fn %{account: account} ->
+      changeset = Changeset.change(account, changes)
+
+      with {:ok, account} <- Repo.update(changeset),
+           do: Accounts.unless_same(account, changeset.changes == %{}, changeset.changes)
+    end)
   end
 
   @doc "Whether the user owns the account or one above it, or holds its account_admin."
@@ -2855,16 +2990,18 @@ const add_auth_two_factor = async ({
   @doc "A short-lived token standing in for a correct password until the second factor arrives."
   def challenge(%User{id: id}), do: Phoenix.Token.sign(${ApiNameCamel}.Endpoint, @challenge_salt, id)
 
-  @doc "The user a challenge token from challenge/1 stands for, while it is still valid."
+  @doc """
+  The user a challenge token from challenge/1 stands for, while it is still valid. They can be
+  locked: they are told why, but only after the second factor.
+  """
   def challenged_user(challenge) do
     with {:ok, id} <-
            Phoenix.Token.verify(${ApiNameCamel}.Endpoint, @challenge_salt, challenge,
              max_age: @challenge_seconds
            ),
-         %User{locked_at: nil} = user <- Repo.get(User, id) do
+         %User{} = user <- Repo.get(User, id) do
       {:ok, user}
     else
-      %User{} -> {:error, :user_locked}
       _ -> {:error, :invalid_challenge}
     end
   end
@@ -3043,7 +3180,7 @@ const add_auth_security_json_controller = async ({
 
   alias ${ApiNameCamel}.Accounts
   alias ${ApiNameCamel}.Accounts.{Account, TwoFactor}
-  alias ${ApiNameCamel}.ApiSchemas
+  alias ${ApiNameCamel}.{AccountErrors, AdminChange, ApiSchemas}
 
   alias ${AppNameCamel}.AuthRepo, as: Repo
   alias ImmSpecNSwag.ImmErrorBody, as: ErrorBody
@@ -3082,14 +3219,15 @@ const add_auth_security_json_controller = async ({
       disable_email: %{responses: %{200 => ApiSchemas.security()}},
       show_account_security: %{responses: %{200 => ApiSchemas.account_security()}},
       update_account_security: %{
-        request: %{
-          type: "object",
-          properties: %{require_2fa: %{type: "boolean"}, allow_email_codes: %{type: "boolean"}}
-        },
+        request:
+          AdminChange.body([], %{
+            require_2fa: %{type: "boolean"},
+            allow_email_codes: %{type: "boolean"}
+          }),
         responses: %{200 => ApiSchemas.account_security()}
       },
       update_account: %{
-        request: %{type: "object", required: ["require_2fa"], properties: %{require_2fa: %{type: "boolean"}}},
+        request: AdminChange.body(~w(require_2fa), %{require_2fa: %{type: "boolean"}}),
         responses: %{
           200 => %{
             type: "object",
@@ -3165,7 +3303,7 @@ const add_auth_security_json_controller = async ({
   def update_account(conn, %{"id" => id, "require_2fa" => enabled}) do
     with {:ok, account} <- fetch_account(id),
          {:ok, account} <-
-           TwoFactor.set_account_required(conn.assigns.current_user, account, enabled == true) do
+           TwoFactor.set_account_required(account, enabled == true, AdminChange.by(conn)) do
       json(conn, ${ApiNameCamel}.ResponseBodies.data(${ApiNameCamel}.ResponseBodies.account_two_factor(account)))
     else
       error -> account_error(conn, error)
@@ -3193,7 +3331,8 @@ const add_auth_security_json_controller = async ({
     user = conn.assigns.current_user
 
     with {:ok, account} <- fetch_account(id),
-         {:ok, account} <- TwoFactor.set_account_security(user, account, params) do
+         {:ok, account} <-
+           TwoFactor.set_account_security(account, params, AdminChange.by(conn)) do
       json(conn, ${ApiNameCamel}.ResponseBodies.data(TwoFactor.account_security(user, account)))
     else
       error -> account_error(conn, error)
@@ -3210,6 +3349,10 @@ const add_auth_security_json_controller = async ({
 
   defp account_error(conn, {:error, :forbidden}),
     do: conn |> put_status(:forbidden) |> json(ErrorBody.error("forbidden"))
+
+  defp account_error(conn, {:error, reason} = error)
+       when reason in [:reason_required, :reason_too_long],
+       do: AccountErrors.fail(conn, error)
 
   defp account_error(conn, _error),
     do: conn |> put_status(:not_found) |> json(ErrorBody.error("not_found"))
@@ -3263,7 +3406,7 @@ const add_auth_two_factor_json_controller = async ({
   use ${ApiNameCamel}, :controller
   use ImmSpecNSwag.DeclareAuth
 
-  alias ${ApiNameCamel}.Accounts.{Recovery, SignInLockout, TwoFactor}
+  alias ${ApiNameCamel}.Accounts.{Recovery, SignInLockout, TwoFactor, User}
   alias ${ApiNameCamel}.ApiSchemas
   alias ${ApiNameCamel}.UserSessionJSONController
 
@@ -3284,7 +3427,8 @@ const add_auth_two_factor_json_controller = async ({
           }
         },
         responses: %{
-          200 => ApiSchemas.signed_in() |> put_in([:properties, :recovery_codes], ApiSchemas.recovery_codes())
+          200 => ApiSchemas.signed_in() |> put_in([:properties, :recovery_codes], ApiSchemas.recovery_codes()),
+          403 => ApiSchemas.user_locked()
         }
       },
       new_totp: %{
@@ -3311,13 +3455,21 @@ const add_auth_two_factor_json_controller = async ({
   @auth :public
   def new_totp(conn, %{"challenge" => challenge}) do
     with {:ok, user} <- TwoFactor.challenged_user(challenge),
-         true <- TwoFactor.setup_required?(user) || {:error, :setup_not_required} do
+         true <- setting_up?(user) || {:error, :setup_not_required},
+         :ok <- unlocked(user) do
       %{secret: secret} = TwoFactor.new_totp()
       json(conn, ${ApiNameCamel}.ResponseBodies.totp_setup(secret, TwoFactor.totp_uri(user, secret)))
     else
+      {:user_locked, user} -> UserSessionJSONController.user_locked(conn, user)
       {:error, reason} -> error(conn, reason)
     end
   end
+
+  defp setting_up?(user),
+    do: TwoFactor.setup_required?(user) and not TwoFactor.email_unverified?(user)
+
+  defp unlocked(%User{locked_at: nil}), do: :ok
+  defp unlocked(user), do: {:user_locked, user}
 
   @doc "POST /api/users/log_in/two_factor/email: emails a sign-in code for the pending sign-in challenge."
   @auth :public
@@ -3344,9 +3496,11 @@ const add_auth_two_factor_json_controller = async ({
          verifying_email = TwoFactor.email_unverified?(user),
          {:ok, user} <- verify(user, method, code, params["secret"], lock_keys),
          {:ok, user} <-
-           if(method == "email", do: TwoFactor.confirm_email(user), else: {:ok, user}) do
+           if(method == "email", do: TwoFactor.confirm_email(user), else: {:ok, user}),
+         :ok <- unlocked(user) do
       sign_in_or_set_up(conn, user, verifying_email)
     else
+      {:user_locked, user} -> UserSessionJSONController.user_locked(conn, user)
       {:error, reason} -> error(conn, reason)
       true -> error(conn, :locked)
     end
@@ -3374,10 +3528,9 @@ const add_auth_two_factor_json_controller = async ({
   end
 
   defp check(user, "totp_setup", code, secret) do
-    case {TwoFactor.setup_required?(user), TwoFactor.email_unverified?(user)} do
-      {true, false} -> TwoFactor.enable_totp(user, secret, code)
-      _ -> {:error, :method_not_enabled}
-    end
+    with true <- setting_up?(user) || {:error, :method_not_enabled},
+         :ok <- unlocked(user),
+         do: TwoFactor.enable_totp(user, secret, code)
   end
 
   defp check(user, method, code, _secret), do: TwoFactor.verify(user, method, code)
@@ -3582,8 +3735,10 @@ const add_auth_fake_auth_server_content = ({
 }: Partial<ApiAppData>) => `import "@ant-design/v5-patch-for-react-19";
 import React from "react";
 import { Provider } from "react-redux";
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
+import { setUserdata } from "@state/User";
 import { ${AppNameCamel}Store } from "../store";
 
 type Handler = (body: any) => [number, object] | object;
@@ -3632,6 +3787,15 @@ export const stubBrowser = () => {
 };
 
 export const renderWithStore = (ui: React.ReactElement) => render(<Provider store={${AppNameCamel}Store}>{ui}</Provider>);
+
+/** Forgets the user an earlier test signed in; the store is shared. */
+export const signOut = () => ${AppNameCamel}Store.dispatch(setUserdata(null as any));
+
+/** Types why into the open reason dialog and confirms it. */
+export const giveReason = async (reason = "For a test") => {
+  await userEvent.type(await screen.findByRole("textbox", { name: /^Reason/ }), reason);
+  await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
+};
 
 export const security = (overrides = {}) => ({
   data: {
@@ -4057,6 +4221,8 @@ const add_auth_account_identity_test = async ({
   @moduledoc "require_2fa, changing email, and OAuth accounts (sign-up, linking, removing)."
   use ${ApiNameCamel}.ConnCase, async: false
 
+  import ${ApiNameCamel}.AuthTestHelpers, only: [by: 1]
+
   alias Ecto.Adapters.SQL.Sandbox
   alias Ithibati.Identity.Sessions
 
@@ -4198,9 +4364,9 @@ const add_auth_account_identity_test = async ({
       above = account(other_user())
       mine = account(user, above)
 
-      assert {:ok, %Account{require_2fa: true}} = TwoFactor.set_account_required(user, below, true)
-      assert {:ok, %Account{require_2fa: true}} = TwoFactor.set_account_required(user, mine, true)
-      assert {:error, :forbidden} = TwoFactor.set_account_required(user, above, true)
+      assert {:ok, %Account{require_2fa: true}} = TwoFactor.set_account_required(below, true, by(user))
+      assert {:ok, %Account{require_2fa: true}} = TwoFactor.set_account_required(mine, true, by(user))
+      assert {:error, :forbidden} = TwoFactor.set_account_required(above, true, by(user))
     end
 
     test "PUT /api/accounts/:id/require_2fa: the owner turns it on, the owner of an account below cannot",
@@ -4218,7 +4384,7 @@ const add_auth_account_identity_test = async ({
       assert %{"data" => %{"id" => id, "require_2fa" => true}} =
                user
                |> api()
-               |> put("/api/accounts/#{mine.id}/require_2fa", %{require_2fa: true})
+               |> put("/api/accounts/#{mine.id}/require_2fa", %{require_2fa: true, reason: "New rules"})
                |> json_response(200)
 
       assert id == mine.id

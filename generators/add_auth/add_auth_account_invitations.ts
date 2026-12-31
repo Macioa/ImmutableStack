@@ -61,11 +61,16 @@ const account_invitations = ({
 
   ## Examples
 
-      {:ok, invitation} = AccountInvitations.invite(account, admin, %{"email" => "ada@example.com"})
+      {:ok, invitation} =
+        AccountInvitations.invite(account, %{"email" => "ada@example.com"}, by: admin, reason: "New hire")
+
       {:ok, _member} = AccountInvitations.join(user, invitation.token)
 
   Joining asks \`${ApiNameCamel}.Accounts.MemberLimit\`. An account that is full or disabled refuses the
   invitee, whose invitation stays usable.
+
+  Inviting into an account needs a reason, kept as the invitation's note: it is in the email, and it
+  is why the log says they were added once they join.
   """
   import Ecto.Query
 
@@ -73,7 +78,18 @@ const account_invitations = ({
   alias Ithibati.Identity.Invitations
 
   alias ${ApiNameCamel}.Accounts
-  alias ${ApiNameCamel}.Accounts.{Account, AccountMember, Invitation, MemberLimit, User}
+
+  alias ${ApiNameCamel}.Accounts.{
+    Account,
+    AccountMember,
+    AdminLog,
+    Invitation,
+    MemberLimit,
+    NoticeMailer,
+    PlainText,
+    User
+  }
+
   alias Ecto.Changeset
 
   alias ${AppNameCamel}.AuthRepo, as: Repo
@@ -87,13 +103,73 @@ const account_invitations = ({
     |> Repo.all()
   end
 
-  @doc "Invites someone into the account: only that email when given, else whoever has the link"
-  def invite(%Account{id: id}, %User{id: inviter_id}, attrs) do
+  @doc """
+  Invites someone into the account: only that email when given, else whoever has the link. Takes the
+  options of \`${ApiNameCamel}.Accounts.AdminLog.record/3\`.
+  """
+  def invite(%Account{} = account, attrs, opts) do
+    opts =
+      Keyword.merge(opts,
+        account: account,
+        target_email: attrs["email"],
+        reason_needed: :always
+      )
+
+    AdminLog.record(:invitation_sent, opts, fn _rows ->
+      insert(account, opts[:by], Map.put(attrs, "note", opts[:reason]))
+    end)
+  end
+
+  @doc "Invites someone to register, without an account to join. The note is the reason, and optional."
+  def invite_to_register(attrs, opts) do
+    opts =
+      Keyword.merge(opts, as: :inviter, target_email: attrs["email"], reason: attrs["note"])
+
+    AdminLog.record(:invitation_sent, opts, fn _rows ->
+      %Invitation{invited_by_id: opts[:by].id}
+      |> Invitation.changeset(attrs, addressed: Map.has_key?(attrs, "email"))
+      |> Repo.insert()
+    end)
+  end
+
+  @doc """
+  Withdraws an invitation and sends a fresh one to the same address, into the same account. When no
+  fresh one can be made the old one stays. One into an account needs a reason, unless it has a note.
+  """
+  def replace(%Invitation{email: nil}, _opts), do: {:error, :no_email}
+
+  def replace(%Invitation{email: email, note: note} = old, opts) do
+    %{account: account} = Repo.preload(old, :account)
+    reason = if blank?(opts[:reason]), do: note, else: opts[:reason]
+
+    opts =
+      Keyword.merge(opts,
+        account: account,
+        target_email: email,
+        reason: reason,
+        reason_needed: if(account, do: :always, else: :never)
+      )
+
+    AdminLog.record(:invitation_resent, opts, fn _rows ->
+      with {:ok, _withdrawn} <- Invitations.withdraw(old),
+           do: insert(account, opts[:by], %{"email" => email, "note" => reason})
+    end)
+  end
+
+  defp blank?(text), do: PlainText.clean(text || "") == ""
+
+  defp insert(nil, inviter, attrs) do
+    %Invitation{invited_by_id: inviter.id}
+    |> Invitation.changeset(attrs, addressed: true)
+    |> Repo.insert()
+  end
+
+  defp insert(%Account{id: id}, inviter, attrs) do
     user = user_of(attrs["email"])
 
     with :ok <- outside(id, user),
          :ok <- MemberLimit.allow(id, user && user.id) do
-      %Invitation{account_id: id, invited_by_id: inviter_id}
+      %Invitation{account_id: id, invited_by_id: inviter.id}
       |> addressed(user, attrs)
       |> Repo.insert()
     end
@@ -120,11 +196,18 @@ const account_invitations = ({
   end
 
   @doc "Takes back one of the account's invitations"
-  def withdraw(account_id, id) do
+  def withdraw(account_id, id, opts) do
     case Repo.get_by(Invitation, id: id, account_id: account_id) do
       nil -> {:error, :not_found}
-      invitation -> Invitations.withdraw(invitation)
+      invitation -> withdraw(invitation, opts)
     end
+  end
+
+  @doc "Takes back an invitation nobody accepted yet. Nobody belongs anywhere because of it, so no reason is needed."
+  def withdraw(%Invitation{email: email} = invitation, opts) do
+    %{account: account} = Repo.preload(invitation, :account)
+    opts = Keyword.merge(opts, account: account, target_email: email)
+    AdminLog.record(:invitation_withdrawn, opts, fn _rows -> Invitations.withdraw(invitation) end)
   end
 
   @doc "Appends accepting the token to a multi whose :account step is the user. Without a token it adds nothing"
@@ -139,18 +222,42 @@ const account_invitations = ({
 
   defp add_member(_repo, %{invitation: %{account_id: nil}}), do: {:ok, nil}
 
-  defp add_member(_repo, %{account: user, invitation: %{account_id: account_id}}) do
+  defp add_member(_repo, %{account: user, invitation: %{account_id: account_id} = invitation}) do
     with :ok <- open(account_id),
          :ok <- outside(account_id, user),
-         do: Accounts.admit_member(account_id, user)
+         {:ok, member} <- Accounts.admit_member(account_id, user) do
+      log_joined(member, user, invitation)
+      {:ok, member}
+    end
   end
+
+  defp log_joined(%{account_id: id, role: role}, user, %{note: note, invited_by_id: inviter_id}) do
+    inviter = Accounts.find_user(inviter_id)
+
+    AdminLog.insert(:member_added,
+      by: inviter,
+      as: :inviter,
+      account: Repo.get!(Account, id),
+      target: user,
+      people: List.delete([user.id], inviter_id),
+      reason: if(blank?(note), do: invited_by(inviter), else: note),
+      details: %{role: role}
+    )
+  end
+
+  defp invited_by(nil), do: "Joined with an invitation"
+  defp invited_by(%User{email: email}), do: "Invited by #{email}"
 
   defp open(account_id) do
     if Accounts.account_disabled?(account_id), do: {:error, :invalid_invitation}, else: :ok
   end
 
   @doc "Announces the member a finished transaction added, if it added one"
-  def announce(%{member: %AccountMember{account_id: id}}), do: Accounts.announce_members([id])
+  def announce(%{member: %AccountMember{account_id: id}}) do
+    Accounts.announce_members([id])
+    NoticeMailer.wake()
+  end
+
   def announce(_changes), do: :ok
 
   @doc "Joins a signed-in user to the account they were invited to"
@@ -199,7 +306,7 @@ const account_invitation_json_controller = ({
 
   import ${ApiNameCamel}.AccountErrors, only: [fail: 2]
 
-  alias ${ApiNameCamel}.{Accounts, ApiSchemas, ResponseBodies}
+  alias ${ApiNameCamel}.{Accounts, AdminChange, ApiSchemas, ResponseBodies}
   alias ${ApiNameCamel}.Accounts.{Account, AccountInvitations, Invitation, UserNotifier}
   alias ${ApiNameCamel}.Plugs.RequireAccess
 
@@ -221,17 +328,16 @@ const account_invitation_json_controller = ({
       },
       create: %{
         request:
-          ApiSchemas.body([], %{
+          AdminChange.body(~w(reason), %{
             email: %{
               type: "string",
               format: "email",
               description: "Locks the invitation to this email; omit for an open invitation"
-            },
-            note: %{type: "string", maxLength: 500}
+            }
           }),
         responses: %{201 => ApiSchemas.data(ApiSchemas.created_invitation())}
       },
-      delete: %{responses: %{204 => %{description: "The invitation is withdrawn"}}},
+      delete: %{request: AdminChange.body(), responses: %{204 => %{description: "The invitation is withdrawn"}}},
       join: %{
         request: ApiSchemas.body(~w(token), %{token: %{type: "string"}}),
         responses: %{200 => ApiSchemas.data(ApiSchemas.account())}
@@ -247,10 +353,10 @@ const account_invitation_json_controller = ({
 
   @doc "POST /api/accounts/:id/invitations: invites someone, and emails them the link when an email is given."
   @auth access: [tag: :account_admin], owner: [account: :id]
-  def create(%{assigns: %{current_user: user}} = conn, %{"id" => id} = params) do
+  def create(conn, %{"id" => id} = params) do
     account = Repo.get!(Account, id)
 
-    case AccountInvitations.invite(account, user, Map.take(params, ~w(email note))) do
+    case AccountInvitations.invite(account, Map.take(params, ~w(email)), AdminChange.by(conn)) do
       {:ok, invitation} ->
         email_invitation(conn, invitation, account)
 
@@ -266,7 +372,7 @@ const account_invitation_json_controller = ({
   @doc "DELETE /api/accounts/:id/invitations/:invitation_id: withdraws an invitation."
   @auth access: [tag: :account_admin], owner: [account: :id]
   def delete(conn, %{"id" => id, "invitation_id" => invitation_id}) do
-    case AccountInvitations.withdraw(id, invitation_id) do
+    case AccountInvitations.withdraw(id, invitation_id, AdminChange.by(conn)) do
       {:ok, _withdrawn} -> send_resp(conn, :no_content, "")
       error -> fail(conn, error)
     end
@@ -335,7 +441,7 @@ const account_invitations_test = ({
   end
 
   defp invite(owner, account, attrs \\\\ %{}) do
-    {:ok, invitation} = AccountInvitations.invite(account, owner, attrs)
+    {:ok, invitation} = AccountInvitations.invite(account, attrs, by(owner))
     invitation
   end
 
@@ -393,7 +499,7 @@ const account_invitations_test = ({
   } do
     %{token: token} = invite(owner, account)
     member = user()
-    {:ok, _member} = Accounts.add_account_member(account, member)
+    {:ok, _member} = Accounts.add_account_member(account, member, by())
 
     assert {:error, :already_member} = AccountInvitations.join(member, token)
     assert {:ok, _member} = AccountInvitations.join(user(), token)
@@ -416,8 +522,8 @@ const account_invitations_test = ({
     %{token: token} = invite(owner, account, %{"email" => "ada@example.com"})
     fill_accounts()
 
-    assert {:error, :member_limit} = AccountInvitations.invite(account, owner, %{})
-    assert {:error, :member_limit} = Accounts.add_account_member(account, user())
+    assert {:error, :member_limit} = AccountInvitations.invite(account, %{}, by(owner))
+    assert {:error, :member_limit} = Accounts.add_account_member(account, user(), by())
 
     assert %{"error" => "member_limit"} =
              "ada@example.com" |> register(token) |> json_response(422)
@@ -434,7 +540,7 @@ const account_invitations_test = ({
   } do
     path = "/api/accounts/#{account.id}/invitations"
     member = user()
-    {:ok, _member} = Accounts.add_account_member(account, member)
+    {:ok, _member} = Accounts.add_account_member(account, member, by())
 
     for refused <- [member, user()] do
       assert refused |> api() |> post(path, %{}) |> response(403)
@@ -442,7 +548,7 @@ const account_invitations_test = ({
     end
 
     %{"data" => %{"id" => id, "token" => _token}} =
-      owner |> api() |> post(path, %{email: "ada@example.com"}) |> json_response(201)
+      owner |> api() |> post(path, %{email: "ada@example.com", reason: "New hire"}) |> json_response(201)
 
     assert %{"data" => [%{"id" => ^id}]} = owner |> api() |> get(path) |> json_response(200)
 
@@ -470,7 +576,7 @@ const account_invitations_test = ({
     assert {:ok, _member} = AccountInvitations.join(invited, token)
 
     assert {:error, :already_member} =
-             AccountInvitations.invite(account, owner, %{"email" => invited.email})
+             AccountInvitations.invite(account, %{"email" => invited.email}, by(owner))
   end
 
   test "a disabled account takes nobody in", %{owner: owner, account: account} do
@@ -481,7 +587,7 @@ const account_invitations_test = ({
 
   test "deleting the account deletes its invitations", %{owner: owner, account: account} do
     %{id: id} = invite(owner, account)
-    {:ok, _account} = Accounts.delete_account(account)
+    {:ok, _account} = Accounts.delete_account(account, by())
     refute Repo.get(Invitation, id)
   end
 end

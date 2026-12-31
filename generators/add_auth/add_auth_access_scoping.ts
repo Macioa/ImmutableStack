@@ -27,15 +27,27 @@ const offers = ({
 
   ## Examples
 
-      {:ok, [offer]} = Offers.add(account, %{"tag_ids" => ["reports"], "applies_to" => "subaccounts"})
-      {:ok, _held} = Offers.give(offer, user, granted_by: admin)
-      {:ok, 1} = Offers.take(offer, user)
+      {:ok, [offer]} = Offers.add(account, %{"tag_ids" => ["reports"], "applies_to" => "subaccounts"}, by: admin)
+      {:ok, _held} = Offers.give(offer, user, by: admin, reason: "Runs the reports")
+      {:ok, 1} = Offers.take(offer, user, by: admin, reason: "Changed teams")
+
+  Each takes the options of \`${ApiNameCamel}.Accounts.AdminLog.record/3\`, which logs it and emails whoever
+  it affects.
   """
   import Ecto.Query
   import ${AppNameCamel}.Utils.Expiry, only: [unexpired: 1]
 
   alias ${ApiNameCamel}.Accounts
-  alias ${ApiNameCamel}.Accounts.{Account, AccountAccess, AccountGroups, Reach, User, UserAccountAccess}
+
+  alias ${ApiNameCamel}.Accounts.{
+    Account,
+    AccountAccess,
+    AccountGroups,
+    AdminLog,
+    Reach,
+    User,
+    UserAccountAccess
+  }
 
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
@@ -68,19 +80,36 @@ const offers = ({
     |> Repo.all()
   end
 
-  @doc "Offers account_admin in the account and beneath it, and gives it to the user."
+  @doc """
+  Offers account_admin in the account and beneath it, and gives it to the user. It logs nothing: it
+  is part of creating and transferring an account. An admin uses \`set_admin/4\`.
+  """
   def make_admin(%Account{id: id}, %User{} = user) do
     with {:ok, offer} <- offer(%{account_id: id, tag_id: @admin, applies_to: :subaccounts}),
-         do: give(offer, user)
+         do: hand_out(offer, user)
   end
 
-  @doc "Takes account_admin in the account from the user. The owner keeps it, and so does who holds it from above."
-  def remove_admin(%Account{id: id}, %User{} = user) do
-    from(a in AccountAccess, where: a.account_id == ^id and a.tag_id == ^@admin)
-    |> Repo.all()
-    |> Enum.map(&take(&1, user))
-    |> removed()
+  @doc "Makes the user an admin of the account and everything beneath it, or takes that back. The owner stays one, and so does who holds it from above."
+  def set_admin(%Account{} = account, %User{} = user, true, opts) do
+    AdminLog.record(:account_admin_given, on_user(opts, account, user), fn rows ->
+      held? = account.id |> admin_offers() |> Enum.any?(&held?(&1, user))
+
+      with {:ok, held} <- make_admin(rows.account, rows.target),
+           do: Accounts.unless_same(held, held?, %{})
+    end)
   end
+
+  def set_admin(%Account{} = account, %User{} = user, false, opts) do
+    AdminLog.record(:account_admin_taken, on_user(opts, account, user), fn _rows ->
+      account.id |> admin_offers() |> Enum.map(&take_back(&1, user)) |> removed()
+    end)
+  end
+
+  defp on_user(opts, account, user), do: Keyword.merge(opts, account: account, target: user)
+
+  defp admin_offers(account_id),
+    do:
+      Repo.all(from(a in AccountAccess, where: a.account_id == ^account_id and a.tag_id == ^@admin))
 
   defp removed(results) do
     case Enum.find(results, &match?({:error, _reason}, &1)) do
@@ -137,7 +166,23 @@ const offers = ({
     do: %{user_id: user.id, email: user.email, expires_at: held.expires_at}
 
   @doc "Offers the chosen tag_ids and group_ids with one reach. An identical offer is kept."
-  def add(%Account{id: id}, attrs) do
+  def add(%Account{id: id} = account, attrs, opts) do
+    AdminLog.record(:access_offered, Keyword.put(opts, :account, account), fn _rows ->
+      before = ids(id)
+
+      with {:ok, offers} <- offer_chosen(id, attrs) do
+        labels = offers |> Enum.reject(&(&1.id in before)) |> Enum.map(&named/1)
+        Accounts.unless_same(offers, labels == [], %{access: Enum.join(labels, ", ")})
+      end
+    end)
+  end
+
+  defp ids(account_id),
+    do: Repo.all(from(a in AccountAccess, where: a.account_id == ^account_id, select: a.id))
+
+  defp named(%AccountAccess{} = offer), do: offer |> Repo.preload(:group) |> label()
+
+  defp offer_chosen(id, attrs) do
     tags = List.wrap(attrs["tag_ids"])
     groups = List.wrap(attrs["group_ids"])
     reach = attrs |> Map.take(["applies_to", "members"]) |> Map.put("account_id", id)
@@ -183,15 +228,37 @@ const offers = ({
   defp same_access(query, %AccountAccess{tag_id: tag}), do: where(query, [a], a.tag_id == ^tag)
 
   @doc "Changes how far an offer reaches."
-  def update(%AccountAccess{} = offer, attrs) do
-    with :ok <- unlocked(offer),
-         do: offer |> AccountAccess.reach_changeset(attrs) |> Repo.update()
+  def update(%AccountAccess{} = offer, attrs, opts) do
+    AdminLog.record(:access_changed, on_offer(opts, offer), fn _rows ->
+      changeset = AccountAccess.reach_changeset(offer, attrs)
+
+      with :ok <- unlocked(offer),
+           {:ok, changed} <- Repo.update(changeset),
+           do: Accounts.unless_same(changed, changeset.changes == %{}, %{access: named(offer)})
+    end)
   end
 
   @doc "Withdraws an offer from the account and from everyone who held it."
-  def remove(%AccountAccess{} = offer) do
-    with :ok <- unlocked(offer), do: Repo.delete(offer)
+  def remove(%AccountAccess{} = offer, opts) do
+    AdminLog.record(:access_withdrawn, on_offer(opts, offer), fn _rows ->
+      details = %{access: named(offer)}
+
+      with :ok <- unlocked(offer),
+           {:ok, removed} <- Repo.delete(offer),
+           do: {:ok, removed, details}
+    end)
   end
+
+  defp on_offer(opts, %AccountAccess{id: id, account_id: account_id}),
+    do:
+      Keyword.merge(opts,
+        account: %Account{id: account_id},
+        affected: fn _rows ->
+          Repo.all(
+            from(h in UserAccountAccess, where: h.account_access_id == ^id, select: h.user_id)
+          )
+        end
+      )
 
   defp unlocked(offer) do
     case default_admin?(offer) do
@@ -206,25 +273,47 @@ const offers = ({
   defp default_admin?(%AccountAccess{}), do: false
 
   @doc """
-  Gives an offer to someone who belongs to the account. Giving it again updates the details.
-
-  Options: \`:granted_by\` (a \`%User{}\`), \`:reason\`, \`:expires_at\`.
+  Gives an offer to someone who belongs to the account. Giving it again only changes until when.
+  Takes \`:expires_at\` too.
   """
-  def give(%AccountAccess{id: id} = offer, %User{id: user_id} = user, opts \\\\ []) do
+  def give(%AccountAccess{account_id: account_id} = offer, %User{} = user, opts) do
+    AdminLog.record(:access_given, on_user(opts, %Account{id: account_id}, user), fn _rows ->
+      before = holding(offer, user)
+
+      with {:ok, held} <- hand_out(offer, user, Keyword.put(opts, :granted_by, opts[:by])) do
+        same? = before != nil and before.expires_at == held.expires_at
+        Accounts.unless_same(held, same?, %{access: named(offer), expires_at: held.expires_at})
+      end
+    end)
+  end
+
+  defp hand_out(%AccountAccess{id: id} = offer, %User{id: user_id} = user, opts \\\\ []) do
     attrs = Map.merge(Accounts.grant_details(opts), %{user_id: user_id, account_access_id: id})
 
     with :ok <- belongs(offer, user),
          :ok <- keeps_admin(offer, user, attrs.expires_at) do
-      UserAccountAccess
-      |> Repo.get_by(user_id: user_id, account_access_id: id)
+      offer
+      |> holding(user)
       |> Kernel.||(%UserAccountAccess{})
       |> UserAccountAccess.changeset(attrs)
       |> Repo.insert_or_update()
     end
   end
 
+  defp holding(%AccountAccess{id: id}, %User{id: user_id}),
+    do: Repo.get_by(UserAccountAccess, user_id: user_id, account_access_id: id)
+
+  defp held?(offer, user), do: holding(offer, user) != nil
+
   @doc "Takes an offer from the user. Returns \`{:ok, count}\`."
-  def take(%AccountAccess{id: id} = offer, %User{id: user_id} = user) do
+  def take(%AccountAccess{account_id: account_id} = offer, %User{} = user, opts) do
+    AdminLog.record(:access_taken, on_user(opts, %Account{id: account_id}, user), fn _rows ->
+      with {:ok, count} <- take_back(offer, user),
+           do: Accounts.unless_same(count, count == 0, %{access: named(offer)})
+    end)
+  end
+
+  defp take_back(%AccountAccess{id: id} = offer, %User{id: user_id} = user) do
     with :ok <- keeps_admin(offer, user, :now) do
       {count, _} =
         from(h in UserAccountAccess, where: h.account_access_id == ^id and h.user_id == ^user_id)
@@ -248,6 +337,40 @@ const offers = ({
       true -> {:error, :owner}
       false -> :ok
     end
+  end
+
+  @doc "What the user holds from the account itself, for a log entry, so \`restore/3\` can give it back."
+  def held_details(account_id, user_id) do
+    account_id
+    |> held_from(user_id)
+    |> preload(account_access: :group)
+    |> Repo.all()
+    |> Enum.map(
+      &%{
+        "offer_id" => &1.account_access_id,
+        "access" => label(&1.account_access),
+        "expires_at" => &1.expires_at
+      }
+    )
+  end
+
+  @doc "Gives the user back what \`held_details/2\` listed, except what expired or is not offered any more. Answers what they got."
+  def restore(account_id, %User{} = user, held) do
+    offers = Map.new(Repo.all(from(a in AccountAccess, where: a.account_id == ^account_id)), &{&1.id, &1})
+
+    held
+    |> List.wrap()
+    |> Enum.filter(&(Map.has_key?(offers, &1["offer_id"]) and not past?(&1["expires_at"])))
+    |> Enum.filter(fn %{"offer_id" => id, "expires_at" => expires_at} ->
+      match?({:ok, _held}, hand_out(offers[id], user, expires_at: expires_at))
+    end)
+  end
+
+  defp past?(nil), do: false
+
+  defp past?(expires_at) do
+    {:ok, at, _offset} = DateTime.from_iso8601(expires_at)
+    DateTime.before?(at, DateTime.utc_now())
   end
 
   @doc "A query for everything the user holds from the account itself."
@@ -430,13 +553,24 @@ const account_groups = ({
 
   ## Examples
 
-      {:ok, group} = AccountGroups.create(account, "Finance", ["reports", "billing"])
-      {:ok, group} = AccountGroups.update(group, "Finance", ["reports"])
+      {:ok, group} = AccountGroups.create(account, "Finance", ["reports", "billing"], by: admin)
+      {:ok, group} = AccountGroups.update(group, "Finance", ["reports"], by: admin, reason: "Less is needed")
       AccountGroups.list(account.id)
+
+  Changes take the options of \`${ApiNameCamel}.Accounts.AdminLog.record/3\`.
   """
   import Ecto.Query
 
-  alias ${ApiNameCamel}.Accounts.{AccessGroup, AccessTag, Account, GroupTag}
+  alias ${ApiNameCamel}.Accounts
+
+  alias ${ApiNameCamel}.Accounts.{
+    AccessGroup,
+    AccessTag,
+    Account,
+    AdminLog,
+    GroupTag,
+    UserAccountAccess
+  }
 
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
@@ -492,15 +626,55 @@ const account_groups = ({
   end
 
   @doc "Creates a group of account tags for this account alone."
-  def create(%Account{id: id}, label, tags),
-    do: save(%AccessGroup{name: Ecto.UUID.generate(), account_id: id, scope: :account}, label, tags)
+  def create(%Account{id: id} = account, label, tags, opts) do
+    AdminLog.record(:group_created, Keyword.put(opts, :account, account), fn _rows ->
+      group = %AccessGroup{name: Ecto.UUID.generate(), account_id: id, scope: :account}
+
+      with {:ok, group} <- save(group, label, tags),
+           do: {:ok, group, %{to: label(group), tags: tag_names(group)}}
+    end)
+  end
 
   @doc "Renames an account's own group and replaces its tags."
-  def update(%AccessGroup{account_id: id} = group, label, tags) when id != nil,
-    do: save(group, label, tags)
+  def update(%AccessGroup{account_id: id} = group, label, tags, opts) when id != nil do
+    AdminLog.record(:group_changed, on_group(opts, group), fn _rows ->
+      before = {label(group), tag_names(group)}
+
+      with {:ok, group} <- save(group, label, tags) do
+        now = {label(group), tag_names(group)}
+        details = %{from: elem(before, 0), to: elem(now, 0), tags: elem(now, 1)}
+        Accounts.unless_same(group, before == now, details)
+      end
+    end)
+  end
 
   @doc "Deletes an account's own group, and the access given through it."
-  def delete(%AccessGroup{account_id: id} = group) when id != nil, do: Repo.delete(group)
+  def delete(%AccessGroup{account_id: id} = group, opts) when id != nil do
+    AdminLog.record(:group_deleted, on_group(opts, group), fn _rows ->
+      with {:ok, group} <- Repo.delete(group), do: {:ok, group, %{from: label(group)}}
+    end)
+  end
+
+  defp on_group(opts, %AccessGroup{account_id: id, name: name}),
+    do:
+      Keyword.merge(opts, account: %Account{id: id}, affected: fn _rows -> holders(name) end)
+
+  defp holders(name),
+    do:
+      Repo.all(
+        from(held in UserAccountAccess,
+          join: offer in assoc(held, :account_access),
+          where: offer.group_id == ^name,
+          distinct: true,
+          select: held.user_id
+        )
+      )
+
+  defp tag_names(%AccessGroup{name: name}),
+    do:
+      Repo.all(
+        from(gt in GroupTag, where: gt.group_id == ^name, order_by: gt.tag_id, select: gt.tag_id)
+      )
 
   defp save(%AccessGroup{name: name} = group, label, tags) do
     tags = tags |> List.wrap() |> Enum.uniq()
@@ -550,7 +724,7 @@ const account_access_controller = ({
 
   import ${ApiNameCamel}.AccountErrors, only: [fail: 2]
 
-  alias ${ApiNameCamel}.{Accounts, ApiSchemas}
+  alias ${ApiNameCamel}.{Accounts, AdminChange, ApiSchemas}
   alias ${ApiNameCamel}.Accounts.{AccessGroup, Account, AccountAccess, AccountGroups, Offers, User}
   alias ${ApiNameCamel}.Plugs.RequireAccess
 
@@ -582,7 +756,7 @@ const account_access_controller = ({
     created = %{201 => ApiSchemas.data(ApiSchemas.account_access())}
     added = ApiSchemas.refusals(created, [400, 401, 403, 422])
     row_changed = ApiSchemas.refusals(access, [400, 401, 404, 422])
-    row_removed = ApiSchemas.refusals(access, [400, 401, 404])
+    row_removed = ApiSchemas.refusals(access, [400, 401, 404, 422])
     offer_changed = ApiSchemas.refusals(row_changed, [409])
     offer_removed = ApiSchemas.refusals(row_removed, [409])
 
@@ -597,23 +771,25 @@ const account_access_controller = ({
       index: %{responses: ApiSchemas.refusals(access, [400, 401, 403])},
       create: %{
         request:
-          ApiSchemas.body([], Map.merge(reach, %{tag_ids: ApiSchemas.strings(), group_ids: ApiSchemas.strings()})),
+          AdminChange.body([], Map.merge(reach, %{tag_ids: ApiSchemas.strings(), group_ids: ApiSchemas.strings()})),
         responses: added
       },
-      update: %{request: ApiSchemas.body([], reach), responses: offer_changed},
-      delete: %{responses: offer_removed},
+      update: %{request: AdminChange.body([], reach), responses: offer_changed},
+      delete: %{request: AdminChange.body(), responses: offer_removed},
       give: %{
         request:
-          ApiSchemas.body([], %{
-            reason: %{type: ["string", "null"], maxLength: 500},
+          AdminChange.body([], %{
             expires_at: %{type: ["string", "null"], format: "date-time"}
           }),
         responses: offer_changed
       },
-      take: %{responses: offer_changed},
-      create_group: %{request: ApiSchemas.body(~w(label tags), group), responses: added},
-      update_group: %{request: ApiSchemas.body(~w(label tags), group), responses: row_changed},
-      delete_group: %{responses: row_removed}
+      take: %{request: AdminChange.body(), responses: offer_changed},
+      create_group: %{request: AdminChange.body(~w(label tags), group), responses: added},
+      update_group: %{
+        request: AdminChange.body(~w(label tags), group),
+        responses: row_changed
+      },
+      delete_group: %{request: AdminChange.body(), responses: row_removed}
     }
   end
 
@@ -626,7 +802,7 @@ const account_access_controller = ({
   def create(conn, %{"id" => id} = params) do
     Account
     |> Repo.get!(id)
-    |> Offers.add(params)
+    |> Offers.add(params, AdminChange.by(conn))
     |> answer(put_status(conn, :created), id)
   end
 
@@ -634,29 +810,23 @@ const account_access_controller = ({
   @auth access: [tag: :account_admin], owner: [account: {AccountAccess, :account_id}]
   def update(conn, %{"id" => id} = params) do
     offer = Repo.get!(AccountAccess, id)
-    offer |> Offers.update(params) |> answer(conn, offer.account_id)
+    offer |> Offers.update(params, AdminChange.by(conn)) |> answer(conn, offer.account_id)
   end
 
   @doc "DELETE /api/account_access/:id: withdraws it from everyone."
   @auth access: [tag: :account_admin], owner: [account: {AccountAccess, :account_id}]
   def delete(conn, %{"id" => id}) do
     offer = Repo.get!(AccountAccess, id)
-    offer |> Offers.remove() |> answer(conn, offer.account_id)
+    offer |> Offers.remove(AdminChange.by(conn)) |> answer(conn, offer.account_id)
   end
 
   @doc "PUT /api/account_access/:id/users/:user_id: gives it to someone in the account."
   @auth access: [tag: :account_admin], owner: [account: {AccountAccess, :account_id}]
-  def give(%{assigns: %{current_user: admin}} = conn, %{"id" => id, "user_id" => user_id} = params) do
+  def give(conn, %{"id" => id, "user_id" => user_id} = params) do
     offer = Repo.get!(AccountAccess, id)
 
-    user_id
-    |> Accounts.find_user()
-    |> give_to(offer,
-      granted_by: admin,
-      reason: params["reason"],
-      expires_at: params["expires_at"]
-    )
-    |> answer(conn, offer.account_id)
+    opts = Keyword.put(AdminChange.by(conn), :expires_at, params["expires_at"])
+    user_id |> Accounts.find_user() |> give_to(offer, opts) |> answer(conn, offer.account_id)
   end
 
   defp give_to(nil, _offer, _opts), do: {:error, :not_a_member}
@@ -666,18 +836,22 @@ const account_access_controller = ({
   @auth access: [tag: :account_admin], owner: [account: {AccountAccess, :account_id}]
   def take(conn, %{"id" => id, "user_id" => user_id}) do
     offer = Repo.get!(AccountAccess, id)
-    user_id |> Accounts.find_user() |> take_from(offer) |> answer(conn, offer.account_id)
+
+    user_id
+    |> Accounts.find_user()
+    |> take_from(offer, AdminChange.by(conn))
+    |> answer(conn, offer.account_id)
   end
 
-  defp take_from(nil, _offer), do: {:error, :not_a_member}
-  defp take_from(%User{} = user, offer), do: Offers.take(offer, user)
+  defp take_from(nil, _offer, _opts), do: {:error, :not_a_member}
+  defp take_from(%User{} = user, offer, opts), do: Offers.take(offer, user, opts)
 
   @doc "POST /api/accounts/:id/access_groups: makes a group of account tags for this account."
   @auth access: [tag: :account_admin], owner: [account: :id]
   def create_group(conn, %{"id" => id} = params) do
     Account
     |> Repo.get!(id)
-    |> AccountGroups.create(params["label"], params["tags"])
+    |> AccountGroups.create(params["label"], params["tags"], AdminChange.by(conn))
     |> answer(put_status(conn, :created), id)
   end
 
@@ -687,7 +861,7 @@ const account_access_controller = ({
     group = Repo.get!(AccessGroup, id)
 
     group
-    |> AccountGroups.update(params["label"], params["tags"])
+    |> AccountGroups.update(params["label"], params["tags"], AdminChange.by(conn))
     |> answer(conn, group.account_id)
   end
 
@@ -695,7 +869,7 @@ const account_access_controller = ({
   @auth access: [tag: :account_admin], owner: [account: {AccessGroup, :account_id}]
   def delete_group(conn, %{"id" => id}) do
     group = Repo.get!(AccessGroup, id)
-    group |> AccountGroups.delete() |> answer(conn, group.account_id)
+    group |> AccountGroups.delete(AdminChange.by(conn)) |> answer(conn, group.account_id)
   end
 
   defp answer({:ok, _result}, conn, account_id), do: show(conn, account_id)
@@ -733,7 +907,10 @@ const account_errors_json = ({
     :not_an_account_invitation,
     :nothing_chosen,
     :unknown_tag,
-    :unknown_group
+    :unknown_group,
+    :reason_required,
+    :reason_too_long,
+    :invalid_token
   ]
 
   @doc "Renders the error, or returns a changeset error for action_fallback."
@@ -750,6 +927,7 @@ const account_errors_json = ({
   defp describe(:not_found), do: {:not_found, "Not found"}
   defp describe(:user_not_found), do: {:not_found, "User not found"}
   defp describe(:forbidden), do: {:forbidden, "Forbidden"}
+  defp describe(:own_appeal), do: {:forbidden, :own_appeal}
   defp describe(reason) when reason in @unprocessable, do: {:unprocessable_entity, reason}
   defp describe(reason), do: {:conflict, reason}
 end

@@ -169,6 +169,10 @@ const add_auth_styles = async ({ LibDir }: ApiAppData) => {
   box-shadow: var(--imm-glow-sm);
 }
 
+.auth-modal .ant-btn-primary:disabled {
+  opacity: 0.45;
+}
+
 .auth-modal .ant-btn-primary:not(:disabled):hover {
   color: var(--imm-on-accent);
   background: var(--imm-accent-hot);

@@ -43,6 +43,7 @@ const MIGRATION_ORDER = [
   "add_allow_email_codes_to_accounts.exs",
   "add_user_lock_and_account_disable.exs",
   "add_account_to_invitations.exs",
+  "create_admin_logs.exs",
 ];
 
 /** Ecto requires unique versions, and users must migrate before tables that reference it */

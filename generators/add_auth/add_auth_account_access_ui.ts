@@ -17,6 +17,8 @@ const access_panel = (_appData: ApiAppData) => `/**
  * account offers, each with Add and Remove, and its members, each with the access
  * they hold, edited in a modal with Add and Remove. The selected tag or group shows how far it reaches.
  *
+ * A change to access that others hold asks for a reason, which they are emailed.
+ *
  * Taking access away can end the admin's own, so the signed-in user is read again afterwards.
  * The modal only lists it for an account admin, and the server checks every request.
  *
@@ -28,7 +30,7 @@ const access_panel = (_appData: ApiAppData) => `/**
  * \`\`\`
  */
 import React, { useCallback, useEffect, useState } from "react";
-import { Button, Checkbox, Popconfirm } from "antd";
+import { Button, Checkbox } from "antd";
 import { LockOutlined } from "@ant-design/icons";
 import { useDispatch, useSelector } from "react-redux";
 import type { Dispatch } from "redux";
@@ -47,13 +49,14 @@ import {
   type GroupFields,
 } from "../../../requests/AccountAccess";
 import { requestCurrentUser } from "../../../requests/User";
-import { selectCurrentAccount } from "../../../state/User";
+import { selectCurrentAccount, selectUserdata } from "../../../state/User";
 import { AddPicker } from "./AddPicker";
 import { attemptAccount } from "./accountErrors";
 import { GroupModal } from "./GroupModal";
 import { ListBox } from "./ListBox";
 import { MemberAccess } from "./MemberAccess";
 import { PanelHeader, type PanelProps } from "./panel";
+import { useReason } from "./useReason";
 
 const NO_ACCESS: AccountAccess = { access: [], tags: [], groups: [], people: [] };
 
@@ -83,6 +86,9 @@ export const AccessPanel: React.FC<PanelProps> = () => {
   const dispatch = useDispatch<Dispatch>(),
     account = useSelector(selectCurrentAccount),
     id = account?.id as string,
+    me = useSelector(selectUserdata)?.id,
+    { ask, dialog } = useReason(),
+    heldByOthers = (offer?: AccessOffer) => !!offer?.holders.some(({ user_id }) => user_id !== me),
     [offered, setAccess] = useState<AccountAccess>(NO_ACCESS),
     [tagPick, setTagPick] = useState<string | null>(null),
     [groupPick, setGroupPick] = useState<string | null>(null),
@@ -108,7 +114,12 @@ export const AccessPanel: React.FC<PanelProps> = () => {
       run(request)
         .then((done) => (done ? requestCurrentUser(dispatch) : null))
         .catch(() => null),
-    reach = (offer: AccessOffer, change: object) => run(updateAccess(offer.id, change)),
+    reach = (offer: AccessOffer, change: object) =>
+      heldByOthers(offer)
+        ? ask({ title: \`Change how far \${offer.label} reaches?\` }, (reason) =>
+            run(updateAccess(offer.id, change, reason)),
+          )
+        : run(updateAccess(offer.id, change)),
     offerNewGroup = (label: string) => (next: AccountAccess) => {
       const made = next.groups.find((group) => group.own && group.label === label);
       return made ? addAccess(id, { group_ids: [made.id] }) : Promise.resolve(next);
@@ -122,10 +133,25 @@ export const AccessPanel: React.FC<PanelProps> = () => {
         if (saved) setEditing(null);
         return saved;
       }),
-    removeGroup = (offer: AccessOffer) =>
+    removeTag = (offer: AccessOffer) => (reason: string) =>
+      runAsMe(removeAccess(offer.id, reason)).then(() => setTagPick(null)),
+    removeGroup = (offer: AccessOffer) => (reason: string) =>
       runAsMe(
-        pickedGroup?.own ? deleteAccessGroup(offer.group_id as string) : removeAccess(offer.id),
+        pickedGroup?.own
+          ? deleteAccessGroup(offer.group_id as string, reason)
+          : removeAccess(offer.id, reason),
       ).then(() => setGroupPick(null)),
+    askToRemove = (offer: AccessOffer | undefined, remove: typeof removeTag) =>
+      offer &&
+      ask(
+        {
+          title: \`Remove \${offer.label}?\`,
+          note: "Everyone holding it loses it.",
+          needed: heldByOthers(offer),
+          danger: true,
+        },
+        remove(offer),
+      ),
     editGroup = () =>
       pickedGroup &&
       setEditing({
@@ -170,17 +196,14 @@ export const AccessPanel: React.FC<PanelProps> = () => {
                   .map(({ name }) => ({ value: name, label: name }))}
                 onAdd={(tag) => run(addAccess(id, { tag_ids: [tag] }))}
               />
-              <Popconfirm
-                title={\`Remove \${tagOffer?.label}? Everyone holding it loses it.\`}
-                onConfirm={() =>
-                  runAsMe(removeAccess(tagPick as string)).then(() => setTagPick(null))
-                }
+              <Button
+                size="small"
+                danger
                 disabled={!tagOffer || tagOffer.locked}
+                onClick={() => askToRemove(tagOffer, removeTag)}
               >
-                <Button size="small" danger disabled={!tagOffer || tagOffer.locked}>
-                  Remove tag
-                </Button>
-              </Popconfirm>
+                Remove tag
+              </Button>
             </>
           }
         >
@@ -218,15 +241,14 @@ export const AccessPanel: React.FC<PanelProps> = () => {
               <Button size="small" disabled={!pickedGroup?.own} onClick={editGroup}>
                 Edit group
               </Button>
-              <Popconfirm
-                title={\`Remove \${groupOffer?.label}? Everyone holding it loses it.\`}
-                onConfirm={() => groupOffer && removeGroup(groupOffer)}
+              <Button
+                size="small"
+                danger
                 disabled={!groupOffer}
+                onClick={() => askToRemove(groupOffer, removeGroup)}
               >
-                <Button size="small" danger disabled={!groupOffer}>
-                  Remove group
-                </Button>
-              </Popconfirm>
+                Remove group
+              </Button>
             </>
           }
         >
@@ -235,17 +257,20 @@ export const AccessPanel: React.FC<PanelProps> = () => {
         <MemberAccess
           access={access}
           people={people}
-          onGive={(offer, user) => run(giveAccess(offer, user))}
-          onTake={(offer, user) => runAsMe(takeAccess(offer, user))}
+          me={me}
+          onGive={(offer, user, reason) => run(giveAccess(offer, user, reason))}
+          onTake={(offer, user, reason) => runAsMe(takeAccess(offer, user, reason))}
         />
       </div>
       <GroupModal
         group={editing?.fields || null}
         editing={!!editing?.id}
+        held={heldByOthers(groupOffer)}
         tags={tags}
         onSave={saveGroup}
         onCancel={() => setEditing(null)}
       />
+      {dialog}
     </>
   );
 };
@@ -255,7 +280,13 @@ const access_panel_test = (_appData: ApiAppData) => `import React, { useEffect }
 import { useDispatch } from "react-redux";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { fakeAuthServer, renderWithStore, security, stubBrowser } from "@test/fakeAuthServer";
+import {
+  fakeAuthServer,
+  giveReason,
+  renderWithStore,
+  security,
+  stubBrowser,
+} from "@test/fakeAuthServer";
 import { setUserdata } from "../../../state/User";
 import { AccountModal } from "./AccountModal";
 
@@ -350,7 +381,7 @@ const boss = { user_id: "u1", email: "boss@example.com" },
   },
   confirm = async (button: string) => {
     await userEvent.click(screen.getByRole("button", { name: button }));
-    await userEvent.click(await screen.findByRole("button", { name: "OK" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Confirm" }));
   },
   openMember = async (email: RegExp) => {
     await userEvent.click(box("Members").getByText(email));
@@ -453,9 +484,38 @@ test("a member's dropdown lists their access with add and remove", async () => {
     held = await openMember(/ada@example.com/);
   expect(held.getByText("No access")).toBeInTheDocument();
   await pick("Add access", /^reports$/);
-  expect(server.called("PUT /account_access/o1/users/u2")).toHaveLength(1);
+  await giveReason("Does the books");
+  await waitFor(() =>
+    expect(server.called("PUT /account_access/o1/users/u2")[0]?.body).toEqual({
+      reason: "Does the books",
+    }),
+  );
   await userEvent.click(await held.findByRole("button", { name: "Remove" }));
+  await giveReason("No longer does");
   await waitFor(() => expect(server.called("DELETE /account_access/o1/users/u2")).toHaveLength(1));
+});
+
+test("changing access that others hold needs a reason", async () => {
+  const held = withOffer({ holders: [{ ...ada, expires_at: null }] }),
+    server = await openAccess({
+      "GET /accounts/Acme/access": () => held,
+      "PATCH /account_access/o1": () => held,
+      "DELETE /account_access/o1": () => state(),
+      "GET /users/settings": signedOut,
+    });
+  await userEvent.click(await box("Tags").findByRole("option", { name: /reports/ }));
+  await userEvent.click(screen.getByRole("checkbox", { name: "Sub-accounts" }));
+  await giveReason("Whole group");
+  expect(server.called("PATCH /account_access/o1")[0].body).toEqual({
+    applies_to: "subaccounts",
+    reason: "Whole group",
+  });
+  await userEvent.click(screen.getByRole("button", { name: "Remove tag" }));
+  expect(await screen.findByRole("button", { name: "Confirm" })).toBeDisabled();
+  await giveReason("Not used");
+  await waitFor(() =>
+    expect(server.called("DELETE /account_access/o1")[0]?.body).toEqual({ reason: "Not used" }),
+  );
 });
 
 test("a refused change shows a sentence", async () => {
@@ -481,6 +541,7 @@ test("an admin who gives up their own admin access loses the panel", async () =>
     held = await openMember(/boss@example.com/),
     extra = (await held.findByText("extra")).closest("li") as HTMLElement;
   await userEvent.click(within(extra).getByRole("button", { name: "Remove" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Confirm" }));
   await waitFor(() => expect(screen.queryByRole("menuitem", { name: /Access/ })).toBeNull());
   expect(server.called("GET /users/settings").length).toBeGreaterThan(0);
 });
@@ -764,7 +825,8 @@ export const AddPicker: React.FC<Props> = ({ label, options, onAdd }) => {
 `;
 
 const group_modal = (_appData: ApiAppData) => `/**
- * Modal that names an account group and picks its tags, for a new group or an edit.
+ * Modal that names an account group and picks its tags, for a new group or an edit. An edit asks
+ * for a reason, as the people who hold the group are emailed it.
  *
  * @module components/auth/account/GroupModal
  * @example
@@ -776,17 +838,26 @@ const group_modal = (_appData: ApiAppData) => `/**
 import React from "react";
 import { Form, Input, Modal } from "antd";
 import type { AccountAccess, GroupFields } from "../../../requests/AccountAccess";
+import { ReasonField } from "./ReasonField";
 import { TagSelect } from "./TagSelect";
 
 type Props = {
   group: GroupFields | null;
   editing: boolean;
+  held?: boolean;
   tags: AccountAccess["tags"];
   onSave: (group: GroupFields) => Promise<boolean>;
   onCancel: () => void;
 };
 
-export const GroupModal: React.FC<Props> = ({ group, editing, tags, onSave, onCancel }) => {
+export const GroupModal: React.FC<Props> = ({
+  group,
+  editing,
+  held = false,
+  tags,
+  onSave,
+  onCancel,
+}) => {
   const [form] = Form.useForm<GroupFields>();
 
   return (
@@ -810,6 +881,7 @@ export const GroupModal: React.FC<Props> = ({ group, editing, tags, onSave, onCa
         <Form.Item name="tags" label="Tags in the group" rules={[{ required: true }]}>
           <TagSelect tags={tags} />
         </Form.Item>
+        {editing && <ReasonField needed={held} />}
       </Form>
     </Modal>
   );
@@ -878,12 +950,13 @@ export const ListBox: React.FC<Props> = ({
 const member_access = (_appData: ApiAppData) => `/**
  * The members list box of the Access panel: select a member and press Edit access to open a modal
  * listing the access they hold, each with Remove, and an Add for the access the account offers.
+ * Both ask for a reason, unless the member is the signed-in user.
  *
  * @module components/auth/account/MemberAccess
  * @example
  * \`\`\`tsx
  * import { MemberAccess } from "./MemberAccess";
- * <MemberAccess access={access} people={people} onGive={give} onTake={take} />;
+ * <MemberAccess access={access} people={people} me={me} onGive={give} onTake={take} />;
  * \`\`\`
  */
 import React, { useState } from "react";
@@ -891,12 +964,14 @@ import { Button, Modal } from "antd";
 import type { AccessOffer, Person } from "../../../requests/AccountAccess";
 import { AddPicker } from "./AddPicker";
 import { ListBox } from "./ListBox";
+import { useReason } from "./useReason";
 
 type Props = {
   access: AccessOffer[];
   people: Person[];
-  onGive: (offer: string, user: string) => Promise<unknown>;
-  onTake: (offer: string, user: string) => Promise<unknown>;
+  me?: string | null;
+  onGive: (offer: string, user: string, reason: string) => unknown;
+  onTake: (offer: string, user: string, reason: string) => unknown;
 };
 
 const expired = (at: string | null) => !!at && new Date(at) < new Date(),
@@ -914,11 +989,13 @@ const expired = (at: string | null) => !!at && new Date(at) < new Date(),
   holding = (offer: AccessOffer, user: string) =>
     offer.holders.find(({ user_id }) => user_id === user);
 
-export const MemberAccess: React.FC<Props> = ({ access, people, onGive, onTake }) => {
+export const MemberAccess: React.FC<Props> = ({ access, people, me, onGive, onTake }) => {
   const [picked, setPicked] = useState<string | null>(null),
     [editing, setEditing] = useState(false),
     member = people.find(({ user_id }) => user_id === picked),
     user = picked as string,
+    { ask, dialog } = useReason(),
+    needed = user !== me,
     held = access.filter((offer) => holding(offer, user)),
     givable = access.filter(
       (offer) => !holding(offer, user) || expired(holding(offer, user)?.expires_at ?? null),
@@ -964,7 +1041,15 @@ export const MemberAccess: React.FC<Props> = ({ access, people, onGive, onTake }
                 {offer.label}
                 {until(holding(offer, user)?.expires_at ?? null)}
               </span>
-              <Button size="small" danger onClick={() => onTake(offer.id, user)}>
+              <Button
+                size="small"
+                danger
+                onClick={() =>
+                  ask({ title: \`Remove \${offer.label}?\`, needed, danger: true }, (reason) =>
+                    onTake(offer.id, user, reason),
+                  )
+                }
+              >
                 Remove
               </Button>
             </li>
@@ -973,9 +1058,16 @@ export const MemberAccess: React.FC<Props> = ({ access, people, onGive, onTake }
         <AddPicker
           label="Add access"
           options={givable.map(({ id, label }) => ({ value: id, label }))}
-          onAdd={(offer) => onGive(offer, user)}
+          onAdd={(offer) =>
+            Promise.resolve(
+              ask({ title: \`Give access to \${member?.email}?\`, needed }, (reason) =>
+                onGive(offer, user, reason),
+              ),
+            )
+          }
         />
       </Modal>
+      {dialog}
     </div>
   );
 };
@@ -1020,25 +1112,28 @@ type AccountAccess = {
 };
 
 type NewAccess = Partial<AccessReach> & { tag_ids?: string[]; group_ids?: string[] };
-type GroupFields = { label: string; tags: string[] };
+/** reason: why it changes; everyone who holds the access is emailed it */
+type GroupFields = { label: string; tags: string[]; reason?: string };
 
 const request = (route: string, method?: string, body?: object): Promise<AccountAccess> =>
   api(route, method, body).then((res) => res.data);
 
 const getAccountAccess = (id: string) => request(\`accounts/\${id}/access\`);
 const addAccess = (id: string, attrs: NewAccess) => request(\`accounts/\${id}/access\`, "POST", attrs);
-const updateAccess = (id: string, reach: Partial<AccessReach>) =>
-  request(\`account_access/\${id}\`, "PATCH", reach);
-const removeAccess = (id: string) => request(\`account_access/\${id}\`, "DELETE");
-const giveAccess = (id: string, user_id: string) =>
-  request(\`account_access/\${id}/users/\${user_id}\`, "PUT", {});
-const takeAccess = (id: string, user_id: string) =>
-  request(\`account_access/\${id}/users/\${user_id}\`, "DELETE");
+const updateAccess = (id: string, reach: Partial<AccessReach>, reason?: string) =>
+  request(\`account_access/\${id}\`, "PATCH", { ...reach, reason });
+const removeAccess = (id: string, reason?: string) =>
+  request(\`account_access/\${id}\`, "DELETE", { reason });
+const giveAccess = (id: string, user_id: string, reason?: string) =>
+  request(\`account_access/\${id}/users/\${user_id}\`, "PUT", { reason });
+const takeAccess = (id: string, user_id: string, reason?: string) =>
+  request(\`account_access/\${id}/users/\${user_id}\`, "DELETE", { reason });
 const createAccessGroup = (id: string, group: GroupFields) =>
   request(\`accounts/\${id}/access_groups\`, "POST", group);
 const updateAccessGroup = (id: string, group: GroupFields) =>
   request(\`account_access_groups/\${id}\`, "PUT", group);
-const deleteAccessGroup = (id: string) => request(\`account_access_groups/\${id}\`, "DELETE");
+const deleteAccessGroup = (id: string, reason?: string) =>
+  request(\`account_access_groups/\${id}\`, "DELETE", { reason });
 
 export {
   getAccountAccess,
