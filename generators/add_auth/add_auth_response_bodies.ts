@@ -153,11 +153,11 @@ const add_auth_response_bodies = async ({
   @doc "Why a locked user's sign-in is refused, and what they need to appeal it."
   @spec user_locked(map(), sign_in_extra()) :: map()
   def user_locked(locked, extra \\\\ %{}),
-    do:
-      Map.merge(extra, %{
-        error: "This user is locked",
-        locked: Map.update!(locked, :appeal, &appeal/1)
-      })
+    do: Map.merge(extra, %{error: "This user is locked", locked: lock(locked)})
+
+  @doc "Why a login is locked, with the token that can only appeal it."
+  @spec lock(map()) :: map()
+  def lock(locked), do: Map.update!(locked, :appeal, &appeal/1)
 
   @doc "One page of a list, with how many rows there are in all."
   @spec page([map()], non_neg_integer()) :: %{data: [map()], total: non_neg_integer()}

@@ -403,11 +403,11 @@ dep or route.
 
 - **Exports:** `add_auth_appeals`
 - **Elixir modules:** `Accounts.AdminAppeal`, `Accounts.Appeals`, `Accounts.ChangeText`, `Admin.AppealsTab`, `Admin.Components`, `Admin.Locks`, `Ecto.Association.NotLoaded`, `Ecto.Changeset`, `Ecto.Enum`, `Ecto.Query`, `Ecto.Schema`, `Ecto.UUID`, `ImmSpecNSwag.DeclareAuth`, `Phoenix.Component`, `Phoenix.Token`
-- **Routes:** `/users/locked/appeal`, `/users/notices`, `/users/notices/:id/appeal`, `/users/notices/:id/dismiss`
+- **Routes:** `/users/locked`, `/users/locked/appeal`, `/users/notices`, `/users/notices/:id/appeal`, `/users/notices/:id/dismiss`
 
 ## generators/add_auth/add_auth_appeals_ui.ts
 
-- **Exports:** `PAGE_SIZE`, `listNotices`, `appealNotice`, `dismissNotice`, `appealLock`, `listAccountLog`, `listAccountAppeals`, `decideAppeal`, `add_auth_appeals_ui`
+- **Exports:** `PAGE_SIZE`, `listNotices`, `appealNotice`, `dismissNotice`, `readLock`, `appealLock`, `listAccountLog`, `listAccountAppeals`, `decideAppeal`, `add_auth_appeals_ui`
 - **Elixir modules:** `Form.Item`, `Input.TextArea`, `List.Item`, `React.FC`, `React.PropsWithChildren`, `React.ReactNode`, `Typography.Text`
 
 ## generators/add_auth/add_auth_asset_stream.ts
@@ -503,7 +503,7 @@ dep or route.
 - **Exports:** `add_auth_router`
 - **Writes:** `router.ex`
 - **Elixir modules:** `Admin.DashboardPage`, `Admin.Gate`, `Admin.OnMount`, `Ithibati.Web.Router`, `Phoenix.LiveDashboard.Router`, `Plug.CSRFProtection`, `Plugs.RequireAccess`
-- **Routes:** `/`, `/account_access/:id`, `/account_access/:id/users/:user_id`, `/account_access_groups/:id`, `/account_appeals/:id`, `/accounts`, `/accounts/:id`, `/accounts/:id/access`, `/accounts/:id/access_groups`, `/accounts/:id/admin_logs`, `/accounts/:id/appeals`, `/accounts/:id/invitations`, `/accounts/:id/invitations/:invitation_id`, `/accounts/:id/members`, `/accounts/:id/members/:user_id`, `/accounts/:id/owner`, `/accounts/:id/parent`, `/accounts/:id/require_2fa`, `/accounts/:id/security`, `/accounts/join`, `/admin`, `/invitations`, `/invitations/:id`, `/nodes`, `/oauth/:provider`, `/oauth/:provider/callback`, `/oauth/authorize`, `/oauth/providers`, `/oauth/signup`, `/oauth/signup/code`, `/oauth/token`, `/setup`, `/users/confirm`, `/users/confirm/:token`, `/users/email`, `/users/locked/appeal`, `/users/log_in`, `/users/log_in/two_factor`, `/users/log_in/two_factor/email`, `/users/log_in/two_factor/totp`, `/users/log_out`, `/users/notices`, `/users/notices/:id/appeal`, `/users/notices/:id/dismiss`, `/users/oauth`, `/users/oauth/:id`, `/users/oauth/link`, `/users/passkeys`, `/users/passkeys/:id`, `/users/password`, `/users/recovery_codes`, `/users/register`, `/users/reset_password`, `/users/reset_password/:token`, `/users/security`, `/users/security/email`, `/users/security/totp`, `/users/sessions`, `/users/settings`, `/users/token`
+- **Routes:** `/`, `/account_access/:id`, `/account_access/:id/users/:user_id`, `/account_access_groups/:id`, `/account_appeals/:id`, `/accounts`, `/accounts/:id`, `/accounts/:id/access`, `/accounts/:id/access_groups`, `/accounts/:id/admin_logs`, `/accounts/:id/appeals`, `/accounts/:id/invitations`, `/accounts/:id/invitations/:invitation_id`, `/accounts/:id/members`, `/accounts/:id/members/:user_id`, `/accounts/:id/owner`, `/accounts/:id/parent`, `/accounts/:id/require_2fa`, `/accounts/:id/security`, `/accounts/join`, `/admin`, `/invitations`, `/invitations/:id`, `/nodes`, `/oauth/:provider`, `/oauth/:provider/callback`, `/oauth/authorize`, `/oauth/providers`, `/oauth/signup`, `/oauth/signup/code`, `/oauth/token`, `/setup`, `/users/confirm`, `/users/confirm/:token`, `/users/email`, `/users/locked`, `/users/locked/appeal`, `/users/log_in`, `/users/log_in/two_factor`, `/users/log_in/two_factor/email`, `/users/log_in/two_factor/totp`, `/users/log_out`, `/users/notices`, `/users/notices/:id/appeal`, `/users/notices/:id/dismiss`, `/users/oauth`, `/users/oauth/:id`, `/users/oauth/link`, `/users/passkeys`, `/users/passkeys/:id`, `/users/password`, `/users/recovery_codes`, `/users/register`, `/users/reset_password`, `/users/reset_password/:token`, `/users/security`, `/users/security/email`, `/users/security/totp`, `/users/sessions`, `/users/settings`, `/users/token`
 
 ## generators/add_auth/add_auth_security_env.ts
 

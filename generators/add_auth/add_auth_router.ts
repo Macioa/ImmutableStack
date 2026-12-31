@@ -104,6 +104,7 @@ defmodule ${ApiNameCamel}.Router do
     post("/oauth/token", SwaggerOAuthController, :token)
     delete("/users/log_out", UserSessionJSONController, :delete)
     post("/users/token", ApiTokenJSONController, :create)
+    post("/users/locked", NoticeJSONController, :show_lock)
     post("/users/locked/appeal", NoticeJSONController, :appeal_lock)
   end
 

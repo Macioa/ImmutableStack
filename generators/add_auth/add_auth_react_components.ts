@@ -48,8 +48,8 @@ import { selectUserdata, setUserdata } from "../state/User";
 import { AUTH_URL, logoutUser, requestCurrentUser } from "../requests/User";
 import { authTheme } from "./auth/AuthModal";
 import { clearInvite, inviteToken } from "./auth/invite";
-import { lockedInAddress } from "./auth/login/LockedNotice";
-import type { Locked } from "../requests/AdminLog";
+import { lockTokenIn } from "./auth/login/LockedNotice";
+import { readLock, type Locked } from "../requests/AdminLog";
 import "./styles.css";
 
 const LoginModal = lazy(() =>
@@ -132,8 +132,8 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
     [joinToken, setJoinToken] = useState<string | null>(null),
     /** A new OAuth account picks its email before it is created (see OAuthSignupModal). */
     [oauthSignup, setOAuthSignup] = useState<OAuthSignup | null>(null),
-    /** Why a provider's sign-in was refused, from its popup or, without one, from the address. */
-    [refused, setRefused] = useState<Locked | null>(() => lockedInAddress(window.location.hash)),
+    /** Why a provider's sign-in was refused, from its popup or, without one, from the server. */
+    [refused, setRefused] = useState<Locked | null>(null),
     isSignedIn = !!userdata,
     processOAuthSuccess = useCallback(
       (data: any) => {
@@ -216,12 +216,19 @@ export const UserMenu: React.FC<UserMenuProps> = ({ style }) => {
 
   useEffect(
     function openSignInOnARefusal() {
-      if (!refused) return;
-      setLoginModalVisible(true);
-      window.history.replaceState({}, document.title, window.location.pathname);
+      if (refused) setLoginModalVisible(true);
     },
     [refused],
   );
+
+  useEffect(function askWhyAProvidersSignInWasRefused() {
+    const token = lockTokenIn(window.location.hash);
+    if (token === null) return;
+    window.history.replaceState({}, document.title, window.location.pathname);
+    readLock(token)
+      .then(setRefused)
+      .catch(() => message.error("That link is invalid or has expired. Sign in again to see why"));
+  }, []);
 
   useEffect(function confirmAccountFromWelcomeEmailLink() {
     const token = new URLSearchParams(window.location.search).get("confirm");

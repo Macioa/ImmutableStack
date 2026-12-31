@@ -378,13 +378,17 @@ const api_schemas = (ApiNameCamel: string) => `defmodule ${ApiNameCamel}.ApiSche
       body(~w(error locked), %{
         error: %{type: "string"},
         recovery_codes: recovery_codes(),
-        locked:
-          body(~w(reason locked_at appeal token), %{
-            reason: @nullable_string,
-            locked_at: @timestamp,
-            appeal: %{oneOf: [appeal(), %{type: "null"}]},
-            token: @nullable_string
-          })
+        locked: lock()
+      })
+
+  @doc "Why a login is locked, with the token that can only appeal it."
+  def lock,
+    do:
+      body(~w(reason locked_at appeal token), %{
+        reason: @nullable_string,
+        locked_at: @timestamp,
+        appeal: %{oneOf: [appeal(), %{type: "null"}]},
+        token: @nullable_string
       })
 
   @doc "One page of a list."

@@ -73,8 +73,8 @@ const admin_log_test = ({
     DELETE:/api/users/security/totp POST:/api/users/security/email PUT:/api/users/security/email
     DELETE:/api/users/security/email POST:/api/users/email PUT:/api/users/email
     POST:/api/users/oauth/link DELETE:/api/users/oauth/:id POST:/api/accounts
-    POST:/api/users/locked/appeal POST:/api/users/notices/:id/appeal
-    PUT:/api/users/notices/:id/dismiss
+    POST:/api/users/locked POST:/api/users/locked/appeal
+    POST:/api/users/notices/:id/appeal PUT:/api/users/notices/:id/dismiss
   )
 
   @logged ~w(
@@ -609,6 +609,8 @@ const appeals_test = ({
     member.email |> log_in() |> json_response(403) |> Map.fetch!("locked")
   end
 
+  defp show_lock(token), do: post(build_conn(), "/api/users/locked", %{token: token})
+
   defp appeal_lock(token, message \\\\ "Not me"),
     do: post(build_conn(), "/api/users/locked/appeal", %{token: token, message: message})
 
@@ -748,6 +750,18 @@ const appeals_test = ({
       assert render(view) =~ "reinstated"
       assert log_in(member.email).status == 200
       assert token |> appeal_lock() |> error(409) == "outdated"
+      assert token |> show_lock() |> error(409) == "outdated"
+    end
+
+    test "reads why with the token, which lives no longer for it", context do
+      %{"token" => token} = locked(context)
+      assert %{"reason" => "Spam", "appeal" => nil, "token" => ^token} =
+               token |> show_lock() |> json_response(200) |> Map.fetch!("data")
+
+      made_up = Base.url_encode64(~s({"locked":{"reason":"Call 555"}}))
+
+      for bad <- [made_up, token <> "x", "", nil, %{a: "b"}],
+          do: assert(bad |> show_lock() |> error(422) == "invalid_token")
     end
 
     test "is never decided by a group admin", context do
@@ -824,9 +838,8 @@ const appeals_test = ({
       assert popup =~ "oauth_locked"
       assert popup =~ "Spam"
 
-      [_ui, packed] = %{} |> provider_sign_in() |> redirected_to() |> String.split("/#locked=")
-      assert %{"locked" => %{"reason" => "Spam"}} =
-               packed |> Base.url_decode64!(padding: false) |> Jason.decode!()
+      [_ui, token] = %{} |> provider_sign_in() |> redirected_to() |> String.split("/#locked=")
+      assert %{"data" => %{"reason" => "Spam"}} = token |> show_lock() |> json_response(200)
     end
 
     test "is told the same by a passkey, and keeps fresh recovery codes", context do

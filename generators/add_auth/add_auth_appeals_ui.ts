@@ -610,17 +610,9 @@ export const lockedIn = (error: { data?: { locked?: Locked } }): Locked | null =
 
 const PREFIX = "#locked=";
 
-/** The lock a provider's sign-in page came back with, in the address: base64url of UTF-8 JSON. */
-export const lockedInAddress = (hash: string): Locked | null => {
-  if (!hash.startsWith(PREFIX)) return null;
-  try {
-    const packed = hash.slice(PREFIX.length).replace(/-/g, "+").replace(/_/g, "/"),
-      bytes = Uint8Array.from(atob(packed), (char) => char.charCodeAt(0));
-    return JSON.parse(new TextDecoder().decode(bytes)).locked ?? null;
-  } catch {
-    return null;
-  }
-};
+/** The token of the lock a provider's sign-in came back with. The server tells the rest (readLock). */
+export const lockTokenIn = (hash: string): string | null =>
+  hash.startsWith(PREFIX) ? hash.slice(PREFIX.length) : null;
 
 export const LockedNotice: React.FC<{ locked: Locked; onBack: () => void }> = ({
   locked,
@@ -723,6 +715,8 @@ const listNotices = (number = 1) => page<Notice>("users/notices", number);
 const appealNotice = (id: string, message: string): Promise<Appeal> =>
   api(\`users/notices/\${id}/appeal\`, "POST", { message }).then((res) => res.data);
 const dismissNotice = (id: string) => api(\`users/notices/\${id}/dismiss\`, "PUT", {});
+const readLock = (token: string): Promise<Locked> =>
+  api("users/locked", "POST", { token }).then((res) => res.data);
 const appealLock = (token: string, message: string): Promise<Appeal> =>
   api("users/locked/appeal", "POST", { token, message }).then((res) => res.data);
 
@@ -738,6 +732,7 @@ export {
   listNotices,
   appealNotice,
   dismissNotice,
+  readLock,
   appealLock,
   listAccountLog,
   listAccountAppeals,

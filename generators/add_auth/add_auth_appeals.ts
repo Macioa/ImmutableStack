@@ -122,10 +122,21 @@ const appeals = ({
 
   @doc "Appeals a lock with the token a refused sign-in answered. It opens no session."
   def open_locked(token, message) do
+    with {:ok, log, user} <- lock_of(token), do: open_against(log, user, message)
+  end
+
+  @doc "What the refused sign-in told about the lock, for its token, while the lock still stands."
+  def locked_by(token) do
+    with {:ok, log, user} <- lock_of(token),
+         true <- in_force?(log) || {:error, :outdated},
+         do: {:ok, user |> locked() |> Map.put(:token, token)}
+  end
+
+  defp lock_of(token) do
     with {:ok, log_id} <- verify(token),
          %AdminLogEntry{action: "user_locked"} = log <- Repo.get(AdminLogEntry, log_id),
          %User{} = user <- Accounts.find_user(log.target_id) do
-      open_against(log, user, message)
+      {:ok, log, user}
     else
       _invalid -> {:error, :invalid_token}
     end
@@ -421,6 +432,7 @@ const notice_json_controller = ({
       get("/users/notices", NoticeJSONController, :index)
       post("/users/notices/:id/appeal", NoticeJSONController, :appeal)
       put("/users/notices/:id/dismiss", NoticeJSONController, :dismiss)
+      post("/users/locked", NoticeJSONController, :show_lock)
       post("/users/locked/appeal", NoticeJSONController, :appeal_lock)
 
   The bodies are built inline and declared in __openapi__/0 for mix swagger.update.
@@ -448,6 +460,10 @@ const notice_json_controller = ({
       },
       dismiss: %{
         responses: ApiSchemas.refusals(%{200 => ApiSchemas.status("dismissed")}, [404, 409])
+      },
+      show_lock: %{
+        request: ApiSchemas.body(~w(token), %{token: %{type: "string"}}),
+        responses: ApiSchemas.refusals(%{200 => ApiSchemas.data(ApiSchemas.lock())}, [409, 422])
       },
       appeal_lock: %{
         request: ApiSchemas.body(~w(token message), %{token: %{type: "string"}, message: message}),
@@ -481,6 +497,15 @@ const notice_json_controller = ({
   def dismiss(%{assigns: %{current_user: user}} = conn, %{"id" => id}) do
     case Notices.dismiss(user, id) do
       {:ok, _notice} -> json(conn, ResponseBodies.status("dismissed"))
+      error -> fail(conn, error)
+    end
+  end
+
+  @doc "POST /api/users/locked: why the login is locked, for the token a provider's sign-in came back with."
+  @auth :public
+  def show_lock(conn, params) do
+    case Appeals.locked_by(params["token"]) do
+      {:ok, locked} -> json(conn, locked |> ResponseBodies.lock() |> ResponseBodies.data())
       error -> fail(conn, error)
     end
   end

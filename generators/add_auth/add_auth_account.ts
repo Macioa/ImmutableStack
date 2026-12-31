@@ -235,17 +235,24 @@ test("a lock shows after the second factor, and after a recovery code with its f
 });
 
 test("a lock a provider's page came back with opens sign-in", async () => {
-  const lock = { ...refusal, locked: { ...refusal.locked, reason: "Señor ✓" } },
-    bytes = new TextEncoder().encode(JSON.stringify(lock)),
-    packed = btoa(String.fromCharCode(...bytes))
-      .replace(/\\+/g, "-")
-      .replace(/\\//g, "_");
-  window.history.replaceState({}, "", \`/#locked=\${packed.replace(/=+$/, "")}\`);
-  fakeAuthServer({});
+  window.history.replaceState({}, "", "/#locked=lock1");
+  const server = fakeAuthServer({ "POST /users/locked": () => ({ data: refusal.locked }) });
   signOut();
   renderWithStore(<UserMenu />);
-  expect(await screen.findByText("Reason: Señor ✓", {}, { timeout: 10_000 })).toBeInTheDocument();
+  expect(await screen.findByText("Reason: Sent spam", {}, { timeout: 10_000 })).toBeInTheDocument();
+  expect(server.called("POST /users/locked")[0].body).toEqual({ token: "lock1" });
   expect(window.location.hash).toBe("");
+});
+
+test("a made-up lock in the address shows none of its text", async () => {
+  const made = btoa(JSON.stringify({ locked: { ...refusal.locked, reason: "Call 555" } }));
+  window.history.replaceState({}, "", \`/#locked=\${made}\`);
+  fakeAuthServer({ "POST /users/locked": () => [422, { error: "invalid_token" }] });
+  signOut();
+  renderWithStore(<UserMenu />);
+  expect(await screen.findByText(/That link is invalid or has expired/)).toBeInTheDocument();
+  expect(screen.queryByTestId("locked-notice")).not.toBeInTheDocument();
+  expect(screen.queryByText(/Call 555/)).not.toBeInTheDocument();
 });
 `,
     },

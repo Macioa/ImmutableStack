@@ -668,15 +668,15 @@ const add_auth_oauth_controller = async (appData: ApiAppData) => {
   end
 
   defp refuse_locked(conn, user, popup?) do
-    body = user |> Appeals.locked() |> ${ApiNameCamel}.ResponseBodies.user_locked()
+    locked = Appeals.locked(user)
+    body = ${ApiNameCamel}.ResponseBodies.user_locked(locked, %{type: "oauth_locked"})
 
     if popup?,
-      do: popup_message(conn, Map.put(body, :type, "oauth_locked")),
-      else: redirect(conn, external: ${ApiNameCamel}.UIUrl.origin(conn) <> fragment_no_server_logs(body))
+      do: popup_message(conn, body),
+      else: redirect(conn, external: UIUrl.origin(conn) <> fragment_no_server_logs(locked))
   end
 
-  defp fragment_no_server_logs(body),
-    do: "/#locked=" <> (body |> Jason.encode!() |> Base.url_encode64(padding: false))
+  defp fragment_no_server_logs(%{token: token}), do: "/#locked=#{token}"
 
   defp popup_message(conn, payload) do
     origin = ui_origin(get_session(conn, :oauth_redirect_to), conn)
