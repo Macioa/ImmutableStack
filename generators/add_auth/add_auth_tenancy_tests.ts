@@ -598,7 +598,7 @@ const add_auth_tenancy_migrations_test = async ({
   @now "2026-01-01 00:00:00"
 
   setup do
-    database = Path.join(System.tmp_dir!(), "tenancy_#{System.unique_integer([:positive])}.db")
+    database = Path.join(System.tmp_dir!(), "tenancy_#{Ecto.UUID.generate()}.db")
 
     {:ok, repo} =
       Repo.start_link(

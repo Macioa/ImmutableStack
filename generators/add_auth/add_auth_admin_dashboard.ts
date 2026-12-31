@@ -904,7 +904,9 @@ const admin_dashboard_test = ({
       {:ok, view, _html} = conn |> browser(admin) |> live(@path)
       render_hook(view, "select_user", %{"id" => target.id})
       view |> element("#admin-user button", "Resend confirmation") |> render_click()
-      assert view |> element("#admin-reason") |> render() =~ "Reason (optional)"
+      asked = view |> element("#admin-reason") |> render()
+      assert asked =~ "Reason (optional)"
+      assert asked =~ "Kept in the admin log"
       html = view |> element("#admin-reason") |> render_submit(%{reason: ""})
       assert html =~ "Confirmation email sent"
 
