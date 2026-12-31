@@ -108,8 +108,14 @@ const admin_context = ({
       sessions: sessions(user),
       passkeys: Passkeys.list_keys(user),
       recovery_codes: RecoveryCodes.remaining(user),
-      providers: OAuthAccounts.list(user)
+      providers: OAuthAccounts.list(user),
+      confirmation: confirmation(user)
     }
+
+  defp confirmation(%User{confirmed_at: nil}),
+    do: if(TwoFactor.email_available?(), do: :can_send, else: :email_off)
+
+  defp confirmation(_confirmed), do: :already_confirmed
 
   defp sessions(%User{id: id}) do
     from(r in SessionRotation,
@@ -199,6 +205,26 @@ const admin_context = ({
         account && account.name
       )
     end
+  end
+
+  @doc """
+  Emails an unconfirmed user a fresh confirmation link. Confirming stays optional: without it they
+  sign in as before, unless the server requires two-factor. Refused while email is off. It is
+  logged, but sends no second email about the change.
+  """
+  def resend_confirmation(user_id, opts) do
+    with {:ok, user} <- log_confirmation(user_id, Keyword.put(opts, :affected, fn _rows -> [] end)) do
+      Accounts.deliver_user_confirmation_instructions(user, &UIUrl.link(%Plug.Conn{}, "confirm", &1))
+    end
+  end
+
+  defp log_confirmation(user_id, opts) do
+    change_user(user_id, :confirmation_resent, opts, fn user ->
+      case confirmation(user) do
+        :can_send -> {:ok, user}
+        reason -> {:error, reason}
+      end
+    end)
   end
 
   @doc "Invalidates a user's recovery codes by issuing a new set nobody sees; the user makes their own set in settings."
@@ -345,7 +371,7 @@ const admin_dashboard_page = ({
   @changes ~w(lock_user unlock_user set_app_tag reset_two_factor revoke_sessions revoke_session
               remove_passkey unlink_provider reset_recovery_codes disable_account enable_account
               move_account set_account_admin transfer_account toggle_policy withdraw_invitation
-              resend_invitation reinstate_appeal decline_appeal)
+              resend_invitation resend_confirmation reinstate_appeal decline_appeal)
 
   @doc "Every event that changes something, each of which is logged."
   def changes, do: @changes
@@ -506,6 +532,12 @@ const admin_dashboard_page = ({
       |> Admin.unlink_provider(token, by(socket, params))
       |> user_done(socket, id, "Provider unlinked")
 
+  defp event("resend_confirmation", %{"id" => id} = params, socket),
+    do:
+      id
+      |> Admin.resend_confirmation(by(socket, params))
+      |> user_done(socket, id, "Confirmation email sent")
+
   defp event("reset_recovery_codes", %{"id" => id} = params, socket),
     do:
       id
@@ -610,6 +642,8 @@ const admin_dashboard_page = ({
   defp problem(:owner), do: "the owner always is an admin"
   defp problem(:not_held_here), do: "they hold it from an account above"
   defp problem(:not_a_member), do: "they do not belong to this account, or it is disabled"
+  defp problem(:already_confirmed), do: "their email is confirmed already"
+  defp problem(:email_off), do: "email is not set up on this server"
   defp problem(:cycle), do: "an account cannot be beneath itself"
   defp problem(:too_deep), do: "the account tree would get too deep"
   defp problem(reason) when is_atom(reason), do: words(reason)
@@ -686,6 +720,7 @@ end
 
 /** Tests for the Admin page: who sees it, paging and each action */
 const admin_dashboard_test = ({
+  AppNameSnake,
   AppNameCamel,
   ApiNameCamel,
 }: ApiAppData) => `defmodule ${ApiNameCamel}.AdminDashboardTest do
@@ -859,6 +894,56 @@ const admin_dashboard_test = ({
     refute fresh.id in Enum.map(AccountInvitations.pending(account.id), & &1.id)
   end
 
+  describe "resending a confirmation email" do
+    setup do
+      {:ok, admin: app_admin(), target: user()}
+    end
+
+    test "from the page sends a link that confirms them, and is logged", context do
+      %{conn: conn, admin: admin, target: target} = context
+      {:ok, view, _html} = conn |> browser(admin) |> live(@path)
+      render_hook(view, "select_user", %{"id" => target.id})
+      view |> element("#admin-user button", "Resend confirmation") |> render_click()
+      assert view |> element("#admin-reason") |> render() =~ "Reason (optional)"
+      html = view |> element("#admin-reason") |> render_submit(%{reason: ""})
+      assert html =~ "Confirmation email sent"
+
+      email = target.email
+      assert_receive {:email, %{subject: "Confirm your account", to: [{_name, ^email}]} = sent}
+      [_link, token] = Regex.run(~r/[?&]confirm=([\\w-]+)/, sent.text_body)
+      assert {:ok, %{confirmed_at: %DateTime{}}} = Accounts.confirm_user(token)
+
+      {[log], 1} = Accounts.AdminLog.page(email)
+      assert {log.action, log.actor_id, log.reason} == {"confirmation_resent", admin.id, nil}
+      Accounts.NoticeMailer.sweep()
+      refute_receive {:email, %{subject: "Your account was changed"}}, 50
+
+      html = render_hook(view, "select_user", %{"id" => target.id})
+      refute html =~ "Resend confirmation"
+      assert {:error, :already_confirmed} = Admin.resend_confirmation(target.id, by(admin))
+    end
+
+    test "is not offered, and refused unlogged, while email is off", context do
+      %{conn: conn, admin: admin, target: target} = context
+      email = Application.get_env(:${AppNameSnake}, :email, [])
+      on_exit(fn -> Application.put_env(:${AppNameSnake}, :email, email) end)
+      Application.put_env(:${AppNameSnake}, :email, Keyword.put(email, :enabled, false))
+
+      {:ok, view, _html} = conn |> browser(admin) |> live(@path)
+      html = render_hook(view, "select_user", %{"id" => target.id})
+      refute html =~ "Resend confirmation"
+      html = render_hook(view, "resend_confirmation", %{"id" => target.id})
+      assert html =~ "email is not set up"
+      refute_receive {:email, %{subject: "Confirm your account"}}, 50
+      assert {[], 0} = Accounts.AdminLog.page(target.email)
+    end
+
+    test "is optional: an unconfirmed user still signs in", %{target: target} do
+      assert target.email |> log_in() |> json_response(200)
+      assert %{confirmed_at: nil} = Accounts.find_user(target.id)
+    end
+  end
+
   test "resetting recovery codes issues a fresh full set" do
     target = user()
     assert {:ok, _user} = Admin.reset_recovery_codes(target.id, by())
@@ -898,6 +983,7 @@ const admin_dashboard_test = ({
     assert {:error, :not_found} = Admin.revoke_sessions(id, by())
     assert {:error, :not_found} = Admin.withdraw_invitation(id, by())
     assert {:error, :not_found} = Admin.resend_invitation(id, by(app_admin()))
+    assert {:error, :not_found} = Admin.resend_confirmation(id, by(app_admin()))
     assert {:error, :not_found} = Admin.reset_recovery_codes(id, by())
     assert {:error, :not_found} = Admin.set_account_policy(id, :require_2fa, true, by())
   end

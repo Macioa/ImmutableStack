@@ -199,6 +199,10 @@ const admin_users_tab = ({
       </.action>
       <.action :if={@selected.user.locked_at} click="unlock_user" id={@selected.user.id} ask="Unlock this user?" style="outline-primary">Unlock</.action>
 
+      <.action :if={@selected.confirmation == :can_send} click="resend_confirmation" id={@selected.user.id} style="outline-primary" ask={"Send " <> @selected.user.email <> " a fresh confirmation email?"} optional>
+        Resend confirmation
+      </.action>
+
       <h6 class="mt-3">Accounts ({length(@selected.accounts)})</h6>
       <table class="table" id="admin-user-accounts">
         <tr :for={row <- @selected.accounts}>
