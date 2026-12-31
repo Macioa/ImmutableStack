@@ -59,9 +59,9 @@ AuthRepo.update_all(from(u in User), set: [confirmed_at: now])
 {:ok, globex} = Accounts.create_account(outsider, %{name: "Globex"})
 
 # Account admins: whoever creates an account is one, and they can make another
-{:ok, _} = Accounts.add_account_member(acme, second_account_admin)
+{:ok, _} = Accounts.add_account_member(acme, second_account_admin, by: account_admin, reason: "Joined the team")
 {:ok, _} = Offers.make_admin(acme, second_account_admin)
-{:ok, _} = Accounts.add_account_member(acme, member)
+{:ok, _} = Accounts.add_account_member(acme, member, by: account_admin, reason: "Joined the team")
 
 # The access tag the report entity needs
 %AccessTag{}
