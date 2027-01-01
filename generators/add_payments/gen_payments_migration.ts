@@ -13,12 +13,10 @@ import { generateFile } from "..";
 import type { PaymentsAppData } from "./payments_app_data";
 import { migration_timestamp } from "@/utils/migration_timestamp";
 
-const BASE_NAME = "create_billing_tables.exs";
-
-/** A rerun keeps the migration's first version, so Ecto never sees it twice */
-const migrationFilename = (dir: string) =>
-  (existsSync(dir) && readdirSync(dir).find((name) => name.endsWith(BASE_NAME))) ||
-  `${migration_timestamp()}_${BASE_NAME}`;
+/** A rerun keeps a migration's first version, so Ecto never sees it twice */
+const migrationFilename = (dir: string, baseName: string, { secondsLater = 0 } = {}) =>
+  (existsSync(dir) && readdirSync(dir).find((name) => name.endsWith(baseName))) ||
+  `${migration_timestamp({ secondsLater })}_${baseName}`;
 
 const PLAN_COLUMNS = `      add :name, :string, null: false
       add :description, :text
@@ -140,15 +138,119 @@ ${PLAN_COLUMNS}
 end
 `;
 
-const gen_payments_migration = async (data: PaymentsAppData) =>
-  generateFile(
-    {
-      dir: data.MigrationsDir,
-      filename: migrationFilename(data.MigrationsDir),
-      content: migration(data),
-    },
-    "gen_payments_migration",
-  );
+/** A migration of its own, so a project that ran the first one gets these columns on a rerun */
+const plan_changes_migration = ({
+  AppNameCamel,
+}: PaymentsAppData) => `defmodule ${AppNameCamel}.BillingRepo.Migrations.Add${AppNameCamel}ToBilling do
+  use Ecto.Migration
+
+  def change do
+    alter table(:subscription_plans) do
+      add :pricing, :string, null: false, default: "flat"
+      add :audience, :string, null: false, default: "both"
+      add :tier, :integer, null: false, default: 0
+      add :limits, :map, null: false, default: %{}
+    end
+
+    alter table(:subscriptions) do
+      add :quantity, :integer, null: false, default: 1
+      add :replaces_id, references(:subscriptions, type: :uuid, on_delete: :nilify_all)
+      add :credit_due, :decimal, precision: 12, scale: 2
+      add :credit_paid_at, :utc_datetime
+      add :switching_at, :utc_datetime
+    end
+
+    create index(:subscriptions, [:replaces_id])
+
+    alter table(:payments) do
+      add :kind, :string, null: false, default: "charge"
+      add :provider_invoice_id, :string
+      add :credit_used, :decimal, precision: 12, scale: 2, null: false, default: 0
+      add :refunded_amount, :decimal, precision: 12, scale: 2, null: false, default: 0
+    end
+
+    create unique_index(:payments, [:provider, :provider_invoice_id])
+
+    # An account keeps its newest open checkout, and none when it has a plan already
+    execute(
+      """
+      UPDATE subscriptions SET status = 'incomplete_expired'
+      WHERE status = 'incomplete' AND EXISTS (
+        SELECT 1 FROM subscriptions other
+        WHERE other.billing_account_id = subscriptions.billing_account_id
+          AND (other.status IN ('active', 'trialing', 'past_due', 'unpaid', 'paused')
+            OR (other.status = 'incomplete'
+              AND (other.inserted_at > subscriptions.inserted_at
+                OR (other.inserted_at = subscriptions.inserted_at AND other.id > subscriptions.id))))
+      )
+      """,
+      "SELECT 1"
+    )
+
+    execute(
+      """
+      UPDATE payments SET status = 'canceled'
+      WHERE status = 'pending' AND subscription_id IN (
+        SELECT id FROM subscriptions WHERE status = 'incomplete_expired'
+      )
+      """,
+      "SELECT 1"
+    )
+
+    create unique_index(:subscriptions, [:billing_account_id],
+             where: "status = 'incomplete'",
+             name: :subscriptions_open_checkout_index
+           )
+
+    # And its newest open purchase
+    execute(
+      """
+      UPDATE purchases SET status = 'canceled'
+      WHERE status = 'pending' AND EXISTS (
+        SELECT 1 FROM purchases other
+        WHERE other.billing_account_id = purchases.billing_account_id
+          AND other.status = 'pending'
+          AND (other.inserted_at > purchases.inserted_at
+            OR (other.inserted_at = purchases.inserted_at AND other.id > purchases.id))
+      )
+      """,
+      "SELECT 1"
+    )
+
+    execute(
+      """
+      UPDATE payments SET status = 'canceled'
+      WHERE status = 'pending' AND purchase_id IN (
+        SELECT id FROM purchases WHERE status = 'canceled'
+      )
+      """,
+      "SELECT 1"
+    )
+
+    create unique_index(:purchases, [:billing_account_id],
+             where: "status = 'pending'",
+             name: :purchases_open_checkout_index
+           )
+  end
+end
+`;
+
+const gen_payments_migration = async (data: PaymentsAppData) => {
+  const { MigrationsDir: dir } = data,
+    files = [
+      {
+        filename: migrationFilename(dir, "create_billing_tables.exs"),
+        content: migration(data),
+      },
+      {
+        filename: migrationFilename(dir, "add_plan_changes_to_billing.exs", { secondsLater: 1 }),
+        content: plan_changes_migration(data),
+      },
+    ];
+  return Promise.all(
+    files.map((file) => generateFile({ dir, ...file }, "gen_payments_migration")),
+  ).then((all) => all.flat());
+};
 
 /**
  * Every scenario at $0.50: plans for each coverage, a demo tree (Acme > East, West), an individual
@@ -161,7 +263,10 @@ const seeds = ({
   AuthRepo,
 }: PaymentsAppData) => `defmodule ${Web}.Payments.Seeds do
   @moduledoc """
-  Example billing data, every price $0.50, Stripe's minimum. Plans are offered to every account.
+  Example billing data, at $0.50, Stripe's minimum, or $1.00. Plans are offered to every account:
+  two tiers for one person and two for a group, one of them priced per member. Their limits are
+  examples for the app to read, see \`${Web}.Payments.Limits\`.
+
   The demo user demo@example.com owns Acme, which has two subaccounts, East and West:
 
     * individual subscription: Individual Monthly (coverage self) on Acme East, 2 payments
@@ -190,8 +295,40 @@ const seeds = ({
   @email "demo@example.com"
 
   @subscription_plans [
-    %{name: "Individual Monthly", description: "One account, billed monthly", coverage: "self", interval: "month"},
-    %{name: "Team Monthly", description: "An account and all its subaccounts, billed monthly", coverage: "subtree", interval: "month"}
+    %{
+      name: "Individual Monthly",
+      description: "One account, billed monthly",
+      coverage: "self",
+      audience: "solo",
+      tier: 1,
+      limits: %{"projects" => 3}
+    },
+    %{
+      name: "Individual Plus",
+      description: "One account with more room, billed monthly",
+      price: "1.00",
+      coverage: "self",
+      audience: "solo",
+      tier: 2,
+      limits: %{"projects" => 20}
+    },
+    %{
+      name: "Team Monthly",
+      description: "An account and all its subaccounts, billed monthly",
+      coverage: "subtree",
+      audience: "group",
+      tier: 3,
+      limits: %{"members" => 25, "projects" => 50}
+    },
+    %{
+      name: "Team Per Member",
+      description: "An account and all its subaccounts, billed monthly for each person",
+      coverage: "subtree",
+      audience: "group",
+      pricing: "per_member",
+      tier: 4,
+      limits: %{"projects" => 200}
+    }
   ]
 
   @purchase_plans [
@@ -220,7 +357,7 @@ const seeds = ({
 
   defp plan(schema, %{name: name} = attrs) do
     Repo.one(from p in schema, where: p.name == ^name and is_nil(p.billing_account_id)) ||
-      schema |> struct() |> schema.changeset(Map.merge(attrs, %{price: @price, currency: "USD"})) |> Repo.insert!()
+      schema |> struct() |> schema.changeset(Map.merge(%{price: @price, currency: "USD"}, attrs)) |> Repo.insert!()
   end
 
   defp seed_tree do

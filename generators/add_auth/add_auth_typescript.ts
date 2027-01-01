@@ -116,15 +116,17 @@ const loginUser = (
 // ** IMMUTABLE User REQUEST_API a1b2c3d4-e5f6-7890-abcd-ef1234567890 **
 
 // ** IMMUTABLE User REQUEST_API b2c3d4e5-f6a7-8901-bcde-f12345678901 **
+/** An invitation token joins the new user to the account it is for */
 const registerUser = (
   userData: { email: string; password: string },
   dispatch: Dispatch,
+  invitation?: string | null,
 ) =>
   authRequest(
     "users/register",
     {
       method: "POST",
-      body: JSON.stringify({ user: userData }),
+      body: JSON.stringify({ user: userData, ...(invitation ? { invitation } : {}) }),
     },
     dispatch,
     "registerUser",
@@ -210,12 +212,17 @@ const initiateOAuth = (
 const REFRESH_RETRY_MS = 300;
 
 /** The session keeps its account on the server, so a refresh sends no body and keeps it */
+/** keepalive: a page reload mid-request would lose the new refresh cookie, with the old one spent */
 const tokenRequest = (dispatch: Dispatch, body?: object) =>
   authAPI<{ expires_in: number }>(
     {
       name: "refreshAccessToken",
       route: "api/users/token",
-      options: { method: "POST", ...(body ? { body: JSON.stringify(body) } : {}) },
+      options: {
+        method: "POST",
+        keepalive: true,
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      },
       skipRefresh: true,
     },
     dispatch,
@@ -225,17 +232,18 @@ const ROTATED_BY_PARALLEL_REFRESH = 409;
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const refreshAccessToken = (
-  dispatch: Dispatch,
-  { retries = 1 }: { retries?: number } = {},
-): Promise<boolean> =>
-  tokenRequest(dispatch)
-    .then(() => true)
-    .catch((error: RequestError) =>
-      error.status === ROTATED_BY_PARALLEL_REFRESH && retries > 0
-        ? wait(REFRESH_RETRY_MS).then(() => refreshAccessToken(dispatch, { retries: retries - 1 }))
-        : false,
-    );
+/** Asks once more when a parallel refresh spent the cookie: the browser has the new one by then */
+const retryAfterRotation = <Answer,>(request: () => Promise<Answer>): Promise<Answer> =>
+  request().catch((error: RequestError) => {
+    if (error.status !== ROTATED_BY_PARALLEL_REFRESH) throw error;
+    return wait(REFRESH_RETRY_MS).then(request);
+  });
+
+const refreshAccessToken = (dispatch: Dispatch): Promise<boolean> =>
+  retryAfterRotation(() => tokenRequest(dispatch)).then(
+    () => true,
+    () => false,
+  );
 
 /**
  * Moves the session to an account (null: back to the default one). The server signs it into the
@@ -246,10 +254,12 @@ const switchAccount = (
   accountId: string | null,
   { includeSubAccounts = false }: { includeSubAccounts?: boolean } = {},
 ) =>
-  tokenRequest(dispatch, {
-    account_id: accountId,
-    scope: includeSubAccounts ? "subtree" : "self",
-  }).then(() => requestCurrentUser(dispatch));
+  retryAfterRotation(() =>
+    tokenRequest(dispatch, {
+      account_id: accountId,
+      scope: includeSubAccounts ? "subtree" : "self",
+    }),
+  ).then(() => requestCurrentUser(dispatch));
 
 const restoreSession = (dispatch: Dispatch): Promise<boolean> =>
   requestCurrentUser(dispatch).then(
@@ -337,6 +347,20 @@ it("retries once after a 409 from a parallel rotation", async () => {
   );
 
   await expect(refreshAccessToken(dispatch)).resolves.toBe(true);
+});
+
+it("switches the account after a parallel rotation, and outlives a page reload", async () => {
+  const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json(409, { error: "Refresh token already rotated" }))
+      .mockResolvedValueOnce(json(200, { expires_in: 900 }))
+      .mockResolvedValueOnce(json(200, { data: user })),
+    sent = (call: number) => fetchMock.mock.calls[call][1];
+  vi.stubGlobal("fetch", fetchMock);
+
+  await switchAccount(vi.fn(), "a1");
+  expect(sent(1)).toEqual(sent(0));
+  expect(sent(1)).toMatchObject({ body: expect.stringContaining("a1"), keepalive: true });
 });
 
 it("answers false when the refresh cookie is gone", async () => {

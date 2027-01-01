@@ -10,6 +10,8 @@ export { add_auth_email } from "./add_auth_email";
 export { add_auth_require_2fa } from "./add_auth_require_2fa";
 export { add_auth_security_runtime } from "./add_auth_security_runtime";
 export { add_auth_accounts_config } from "./add_auth_accounts_config";
+export { add_auth_asset_stream_config } from "./add_auth_asset_stream_config";
+export { add_auth_notice_mailer } from "./add_auth_notice_mailer";
 export {
   add_auth_ui_dependencies,
   add_auth_to_ui,

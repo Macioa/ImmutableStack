@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 /**
- * The second suite: checks what the first one (run.mjs) can't, on this computer. Live keys from
- * Infisical cloud, Postgres, TimescaleDB, Kafka, a cluster, mobile, Docker and Terraform files.
- * Results go to test/output/local. Nothing outside test/ changes, and Infisical is only read.
+ * The second suite: checks what the first one (run.mjs) can't, on this computer. A local
+ * Infisical, emulators of AWS, GCP and Azure, Postgres, TimescaleDB, Kafka, a cluster, mobile, Docker and Terraform files.
+ * Results go to test/output/local. Nothing outside test/ changes. Sign-in and payment checks use the
+ * test keys in Infisical cloud, when its CLI is logged in here.
  *
- * Needs Node 22 or newer, git, Postgres with pgvector, and the Infisical CLI logged in. Docker and
- * Terraform are optional: a check without its key or tool is a warning, not a failure.
+ * Needs Node 22 or newer, git, Postgres with pgvector, Docker, Elixir and the AWS CLI. Terraform is
+ * optional: a check without its key or tool is a warning, not a failure. The clouds take most of the
+ * time, about 30 minutes each.
  *
  * Usage: node test/local.mjs [--reuse] [--only text]
  * --reuse checks the sample made by the last run instead of making a new one.
@@ -34,15 +36,17 @@ const SAVED_FILE = join(WORK_DIR, "last_run.json");
 const NOT_TESTED = {
   why: "These need a person, a phone or a paid account.",
   items: [
-    [
-      "Signing in at a provider",
-      "providers block automated sign-ins; the keys are checked instead",
-    ],
-    ["Paying with PayPal", "a person has to log in and approve it; its page is checked"],
-    ["Webhooks from a provider", "it can't reach this computer; a signed copy is checked"],
+    ["Signing in at a provider", "providers have no emulator and block automated sign-ins"],
+    ["Paying with real money", "only test keys are used, so no real money moves"],
+    ["Webhooks from a provider", "it can't reach this computer"],
     ["Real email", "email goes to Mailpit, the local inbox"],
     ["Android and iOS builds", "need an emulator or a phone; the web build is checked"],
-    ["Deploying to a cloud", "the Terraform files are checked, not applied"],
+    ["Deploying to a real cloud", "releases are deployed to local emulators"],
+    [
+      "Deploying to GCP and Azure in one go, and planning again",
+      "not supported yet; what stops it is put right by hand, then the deployment is checked",
+    ],
+    ["Terraform destroy on its own", "not supported yet; what stops it is cleared first"],
   ],
 };
 
@@ -101,7 +105,7 @@ const startService = async ({ step, cleanups }, name, action) => {
 
 const startServices = async (context) => {
   const { infisical, services } = context.modules.local,
-    keys = await startService(context, "Read key names from Infisical", infisical.connectInfisical),
+    keys = await startService(context, "Start the local Infisical", infisical.connectInfisical),
     postgres = await startService(context, "Start Postgres", services.startPostgres),
     containers = await startService(
       context,
@@ -154,7 +158,11 @@ const checkApp = async (context, services) => {
 
 const checkDocker = async (context, services) => {
   const { newPage, close } = await context.modules.browser.openBrowser("about:blank");
-  await runChecks(context.modules.dockerChecks, context, { newPage, ...services }).finally(close);
+  await runChecks(context.modules.dockerChecks, context, {
+    newPage,
+    commit: context.commit,
+    ...services,
+  }).finally(close);
 };
 
 const checkSample = async (context, services) => {

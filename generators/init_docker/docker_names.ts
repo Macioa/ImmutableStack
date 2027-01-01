@@ -37,6 +37,9 @@ const IMAGES = {
 };
 
 const CONTAINER_PORT = 4000;
+/** Public authorities plus those of RDS, which no public list holds: in every Elixir image */
+const AWS_DB_CA_FILE = "/etc/ssl/aws-databases.pem";
+const RDS_AUTHORITIES = "https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem";
 const SYNTAX = "# syntax=docker/dockerfile:1";
 
 const pgStage = (aspects: DbAspect[]) =>
@@ -72,6 +75,8 @@ const databases = (components: Component[]) => components.filter(({ kind }) => k
 export {
   IMAGES,
   CONTAINER_PORT,
+  AWS_DB_CA_FILE,
+  RDS_AUTHORITIES,
   SYNTAX,
   pgStage,
   baseStages,

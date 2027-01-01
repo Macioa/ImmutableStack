@@ -44,7 +44,6 @@ const PANELS = app("", "lib", "typescript", "components", "E2EPanels.tsx");
 /** Acme pays for a plan that covers its subaccounts */
 const BILLING_SEEDS = `
 # Plans, and a team subscription for Acme
-Application.ensure_all_started(:sample_billing_db)
 alias BillingWeb.Payments
 alias BillingWeb.Payments.Subscription
 
@@ -130,13 +129,13 @@ const prepareLocal = () => {
   addChat();
   addQueueRoute();
   ["announce", "record_event"].forEach(saveFromWorker);
-  writeFileSync(SEEDS, seedsFile() + BILLING_SEEDS);
+  writeFileSync(SEEDS, seedsFile({ apps: ["sample_billing_db"] }) + BILLING_SEEDS);
   keepEmailLocal();
   stopReloading();
   setKafka();
 };
 
-const localEnv = ({ port, projectId, docker, metricsPort }) => ({
+const localEnv = ({ port, infisical, docker, metricsPort }) => ({
   PORT: String(PORTS.web),
   AUTH_PORT: String(PORTS.auth),
   BILLING_PORT: String(PORTS.billing),
@@ -144,7 +143,7 @@ const localEnv = ({ port, projectId, docker, metricsPort }) => ({
   DATABASE_PORT: String(port),
   CLUSTER_HOSTS: NODES.join(","),
   ERL_EPMD_PORT: EPMD_PORT,
-  INFISICAL_PROJECT_ID: projectId,
+  ...infisical,
   NO_BROWSER: "1",
   ...(docker ? { METRICS_DATABASE_PORT: String(metricsPort) } : {}),
 });

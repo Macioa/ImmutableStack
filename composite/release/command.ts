@@ -9,7 +9,7 @@
  * await run_release(appData, { env: "prod", names: "web,api", cloud: "gcp", platform: "android" });
  * ```
  */
-import { release, PLATFORMS, type Platform } from "@/composite/release/release";
+import { release, PLATFORMS, type Platform, type ReleaseOpts } from "@/composite/release/release";
 import {
   CLOUDS,
   type Cloud,
@@ -23,10 +23,21 @@ import { exitWithUsage, fail, isEnvName } from "@/utils/command";
 import { setUmbrellaDirCache, writeLog } from "@/utils/history_cache";
 import { log } from "@/utils/logger";
 
-type RunReleaseArgs = { env: string; names: string; cloud?: string; platform: string };
+/** release's options as typed on the command line, before the names, cloud and platform are checked */
+type RunReleaseArgs = Omit<ReleaseOpts, "names" | "cloud" | "platform"> & {
+  env: string;
+  names: string;
+  cloud?: string;
+  platform: string;
+};
 
-const exit_if_bad_release_args = ({ env, cloud, platform }: RunReleaseArgs, usage: string[]) => {
+const exit_if_bad_release_args = (
+  { env, cloud, platform, isPublic, force }: RunReleaseArgs,
+  usage: string[],
+) => {
   if (!isEnvName(env)) return exitWithUsage(usage);
+  if ((isPublic || force) && !cloud)
+    return fail(`-public and -force change a release's Terraform: add -cloud ${CLOUDS.join("|")}`);
   if (cloud && !CLOUDS.includes(cloud as Cloud))
     return fail(`-cloud must be one of: ${CLOUDS.join(", ")}`);
   if (!PLATFORMS.includes(platform as Platform))
@@ -47,12 +58,16 @@ const warn_queues_missing_from_terraform = (appData: AppData, releaseData: Relea
     log({ level: 1, color: "YELLOW" }, `\nWARNING: ${warning}`),
   );
 
-const run_release = async (appData: AppData, { env, names, cloud, platform }: RunReleaseArgs) => {
+const run_release = async (
+  appData: AppData,
+  { env, names, cloud, platform, ...options }: RunReleaseArgs,
+) => {
   const _cache = setUmbrellaDirCache(appData.UmbrellaDir),
     { releaseData, files, error, notes } = await release(appData, env, {
       names: names.split(",").filter(Boolean),
       cloud: cloud as Cloud,
       platform: platform as Platform,
+      ...options,
     });
   if (!releaseData.components.length) return fail(`No components match: ${names}`);
   if (error) return fail(error);
@@ -65,7 +80,7 @@ const run_release = async (appData: AppData, { env, names, cloud, platform }: Ru
     { level: 1, color: "GREEN" },
     files.length
       ? `\n\nRelease written:\n${files.map((f) => `  ${f}`).join("\n")}\n`
-      : `\n\nRelease files already exist for ${env}: left as they are.\n`,
+      : `\n\nRelease files already exist for ${env}: left as they are.${cloud ? " -force rewrites main.tf." : ""}\n`,
   );
 };
 

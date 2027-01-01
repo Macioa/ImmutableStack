@@ -55,10 +55,11 @@ const add_auth_passkey_handler = async ({
   alias Ithibati.Identity.{Grant, Instance, Invitations, Passkeys}
 
   alias ${ApiNameCamel}.Accounts
+  alias ${ApiNameCamel}.Accounts.AccountInvitations
   alias ${ApiNameCamel}.Accounts.Recovery
   alias ${ApiNameCamel}.Accounts.TwoFactor
   alias ${ApiNameCamel}.Accounts.User
-  alias ${ApiNameCamel}.UserAuth
+  alias ${ApiNameCamel}.{UserAuth, UserSessionJSONController}
 
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
@@ -105,13 +106,14 @@ const add_auth_passkey_handler = async ({
   def register(conn, key_attrs, email, params) do
     Multi.new()
     |> Multi.insert(:account, User.identifier_changeset(%User{}, %{"email" => email}))
-    |> accept_invitation(params)
+    |> AccountInvitations.accept(params["token"])
     |> Accounts.claim_first_account(get_session(conn, :initial_claim_authorization))
     |> Accounts.create_personal_account()
     |> Grant.with_key_and_codes(key_attrs, count: Recovery.count())
     |> Repo.transaction()
     |> case do
-      {:ok, %{account: user, recovery_codes: codes}} ->
+      {:ok, %{account: user, recovery_codes: codes} = changes} ->
+        AccountInvitations.announce(changes)
         {:ok, verify_email_or(conn, user, &signed_in(&1, user, %{recovery_codes: codes}))}
 
       {:error, :account, changeset, _} ->
@@ -123,7 +125,8 @@ const add_auth_passkey_handler = async ({
   end
 
   @impl true
-  def authenticate(_conn, %User{locked_at: %DateTime{}}), do: {:error, :user_locked}
+  def authenticate(conn, %User{locked_at: %DateTime{}} = user),
+    do: {:ok, UserSessionJSONController.user_locked(conn, user)}
 
   def authenticate(conn, user), do: {:ok, verify_email_or(conn, user, &signed_in(&1, user))}
 
@@ -137,22 +140,15 @@ const add_auth_passkey_handler = async ({
   end
 
   @impl true
-  def recovered(_conn, %User{locked_at: %DateTime{}}, _fresh), do: {:error, :user_locked}
+  def recovered(conn, %User{locked_at: %DateTime{}} = user, fresh) when fresh != nil,
+    do: {:ok, UserSessionJSONController.user_locked(conn, user, %{recovery_codes: fresh})}
+
   def recovered(conn, user, nil), do: authenticate(conn, user)
   def recovered(conn, user, fresh), do: {:ok, signed_in(conn, user, %{recovery_codes: fresh})}
 
   @impl true
   def relying_party(_conn, {rp_id, origin}),
     do: {rp_id, Enum.uniq([origin | Application.get_env(:${AppNameSnake}, CORSPlug)[:origin] || []])}
-
-  defp accept_invitation(multi, %{"token" => token}) do
-    case Invitations.fetch(token) do
-      nil -> Multi.error(multi, :invitation, :invalid_invitation)
-      invitation -> Invitations.accept(multi, invitation)
-    end
-  end
-
-  defp accept_invitation(multi, _params), do: multi
 
   defp signed_in(conn, user, extra \\\\ %{}) do
     conn = UserAuth.log_in_user_json(conn, user)
@@ -188,7 +184,8 @@ const add_auth_invitation_schema = async ({
       content: `defmodule ${ApiNameCamel}.Accounts.Invitation do
   @moduledoc """
   Ecto schema for an invitation: an emailed, single-use link that lets a new user register
-  (through Ithibati).
+  (through Ithibati). With an account_id, accepting it joins that account too, see
+  \`${ApiNameCamel}.Accounts.AccountInvitations\`.
 
   ## Examples
 
@@ -202,14 +199,20 @@ const add_auth_invitation_schema = async ({
     format: Ithibati.Schema.Identifier.email_format()
 
   @primary_key {:id, :binary_id, autogenerate: true}
+  @foreign_key_type :binary_id
 
   schema "invitations" do
     ithibati_invitation()
+    belongs_to(:account, ${ApiNameCamel}.Accounts.Account)
     timestamps(type: :utc_datetime_usec)
   end
 
   @doc "Casts and validates an invitation."
-  def changeset(invitation, attrs, opts \\\\ []), do: invitation_changeset(invitation, attrs, opts)
+  def changeset(invitation, attrs, opts \\\\ []) do
+    invitation
+    |> invitation_changeset(attrs, opts)
+    |> Ecto.Changeset.update_change(:note, &${ApiNameCamel}.Accounts.PlainText.clean/1)
+  end
 end
 `,
     },
@@ -394,12 +397,13 @@ const add_auth_invitation_json_controller = async ({
 
   alias Ithibati.Identity.Invitations
 
-  alias ${ApiNameCamel}.Accounts.{Invitation, UserNotifier}
+  alias ${ApiNameCamel}.Accounts.{AccountInvitations, Invitation, UserNotifier}
+  alias ${ApiNameCamel}.AdminChange
 
   alias ${AppNameCamel}.AuthRepo, as: Repo
   alias ImmSpecNSwag.ImmErrorBody, as: ErrorBody
 
-  alias ${ApiNameCamel}.ApiSchemas
+  alias ${ApiNameCamel}.{AccountErrors, ApiSchemas}
 
   Module.register_attribute(__MODULE__, :field_types, persist: true)
   @field_types data: {:array, {:map, :string}}
@@ -420,7 +424,7 @@ const add_auth_invitation_json_controller = async ({
           200 => %{
             type: "object",
             required: ["data"],
-            properties: %{data: ApiSchemas.invitation() |> Map.update!(:required, &["token" | &1]) |> put_in([:properties, :token], %{type: "string"})}
+            properties: %{data: ApiSchemas.created_invitation()}
           }
         }
       },
@@ -434,24 +438,28 @@ const add_auth_invitation_json_controller = async ({
   @doc "POST /api/invitations: creates an invitation and emails its link."
   @auth access: ["invitations"]
   def create(conn, params) do
-    %Invitation{invited_by_id: conn.assigns.current_user.id}
-    |> Invitation.changeset(params, addressed: Map.has_key?(params, "email"))
-    |> Repo.insert()
-    |> case do
+    case AccountInvitations.invite_to_register(params, by: conn.assigns.current_user) do
       {:ok, invitation} ->
         email_invitation(conn, invitation)
         json(conn, ${ApiNameCamel}.ResponseBodies.data(${ApiNameCamel}.ResponseBodies.created_invitation(invitation)))
 
-      {:error, changeset} ->
+      {:error, %Ecto.Changeset{} = changeset} ->
         conn |> put_status(:unprocessable_entity) |> json(ErrorBody.field_errors(changeset))
+
+      error ->
+        AccountErrors.fail(conn, error)
     end
   end
 
   @doc "DELETE /api/invitations/:id: revokes an invitation."
   @auth access: ["invitations"]
   def delete(conn, %{"id" => id}) do
-    Invitation |> Repo.get!(id) |> Invitations.withdraw()
-    json(conn, ${ApiNameCamel}.ResponseBodies.status("withdrawn"))
+    opts = Keyword.put(AdminChange.by(conn), :as, :inviter)
+
+    case Invitation |> Repo.get!(id) |> AccountInvitations.withdraw(opts) do
+      {:ok, _withdrawn} -> json(conn, ${ApiNameCamel}.ResponseBodies.status("withdrawn"))
+      error -> AccountErrors.fail(conn, error)
+    end
   end
 
   defp email_invitation(_conn, %Invitation{email: nil}), do: :ok
@@ -567,11 +575,7 @@ end
     "add_auth_setup_code_task",
   );
 
-const add_auth_credo = async ({
-  AppDir,
-  AppNameSnake,
-  ApiNameSnake,
-}: ApiAppData) =>
+const add_auth_credo = async ({ AppDir, AppNameSnake, ApiNameSnake }: ApiAppData) =>
   generateFile(
     {
       dir: join(AppDir || "", `${AppNameSnake}_${ApiNameSnake}`),
@@ -1139,11 +1143,7 @@ end
     "add_auth_operator_guard_test",
   );
 
-const add_auth_browser_test = async ({
-  WebDir,
-  AppNameCamel,
-  ApiNameCamel,
-}: ApiAppData) =>
+const add_auth_browser_test = async ({ WebDir, AppNameCamel, ApiNameCamel }: ApiAppData) =>
   generateFile(
     {
       dir: join(WebDir || "", `test/browser`),
@@ -1400,11 +1400,7 @@ end
     "add_auth_web_test_helper",
   );
 
-const add_auth_passkey_requests = async ({
-  LibDir,
-  AppNameSnake,
-  ApiNameSnake,
-}: ApiAppData) =>
+const add_auth_passkey_requests = async ({ LibDir, AppNameSnake, ApiNameSnake }: ApiAppData) =>
   generateFile(
     {
       dir: join(LibDir || "", `lib/typescript/requests`),

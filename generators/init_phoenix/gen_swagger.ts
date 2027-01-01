@@ -38,10 +38,7 @@ const webSwagger = (
 
 const apiSwagger = (
   { AppDir, AppNameSnake }: AppData,
-  {
-    ApiNameSnake,
-    ApiNameCamel,
-  }: { ApiNameSnake: string; ApiNameCamel: string },
+  { ApiNameSnake, ApiNameCamel }: { ApiNameSnake: string; ApiNameCamel: string },
 ): SwaggerApp => {
   const app = `${AppNameSnake}_${ApiNameSnake}`,
     libDir = join(AppDir || "", app, "lib", app);

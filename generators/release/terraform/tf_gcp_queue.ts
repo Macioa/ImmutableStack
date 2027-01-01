@@ -7,14 +7,14 @@
  * @example
  * ```ts
  * import { gcpQueues, serviceAccountName } from "@/generators/release/terraform/tf_gcp_queue";
- * const tf = gcpQueues(appData, release, releaseQueues(appData, release, "gcp"), dbHost);
+ * const tf = gcpQueues(appData, release, releaseQueues(appData, release, "gcp"), settings);
  * ```
  */
 import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
 import { CONTAINER_PORT } from "@/generators/init_docker/docker_names";
 import { toUpperCamel } from "@/utils/string";
-import { cloudName, dbSecretsFirst, releaseEnv } from "./tf_common";
+import { cloudName, releaseEnv, savedSettingsFirst, type Setting } from "./tf_common";
 import { envBlocks, hclName } from "./hcl";
 import { functionWorkers, queueOfWorker, type ReleaseQueue } from "./tf_queues";
 import type { Release } from "../gen_release_dockerfile";
@@ -31,9 +31,9 @@ const accountId = (...parts: string[]) =>
 
 const serviceAccountName = (component: Component) => `${component.name}_sa`;
 
-/** imm_queue routes a push by this name: the queue id, or "<id>.<worker module>" on a pub_sub */
-const subscriptionName = ({ id, type }: ReleaseQueue, worker: Component) =>
-  type === "queue" ? id : `${id}.${toUpperCamel(worker.app)}`;
+/** imm_queue routes a push by this name: the queue's, or "<queue>.<worker module>" on a pub_sub */
+const subscriptionName = ({ cloudId, type }: ReleaseQueue, worker: Component) =>
+  type === "queue" ? cloudId : `${cloudId}.${toUpperCamel(worker.app)}`;
 
 const topicRef = ({ id, owned }: ReleaseQueue, suffix: string = "") =>
   owned
@@ -43,20 +43,20 @@ const topicRef = ({ id, owned }: ReleaseQueue, suffix: string = "") =>
 /** Created by the release holding the queue's app; any other release looks them up by name */
 const broker = (q: ReleaseQueue) =>
   q.owned
-    ? `# Named by the queue id, as imm_queue finds it
+    ? `# Named as imm_queue finds it
 resource "google_pubsub_topic" "${hclName(q.id)}" {
-  name       = "${q.id}"
+  name       = "${q.cloudId}"
   depends_on = [google_project_service.apis]
 }
 
 resource "google_pubsub_topic" "${hclName(q.id)}_dlq" {
-  name       = "${q.id}-dlq"
+  name       = "${q.cloudId}-dlq"
   depends_on = [google_project_service.apis]
 }
 
 # Holds dead letters until someone reads them: a topic without a subscription drops them
 resource "google_pubsub_subscription" "${hclName(q.id)}_dlq" {
-  name                       = "${q.id}-dlq"
+  name                       = "${q.cloudId}-dlq"
   topic                      = google_pubsub_topic.${hclName(q.id)}_dlq.id
   message_retention_duration = "604800s"
   expiration_policy {
@@ -64,11 +64,11 @@ resource "google_pubsub_subscription" "${hclName(q.id)}_dlq" {
   }
 }`
     : `data "google_pubsub_topic" "${hclName(q.id)}" {
-  name = "${q.id}"
+  name = "${q.cloudId}"
 }
 
 data "google_pubsub_topic" "${hclName(q.id)}_dlq" {
-  name = "${q.id}-dlq"
+  name = "${q.cloudId}-dlq"
 }`;
 
 const publishGrant = (q: ReleaseQueue) => (publisher: Component) =>
@@ -95,7 +95,7 @@ const VPC_ACCESS = `    vpc_access {
     }`;
 
 const cloudRunWorker =
-  (appData: AppData, release: Release, queues: ReleaseQueue[], dbHost: (db: Component) => string) =>
+  (appData: AppData, release: Release, queues: ReleaseQueue[], settings: Setting[]) =>
   (worker: Component) => {
     const { env } = release,
       q = queueOfWorker(queues, worker),
@@ -112,7 +112,7 @@ resource "google_cloud_run_v2_service" "${worker.name}" {
   name       = "${cloudName(env, appData.AppNameSnake, worker.name)}"
   location   = var.region
   ingress    = "INGRESS_TRAFFIC_INTERNAL_ONLY"
-  depends_on = [${["google_project_service.apis", ...dbSecretsFirst(release)].join(", ")}]
+  depends_on = [${["google_project_service.apis", ...savedSettingsFirst(release, settings)].join(", ")}]
   template {
     service_account = google_service_account.${sa}.email
     scaling {
@@ -129,7 +129,7 @@ resource "google_cloud_run_v2_service" "${worker.name}" {
           path = "/healthz"
         }
       }
-${envBlocks(releaseEnv(appData, release, worker, { dbHost }))}
+${envBlocks(releaseEnv(appData, release, worker, settings))}
     }
 ${VPC_ACCESS}
   }
@@ -204,7 +204,7 @@ const gcpQueues = (
   appData: AppData,
   release: Release,
   queues: ReleaseQueue[],
-  dbHost: (db: Component) => string,
+  settings: Setting[],
 ) => {
   const publishers = [...new Set(queues.flatMap((q) => q.publishers))];
   return queues.length
@@ -213,7 +213,7 @@ const gcpQueues = (
         ...queues.map(broker),
         ...publishers.map(publisherAccount(appData, release)),
         ...queues.flatMap((q) => q.publishers.map(publishGrant(q))),
-        ...functionWorkers(queues).map(cloudRunWorker(appData, release, queues, dbHost)),
+        ...functionWorkers(queues).map(cloudRunWorker(appData, release, queues, settings)),
       ].join("\n\n")
     : "";
 };

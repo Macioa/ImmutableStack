@@ -18,8 +18,9 @@ const add_auth_team_panel = async ({ AuthAccountUiDir }: ApiAppData) => {
     content = `/**
  * Profile panel: every account the user belongs to as a tree on the left, sub-accounts under their
  * parents, and the members of the account picked there on the right, each saying
- * which account shares them. Buttons to add or remove members, rename, move, transfer or delete
- * only show on an account the user is an admin of.
+ * which account shares them. Buttons to add, invite or remove members, rename, move, transfer or delete
+ * only show on an account the user is an admin of. Each asks for a reason, which the people it
+ * affects are emailed.
  *
  * @module components/auth/account/TeamPanel
  * @example
@@ -29,7 +30,7 @@ const add_auth_team_panel = async ({ AuthAccountUiDir }: ApiAppData) => {
  * \`\`\`
  */
 import React, { useCallback, useEffect, useState } from "react";
-import { Button, Form, Input, List, Popconfirm, Select, Tag } from "antd";
+import { Button, Form, Input, List, Select, Tag } from "antd";
 import { useDispatch, useSelector } from "react-redux";
 import type { Dispatch } from "redux";
 import {
@@ -51,8 +52,10 @@ import {
 } from "../../../state/User";
 import { reloadPage } from "../../../utils/reload";
 import { attemptAccount } from "./accountErrors";
+import { AccountInvitations } from "./AccountInvitations";
 import { NewAccountModal } from "./NewAccountModal";
 import { PanelHeader, type PanelProps } from "./panel";
+import { useReason } from "./useReason";
 
 type Action = "rename" | "move" | "transfer" | null;
 
@@ -83,11 +86,13 @@ export const TeamPanel: React.FC<PanelProps> = () => {
     [action, setAction] = useState<Action>(null),
     [creating, setCreating] = useState(false),
     [form] = Form.useForm(),
+    { ask, dialog } = useReason(),
     isOwner = account?.role === "owner",
     isAdmin = !!account?.admin,
     beneath = descendantIds(accounts, id),
     parents = accounts.filter((a) => a.admin && a.id !== id && !beneath.includes(a.id as string)),
     candidates = members.filter((m) => !m.inherited && m.role !== "owner"),
+    affectsOthers = members.some((m) => m.user_id !== me) || beneath.length > 0,
     accountName = (from: string | null) =>
       accounts.find((a) => a.id === from)?.name || "a parent account",
     currentId = current?.id as string,
@@ -106,15 +111,18 @@ export const TeamPanel: React.FC<PanelProps> = () => {
         .then(load)
         .catch(ignoreShownError),
     add = ({ email }: { email: string }) =>
-      attemptAccount(addAccountMember(id, email))
-        .then(() => form.resetFields())
-        .then(load)
-        .catch(ignoreShownError),
-    remove = () =>
+      ask({ title: \`Add \${email}?\` }, (reason) =>
+        attemptAccount(addAccountMember(id, email, reason))
+          .then(() => form.resetFields())
+          .then(load)
+          .catch(ignoreShownError),
+      ),
+    remove = (reason: string) =>
       id !== currentId
-        ? runThenReload(deleteAccount(id)).then(() => setPicked(null))
+        ? runThenReload(deleteAccount(id, { reason })).then(() => setPicked(null))
         : attemptAccount(
             deleteAccount(id, {
+              reason,
               beforePurge: () =>
                 switchAccount(dispatch, accounts.find((a) => a.id !== id)?.id || null),
             }),
@@ -124,15 +132,23 @@ export const TeamPanel: React.FC<PanelProps> = () => {
     memberActions = (member: AccountMember) => {
       if (member.inherited || !isAdmin || member.role === "owner") return [];
       return [
-        <Popconfirm
+        <Button
           key="remove"
-          title={\`Remove \${member.email}?\`}
-          onConfirm={() => runThenReload(removeAccountMember(id, member.user_id))}
+          size="small"
+          danger
+          onClick={() =>
+            ask(
+              {
+                title: \`Remove \${member.email}?\`,
+                needed: member.user_id !== me,
+                danger: true,
+              },
+              (reason) => runThenReload(removeAccountMember(id, member.user_id, reason)),
+            )
+          }
         >
-          <Button size="small" danger>
-            Remove
-          </Button>
-        </Popconfirm>,
+          Remove
+        </Button>,
       ];
     },
     newAccount = (
@@ -212,6 +228,7 @@ export const TeamPanel: React.FC<PanelProps> = () => {
                   Add member
                 </Button>
               </Form>
+              <AccountInvitations accountId={id} />
               <div className="account-actions">
                 {newAccount}
                 <Button onClick={() => setAction("rename")}>Rename</Button>
@@ -219,13 +236,22 @@ export const TeamPanel: React.FC<PanelProps> = () => {
                 {isOwner && (
                   <>
                     <Button onClick={() => setAction("transfer")}>Transfer ownership</Button>
-                    <Popconfirm
-                      title={\`Delete \${account.name}?\`}
-                      description="Its data is deleted for every member."
-                      onConfirm={remove}
+                    <Button
+                      danger
+                      onClick={() =>
+                        ask(
+                          {
+                            title: \`Delete \${account.name}?\`,
+                            note: "Its data is deleted for every member.",
+                            needed: affectsOthers,
+                            danger: true,
+                          },
+                          remove,
+                        )
+                      }
                     >
-                      <Button danger>Delete account</Button>
-                    </Popconfirm>
+                      Delete account
+                    </Button>
                   </>
                 )}
               </div>
@@ -236,7 +262,11 @@ export const TeamPanel: React.FC<PanelProps> = () => {
             <Form
               className="account-actions"
               initialValues={{ name: account.name }}
-              onFinish={({ name }) => runThenReload(renameAccount(id, name))}
+              onFinish={({ name }) =>
+                ask({ title: \`Rename to \${name}?\`, needed: affectsOthers }, (reason) =>
+                  runThenReload(renameAccount(id, name, reason)),
+                )
+              }
             >
               <Form.Item name="name" rules={[{ required: true, whitespace: true, max: 120 }]}>
                 <Input aria-label="Account name" />
@@ -248,7 +278,14 @@ export const TeamPanel: React.FC<PanelProps> = () => {
             <Form
               className="account-actions"
               onFinish={({ parent }) =>
-                runThenReload(moveAccount(id, parent === TOP_LEVEL ? null : parent))
+                ask(
+                  {
+                    title: \`Move \${account.name}?\`,
+                    needed: affectsOthers || parent !== TOP_LEVEL,
+                  },
+                  (reason) =>
+                    runThenReload(moveAccount(id, parent === TOP_LEVEL ? null : parent, reason)),
+                )
               }
             >
               <Form.Item name="parent" rules={[{ required: true }]}>
@@ -268,7 +305,11 @@ export const TeamPanel: React.FC<PanelProps> = () => {
           {isOwner && action === "transfer" && (
             <Form
               className="account-actions"
-              onFinish={({ user_id }) => runThenReload(transferAccountOwnership(id, user_id))}
+              onFinish={({ user_id }) =>
+                ask({ title: \`Transfer \${account.name}?\` }, (reason) =>
+                  runThenReload(transferAccountOwnership(id, user_id, reason)),
+                )
+              }
             >
               <Form.Item name="user_id" rules={[{ required: true }]}>
                 <Select
@@ -286,6 +327,7 @@ export const TeamPanel: React.FC<PanelProps> = () => {
           )}
         </div>
       </div>
+      {dialog}
     </>
   );
 };
@@ -396,13 +438,28 @@ const sentences: Record<string, string> = {
   unknown_tag: "One of those tags does not exist",
   unknown_group: "One of those groups does not exist",
   locked: "Every account keeps its admin access",
+  member_limit: "This account's plan has no room for more members",
+  invalid_invitation: "That invitation has expired or was used already",
+  identifier_mismatch: "That invitation is for another email",
+  not_an_account_invitation: "That invitation is for registering, and you have a user already",
+  reason_required: "Give a reason: this affects someone else",
+  reason_too_long: "That reason is too long",
+  already_appealed: "Your appeal is waiting for an answer already",
+  already_decided: "That appeal was decided already",
+  own_appeal: "Someone else has to decide your own appeal",
+  outdated: "That was undone already, so there is nothing to appeal",
+  not_dismissable: "Only the notice of a removal can be dismissed",
+  account_disabled: "That account is disabled",
+  invalid_token: "Sign in again to appeal: this page is too old",
   "User not found": "There is no user with that email",
 };
+
+export const sentenceOf = (error: string) => sentences[error] || error;
 
 /** Shows the server's error as a sentence and passes the failure on. */
 export const attemptAccount = <T>(request: Promise<T>) =>
   request.catch((e: Error) => {
-    message.error(sentences[e.message] || e.message);
+    message.error(sentenceOf(e.message));
     throw e;
   });
 `;
@@ -417,7 +474,13 @@ const add_auth_team_panel_test = async ({ AuthAccountUiDir }: ApiAppData) => {
 import { useDispatch } from "react-redux";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { fakeAuthServer, renderWithStore, security, stubBrowser } from "@test/fakeAuthServer";
+import {
+  fakeAuthServer,
+  giveReason,
+  renderWithStore,
+  security,
+  stubBrowser,
+} from "@test/fakeAuthServer";
 import { setUserdata } from "../../../state/User";
 import { AccountModal } from "./AccountModal";
 
@@ -527,11 +590,46 @@ test("an admin adds members but cannot transfer or delete", async () => {
 
   await userEvent.type(screen.getByLabelText("Member email"), "new@example.com");
   await userEvent.click(screen.getByRole("button", { name: "Add member" }));
+  expect(await screen.findByRole("button", { name: "Confirm" })).toBeDisabled();
+  expect(server.called("POST /accounts/Acme/members")).toHaveLength(0);
+  await giveReason("New hire");
   await waitFor(() =>
     expect(server.called("POST /accounts/Acme/members")[0]?.body).toEqual({
       email: "new@example.com",
+      reason: "New hire",
     }),
   );
+});
+
+test("removing, renaming and deleting send the reason; alone, it is optional", async () => {
+  const people = { current: [member("u1"), member("ada@example.com")] },
+    server = fakeAuthServer({
+      "GET /users/security": () => security(),
+      "GET /users/settings": () => [401, {}],
+      "GET /accounts/Acme/members": () => ({ data: people.current }),
+      "DELETE /accounts/Acme/members/ada@example.com": () => {
+        people.current = [member("u1")];
+        return {};
+      },
+      "PUT /accounts/Acme": () => ({ data: account("Acme") }),
+    });
+  await openTeam(account("Acme"));
+  await userEvent.click((await screen.findAllByRole("button", { name: "Remove" }))[1]);
+  await giveReason("Left the team");
+  await waitFor(() =>
+    expect(server.called("DELETE /accounts/Acme/members/ada@example.com")[0]?.body).toEqual({
+      reason: "Left the team",
+    }),
+  );
+  server.calls.length = 0;
+  await userEvent.click(screen.getByRole("menuitem", { name: "Accounts" }));
+  await userEvent.click(screen.getByRole("menuitem", { name: /Team/ }));
+  await waitFor(() => expect(screen.queryByText("ada@example.com")).toBeNull());
+  await userEvent.click(await screen.findByRole("button", { name: "Rename" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Save name" }));
+  expect(await screen.findByLabelText("Reason (optional)")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
+  await waitFor(() => expect(server.called("PUT /accounts/Acme")).toHaveLength(1));
 });
 
 test("a refused change shows a sentence", async () => {
@@ -544,6 +642,7 @@ test("a refused change shows a sentence", async () => {
 
   await userEvent.type(await screen.findByLabelText("Member email"), "no@example.com");
   await userEvent.click(screen.getByRole("button", { name: "Add member" }));
+  await giveReason();
   expect(await screen.findByText("There is no user with that email")).toBeInTheDocument();
 });
 

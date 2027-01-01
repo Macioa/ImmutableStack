@@ -24,11 +24,16 @@ const admin_components = ({
   ## Examples
 
       <.pager list="users" page={@users_page} total={@users_total} />
-      <.action click="lock_user" id={user.id} confirm="Lock this user?">Lock</.action>
+      <.action click="lock_user" id={user.id} ask="Lock this user?">Lock</.action>
+      <.reason_form :if={@asking} asking={@asking} />
   """
   use Phoenix.Component
 
+  alias ${ApiNameCamel}.Accounts.AdminLog
   alias ${ApiNameCamel}.Admin
+
+  @doc "An atom as words: app admin for :app_admin."
+  def words(atom), do: atom |> to_string() |> String.replace("_", " ")
 
   attr(:title, :string, default: nil)
   attr(:rest, :global)
@@ -95,16 +100,54 @@ const admin_components = ({
   attr(:click, :string, required: true)
   attr(:id, :string, default: nil)
   attr(:style, :string, default: "link")
-  attr(:confirm, :string, default: nil)
+  attr(:ask, :string, default: nil)
+  attr(:optional, :boolean, default: false)
   attr(:rest, :global)
   slot(:inner_block, required: true)
 
-  @doc "A button that sends an event about one row, asking first when given a confirm text."
-  def action(assigns) do
+  @doc "A button that sends an event about one row. Given what to ask, it asks for a reason first, which can be optional."
+  def action(%{ask: nil} = assigns) do
     ~H"""
-    <button class={"btn btn-sm btn-" <> @style} phx-click={@click} phx-value-id={@id} data-confirm={@confirm} {@rest}>
+    <button class={"btn btn-sm btn-" <> @style} phx-click={@click} phx-value-id={@id} {@rest}>
       {render_slot(@inner_block)}
     </button>
+    """
+  end
+
+  def action(assigns) do
+    ~H"""
+    <button class={"btn btn-sm btn-" <> @style} phx-click="ask" phx-value-event={@click} phx-value-ask={@ask} phx-value-optional={to_string(@optional)} phx-value-id={@id} {@rest}>
+      {render_slot(@inner_block)}
+    </button>
+    """
+  end
+
+  defp reason_use("resend_confirmation"), do: "Kept in the admin log. The email holds only the link."
+
+  defp reason_use(_event), do: "Everyone this affects is emailed the change and this reason."
+
+  attr(:asking, :map, required: true)
+
+  @doc "Asks why, for every change, and says who will read the reason."
+  def reason_form(assigns) do
+    ~H"""
+    <div class="modal d-block" style="background: rgba(0, 0, 0, 0.5)" role="dialog" aria-modal="true" aria-labelledby="admin-reason-title">
+      <div class="modal-dialog">
+        <form id="admin-reason" class="modal-content" phx-submit="confirm_change">
+          <div class="modal-body">
+            <h5 id="admin-reason-title">{@asking.text}</h5>
+            <label for="admin-reason-text">{if @asking.optional, do: "Reason (optional)", else: "Reason"}</label>
+            <textarea id="admin-reason-text" name="reason" class="form-control" rows="3" maxlength={AdminLog.max_reason()} required={not @asking.optional} autofocus>{@asking.reason}</textarea>
+            <small class="text-muted">{reason_use(@asking.event)}</small>
+            <p :if={@asking.problem} class="text-danger mb-0">{@asking.problem}</p>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary btn-sm" phx-click="cancel_change">Cancel</button>
+            <button class="btn btn-danger btn-sm">Confirm</button>
+          </div>
+        </form>
+      </div>
+    </div>
     """
   end
 end
@@ -155,10 +198,14 @@ const admin_users_tab = ({
     ~H"""
     <.panel id="admin-user" title={@selected.user.email}>
       <p :if={@selected.user.locked_at} class="text-danger">Locked since {@selected.user.locked_at}</p>
-      <.action :if={!@selected.user.locked_at} click="lock_user" id={@selected.user.id} style="danger" confirm="Lock this user and sign them out everywhere?">
+      <.action :if={!@selected.user.locked_at} click="lock_user" id={@selected.user.id} style="danger" ask="Lock this user and sign them out everywhere?">
         Lock
       </.action>
-      <.action :if={@selected.user.locked_at} click="unlock_user" id={@selected.user.id} style="outline-primary">Unlock</.action>
+      <.action :if={@selected.user.locked_at} click="unlock_user" id={@selected.user.id} ask="Unlock this user?" style="outline-primary">Unlock</.action>
+
+      <.action :if={@selected.confirmation == :can_send} click="resend_confirmation" id={@selected.user.id} style="outline-primary" ask={"Send " <> @selected.user.email <> " a fresh confirmation email?"} optional>
+        Resend confirmation
+      </.action>
 
       <h6 class="mt-3">Accounts ({length(@selected.accounts)})</h6>
       <table class="table" id="admin-user-accounts">
@@ -176,20 +223,20 @@ const admin_users_tab = ({
           <td class="text-muted">{tag.desc}</td>
           <td>
             <span :if={tag.held and not tag.direct}>held through a group</span>
-            <.action :if={tag.direct} click="set_app_tag" id={@selected.user.id} style="outline-danger" phx-value-tag={tag.name} phx-value-on="false">Remove</.action>
-            <.action :if={not tag.held} click="set_app_tag" id={@selected.user.id} style="outline-primary" phx-value-tag={tag.name} phx-value-on="true">Give</.action>
+            <.action :if={tag.direct} click="set_app_tag" id={@selected.user.id} style="outline-danger" phx-value-tag={tag.name} phx-value-on="false" ask={"Take " <> tag.name <> " from this user?"}>Remove</.action>
+            <.action :if={not tag.held} click="set_app_tag" id={@selected.user.id} style="outline-primary" phx-value-tag={tag.name} phx-value-on="true" ask={"Give " <> tag.name <> " to this user?"}>Give</.action>
           </td>
         </tr>
       </table>
 
       <h6>Two-factor</h6>
       <p>2FA: {if @selected.two_factor.two_factor_enabled, do: "on", else: "off"} · methods: {Enum.join(@selected.two_factor.methods, ", ")}</p>
-      <.action click="reset_two_factor" id={@selected.user.id} style="outline-danger" confirm="Clear this user's two-factor methods and sign them out everywhere? Where two-factor is required they set it up again.">
+      <.action click="reset_two_factor" id={@selected.user.id} style="outline-danger" ask="Clear this user's two-factor methods and sign them out everywhere? Where two-factor is required they set it up again.">
         Reset 2FA
       </.action>
 
       <h6 class="mt-3">Sessions ({length(@selected.sessions)})</h6>
-      <.action click="revoke_sessions" id={@selected.user.id} style="danger">
+      <.action click="revoke_sessions" id={@selected.user.id} ask="Sign this user out everywhere?" style="danger">
         Sign out everywhere
       </.action>
       <p class="text-muted">
@@ -201,7 +248,7 @@ const admin_users_tab = ({
             <td>{s.inserted_at}</td>
             <td>{s.account_scope}</td>
             <td>
-              <.action click="revoke_session" id={@selected.user.id} phx-value-family={s.family_id}>
+              <.action click="revoke_session" id={@selected.user.id} ask="Sign out this session?" phx-value-family={s.family_id}>
                 Sign out
               </.action>
             </td>
@@ -210,15 +257,15 @@ const admin_users_tab = ({
       </.scroll>
 
       <h6>Passkeys ({length(@selected.passkeys)}) · recovery codes left: {@selected.recovery_codes}</h6>
-      <.action click="reset_recovery_codes" id={@selected.user.id} style="outline-danger" confirm="Invalidate this user's recovery codes? They will need to make a new set in settings.">
+      <.action click="reset_recovery_codes" id={@selected.user.id} style="outline-danger" ask="Invalidate this user's recovery codes? They will need to make a new set in settings.">
         Reset recovery codes
       </.action>
       <.scroll>
         <table class="table">
           <tr :for={k <- @selected.passkeys}>
-            <td>{k.name}</td>
+            <td>{k.label}</td>
             <td>
-              <.action click="remove_passkey" id={@selected.user.id} phx-value-key={k.id}>
+              <.action click="remove_passkey" id={@selected.user.id} ask="Remove this passkey?" phx-value-key={k.id}>
                 Remove
               </.action>
             </td>
@@ -233,7 +280,7 @@ const admin_users_tab = ({
             <td>{p.provider}</td>
             <td>{p.provider_email}</td>
             <td>
-              <.action click="unlink_provider" id={@selected.user.id} phx-value-token={p.id}>
+              <.action click="unlink_provider" id={@selected.user.id} ask="Unlink this provider?" phx-value-token={p.id}>
                 Unlink
               </.action>
             </td>
@@ -279,12 +326,12 @@ const admin_accounts_tab = ({
           <td><.action click="select_account" id={a.id}>{a.name}</.action></td>
           <td class="text-danger">{if a.disabled_at, do: "disabled"}</td>
           <td>
-            <.action click="toggle_policy" id={a.id} style="outline-primary" phx-value-field="require_2fa" phx-value-on={to_string(!a.require_2fa)}>
+            <.action click="toggle_policy" id={a.id} style="outline-primary" phx-value-field="require_2fa" phx-value-on={to_string(!a.require_2fa)} ask={if a.require_2fa, do: "Stop requiring two-factor here?", else: "Require two-factor in this account and beneath it?"}>
               Require 2FA: {if a.require_2fa, do: "on", else: "off"}
             </.action>
           </td>
           <td>
-            <.action click="toggle_policy" id={a.id} style="outline-primary" phx-value-field="allow_email_codes" phx-value-on={to_string(!a.allow_email_codes)}>
+            <.action click="toggle_policy" id={a.id} style="outline-primary" phx-value-field="allow_email_codes" phx-value-on={to_string(!a.allow_email_codes)} ask={if a.allow_email_codes, do: "Block emailed codes in this account and beneath it?", else: "Allow emailed codes here?"}>
               Email codes: {if a.allow_email_codes, do: "allowed", else: "blocked"}
             </.action>
           </td>
@@ -305,10 +352,10 @@ const admin_accounts_tab = ({
       </p>
       <p :if={@selected.account.disabled_at} class="text-danger">Disabled since {@selected.account.disabled_at}, with every account beneath it</p>
       <p :if={@selected.disabled and !@selected.account.disabled_at} class="text-danger">Disabled by an account above it</p>
-      <.action :if={!@selected.account.disabled_at} click="disable_account" id={@selected.account.id} style="danger" confirm="Disable this account and every account beneath it?">
+      <.action :if={!@selected.account.disabled_at} click="disable_account" id={@selected.account.id} style="danger" ask="Disable this account and every account beneath it?">
         Disable
       </.action>
-      <.action :if={@selected.account.disabled_at} click="enable_account" id={@selected.account.id} style="outline-primary">Enable</.action>
+      <.action :if={@selected.account.disabled_at} click="enable_account" id={@selected.account.id} ask="Enable this account again?" style="outline-primary">Enable</.action>
 
       <h6 class="mt-3">Sub-accounts ({@selected.children_total})</h6>
       <table class="table" id="admin-account-children">
@@ -332,12 +379,12 @@ const admin_accounts_tab = ({
       </.scroll>
 
       <h6 class="mt-3">Move</h6>
-      <.action :if={@selected.account.parent_account_id} click="move_account" id={@selected.account.id} style="outline-primary">Make top-level</.action>
+      <.action :if={@selected.account.parent_account_id} click="move_account" id={@selected.account.id} style="outline-primary" ask="Make this account top-level?">Make top-level</.action>
       <.search id="admin-account-parents" event="search_parents" value={@parent_query} placeholder="Find the account to move it beneath" />
       <table class="table">
         <tr :for={p <- @parents}>
           <td>{p.name}</td>
-          <td><.action click="move_account" id={@selected.account.id} phx-value-parent={p.id} confirm={"Move this account beneath " <> p.name <> "?"}>Move here</.action></td>
+          <td><.action click="move_account" id={@selected.account.id} phx-value-parent={p.id} ask={"Move this account beneath " <> p.name <> "?"}>Move here</.action></td>
         </tr>
       </table>
     </.panel>
@@ -346,10 +393,10 @@ const admin_accounts_tab = ({
 
   defp member_actions(assigns) do
     ~H"""
-    <.action click="set_account_admin" id={@account.id} phx-value-user={@member.user_id} phx-value-on={to_string(!@member.admin)}>
+    <.action click="set_account_admin" id={@account.id} phx-value-user={@member.user_id} phx-value-on={to_string(!@member.admin)} ask={if @member.admin, do: "Remove " <> @member.email <> " as admin?", else: "Make " <> @member.email <> " an admin?"}>
       {if @member.admin, do: "Remove admin", else: "Make admin"}
     </.action>
-    <.action click="transfer_account" id={@account.id} phx-value-user={@member.user_id} confirm={"Make " <> @member.email <> " the owner?"}>
+    <.action click="transfer_account" id={@account.id} phx-value-user={@member.user_id} ask={"Make " <> @member.email <> " the owner?"}>
       Make owner
     </.action>
     """
@@ -384,8 +431,8 @@ const admin_invitations_tab = ({
           <td>{i.email}</td>
           <td>{i.inserted_at}</td>
           <td>
-            <.action :if={i.email} click="resend_invitation" id={i.id}>Resend</.action>
-            <.action click="withdraw_invitation" id={i.id}>Withdraw</.action>
+            <.action :if={i.email} click="resend_invitation" id={i.id} ask={"Send " <> i.email <> " a fresh invitation?"} optional={i.account_id == nil or i.note not in [nil, ""]}>Resend</.action>
+            <.action click="withdraw_invitation" id={i.id} ask="Withdraw this invitation?" optional>Withdraw</.action>
           </td>
         </tr>
       </table>

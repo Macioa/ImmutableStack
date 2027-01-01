@@ -15,14 +15,22 @@
  */
 import { AppData } from "@/readers/get_app_data";
 import { get_components, type Component } from "@/readers/get_components";
-import { gen_release_dockerfile } from "@/generators/release/gen_release_dockerfile";
+import { gen_release_dockerfile, type Release } from "@/generators/release/gen_release_dockerfile";
 import { gen_release_terraform } from "@/generators/release/gen_release_terraform";
 import { gen_release_tfvars } from "@/generators/release/gen_release_tfvars";
-import type { Cloud } from "@/generators/release/terraform/tf_common";
+import { endpointsOf, type Cloud } from "@/generators/release/terraform/tf_common";
 
 const PLATFORMS = ["android", "ios"] as const;
 type Platform = (typeof PLATFORMS)[number];
-type ReleaseOpts = { names?: string[]; cloud?: Cloud; platform?: Platform };
+type ReleaseOpts = {
+  names?: string[];
+  cloud?: Cloud;
+  platform?: Platform;
+  /** lets anyone call its APIs once deployed */
+  isPublic?: boolean;
+  /** replaces the main.tf that is there */
+  force?: boolean;
+};
 
 const namedOrAllButMobile = (components: Component[], names: string[] = []) =>
   names.length
@@ -39,6 +47,11 @@ const mobileReleaseError = (components: Component[], cloud?: Cloud) => {
     : "";
 };
 
+const publicReleaseError = (appData: AppData, { components, isPublic }: Release) =>
+  isPublic && components.length && !endpointsOf(appData, { components }).length
+    ? "-public opens APIs and UIs, and this release has none."
+    : "";
+
 const iosStepsOnMac = (_appData: AppData, { app }: Component) => [
   `iOS builds need macOS and Xcode; there is no dockerfile for them. On a Mac:`,
   `  cd apps/${app}`,
@@ -48,30 +61,37 @@ const iosStepsOnMac = (_appData: AppData, { app }: Component) => [
   `Sign and upload the archive from Xcode's Organizer, with the team set in ios/ (or app.json's ios.bundleIdentifier).`,
 ];
 
-type ReleaseData = { env: string; components: Component[] };
-
-const nothingToWrite = (releaseData: ReleaseData) => ({
+const nothingToWrite = (releaseData: Release) => ({
   releaseData,
   files: [],
   error: "",
   notes: [],
 });
 
-const terraformFiles = async (appData: AppData, releaseData: ReleaseData, cloud: Cloud) => [
-  ...(await gen_release_terraform(appData, releaseData, cloud)),
+const terraformFiles = async (
+  appData: AppData,
+  releaseData: Release,
+  cloud: Cloud,
+  { force }: ReleaseOpts,
+) => [
+  ...(await gen_release_terraform(appData, releaseData, cloud, { force })),
   ...(await gen_release_tfvars(appData, releaseData, cloud)),
 ];
 
-const releaseFiles = async (appData: AppData, releaseData: ReleaseData, cloud?: Cloud) => {
+const releaseFiles = async (
+  appData: AppData,
+  releaseData: Release,
+  { cloud, force }: ReleaseOpts,
+) => {
   const dockerfile = await gen_release_dockerfile(appData, releaseData),
-    terraform = cloud ? await terraformFiles(appData, releaseData, cloud) : [];
+    terraform = cloud ? await terraformFiles(appData, releaseData, cloud, { force }) : [];
   return [...dockerfile, ...terraform];
 };
 
 const releaseFor = async (
   appData: AppData,
-  releaseData: ReleaseData,
-  { cloud, platform }: { cloud?: Cloud; platform: Platform },
+  releaseData: Release,
+  { cloud, platform, force }: ReleaseOpts,
 ) => {
   const [first] = releaseData.components;
   if (!first) return nothingToWrite(releaseData);
@@ -84,25 +104,27 @@ const releaseFor = async (
     };
   return {
     releaseData,
-    files: await releaseFiles(appData, releaseData, cloud),
+    files: await releaseFiles(appData, releaseData, { cloud, force }),
     error: "",
     notes: [],
   };
 };
 
 /**
- * immutable -release <env> [components] [android|ios] [-cloud gcp|aws|azure]: docker/build/<env>/<env>__<components>.dockerfile,
- * and for a cloud <env>__<components>__<cloud>/main.tf with its .auto.tfvars. Each is written only when new.
+ * immutable -release <env> [components] [android|ios] [-cloud gcp|aws|azure [-public] [-force]]: docker/build/<env>/<env>__<components>.dockerfile,
+ * and for a cloud <env>__<components>__<cloud>/main.tf with its .auto.tfvars. Each is written only when new;
+ * force replaces main.tf, never the .auto.tfvars, which holds the developer's values.
  */
 const release = async (
   appData: AppData,
   env: string,
-  { names, cloud, platform = "android" }: ReleaseOpts = {},
+  { names, cloud, platform = "android", isPublic, force }: ReleaseOpts = {},
 ) => {
-  const releaseData = { env, components: namedOrAllButMobile(get_components(appData), names) },
-    error = mobileReleaseError(releaseData.components, cloud);
+  const components = namedOrAllButMobile(get_components(appData), names),
+    releaseData: Release = { env, components, isPublic },
+    error = mobileReleaseError(components, cloud) || publicReleaseError(appData, releaseData);
   if (error) return { releaseData, files: [], error, notes: [] };
-  return releaseFor(appData, releaseData, { cloud, platform });
+  return releaseFor(appData, releaseData, { cloud, platform, force });
 };
 
 export { release, PLATFORMS };

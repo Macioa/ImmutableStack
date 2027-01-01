@@ -28,6 +28,12 @@ const add_auth_accounts_context = async ({
 
       {:ok, user} = ${ApiNameCamel}.Accounts.register_user(%{email: "ada@example.com", password: "a long password"})
       ${ApiNameCamel}.Accounts.get_user_by_email_and_password("ada@example.com", "a long password")
+
+  Everything someone changes for others takes \`by:\` and \`reason:\`, is logged and is emailed to them,
+  see \`${ApiNameCamel}.Accounts.AdminLog\`.
+
+  Changes to who is in an account are announced as {:account_members_changed, account_ids} on
+  \`members_topic/0\`, for apps that count members, such as billing.
   """
 
   import Ecto.Query, warn: false
@@ -35,12 +41,16 @@ const add_auth_accounts_context = async ({
   alias Ithibati.Identity.Instance
   alias Ithibati.Identity.Sessions
   alias Ithibati.Web.Gate
+  alias Phoenix.PubSub
 
   alias ${ApiNameCamel}.Accounts.SessionRotation
 
   alias ${AppNameCamel}.AuthRepo, as: Repo
 
   alias ${ApiNameCamel}.Accounts.{
+    AccountInvitations,
+    AdminLog,
+    MemberLimit,
     Account,
     AccountMember,
     GroupTag,
@@ -111,7 +121,7 @@ const add_auth_accounts_context = async ({
   def get_user!(id), do: Repo.get!(User, id)
 
   @doc """
-  Registers a user.
+  Registers a user. With an \`:invitation\` token they also join the account it is for.
 
   ## Examples
 
@@ -122,16 +132,20 @@ const add_auth_accounts_context = async ({
       {:error, %Ecto.Changeset{}}
 
   """
-  def register_user(attrs) do
+  def register_user(attrs, opts \\\\ []) do
     Ecto.Multi.new()
     |> Ecto.Multi.insert(:account, User.registration_changeset(%User{}, attrs))
+    |> AccountInvitations.accept(opts[:invitation])
     |> claim_first_account()
     |> create_personal_account()
     |> Repo.transaction()
     |> case do
-      {:ok, %{account: user}} -> {:ok, user}
-      {:error, :account, changeset, _changes} -> {:error, changeset}
-      {:error, _step, reason, _changes} -> {:error, reason}
+      {:ok, %{account: user} = changes} ->
+        AccountInvitations.announce(changes)
+        {:ok, user}
+
+      {:error, _step, reason, _changes} ->
+        {:error, reason}
     end
   end
 
@@ -180,72 +194,6 @@ const add_auth_accounts_context = async ({
   """
   def change_user_email(user, attrs \\\\ %{}) do
     User.email_changeset(user, attrs, validate_email: false)
-  end
-
-  @doc """
-  Emulates that the email will change without actually changing
-  it in the database.
-
-  ## Examples
-
-      iex> apply_user_email(user, "valid password", %{email: ...})
-      {:ok, %User{}}
-
-      iex> apply_user_email(user, "invalid password", %{email: ...})
-      {:error, %Ecto.Changeset{}}
-
-  """
-  def apply_user_email(user, password, attrs) do
-    user
-    |> User.email_changeset(attrs)
-    |> User.validate_current_password(password)
-    |> Ecto.Changeset.apply_action(:update)
-  end
-
-  @doc """
-  Updates the user email using the given token.
-
-  If the token matches, the user email is updated and the token is deleted.
-  The confirmed_at date is also updated to the current time.
-  """
-  def update_user_email(user, token) do
-    context = "change:#{user.email}"
-
-    with {:ok, query} <- UserToken.verify_change_email_token_query(token, context),
-         %UserToken{sent_to: email} <- Repo.one(query),
-         {:ok, _} <- Repo.transaction(user_email_multi(user, email, context)) do
-      :ok
-    else
-      _ -> :error
-    end
-  end
-
-  defp user_email_multi(user, email, context) do
-    changeset =
-      user
-      |> User.email_changeset(%{email: email})
-      |> User.confirm_changeset()
-
-    Ecto.Multi.new()
-    |> Ecto.Multi.update(:user, changeset)
-    |> Ecto.Multi.delete_all(:tokens, UserToken.by_user_and_contexts_query(user, [context]))
-  end
-
-  @doc ~S"""
-  Delivers the update email instructions to the given user.
-
-  ## Examples
-
-      iex> deliver_user_update_email_instructions(user, current_email, &url(~p"/users/settings/confirm_email/#{&1}"))
-      {:ok, %{to: ..., body: ...}}
-
-  """
-  def deliver_user_update_email_instructions(%User{} = user, current_email, update_email_url_fun)
-      when is_function(update_email_url_fun, 1) do
-    {encoded_token, user_token} = UserToken.build_email_token(user, "change:#{current_email}")
-
-    Repo.insert!(user_token)
-    UserNotifier.deliver_update_email_instructions(user, update_email_url_fun.(encoded_token))
   end
 
   @doc """
@@ -329,11 +277,10 @@ const add_auth_accounts_context = async ({
   @doc """
   Revokes every session of the user and disconnects their sockets.
   """
-  def revoke_all_user_sessions(user) do
-    user
-    |> Sessions.revoke_all()
-    |> then(&Gate.disconnect_sessions(${ApiNameCamel}.Endpoint, &1))
-  end
+  def revoke_all_user_sessions(user), do: user |> Sessions.revoke_all() |> disconnect_sessions()
+
+  @doc "Disconnects the sockets of sessions whose rows are gone. Call it outside a transaction."
+  def disconnect_sessions(digests), do: Gate.disconnect_sessions(${ApiNameCamel}.Endpoint, digests)
 
   @doc ~S"""
   Delivers the confirmation email instructions to the given user.
@@ -522,7 +469,80 @@ const add_auth_accounts_context = async ({
     )
   end
 
-  def add_account_member(%Account{id: id}, %User{} = user, role \\\\ "member") do
+  @doc """
+  Adds the user to the account, when its plan has room for them. Takes the options of
+  \`${ApiNameCamel}.Accounts.AdminLog.record/3\`, and \`:role\` ("member").
+  """
+  def add_account_member(%Account{id: id} = account, %User{} = user, opts) do
+    AdminLog.record(:member_added, on_member(opts, account, user), fn _rows ->
+      with {:ok, member} <- admit_member(id, user, opts[:role] || "member"),
+           do: {:ok, member, %{role: member.role}}
+    end)
+  end
+
+  defp on_member(opts, %Account{id: id} = account, user),
+    do:
+      Keyword.merge(opts,
+        account: account,
+        target: user,
+        after: fn _result -> announce_members([id]) end
+      )
+
+  @doc """
+  Adds someone back with the role and the access they held, from the details of the log entry of
+  their removal. What the account no longer offers is left out.
+  """
+  def reinstate_member(%Account{id: id} = account, %User{} = user, held, opts) do
+    AdminLog.record(:member_added, on_member(opts, account, user), fn _rows ->
+      with false <- account_disabled?(id) && {:error, :account_disabled},
+           {:ok, member} <- admit_member(id, user, held["role"] || "member"),
+           do: {:ok, member, %{role: member.role, access: Offers.restore(id, user, held["access"])}}
+    end)
+  end
+
+  @doc "Adds the user like \`add_account_member/3\`, for a transaction that announces it when it is done"
+  def admit_member(account_id, %User{} = user, role \\\\ "member") do
+    one_at_a_time([account_id], fn ->
+      with :ok <- MemberLimit.allow(account_id, user.id), do: insert_member(account_id, user, role)
+    end)
+  end
+
+  # Whoever joins or moves beneath the same root waits here, so two never take the last place
+  defp one_at_a_time(account_ids, change) do
+
+    Repo.transaction(fn ->
+      hold_roots(account_ids)
+
+      case change.() do
+        {:ok, changed} -> changed
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
+  end
+
+  defp root_id(account_id), do: List.last([account_id | ancestor_ids(account_id)])
+
+  @doc "Holds the top account above each of these until the transaction ends, so nobody joins or moves beneath it meanwhile."
+  def hold_roots(account_ids),
+    do:
+      account_ids
+      |> Enum.map(&root_id/1)
+      |> Enum.uniq()
+      |> Enum.sort()
+      |> Enum.each(&hold(Account, &1))
+
+  @doc "Holds the user until the transaction ends."
+  def hold_user(user_id), do: hold(User, user_id)
+
+  # Writing the row unchanged keeps it until the transaction ends, on Postgres and SQLite alike
+  defp hold(schema, id) do
+    Repo.update_all(
+      from(r in schema, where: r.id == ^id, update: [set: [updated_at: r.updated_at]]),
+      []
+    )
+  end
+
+  defp insert_member(id, user, role) do
     %AccountMember{}
     |> AccountMember.changeset(%{account_id: id, user_id: user.id, role: role})
     |> Repo.insert()
@@ -535,20 +555,37 @@ const add_auth_accounts_context = async ({
     end
   end
 
-  @doc "Removes the member and the access they hold from the account. The owner stays."
-  def remove_account_member(%Account{owner_id: owner_id}, %User{id: owner_id}),
-    do: {:error, :owner}
+  @doc "The topic account member changes are announced on."
+  def members_topic, do: "auth:account_members"
 
-  def remove_account_member(%Account{id: id}, %User{id: user_id}) do
-    Ecto.Multi.new()
-    |> Ecto.Multi.delete_all(:member, member_query(id, user_id))
-    |> Ecto.Multi.delete_all(:access, Offers.held_from(id, user_id))
-    |> Repo.transaction()
-    |> case do
-      {:ok, %{member: {count, _}}} -> {:ok, count}
-      {:error, _step, reason, _changes} -> {:error, reason}
+  @doc "Announces that who is in these accounts changed"
+  def announce_members(account_ids),
+    do: PubSub.broadcast(${AppNameCamel}.PubSub, members_topic(), {:account_members_changed, account_ids})
+
+  @doc "Removes the member and the access they hold from the account. The owner stays. Takes the options of \`${ApiNameCamel}.Accounts.AdminLog.record/3\`."
+  def remove_account_member(%Account{} = account, %User{} = user, opts),
+    do:
+      AdminLog.record(:member_removed, on_member(opts, account, user), fn rows ->
+        leave(rows.account, rows.target)
+      end)
+
+  defp leave(%Account{owner_id: owner_id}, %User{id: owner_id}), do: {:error, :owner}
+
+  defp leave(%Account{id: id}, %User{id: user_id}) do
+    held = %{role: direct_role(id, user_id), access: Offers.held_details(id, user_id)}
+
+    case Repo.delete_all(member_query(id, user_id)) do
+      {0, _} ->
+        {:error, :inherited}
+
+      {count, _} ->
+        Repo.delete_all(Offers.held_from(id, user_id))
+        {:ok, count, held}
     end
   end
+
+  defp direct_role(id, user_id),
+    do: id |> member_query(user_id) |> select([m], m.role) |> Repo.one()
 
   def direct_member?(account_id, %User{id: user_id}),
     do: account_id |> member_query(user_id) |> Repo.exists?()
@@ -638,6 +675,19 @@ const add_auth_accounts_context = async ({
   defp account_names(ids),
     do: from(a in Account, where: a.id in ^ids, select: {a.id, a.name}) |> Repo.all() |> Map.new()
 
+  @doc "The id of everyone in these accounts, once each: their members and owners"
+  def people(account_ids) do
+    members = from(m in AccountMember, where: m.account_id in ^account_ids, select: m.user_id)
+
+    owners =
+      from(a in Account,
+        where: a.id in ^account_ids and not is_nil(a.owner_id),
+        select: a.owner_id
+      )
+
+    Enum.uniq(Repo.all(members) ++ Repo.all(owners))
+  end
+
   def max_account_depth, do: Application.get_env(:${AppNameSnake}, :account_max_depth, 10)
 
   def descendant_ids(account_id), do: Account.descendant_ids(account_id, max_account_depth())
@@ -726,7 +776,10 @@ const add_auth_accounts_context = async ({
     end)
     |> Repo.transaction()
     |> case do
-      {:ok, %{account: account}} -> {:ok, account}
+      {:ok, %{account: account}} ->
+        announce_members([account.id])
+        {:ok, account}
+
       {:error, _step, changeset, _changes} -> {:error, changeset}
     end
   end
@@ -812,32 +865,80 @@ const add_auth_accounts_context = async ({
 
   def account_exists?(id), do: Repo.exists?(from(a in Account, where: a.id == ^id))
 
-  def rename_account(%Account{} = account, name),
-    do: account |> Account.changeset(%{name: name}) |> Repo.update()
+  @doc "Renames the account. Takes the options of \`${ApiNameCamel}.Accounts.AdminLog.record/3\`."
+  def rename_account(%Account{id: id} = account, name, opts) do
+    opts = Keyword.merge(opts, account: account, affected: fn _rows -> people([id]) end)
 
-  @doc "Moves the account and everything beneath it. \`nil\` makes it top-level."
-  def move_account(%Account{} = account, new_parent_id) do
+    AdminLog.record(:account_renamed, opts, fn %{account: %{name: old} = account} ->
+      with {:ok, account} <- account |> Account.changeset(%{name: name}) |> Repo.update(),
+           do: unless_same(account, old == account.name, %{from: old, to: account.name})
+    end)
+  end
+
+  @doc "What a change answers \`${ApiNameCamel}.Accounts.AdminLog.record/3\`: unchanged when it left everything as it was."
+  def unless_same(result, true, _details), do: {:unchanged, result}
+  def unless_same(result, false, details), do: {:ok, result, details}
+
+  @doc """
+  Moves the account and everything beneath it, when the plan above has room for its people. \`nil\`
+  makes it top-level. Takes the options of \`${ApiNameCamel}.Accounts.AdminLog.record/3\`.
+  """
+  def move_account(%Account{id: id, parent_account_id: old_parent_id} = account, new_parent_id, opts) do
+    opts =
+      Keyword.merge(opts,
+        account: account,
+        hold: List.wrap(new_parent_id),
+        affected: fn _rows -> people(losing_or_gaining_by_move(id, new_parent_id)) end,
+        after: fn _result -> announce_members([id | List.wrap(old_parent_id)]) end
+      )
+
+    AdminLog.record(:account_moved, opts, fn %{account: account} -> moved(account, new_parent_id) end)
+  end
+
+  defp moved(%Account{parent_account_id: old_parent_id} = account, new_parent_id) do
+    names = [old_parent_id, new_parent_id] |> Enum.reject(&is_nil/1) |> account_names()
+    details = %{from: names[old_parent_id], to: names[new_parent_id]}
+
     with :ok <- allow_move(account, new_parent_id),
-         do: account |> Account.changeset(%{parent_account_id: new_parent_id}) |> Repo.update()
+         {:ok, moved} <-
+           account |> Account.changeset(%{parent_account_id: new_parent_id}) |> Repo.update(),
+         do: unless_same(moved, old_parent_id == moved.parent_account_id, details)
+  end
+
+  defp losing_or_gaining_by_move(id, new_parent_id) do
+    above = Enum.flat_map(List.wrap(new_parent_id), &[&1 | ancestor_ids(&1)])
+    [id | descendant_ids(id)] ++ ancestor_ids(id) ++ above
   end
 
   defp allow_move(_account, nil), do: :ok
 
   defp allow_move(%Account{id: id}, parent_id) do
+    moved = [id | descendant_ids(id)]
+
     cond do
-      parent_id == id or parent_id in descendant_ids(id) -> {:error, :cycle}
+      parent_id in moved -> {:error, :cycle}
       deepest_level_after_move(id, parent_id) > max_account_depth() -> {:error, :too_deep}
-      true -> :ok
+      true -> MemberLimit.allow(parent_id, people(moved))
     end
   end
 
   defp deepest_level_after_move(id, parent_id),
     do: length(ancestor_ids(parent_id)) + 2 + Account.subtree_height(id, max_account_depth())
 
-  def delete_account(%Account{id: id} = account) do
-    if Repo.exists?(from(a in Account, where: a.parent_account_id == ^id)),
-      do: {:error, :has_children},
-      else: Repo.delete(account)
+  @doc "Deletes an account with nothing beneath it. Its log stays. Takes the options of \`${ApiNameCamel}.Accounts.AdminLog.record/3\`."
+  def delete_account(%Account{id: id} = account, opts) do
+    opts =
+      Keyword.merge(opts,
+        account: account,
+        affected: fn _rows -> people([id | ancestor_ids(id)]) end,
+        after: fn _result -> announce_members([id | List.wrap(account.parent_account_id)]) end
+      )
+
+    AdminLog.record(:account_deleted, opts, fn %{account: account} ->
+      if Repo.exists?(from(a in Account, where: a.parent_account_id == ^id)),
+        do: {:error, :has_children},
+        else: Repo.delete(account)
+    end)
   end
 
   @doc "Whether this is the only account the user is a direct member of."
@@ -846,12 +947,28 @@ const add_auth_accounts_context = async ({
 
   @doc """
   Makes a direct member the owner, and an admin. The previous owner stays an admin and becomes a
-  member, stepping down first so that transferring to the current owner changes nothing.
+  member. Transferring to the current owner changes nothing. Takes the options of
+  \`${ApiNameCamel}.Accounts.AdminLog.record/3\`.
   """
-  def transfer_account_ownership(%Account{} = account, %User{} = new_owner) do
-    if direct_member?(account.id, new_owner),
-      do: swap_owner(account, new_owner),
-      else: {:error, :not_a_member}
+  def transfer_account_ownership(%Account{} = account, %User{} = new_owner, opts) do
+    opts =
+      Keyword.merge(opts,
+        account: account,
+        target: new_owner,
+        affected: &[&1.account.owner_id, &1.target.id]
+      )
+
+    AdminLog.record(:account_transferred, opts, &transferred(&1.account, &1.target))
+  end
+
+  defp transferred(%Account{owner_id: id} = account, %User{id: id}), do: {:unchanged, account}
+
+  defp transferred(%Account{} = account, new_owner) do
+    old_owner = find_user(account.owner_id)
+
+    with true <- direct_member?(account.id, new_owner) || {:error, :not_a_member},
+         {:ok, account} <- swap_owner(account, new_owner),
+         do: {:ok, account, %{from: old_owner && old_owner.email, to: new_owner.email}}
   end
 
   defp swap_owner(%Account{id: id, owner_id: owner_id} = account, new_owner) do
@@ -1219,7 +1336,6 @@ const add_auth_user_token = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => 
 
   @reset_password_validity_in_days 1
   @confirm_validity_in_days 7
-  @change_email_validity_in_days 7
   @session_validity_in_days 60
 
   schema "users_tokens" do
@@ -1313,8 +1429,7 @@ const add_auth_user_token = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => 
   if the token is being used within a certain period, depending on the
   context. The default contexts supported by this function are either
   "confirm", for account confirmation emails, and "reset_password",
-  for resetting the password. For verifying requests to change the email,
-  see verify_change_email_token_query/2.
+  for resetting the password.
   """
   def verify_email_token_query(token, context) do
     case Base.url_decode64(token, padding: false) do
@@ -1337,36 +1452,6 @@ const add_auth_user_token = async ({ AuthLibDir, ApiNameCamel }: ApiAppData) => 
 
   defp days_for_context("confirm"), do: @confirm_validity_in_days
   defp days_for_context("reset_password"), do: @reset_password_validity_in_days
-
-  @doc """
-  Checks if the token is valid and returns its underlying lookup query.
-
-  The query returns the user found by the token, if any.
-
-  This is used to validate requests to change the user
-  email. It is different from verify_email_token_query/2 precisely because
-  verify_email_token_query/2 validates the email has not changed, which is
-  the starting point by this function.
-
-  The given token is valid if it matches its hashed counterpart in the
-  database and if it has not expired (after @change_email_validity_in_days).
-  The context must always start with "change:".
-  """
-  def verify_change_email_token_query(token, "change:" <> _ = context) do
-    case Base.url_decode64(token, padding: false) do
-      {:ok, decoded_token} ->
-        hashed_token = :crypto.hash(@hash_algorithm, decoded_token)
-
-        query =
-          from token in by_token_and_context_query(hashed_token, context),
-            where: token.inserted_at > ago(@change_email_validity_in_days, "day")
-
-        {:ok, query}
-
-      :error ->
-        :error
-    end
-  end
 
   @doc """
   Returns the token struct for the given token value and context.
@@ -1831,7 +1916,7 @@ const add_auth_user_notifier = async ({
   """
   import Swoosh.Email
 
-  alias ${ApiNameCamel}.Accounts.EmailTemplate
+  alias ${ApiNameCamel}.Accounts.{ChangeText, EmailTemplate}
 
   alias ${AppNameCamel}.Mailer
 
@@ -1882,16 +1967,6 @@ const add_auth_user_notifier = async ({
         footer: "If you didn't try to sign in, change your password now."
       })
 
-  @doc "Deliver instructions to update a user email."
-  def deliver_update_email_instructions(user, url),
-    do:
-      deliver(user.email, "Confirm your new email", %{
-        heading: "Confirm your new email",
-        lines: ["Confirm this address to make it the email on your account."],
-        action: {"Confirm new email", url},
-        footer: "If you didn't ask for this change, you can ignore this email."
-      })
-
   @doc "Deliver a code that verifies an email address before it is used."
   def deliver_email_verification_code(email, code),
     do:
@@ -1902,17 +1977,39 @@ const add_auth_user_notifier = async ({
         footer: "If you didn't ask for this, you can ignore this email."
       })
 
-  @doc "Deliver an invitation to create an account."
-  def deliver_invitation(email, url, inviter_email, note),
+  @doc "Deliver an invitation to register, and to join the account when one is named."
+  def deliver_invitation(email, url, inviter_email, note, account_name \\\\ nil),
     do:
       deliver(email, "You're invited", %{
         heading: "You're invited",
         lines:
-          ["#{inviter_email} invited you to create an account."] ++
+          ["#{inviter_email} invited you to #{invited_to(account_name)}."] ++
             if(note in [nil, ""], do: [], else: ["\\"#{note}\\""]),
         action: {"Create your account", url},
         footer: "If you weren't expecting this, you can ignore this email."
       })
+
+  @doc """
+  Tell someone what an admin changed for them, and why. Every such change uses this one email. Takes
+  the \`:url\` of the app, and \`:appeal?\` when they can appeal there.
+  """
+  def deliver_account_change(%{email: email, user_id: user_id}, log, opts),
+    do:
+      deliver(email, "Your account was changed", %{
+        heading: "Your account was changed",
+        lines:
+          [ChangeText.sentence(log, user_id), "Changed by: #{ChangeText.made_by(log)}"] ++
+            if(log.reason, do: ["Reason: #{log.reason}"], else: []) ++
+            if(opts[:appeal?],
+              do: ["If you think this is wrong, sign in to see it and appeal."],
+              else: []
+            ),
+        action: {if(opts[:appeal?], do: "See and appeal", else: "Open the app"), opts[:url]},
+        footer: "You get this email because someone else changed something about your account."
+      })
+
+  defp invited_to(nil), do: "create an account"
+  defp invited_to(account_name), do: "join #{account_name}"
 end
 `;
 

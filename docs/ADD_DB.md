@@ -21,6 +21,8 @@ Every option has a shared setting, `DATABASE_<OPTION>`, overridden by a database
 | Database name | none (always the database's own) | `EVENTS_DATABASE_NAME` |
 | Pool size | `DATABASE_POOL_SIZE` | `EVENTS_DATABASE_POOL_SIZE` |
 | SSL | `DATABASE_SSL` | `EVENTS_DATABASE_SSL` |
+| Certificate authority (PEM or a file) | `DATABASE_SSL_CA` | `EVENTS_DATABASE_SSL_CA` |
+| Check the server's host name | `DATABASE_SSL_VERIFY_HOST` | `EVENTS_DATABASE_SSL_VERIFY_HOST` |
 | IPv6 | `DATABASE_IPV6` | `EVENTS_DATABASE_IPV6` |
 | All of the above as a URL | `DATABASE_URL` | `EVENTS_DATABASE_URL` |
 

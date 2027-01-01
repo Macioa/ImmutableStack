@@ -112,13 +112,6 @@ ${setup(data)}
       assert Payments.active_subscriptions(sub.id) == []
     end
 
-    test "canceling ends access", %{owner: owner, sub: sub, plans: plans} do
-      buy(owner, sub, plans["Individual Monthly"])
-      [subscription] = Payments.active_subscriptions(sub.id)
-      assert {:ok, %{status: "canceled", canceled_at: %DateTime{}}} = Payments.cancel_subscription(subscription)
-      assert Payments.active_subscriptions(sub.id) == []
-    end
-
     test "a trial counts until trial_end", %{owner: owner, sub: sub} do
       {:ok, plan} = Payments.create_plan("subscription", nil, %{"name" => "Trial", "price" => "0.01", "trial_days" => 7})
       buy(owner, sub, plan)
@@ -133,11 +126,82 @@ ${setup(data)}
   end
 
   describe "purchases" do
+    test "one page is open at a time: the same again, or the old one ended first", %{
+      owner: owner,
+      sub: sub,
+      plans: plans
+    } do
+      order = %{"account_id" => sub.id, "plan_kind" => "purchase"}
+      report = Map.put(order, "plan_id", plans["Single Report"].id)
+      toolkit = Map.put(order, "plan_id", plans["Team Toolkit"].id)
+
+      {:ok, first} = Payments.checkout(owner, report)
+      assert {:ok, %{id: id}} = Payments.checkout(owner, report)
+      assert id == first.id
+
+      {:ok, second} = Payments.checkout(owner, toolkit)
+      assert {:error, :ended} = Fake.complete(first.checkout_id)
+
+      Fake.complete(second.checkout_id)
+      Payments.Subscriptions.reconcile_all()
+      assert names(Payments.purchases(sub.id)) == ["Team Toolkit"]
+      assert {:ok, %{status: "pending"}} = Payments.checkout(owner, toolkit)
+    end
+
+    test "a PayPal page is given up for another, and never read again", %{
+      owner: owner,
+      sub: sub,
+      plans: plans
+    } do
+      order = %{"account_id" => sub.id, "plan_kind" => "purchase", "provider" => "paypal"}
+      report = Map.put(order, "plan_id", plans["Single Report"].id)
+      toolkit = Map.put(order, "plan_id", plans["Team Toolkit"].id)
+      {:ok, first} = Payments.checkout(owner, report)
+      {:ok, _second} = Payments.checkout(owner, toolkit)
+
+      Fake.complete(first.checkout_id)
+      Payments.Subscriptions.reconcile_all()
+      assert {:ok, %{status: "canceled"}} = Payments.sync_payment(first.id)
+      assert Payments.purchases(sub.id) == []
+    end
+
+    test "one refunded in part is kept", %{owner: owner, sub: sub, plans: plans} do
+      payment = buy(owner, sub, plans["Single Report"])
+      Fake.refund_in_dashboard(payment.provider_payment_id, Decimal.new("0.20"))
+      assert {:ok, %{status: "partially_refunded"}} = Payments.sync_payment(payment.id)
+      assert [_] = Payments.purchases(sub.id)
+    end
+
     test "a refunded purchase no longer covers the account", %{owner: owner, sub: sub, plans: plans} do
       payment = buy(owner, sub, plans["Single Report"])
       assert [_] = Payments.purchases(sub.id)
       assert {:ok, %{status: "refunded"}} = Payments.refund(payment)
       assert Payments.purchases(sub.id) == []
+    end
+  end
+
+  describe "refunds in the provider's dashboard" do
+    test "their amount is stored, for a purchase and for a subscription's bill", %{
+      owner: owner,
+      sub: sub,
+      plans: plans
+    } do
+      for name <- ["Single Report", "Individual Monthly"] do
+        payment = buy(owner, sub, plans[name])
+        part = Decimal.new("0.20")
+        Fake.refund_in_dashboard(payment.provider_payment_id, part)
+
+        assert {:ok, [_ | _]} =
+                 Payments.sync_provider_ids(payment.provider, [payment.provider_payment_id])
+
+        assert %{status: "partially_refunded", refunded_amount: refunded} =
+                 Payments.get_payment(payment.id)
+
+        assert Decimal.equal?(refunded, part)
+
+        Fake.refund_in_dashboard(payment.provider_payment_id, payment.amount)
+        assert {:ok, %{status: "refunded"}} = Payments.sync_payment(payment.id)
+      end
     end
   end
 
@@ -154,9 +218,14 @@ ${setup(data)}
   end
 
   describe "seeds" do
-    test "build every scenario at $0.50, once" do
+    test "build every tier and scenario, once", %{master: master} do
       :ok = Payments.Seeds.run()
       :ok = Payments.Seeds.run()
+
+      tiers = Enum.sort_by(Payments.list_subscription_plans(master.id), & &1.tier)
+
+      assert Enum.map(tiers, &{&1.audience, &1.pricing}) ==
+               [{"solo", "flat"}, {"solo", "flat"}, {"group", "flat"}, {"group", "per_member"}]
 
       demo = AuthRepo.get_by!(User, email: "demo@example.com")
       [east, west] = Enum.map(["Acme East", "Acme West"], &AuthRepo.get_by!(Account, name: &1, owner_id: demo.id))
@@ -181,7 +250,11 @@ const controller_test = (
 ) => `defmodule ${data.Web}.PaymentsJSONControllerTest do
   use ${data.Web}.ConnCase, async: false
 
+  import ${data.AuthWeb}.AuthTestHelpers, only: [by: 0]
+
   alias Ithibati.Identity.Sessions
+
+  alias ${data.AuthWeb}.Accounts
 
 ${setup(data)}
   defp api(user) do
@@ -197,17 +270,99 @@ ${setup(data)}
     %{"data" => %{"subscription_plans" => subscriptions, "purchase_plans" => purchases}} =
       owner |> api() |> get("/api/payments/plans", %{account_id: sub.id}) |> json_response(200)
 
-    assert length(subscriptions) == 2 and length(purchases) == 2
+    assert length(subscriptions) == 4 and length(purchases) == 2
   end
 
   test "refuses another user's account", %{sub: sub} do
     assert user() |> api() |> get("/api/payments/plans", %{account_id: sub.id}) |> response(403)
   end
 
-  test "adds an account's own plan", %{owner: owner, master: master} do
-    plan = %{name: "Custom", price: "0.01", coverage: "subtree"}
-    %{"data" => %{"name" => "Custom", "coverage" => "subtree"}} =
-      owner |> api() |> post("/api/payments/plans", %{kind: "purchase", account_id: master.id, plan: plan}) |> json_response(201)
+  test "only app admins add and retire plans", %{owner: owner, master: master} do
+    params = %{
+      kind: "purchase",
+      account_id: master.id,
+      plan: %{name: "Custom", price: "0.01", coverage: "subtree"}
+    }
+
+    assert owner |> api() |> post("/api/payments/plans", params) |> response(403)
+
+    admin = user()
+    {:ok, _} = Accounts.grant_access(admin, "admin")
+
+    %{"data" => %{"id" => id, "name" => "Custom", "coverage" => "subtree"}} =
+      admin |> api() |> post("/api/payments/plans", params) |> json_response(201)
+
+    everyone = %{params | plan: %{name: "All", price: "1.00"}} |> Map.delete(:account_id)
+
+    %{"data" => %{"billing_account_id" => nil}} =
+      admin |> api() |> post("/api/payments/plans", everyone) |> json_response(201)
+
+    assert owner |> api() |> delete("/api/payments/plans/#{id}") |> response(403)
+    assert admin |> api() |> delete("/api/payments/plans/#{id}") |> response(204)
+  end
+
+  test "preview, switch, cancel and resume a subscription", %{
+    owner: owner,
+    master: master,
+    plans: plans
+  } do
+    account = %{account_id: master.id}
+    member = user()
+    {:ok, _} = Accounts.add_account_member(master, member, by())
+    path = "/api/payments/subscription"
+
+    assert %{"data" => nil} = owner |> api() |> get(path, account) |> json_response(200)
+    buy = Map.merge(account, %{plan_kind: "subscription", plan_id: plans["Team Monthly"].id})
+
+    %{"data" => %{"id" => id, "checkout_id" => checkout_id}} =
+      owner |> api() |> post("/api/payments/checkout", buy) |> json_response(201)
+
+    Fake.complete(checkout_id)
+    assert owner |> api() |> get("/api/payments/#{id}") |> json_response(200)
+    assert owner |> api() |> post("/api/payments/checkout", buy) |> response(409)
+
+    {:ok, small} =
+      Payments.create_plan("subscription", nil, %{"name" => "Small Team", "price" => "0.50"})
+
+    switch = Map.put(account, :plan_id, small.id)
+
+    %{"data" => %{"credit_as" => "first_bill", "next_bill" => next_bill}} =
+      owner |> api() |> post(path <> "/preview", switch) |> json_response(200)
+
+    assert Decimal.equal?(next_bill, "0.50")
+
+    assert member |> api() |> put(path, switch) |> response(403)
+
+    %{"data" => %{"payment" => nil, "subscription" => %{"plan" => %{"name" => name}}}} =
+      owner |> api() |> put(path, switch) |> json_response(200)
+
+    assert name == "Small Team"
+    assert owner |> api() |> put(path, switch) |> response(409)
+    assert member |> api() |> delete(path <> "?account_id=" <> master.id) |> response(403)
+
+    %{"data" => %{"cancel_at_period_end" => true}} =
+      owner |> api() |> delete(path <> "?account_id=" <> master.id) |> json_response(200)
+
+    %{"data" => %{"cancel_at_period_end" => true, "quantity" => 1}} =
+      member |> api() |> get(path, account) |> json_response(200)
+
+    %{"data" => %{"cancel_at_period_end" => false}} =
+      owner |> api() |> post(path <> "/resume", account) |> json_response(200)
+  end
+
+  test "buyers come back only to an origin CORS allows", %{owner: owner, sub: sub, plans: plans} do
+    order = %{account_id: sub.id, plan_kind: "subscription", plan_id: plans["Team Monthly"].id}
+    allowed = ${data.AuthWeb}.UIUrl.origin(build_conn())
+    evil = %{success_url: "https://evil.example/?payment=success", cancel_url: "#{allowed}@evil.example"}
+
+    owner
+    |> api()
+    |> put_req_header("origin", "https://evil.example")
+    |> post("/api/payments/checkout", Map.merge(order, evil))
+    |> json_response(201)
+
+    assert %{success_url: success, cancel_url: cancel} = Fake.last_request()
+    refute success =~ "evil" or cancel =~ "evil"
   end
 
   test "checkout, pay, then entitlements and payments", %{owner: owner, master: master, sub: sub, plans: plans} do
@@ -258,9 +413,14 @@ const gateway_test = ({
     MishkaPay.Test.stub_http(fn conn ->
       {:ok, body, conn} = Plug.Conn.read_body(conn)
       send(test, {:request, conn.method, conn.request_path, body})
-      reply(conn, answer.(conn.method, conn.request_path))
+      reply(conn, answered(answer, conn, body))
     end)
   end
+
+  defp answered(answer, conn, body) when is_function(answer, 3),
+    do: answer.(conn.method, conn.request_path, body)
+
+  defp answered(answer, conn, _body), do: answer.(conn.method, conn.request_path)
 
   defp reply(conn, :no_content), do: Plug.Conn.send_resp(conn, 204, "")
 
@@ -352,7 +512,216 @@ const gateway_test = ({
     end
   end
 
+  describe "money still under way" do
+    test "a completed checkout is not paid before its money arrives" do
+      failed = %{"status" => "requires_payment_method", "last_payment_error" => %{"code" => "x"}}
+
+      for {intent, status} <- [{%{"status" => "processing"}, "pending"}, {failed, "failed"}] do
+        stub(fn
+          "GET", "/v1/checkout/sessions/cs_test_1" ->
+            %{
+              "id" => "cs_test_1",
+              "status" => "complete",
+              "payment_status" => "unpaid",
+              "payment_intent" => "pi_1"
+            }
+
+          "GET", "/v1/payment_intents/pi_1" ->
+            Map.merge(%{"id" => "pi_1", "amount" => 100, "currency" => "usd"}, intent)
+
+          "GET", _ ->
+            %{"object" => "list", "data" => []}
+        end)
+
+        assert {:ok, %{status: ^status}} = Adapter.fetch_checkout("stripe", "cs_test_1", @tenant)
+      end
+    end
+  end
+
+  describe "stripe bills" do
+    test "a total below zero is read from every line, not the ones that come with the bill" do
+      stub(fn
+        "GET", "/v1/invoices" ->
+          %{"object" => "list", "has_more" => false, "data" => [bill(-2900, List.duplicate(-500, 10))]}
+
+        "GET", "/v1/invoices/in_1/lines" ->
+          %{"data" => Enum.map([-3000, 100], &%{"id" => "il_1", "amount" => &1}), "has_more" => false}
+      end)
+
+      assert {:ok, [%{total: total, url: nil}]} = Adapter.list_bills("stripe", "sub_1", @tenant)
+      assert Decimal.equal?(total, "-29.00")
+    end
+
+    test "an open bill comes with the page to pay it on" do
+      open = Map.merge(bill(3000, [3000]), %{"status" => "open", "hosted_invoice_url" => "https://pay"})
+      stub(fn "GET", _ -> %{"object" => "list", "has_more" => false, "data" => [open]} end)
+
+      assert {:ok, [%{status: "pending", url: "https://pay"}]} =
+               Adapter.list_bills("stripe", "sub_1", @tenant)
+    end
+
+    defp bill(total, lines) do
+      %{
+        "id" => "in_1",
+        "object" => "invoice",
+        "status" => "paid",
+        "currency" => "usd",
+        "subscription" => "sub_1",
+        "total" => total,
+        "amount_due" => max(total, 0),
+        "amount_paid" => max(total, 0),
+        "created" => 1_700_000_000,
+        "lines" => %{"data" => Enum.map(lines, &%{"id" => "il_1", "amount" => &1})}
+      }
+    end
+  end
+
+  describe "credit at stripe" do
+    defp stub_stripe(change_answer) do
+      {:ok, entries} = Agent.start_link(fn -> [] end)
+      item = %{"id" => "si_1", "quantity" => 1, "price" => %{"id" => "price_old"}}
+
+      subscription = %{
+        "id" => "sub_1",
+        "object" => "subscription",
+        "status" => "active",
+        "customer" => "cus_1",
+        "currency" => "usd",
+        "cancel_at_period_end" => false,
+        "items" => %{
+          "data" => [
+            put_in(item, ["price", "unit_amount"], 3000) |> put_in(["price", "currency"], "usd")
+          ]
+        }
+      }
+
+      stub(fn
+        "GET", "/v1/customers/" <> _, _params ->
+          %{"object" => "list", "has_more" => false, "data" => Agent.get(entries, & &1)}
+
+        "POST", "/v1/customers/" <> _, body ->
+          %{"amount" => amount, "description" => description} = URI.decode_query(body)
+
+          entry = %{
+            "id" => "cbtxn_1",
+            "object" => "customer_balance_transaction",
+            "customer" => "cus_1",
+            "currency" => "usd",
+            "amount" => String.to_integer(amount),
+            "ending_balance" => String.to_integer(amount),
+            "description" => description,
+            "type" => "adjustment"
+          }
+
+          Agent.update(entries, &[entry | &1])
+          entry
+
+        "POST", "/v1/subscriptions/sub_1", _body ->
+          change_answer
+
+        "GET", _path, _params ->
+          subscription
+      end)
+
+      fn -> entries |> Agent.get(& &1) |> Enum.map(& &1["amount"]) |> Enum.reverse() end
+    end
+
+    defp switch_with_credit do
+      Adapter.change_subscription(%{
+        provider: "stripe",
+        tenant: "t",
+        subscription_id: "sub_1",
+        price_id: "price_new",
+        quantity: 1,
+        bill: :full,
+        credit: Decimal.new("5.00"),
+        credit_for: "bill-1"
+      })
+    end
+
+    test "is given once for a bill, however often the switch is asked for" do
+      given = stub_stripe({500, %{"error" => %{"type" => "api_error", "message" => "lost"}}})
+      {:error, _} = switch_with_credit()
+      {:error, _} = switch_with_credit()
+      assert Enum.sum(given.()) in [0, -500]
+    end
+
+    test "is taken back when the switch is declined" do
+      declined = %{"type" => "card_error", "code" => "card_declined", "message" => "no"}
+      given = stub_stripe({402, %{"error" => declined}})
+      {:error, _} = switch_with_credit()
+      assert given.() == [-500, 500]
+    end
+  end
+
+  describe "what was refunded, and ending an open checkout" do
+    test "stripe answers the refunded amount" do
+      stub_paid_checkout(40)
+      assert {:ok, refunded} = Adapter.refunded_amount("stripe", "pi_1", @tenant)
+      assert Decimal.equal?(refunded, "0.40")
+    end
+
+    test "stripe ends an open checkout, paypal cannot" do
+      stub(fn "POST", "/v1/checkout/sessions/cs_test_1/expire" ->
+        %{"id" => "cs_test_1", "object" => "checkout.session", "status" => "expired"}
+      end)
+
+      assert :ok = Adapter.expire_checkout("stripe", "cs_test_1", @tenant)
+
+      assert {:error, :unsupported} =
+               Adapter.expire_checkout("paypal", "I-ABCDEFGH1234", @tenant)
+    end
+  end
+
+  describe "paypal refunds" do
+    defp stub_paypal(answer) do
+      stub(fn
+        "POST", "/v1/oauth2/token" ->
+          %{"access_token" => "token", "token_type" => "Bearer", "expires_in" => 3600}
+
+        method, path ->
+          answer.(method, path)
+      end)
+    end
+
+    test "yen are sent whole" do
+      stub_paypal(fn "POST", _path -> %{"id" => "R1", "status" => "COMPLETED"} end)
+      part = %{amount: Decimal.new("766.00"), currency: "JPY", reference: "credit-1"}
+      assert :ok = Adapter.refund_bill("paypal", "CAPTURE1", @tenant, part)
+      assert_received {:request, "POST", "/v2/payments/captures/CAPTURE1/refund", body}
+      assert Jason.decode!(body)["amount"]["value"] == "766"
+    end
+
+    test "one that failed is not taken for done" do
+      stub_paypal(fn "POST", _path -> %{"id" => "R1", "status" => "FAILED"} end)
+      part = %{amount: Decimal.new("5.00"), currency: "USD", reference: "credit-1"}
+      assert {:error, :refund_failed} = Adapter.refund_bill("paypal", "CAPTURE1", @tenant, part)
+    end
+
+    test "a bill refunded whole in PayPal's dashboard is seen" do
+      all = %{"value" => "5.00", "currency_code" => "USD"}
+
+      stub_paypal(fn
+        "GET", "/v2/payments/captures/CAPTURE1" ->
+          %{"id" => "CAPTURE1", "status" => "REFUNDED", "amount" => all}
+
+        _method, _path ->
+          {404, %{"name" => "RESOURCE_NOT_FOUND"}}
+      end)
+
+      assert {:ok, refunded} = Adapter.refunded_amount("paypal", "CAPTURE1", @tenant)
+      assert Decimal.equal?(refunded, 5)
+    end
+  end
+
   describe "paypal" do
+    test "canceling what ended already answers its state" do
+      stub_cancel({422, %{"name" => "UNPROCESSABLE_ENTITY"}}, "CANCELLED")
+
+      assert {:ok, %{status: "canceled"}} =
+               Adapter.cancel_subscription("paypal", "I-ABCDEFGH1234", @tenant)
+    end
+
     test "canceling sends a reason and ends the subscription at once" do
       stub_cancel(:no_content, "CANCELLED")
 

@@ -1,7 +1,7 @@
 /**
  * Name conversions: singular/plural snake, camel and caps names from a singular snake name, and clean snake names.
  *
- * camelize works as Elixir's Macro.camelize (order_items to OrderItems), and camelToSnake gives a
+ * shortName fits a name to a length limit. camelize works as Elixir's Macro.camelize (order_items to OrderItems), and camelToSnake gives a
  * module's file name (OrderItems to order_items).
  *
  * @module utils/string
@@ -11,6 +11,7 @@
  * const names = getNamesFromSingularSnakeCase("blog_post");
  * ```
  */
+import { createHash } from "crypto";
 import pluralize from "pluralize";
 
 interface Names {
@@ -80,6 +81,12 @@ const toCleanSnake = (raw: string): string =>
     .replace(/[\s-]/g, "_")
     .replace(/[^a-z0-9_]/g, "");
 
+/** A name cut to the length a cloud takes, ending in a hash of the whole so no two are the same */
+const shortName = (full: string, max: number): string => {
+  const hash = createHash("sha256").update(full).digest("hex").slice(0, 6);
+  return full.length <= max ? full : `${full.slice(0, max - 7).replace(/-+$/, "")}-${hash}`;
+};
+
 export type { Names };
 export {
   getNamesFromSingularSnakeCase,
@@ -90,4 +97,5 @@ export {
   toCAPS,
   camelize,
   camelToSnake,
+  shortName,
 };

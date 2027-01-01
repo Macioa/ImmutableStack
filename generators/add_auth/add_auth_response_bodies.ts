@@ -34,7 +34,7 @@ const add_auth_response_bodies = async ({
       json(conn, ${ApiNameCamel}.ResponseBodies.data(Accounts.list_accounts(user)))
       # => {"data": [...]}
   """
-  alias ${ApiNameCamel}.Accounts.TwoFactor
+  alias ${ApiNameCamel}.Accounts.{ChangeText, TwoFactor}
 
   @type status_body :: %{status: String.t()}
   @type email_status_body :: %{status: String.t(), email: String.t()}
@@ -149,6 +149,55 @@ const add_auth_response_bodies = async ({
   @doc "A finished sign-in: the user, plus any first sign-in extras."
   @spec signed_in(%{data: ${ApiNameCamel}.UserJSON.user_payload()}, sign_in_extra()) :: signed_in_body()
   def signed_in(user_body, extra \\\\ %{}), do: Map.merge(user_body, extra)
+
+  @doc "Why a locked user's sign-in is refused, and what they need to appeal it."
+  @spec user_locked(map(), sign_in_extra()) :: map()
+  def user_locked(locked, extra \\\\ %{}),
+    do: Map.merge(extra, %{error: "This user is locked", locked: lock(locked)})
+
+  @doc "Why a login is locked, with the token that can only appeal it."
+  @spec lock(map()) :: map()
+  def lock(locked), do: Map.update!(locked, :appeal, &appeal/1)
+
+  @doc "One page of a list, with how many rows there are in all."
+  @spec page([map()], non_neg_integer()) :: %{data: [map()], total: non_neg_integer()}
+  def page(rows, total), do: %{data: rows, total: total}
+
+  @doc "An appeal as the person who made it sees it."
+  def appeal(nil), do: nil
+
+  def appeal(appeal),
+    do: Map.take(appeal, [:id, :message, :status, :decision_reason, :decided_at, :inserted_at])
+
+  @doc "An appeal as the admins who decide it see it."
+  def account_appeal(%{log: log, user: user} = appeal),
+    do:
+      Map.merge(appeal(appeal), %{
+        user_id: appeal.user_id,
+        email: user && user.email,
+        change: ChangeText.sentence(log),
+        reason: log.reason
+      })
+
+  @doc "What an admin changed, as the person it is about sees it. It never says which admin."
+  def notice(%{log: log} = notice, appealable?, appeal),
+    do: %{
+      id: notice.id,
+      change: ChangeText.sentence(log, notice.user_id),
+      made_by: ChangeText.made_by(log),
+      reason: log.reason,
+      appealable: appealable?,
+      dismissable: log.action == "member_removed",
+      appeal: appeal(appeal),
+      inserted_at: notice.inserted_at
+    }
+
+  @doc "A log entry, for admins."
+  def admin_log(log),
+    do:
+      log
+      |> Map.take([:id, :action, :actor_email, :actor_role, :target_email, :reason, :inserted_at])
+      |> Map.put(:change, ChangeText.sentence(log))
 
   @doc "A grant in OAuth's token response form."
   @spec bearer(grant()) :: bearer_body()

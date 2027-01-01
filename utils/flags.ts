@@ -1,5 +1,5 @@
 /**
- * Parses command flags (-sqlite, -cache, -quick, -agents, -cloud, -process_on, -env, db aspects) and the positional args left after them.
+ * Parses command flags (-sqlite, -cache, -quick, -agents, -cloud, -public, -force, -process_on, -env, db aspects) and the positional args left after them.
  *
  * @module utils/flags
  * @example
@@ -17,6 +17,8 @@ type Flags = {
   db: Database;
   cache: boolean;
   quick: boolean;
+  isPublic: boolean;
+  force: boolean;
   agents: string[];
   aspects: DbAspect[];
   cloud?: string;
@@ -28,6 +30,8 @@ const DEFAULT_FLAGS: Flags = {
   db: "postgres",
   cache: false,
   quick: false,
+  isPublic: false,
+  force: false,
   agents: ["claude"],
   aspects: [],
 };
@@ -36,6 +40,8 @@ const FLAGS: Record<string, Partial<Flags>> = {
   "-sqlite": { db: "sqlite" },
   "-cache": { cache: true },
   "-quick": { quick: true },
+  "-public": { isPublic: true },
+  "-force": { force: true },
 };
 
 /** add_db aspects add up: -time_series -vector */

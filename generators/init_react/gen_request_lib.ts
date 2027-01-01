@@ -251,11 +251,11 @@ const requestOptions = (options: RequestInit = {}): RequestInit => ({
   },
 });
 
-/** Validation errors arrive as { field: [messages] }; show the first as "field message" */
-const fieldError = (errors?: Record<string, string[]>) =>
+/** Validation errors arrive as { field: message } or { field: [messages] }; show "field message" */
+const fieldError = (errors?: Record<string, string | string[]>) =>
   errors &&
   Object.entries(errors)
-    .map(([field, messages]) => \`\${field.replace(/_/g, " ")} \${messages[0]}\`)
+    .map(([field, messages]) => \`\${field.replace(/_/g, " ")} \${[messages].flat()[0]}\`)
     .shift();
 
 const parseBody = (res: Response) =>
@@ -351,7 +351,7 @@ type PartialResponse<T> = BaseQuery & CountResponse & { data: T[]; failed: any[]
 
 type AnyApiResponse<T> = ApiResponse<T> | CountResponse | PartialResponse<T>;
 
-export { registerRefresh, withSlash, API_URL, dispatchSingle, pageOf };
+export { registerRefresh, retryOnceAfterAccessRefresh, withSlash, API_URL, dispatchSingle, pageOf };
 export type { PageQuery, PageMeta };
 export type { Refresher };
 export type { ApiResponse, CountResponse, PartialResponse, AnyApiResponse };

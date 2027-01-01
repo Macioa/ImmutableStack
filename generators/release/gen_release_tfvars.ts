@@ -13,9 +13,8 @@
 import { generateFileOnce } from "@/generators/index";
 import { AppData } from "@/readers/get_app_data";
 import { terraformName, terraformDir, type Release } from "./gen_release_dockerfile";
-import { releaseQueues, type ReleaseQueue } from "./terraform/tf_queues";
-import { hasEndpoint, isProd, type Cloud } from "./terraform/tf_common";
-import { runnable } from "@/generators/init_docker/docker_names";
+import { functionWorkers, releaseQueues, type ReleaseQueue } from "./terraform/tf_queues";
+import { endpointsOf, isProd, type Cloud } from "./terraform/tf_common";
 
 const CLOUD_VALUES: Record<Cloud, string[]> = {
   aws: [
@@ -23,32 +22,37 @@ const CLOUD_VALUES: Record<Cloud, string[]> = {
     `# vpc_id     = "vpc-..."       # empty: the account's default VPC`,
     `# subnet_ids = ["subnet-..."]  # empty: that VPC's subnets`,
     `# ingress_cidrs = ["0.0.0.0/0"]`,
+    `# certificate_arn = "arn:aws:acm:..."  # required by a -public release`,
+    `# public_subnet_ids = ["subnet-..."]   # -public: empty, subnet_ids`,
   ],
   gcp: [
     `region = "us-central1"`,
     `# project    = "my-project"  # empty: the project of the gcloud credentials`,
     `# network    = "default"`,
     `# subnetwork = "default"`,
+    `# public_access = true       # anyone may call; false: only callers with a Google login`,
   ],
-  azure: [`# location = "eastus"`, `# subscription_id = "..."`],
+  azure: [
+    `# location = "eastus"`,
+    `# subscription_id = "..."`,
+    `# ingress_cidrs = ["203.0.113.0/24"]  # who may call; required unless the release is -public`,
+  ],
 };
 
-const CLOUDS_WITHOUT_INFISICAL_PROVIDER: Cloud[] = ["azure"];
+/** Values that only matter to a release with something to call */
+const WEB_ONLY = /ingress_cidrs|public_access|certificate_arn|public_subnet_ids/;
 
-const passwordSources = (cloud: Cloud, { env }: Release) =>
-  CLOUDS_WITHOUT_INFISICAL_PROVIDER.includes(cloud)
-    ? [`# Secrets never go here. TF_VAR_db_password is every database's password.`]
-    : [
-        `# Secrets never go here. Database passwords, most specific first:`,
-        `#   TF_VAR_db_password (infisical run --env=${env} -- terraform apply),`,
-        `#   <PREFIX>_DATABASE_PASSWORD in the Infisical project below, or a generated one.`,
-      ];
+const passwordSources = ({ env }: Release) => [
+  `# Secrets never go here. Database passwords, most specific first:`,
+  `#   TF_VAR_db_password (infisical run --env=${env} -- terraform apply),`,
+  `#   <PREFIX>_DATABASE_PASSWORD in the Infisical project below, or a generated one.`,
+];
 
-const secretValues = (cloud: Cloud, release: Release) => {
+const secretValues = (release: Release) => {
   const { env } = release;
   return [
     ``,
-    ...passwordSources(cloud, release),
+    ...passwordSources(release),
     `# TF_VAR_infisical_client_id and TF_VAR_infisical_client_secret are the machine identity the`,
     `# containers read their settings with${isProd(env) ? ", all of them from this project (required)" : " (optional)"}.`,
     `# infisical_project_id = "..."`,
@@ -57,27 +61,41 @@ const secretValues = (cloud: Cloud, release: Release) => {
   ];
 };
 
-const queueValues = (queues: ReleaseQueue[]) =>
-  queues.length
+const functionValues = (queues: ReleaseQueue[]) => [
+  `# Function workers (process_on): messages per call and concurrent calls at most`,
+  `# batch_size = 1`,
+  ...queues.flatMap(({ workers, maxConcurrency }) =>
+    workers.map(({ name }) => `# ${name}_max_concurrency = ${maxConcurrency}`),
+  ),
+];
+
+const containerAppValues = (queues: ReleaseQueue[]) => {
+  const workers = functionWorkers(queues);
+  return workers.length
     ? [
-        ``,
-        `# Function workers (process_on): messages per call and concurrent calls at most`,
-        `# batch_size = 1`,
-        ...queues.flatMap(({ workers, maxConcurrency }) =>
-          workers.map(({ name }) => `# ${name}_max_concurrency = ${maxConcurrency}`),
-        ),
+        `# Workers on Container Apps (process_on): copies running with an empty queue, and at most`,
+        ...workers.flatMap(({ name }) => [
+          `# ${name}_min_replicas = 0`,
+          `# ${name}_max_replicas = 1`,
+        ]),
       ]
     : [];
+};
+
+const queueValues = (queues: ReleaseQueue[], cloud: Cloud) => {
+  const values = cloud === "azure" ? containerAppValues : functionValues;
+  return queues.length ? [``, ...values(queues)] : [];
+};
 
 const tfvars = (appData: AppData, release: Release, cloud: Cloud) => {
   const queues = releaseQueues(appData, release, cloud),
-    web = runnable(release.components).some((c) => hasEndpoint(appData, c));
+    web = endpointsOf(appData, release).length > 0;
   return [
     `# ${terraformName(release, cloud)}: plain values, written once by immutable -release, then yours.`,
     `# image_tag = "<git sha>"  # set by the image pipeline`,
-    ...CLOUD_VALUES[cloud].filter((line) => web || !line.includes("ingress_cidrs")),
-    ...secretValues(cloud, release),
-    ...queueValues(queues),
+    ...CLOUD_VALUES[cloud].filter((line) => web || !WEB_ONLY.test(line)),
+    ...secretValues(release),
+    ...queueValues(queues, cloud),
     ``,
   ].join("\n");
 };

@@ -21,7 +21,8 @@ import { SHARED, MOBILE_SHARED } from "@/generators/init_docker/gen_docker_share
 import { componentDockerfile } from "@/generators/init_docker/gen_docker_component";
 import { SYNTAX, componentFile, baseStages } from "@/generators/init_docker/docker_names";
 
-type Release = { env: string; components: Component[] };
+/** isPublic: anyone may call its APIs once deployed (-public) */
+type Release = { env: string; components: Component[]; isPublic?: boolean };
 
 const releaseName = ({ env, components }: Release) =>
   `${env}__${components.map(({ name }) => name).join("-")}`;

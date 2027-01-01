@@ -1,5 +1,6 @@
 /**
- * Builds the Azure Terraform for a release: Postgres flexible servers, containers and their env.
+ * Builds the Azure Terraform for a release: Postgres flexible servers, containers and their env, and
+ * the Service Bus queues whose workers run on Container Apps.
  *
  * Flexible Server allows pgvector and TimescaleDB once they are on its extension list.
  *
@@ -12,21 +13,31 @@
  */
 import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
-import { containerPort, runnable, databases } from "@/generators/init_docker/docker_names";
+import { containerPort, databases } from "@/generators/init_docker/docker_names";
 import {
-  COMMON_VARIABLES,
-  INGRESS_VARIABLE,
+  INFISICAL_PROVIDER,
+  ingressVariable,
+  SECRET_VARIABLES,
   cloudName,
+  dbPasswords,
   dbSettings,
   header,
-  infisicalVariables,
-  isProd,
-  releaseEnv,
+  infisical,
+  savedSettings,
+  secretKey,
+  type DbAccess,
+  type Setting,
 } from "./tf_common";
-import { attributes, envBlocks } from "./hcl";
+import { containerApp } from "./tf_azure_app";
+import { azureQueues, connectionSetting } from "./tf_azure_queue";
+import { queueSettings, releaseQueues, serverComponents } from "./tf_queues";
 import type { Release } from "../gen_release_dockerfile";
 
-const dbHost = (db: Component) => `azurerm_postgresql_flexible_server.${db.app}.fqdn`;
+/** Azure's certificates are publicly signed: the image's own list of authorities has them */
+const DB_ACCESS: DbAccess = {
+  host: (db) => `azurerm_postgresql_flexible_server.${db.app}.fqdn`,
+  tls: () => [],
+};
 
 const ALLOWED_EXTENSION_NAMES: Record<string, string> = {
   vector: "VECTOR",
@@ -63,7 +74,7 @@ const database = (env: string) => (db: Component) =>
   sku_name               = "B_Standard_B1ms"
   storage_mb             = 32768
   administrator_login    = "postgres"
-  administrator_password = var.db_password
+  administrator_password = local.db_passwords["${db.app}"]
   # Reached only from the VNet the apps run in: no public endpoint, no firewall rules
   delegated_subnet_id           = azurerm_subnet.db.id
   private_dns_zone_id           = azurerm_private_dns_zone.db.id
@@ -76,32 +87,7 @@ resource "azurerm_postgresql_flexible_server_database" "${db.app}" {
   server_id = azurerm_postgresql_flexible_server.${db.app}.id
 }${extensions(db)}`;
 
-const app = (appData: AppData, release: Release) => (component: Component) =>
-  `resource "azurerm_container_app" "${component.name}" {
-  name                         = "${cloudName(release.env, component.name)}"
-  container_app_environment_id = azurerm_container_app_environment.app.id
-  resource_group_name          = azurerm_resource_group.app.name
-  revision_mode                = "Single"
-  secret {
-    name  = "registry-password"
-    value = azurerm_container_registry.app.admin_password
-  }
-  registry {
-    server               = azurerm_container_registry.app.login_server
-    username             = azurerm_container_registry.app.admin_username
-    password_secret_name = "registry-password"
-  }
-  template {
-    min_replicas = 1
-    container {
-      name   = "${cloudName(component.name)}"
-      image  = "\${azurerm_container_registry.app.login_server}/${component.name}:\${var.image_tag}"
-      cpu    = 0.5
-      memory = "1Gi"
-${envBlocks(releaseEnv(appData, release, component, { dbHost }))}
-    }
-  }
-  ingress {
+const ingress = (component: Component) => `  ingress {
     external_enabled = true
     target_port      = ${containerPort(component)}
     dynamic "ip_security_restriction" {
@@ -116,32 +102,32 @@ ${envBlocks(releaseEnv(appData, release, component, { dbHost }))}
       percentage      = 100
       latest_revision = true
     }
-  }
-}`;
+  }`;
 
-/** This file has no Infisical provider, so in prod these are copied into the project by hand */
-const dbSettingsOutput = (appData: AppData, { env, components }: Release) => {
-  const settings = databases(components)
-    .flatMap(dbSettings(appData, dbHost))
-    .filter(([name]) => !name.endsWith("_PASSWORD"));
-  return isProd(env) && settings.length
-    ? `# Prod containers read only Infisical: add these to its ${env} environment, with DATABASE_PASSWORD
-# set to TF_VAR_db_password, then restart them
-output "infisical_secrets_to_add" {
-  value = {
-${attributes(settings, 4)}
-  }
-}`
-    : "";
-};
+const app = (appData: AppData, release: Release, settings: Setting[]) => (component: Component) =>
+  containerApp(appData, release, component, {
+    settings,
+    scaling: "    min_replicas = 1",
+    ingress: ingress(component),
+  });
 
-const tf_azure = (appData: AppData, release: Release, name: string) => `${header("azure", name)}
+const tf_azure = (appData: AppData, release: Release, name: string) => {
+  const dbs = databases(release.components),
+    queues = releaseQueues(appData, release, "azure"),
+    settings = [
+      ...dbs.flatMap(dbSettings(appData, DB_ACCESS)),
+      ...queueSettings(appData, release, queues, "azure"),
+      ...connectionSetting(queues),
+    ],
+    apps = serverComponents(release, queues).map(app(appData, release, settings));
+  return `${header("azure", name)}
 terraform {
   required_providers {
     azurerm = {
       source  = "hashicorp/azurerm"
       version = "~> 4.0"
     }
+${INFISICAL_PROVIDER}
   }
 }
 
@@ -154,17 +140,13 @@ variable "location" {
   default = "eastus"
 }
 
-${INGRESS_VARIABLE}
+${ingressVariable(release)}
 
-${COMMON_VARIABLES}
+${SECRET_VARIABLES}
 
-${infisicalVariables(release.env)}
+${infisical(release.env)}
 
-locals {
-  db_passwords = { ${databases(release.components)
-    .map(({ app: name }) => `"${name}" = var.db_password`)
-    .join(", ")} }
-}
+${dbPasswords(appData, release.components)}
 
 provider "azurerm" {
   features {}
@@ -240,7 +222,8 @@ resource "azurerm_container_app_environment" "app" {
   infrastructure_subnet_id   = azurerm_subnet.apps.id
 }
 
-${[...databases(release.components).map(database(release.env)), ...runnable(release.components).map(app(appData, release)), dbSettingsOutput(appData, release)].filter(Boolean).join("\n\n")}
+${[secretKey(appData, release), ...dbs.map(database(release.env)), savedSettings(appData, release, settings), ...apps, azureQueues(appData, release, queues, settings)].filter(Boolean).join("\n\n")}
 `;
+};
 
 export { tf_azure };

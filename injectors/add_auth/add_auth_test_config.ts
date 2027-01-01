@@ -32,10 +32,16 @@ config :${AppNameSnake}_${ApiNameSnake}, ${ApiNameCamel}.Endpoint,
   secret_key_base: "${crypto.randomBytes(48).toString("base64")}",
   server: browser_tests?
 
+# The page may call the auth app only when the security headers' CSP lists its origin
+config :${AppNameSnake}, :ui, ${ApiNameSnake.toUpperCase()}_URL: "http://localhost:#{System.get_env("${ApiPortEnv || "AUTH_PORT"}", "${ApiPort || 4001}")}"
+
 config :${AppNameSnake}_web, ${AppNameCamel}Web.Endpoint, server: browser_tests?, check_origin: false
 
 # The dev dashboard and its Admin tab are tested through their real route
 config :${AppNameSnake}_${ApiNameSnake}, dev_routes: true
+
+# Tests send the notices of admin changes themselves (Accounts.NoticeMailer)
+config :${AppNameSnake}_${ApiNameSnake}, :notice_mailer, false
 
 # runtime.exs puts the web endpoint on PORT (4000) in every environment.
 config :${AppNameSnake}, CORSPlug,
@@ -47,7 +53,12 @@ config :${AppNameSnake}, CORSPlug,
 config :phoenix_test,
   otp_app: :${AppNameSnake}_web,
   endpoint: ${AppNameCamel}Web.Endpoint,
-  playwright: [browser: :chromium, ws_endpoint: "ws://127.0.0.1:3333/"]
+  playwright: [
+    browser: :chromium,
+    ws_endpoint: "ws://127.0.0.1:3333/",
+    timeout: 10_000,
+    browser_launch_timeout: 30_000
+  ]
 `;
 
 const add_auth_test_config = async (apiAppData: ApiAppData) => {

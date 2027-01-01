@@ -1,7 +1,7 @@
 /**
  * Reads where each queue's workers run: the queue entries of config :imm_queue in config/config.exs
- * and the env's `config :imm_queue, process_on: [<queue_id>: :lambda | :cloud_run]` in
- * config/<env>/config.exs. A queue that is not listed runs on :server.
+ * and the env's `config :imm_queue, process_on: [<queue_id>: :lambda | :cloud_run | :container_app]`
+ * in config/<env>/config.exs. A queue that is not listed runs on :server.
  *
  * @module readers/get_process_on
  * @example
@@ -20,7 +20,7 @@ import { AppData } from "@/readers/get_app_data";
 import type { Component } from "@/readers/get_components";
 import { queueComponent, type QueueType } from "@/generators/add_queue";
 
-type ProcessOn = "server" | "lambda" | "cloud_run";
+type ProcessOn = "server" | "lambda" | "cloud_run" | "container_app";
 type FunctionProcessOn = Exclude<ProcessOn, "server">;
 
 type QueueEntry = {
@@ -28,6 +28,8 @@ type QueueEntry = {
   type: QueueType;
   handler: string;
   maxConcurrency: number;
+  /** messages of one key run one after another */
+  ordered: boolean;
   /** worker modules, as listed in workers: [...] */
   workerModules: string[];
 };
@@ -41,7 +43,7 @@ type FunctionQueue = QueueEntry & {
 };
 
 const DEFAULT_MAX_CONCURRENCY = 10;
-const FUNCTION_PROCESS_ON: FunctionProcessOn[] = ["lambda", "cloud_run"];
+const FUNCTION_PROCESS_ON: FunctionProcessOn[] = ["lambda", "cloud_run", "container_app"];
 
 /** The start of a `[id: "orders", ...]` queue entry, which may span lines */
 const ENTRY = /\[\s*id:\s*"([^"]+)"/g;
@@ -80,6 +82,7 @@ const toEntry = ({ id, rest }: { id: string; rest: string }): QueueEntry => ({
   type: (attr(rest, /type:\s*:(\w+)/) || "queue") as QueueType,
   handler: attr(rest, /handler:\s*:(\w+)/) || "",
   maxConcurrency: Number(attr(rest, /max_concurrency:\s*(\d+)/) || DEFAULT_MAX_CONCURRENCY),
+  ordered: /ordering:\s*:(partitioned|global)_fifo/.test(rest),
   workerModules: commaList(attr(rest, /workers:\s*\[([^\]]*)\]/)),
 });
 
